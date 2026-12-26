@@ -50,9 +50,12 @@
 //! gives the window's options or, when the window is not there, the tooltips,
 //! which go on as above. The options are matched against the item's
 //! ([`ch_watch::RevealPool`]) and tracked on this thread
-//! ([`crate::reveal`]): the thread reports when the looks begin, that the
-//! options are being read, an option under the guide overlay, a set read
-//! twice alike, a set that stands elsewhere, and that the window is gone.
+//! ([`crate::reveal`]): the thread reports whether it looks for the window
+//! (not when the item's text does not say what it can reveal, nor over a
+//! backend with no reader for it, which only a look that did not fail
+//! shows), that the options are being read, what they differ in when they do
+//! not settle, an option under the guide overlay, a set that counts, a set
+//! that stands elsewhere, and that the window is gone.
 //! Once a set is confirmed its text is read at most every
 //! [`crate::reveal::REVEAL_TEXT_EVERY`]. Another item, step or craft, the
 //! game leaving the front and a client of another size start it over.
@@ -80,7 +83,7 @@ use ch_watch::{
 };
 
 use crate::app::App;
-use crate::reveal::{Confirmed, RevealAsk, RevealLayout, RevealLook, Tracked, Tracker};
+use crate::reveal::{Confirmed, RevealAsk, RevealLayout, RevealLook, Tracked, Tracker, Unsettled};
 use crate::updates::{Clock, SteadyClock};
 
 /// The game's window title (measured 2026-10-28, the waystone roller's
@@ -189,14 +192,15 @@ pub trait ScreenBackend: Send {
     /// text or only whether the window is there. An option under the overlay's
     /// window is [`RevealLook::Covered`]. As with the tooltips, its copies,
     /// crops and lines are dropped after the read. A backend without a reader
-    /// for the window never finds one.
+    /// for the window has this one, which answers with the tooltips and says
+    /// that nothing was looked for ([`RevealLook::NoReader`]).
     fn read_reveal(
         &mut self,
         handle: isize,
         client: ClientRect,
         _ask: &RevealAsk,
     ) -> Result<RevealLook, WatchFailure> {
-        self.read_tooltips(handle, client).map(RevealLook::NoWindow)
+        self.read_tooltips(handle, client).map(RevealLook::NoReader)
     }
     /// The reader's counts since they were last taken (copies, tooltips,
     /// OCR calls), for the minute line.
@@ -266,20 +270,43 @@ impl Demand {
     }
 }
 
+/// Whether the reveal window is looked for at a step that wants it, and why
+/// not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Looks {
+    Looking,
+    /// The item's text does not say what its reveal can offer (not exactly
+    /// one unrevealed modifier, or one with no side).
+    NotSaid,
+    /// The backend has no reader for the window.
+    NoReader,
+}
+
+impl Looks {
+    /// Its `diag.log` line.
+    pub(crate) fn diag_line(self) -> &'static str {
+        match self {
+            Looks::Looking => "reveal: looking",
+            Looks::NotSaid => "reveal: not looking (the item does not say what it can reveal)",
+            Looks::NoReader => "reveal: not looking (no reader)",
+        }
+    }
+}
+
 /// What the looks for the reveal window tell `App`.
 #[derive(Debug)]
 pub(crate) enum RevealReport {
-    /// The looks begin.
-    Looking,
-    /// They do not: the item's text does not say what its reveal can offer
-    /// (not exactly one unrevealed modifier, or one with no side).
-    NotLooking,
+    /// Whether the window is looked for.
+    Looks(Looks),
     /// The window is there and its options are being read, or read again.
     Reading,
+    /// They were read many times and gave no set by two reads alike: what
+    /// the reads differ in.
+    Unsettled(Unsettled),
     /// An option lies under the guide overlay.
     Covered,
-    /// A set was read twice alike: what was read, and the items it offers for
-    /// the engine.
+    /// A set was confirmed: what was read, and the items it offers for the
+    /// engine.
     Set(Box<Confirmed>, RevealSet),
     /// The confirmed set stands elsewhere.
     Moved(RevealLayout),
@@ -393,7 +420,7 @@ fn run(app: Weak<App>, rx: Receiver<WatchMsg>, setup: ScreenSetup) {
         busy: Duration::ZERO,
         tracker: Tracker::default(),
         pool: None,
-        looked: false,
+        looks: None,
         client_size: None,
     };
     let mut next: Option<Instant> = None;
@@ -461,8 +488,9 @@ struct Watcher {
     /// What the demand's item may be offered, once asked for in this
     /// generation; `Some(None)` when its text does not say.
     pool: Option<Option<RevealPool>>,
-    /// The first look for the reveal window of this generation was reported.
-    looked: bool,
+    /// Whether the reveal window is looked for, as this generation last
+    /// reported it.
+    looks: Option<Looks>,
     /// The client's size at the last look at the game's window in front.
     client_size: Option<(u32, u32)>,
 }
@@ -491,7 +519,7 @@ impl Watcher {
             // only known there: a look that finds none says so.
             self.tracker.start_over(d.reveal);
             self.pool = None;
-            self.looked = false;
+            self.looks = None;
         }
         if !d.guiding {
             self.minute = None;
@@ -636,17 +664,10 @@ impl Watcher {
             .pool
             .get_or_insert_with(|| item.and_then(RevealPool::of))
             .is_some();
-        if !std::mem::replace(&mut self.looked, true) {
-            let first = if pool {
-                RevealReport::Looking
-            } else {
-                RevealReport::NotLooking
-            };
-            if !self.report(Report::Reveal(first)) {
+        if !pool {
+            if !self.say_looks(Looks::NotSaid) {
                 return Looked::AppGone;
             }
-        }
-        if !pool {
             return Looked::Tooltips(self.tooltips(handle, client));
         }
         // The badges stand where the app last put them; read before the
@@ -661,18 +682,27 @@ impl Watcher {
         };
         let started = Instant::now();
         let look = self.backend.read_reveal(handle, client, &ask);
+        self.busy += started.elapsed();
+        let look = match look {
+            Ok(look) => look,
+            // Whether there is a reader is not known from it.
+            Err(failure) => return Looked::Tooltips(Err(failure)),
+        };
+        let looks = match &look {
+            RevealLook::NoReader(_) => Looks::NoReader,
+            _ => Looks::Looking,
+        };
+        if !self.say_looks(looks) {
+            return Looked::AppGone;
+        }
+        let started = Instant::now();
         let tracked = match look {
-            Err(failure) => {
-                self.busy += started.elapsed();
-                return Looked::Tooltips(Err(failure));
-            }
-            Ok(RevealLook::NoWindow(read)) => {
-                self.busy += started.elapsed();
+            RevealLook::NoReader(read) | RevealLook::NoWindow(read) => {
                 return Looked::Tooltips(Ok(read));
             }
-            Ok(RevealLook::There) => None,
-            Ok(RevealLook::Covered) => Some(self.tracker.covered()),
-            Ok(RevealLook::Options(options)) => {
+            RevealLook::There => None,
+            RevealLook::Covered => Some(self.tracker.covered()),
+            RevealLook::Options(options) => {
                 let pool = self.pool.as_ref().and_then(Option::as_ref);
                 let reads: Vec<OptionRead> = options
                     .set
@@ -686,7 +716,8 @@ impl Watcher {
                 self.tracker.text(now, reads, complete, layout, &ask.badges)
             }
         };
-        let report = tracked.map(|t| match t {
+        let unsettled = self.tracker.take_unsettled().map(RevealReport::Unsettled);
+        let changed = tracked.map(|t| match t {
             Tracked::Reading => RevealReport::Reading,
             Tracked::Covered => RevealReport::Covered,
             Tracked::Set(set) => {
@@ -701,11 +732,19 @@ impl Watcher {
         // was not black.
         self.blacks = 0;
         self.pending = None;
-        if report.is_none_or(|r| self.report(Report::Reveal(r))) {
+        let mut reports = unsettled.into_iter().chain(changed);
+        if reports.all(|r| self.report(Report::Reveal(r))) {
             Looked::Window
         } else {
             Looked::AppGone
         }
+    }
+
+    /// Reports whether the reveal window is looked for when that changed in
+    /// this generation; false when the app is gone.
+    fn say_looks(&mut self, looks: Looks) -> bool {
+        self.looks.replace(looks) == Some(looks)
+            || self.report(Report::Reveal(RevealReport::Looks(looks)))
     }
 
     /// The set as the engine ranks it: for each option the item revealing it
@@ -814,6 +853,10 @@ pub(crate) fn join_by(handle: JoinHandle<()>, deadline: Instant) -> bool {
 // The watch line (`ui-design.md` § "The screen watch's line"): Rust's copy.
 
 pub const WATCHING_LINE: &str = "Watching: after the step, hover the item in the game.";
+/// In place of [`WATCHING_LINE`] at a reveal step whose options are to be
+/// labelled, while the reveal window is not looked for.
+pub const NO_LABELS_LINE: &str =
+    "No labels for these options: after the step, hover the item in the game.";
 pub const UNCHANGED_LINE: &str = "Watching: the item has not changed yet.";
 pub const ANOTHER_ITEM_LINE: &str =
     "Watching: that is another item; hover the one you are crafting.";

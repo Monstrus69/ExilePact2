@@ -18,10 +18,10 @@ use std::time::{Duration, Instant};
 
 use ch_app::ch_engine::Target;
 use ch_app::{
-    place_badges, App, BadgeAsk, ClientRect, CraftMode, GameWindow, GuideStatusView, OptionPlace,
-    OverlayPosition, RevealAsk, RevealBadgeKind, RevealLayout, RevealLook, RevealPanel,
-    RevealPlace, RevealRect, RevealView, TooltipRead, View, WatchFailure, WatchLineView,
-    WATCH_STOP_DEADLINE,
+    place_badges, App, BadgeAsk, ClientRect, CraftMode, GameWindow, GuideStatusView, OcrReadiness,
+    OptionPlace, OverlayPosition, ReadCounts, RevealAsk, RevealBadgeKind, RevealLayout, RevealLook,
+    RevealPanel, RevealPlace, RevealRect, RevealView, ScreenBackend, TooltipRead, View,
+    WatchFailure, WatchLineView, WATCH_STOP_DEADLINE,
 };
 use common::*;
 use serde_json::{json, Value};
@@ -60,6 +60,42 @@ fn suffix_belt() -> String {
     )
 }
 
+/// [`Craft::prefix`]'s belt in a copy that names a second unrevealed modifier,
+/// without its side: the reveal is the next step all the same, and what it can
+/// offer is not known.
+fn unclear_belt() -> String {
+    let belt = reveal_belt("belt-unrevealed");
+    let one = "{ Unrevealed Desecrated Prefix Modifier }\n";
+    assert!(belt.contains(one));
+    belt.replace(one, &format!("{one}{{ Unrevealed Desecrated Modifier }}\n"))
+}
+
+/// The fake screen as a backend with no reader for the reveal window: it has
+/// the calls a backend must have, and the trait's own `read_reveal`.
+struct NoReader(Box<dyn ScreenBackend>);
+
+impl ScreenBackend for NoReader {
+    fn game_window(&mut self) -> Result<GameWindow, WatchFailure> {
+        self.0.game_window()
+    }
+
+    fn ocr_readiness(&mut self) -> Result<OcrReadiness, WatchFailure> {
+        self.0.ocr_readiness()
+    }
+
+    fn read_tooltips(
+        &mut self,
+        handle: isize,
+        client: ClientRect,
+    ) -> Result<TooltipRead, WatchFailure> {
+        self.0.read_tooltips(handle, client)
+    }
+
+    fn take_counts(&mut self) -> ReadCounts {
+        self.0.take_counts()
+    }
+}
+
 /// A guided craft on its reveal step, its watch ticked by hand.
 struct Craft {
     tmp: tempfile::TempDir,
@@ -71,6 +107,17 @@ struct Craft {
 
 impl Craft {
     fn on(item: &str, wanted: &[(&str, u32)], block: &[&str], saved: Option<Value>) -> Craft {
+        Craft::over(FakeScreen::backend, item, wanted, block, saved)
+    }
+
+    /// [`Craft::on`] with the watch over what `backend` makes of the screen.
+    fn over(
+        backend: impl Fn(&FakeScreen) -> Box<dyn ScreenBackend>,
+        item: &str,
+        wanted: &[(&str, u32)],
+        block: &[&str],
+        saved: Option<Value>,
+    ) -> Craft {
         let tmp = tempfile::tempdir().unwrap();
         if let Some(saved) = saved {
             save_settings(tmp.path(), &saved);
@@ -78,7 +125,7 @@ impl Craft {
         let shell = FakeShell::default();
         let screen = FakeScreen::in_front();
         screen.sees(&shell);
-        let (app, ms) = start_watching(tmp.path(), &shell, &screen);
+        let (app, ms) = start_watching_over(tmp.path(), &shell, backend(&screen));
         guide(&app, item, wanted, block);
         Craft {
             tmp,
@@ -93,6 +140,17 @@ impl Craft {
     /// step uses Omen of Abyssal Echoes.
     fn prefix() -> Craft {
         Craft::on(
+            &reveal_belt("belt-unrevealed"),
+            &[LIFE, ARMOUR, FIRE],
+            &[],
+            None,
+        )
+    }
+
+    /// [`Craft::prefix`] over a backend with no reader for the window.
+    fn without_a_reader() -> Craft {
+        Craft::over(
+            |screen| Box::new(NoReader(screen.backend())),
             &reveal_belt("belt-unrevealed"),
             &[LIFE, ARMOUR, FIRE],
             &[],
@@ -127,6 +185,14 @@ impl Craft {
     fn offer(&self, options: &[&str]) {
         self.open(options);
         self.ticks(2);
+    }
+
+    /// `n` looks, the window showing `sets` in turn, one for each look.
+    fn take_turns(&self, n: usize, sets: &[&[&str]]) {
+        for set in sets.iter().cycle().take(n) {
+            self.open(set);
+            self.tick();
+        }
     }
 
     fn view(&self) -> View {
@@ -222,6 +288,8 @@ fn status(view: &View) -> GuideStatusView {
 
 /// What the watch line says with no tooltip and no reveal window seen.
 const WATCHING: &str = "Watching: after the step, hover the item in the game.";
+/// What it says in its place while the reveal window is not looked for.
+const NO_LABELS: &str = "No labels for these options: after the step, hover the item in the game.";
 /// What it says while the window's options are not read twice alike yet.
 const READING: &str = "Reading the options: keep the window open.";
 
@@ -419,6 +487,9 @@ fn a_set_needs_two_alike_reads() {
         log,
         [
             "reveal: looking",
+            "reveal: window found",
+            // Six reads by then, and the two orders among them.
+            "reveal: not settled (options 1, 2)",
             "reveal: options T1/1, T2/10",
             "reveal: pick option 2 (target)",
             "reveal: badges shown"
@@ -522,6 +593,347 @@ fn badges_follow_the_options() {
     assert_eq!(sizes(&large), [(138, 42), (138, 96)]);
 }
 
+// -- looking or not ----------------------------------------------------------
+
+/// A backend that cannot read the reveal window never finds one: the log says
+/// that, not that the app is looking, the line promises no labels, and the
+/// tooltips are read as at any other step.
+#[test]
+fn a_backend_with_no_reader_is_not_looking() {
+    let c = Craft::without_a_reader();
+    c.open(&[CHARMS, ARMOUR_T2]);
+    c.says(WATCHING);
+    // A look that failed says nothing of a reader.
+    let failed = WatchFailure {
+        call: "copy".to_string(),
+        error: "os error 5".to_string(),
+    };
+    c.screen.rec().tooltip = Err(failed.clone());
+    c.ticks(2);
+    assert_eq!(c.log(), Vec::<String>::new());
+    c.warns("Can't read the screen (copy failed): grab the item after each step.");
+    c.screen.show(TooltipRead::NoTooltip);
+    c.ticks(4);
+    assert_eq!(c.log(), ["reveal: not looking (no reader)"], "said once");
+    c.says(NO_LABELS);
+    assert_eq!((c.screen.looks().len(), c.screen.reads()), (0, 6));
+    assert_eq!(c.badges(), None);
+
+    // What a tooltip says is what it says with the switch off.
+    let item = reveal_belt("belt-unrevealed");
+    let saved = Some(json!({ "schema": 1, "reveal_overlay": false }));
+    let off = Craft::on(&item, &[LIFE, ARMOUR, FIRE], &[], saved);
+    for tooltip in [
+        tooltip_of(&item),
+        tooltip_of(&ring("01-start")),
+        tooltip_of(&reveal_belt("belt-revealed-armour")),
+        TooltipRead::Covered,
+    ] {
+        for c in [&c, &off] {
+            c.screen.show(tooltip.clone());
+            c.tick();
+        }
+        assert_eq!(c.line(), off.line(), "{tooltip:?}");
+        assert_ne!(c.line(), quiet(NO_LABELS), "{tooltip:?}");
+    }
+
+    // The control: a backend with a reader, whose first look fails too.
+    let c = Craft::prefix();
+    c.screen.rec().reveal_fails = Some(failed);
+    c.ticks(2);
+    assert_eq!(c.screen.looks().len(), 2);
+    assert_eq!(c.log(), Vec::<String>::new());
+    c.screen.rec().reveal_fails = None;
+    c.ticks(2);
+    assert_eq!(c.log(), ["reveal: looking"]);
+    c.says(WATCHING);
+}
+
+/// Looking and not looking are told apart in the log each time it changes,
+/// with the reason, and the line says when no labels will come.
+#[test]
+fn looking_and_not_looking_are_each_said() {
+    const LOOKING: &str = "reveal: looking";
+    const NO_READER: &str = "reveal: not looking (no reader)";
+    const NOT_SAID: &str = "reveal: not looking (the item does not say what it can reveal)";
+    let turn = |c: &Craft, on: bool| {
+        c.app
+            .update_settings(&json!({ "reveal_overlay": on }))
+            .unwrap();
+    };
+
+    // A reader that goes and comes back while the step stays the reveal.
+    let c = Craft::prefix();
+    let belt = reveal_belt("belt-unrevealed");
+    let mut said = Vec::new();
+    for (reader, log, line) in [
+        (true, LOOKING, WATCHING),
+        (false, NO_READER, NO_LABELS),
+        (true, LOOKING, WATCHING),
+    ] {
+        c.screen.rec().no_reader = !reader;
+        c.ticks(2);
+        said.push(log);
+        assert_eq!(c.log(), said);
+        c.says(line);
+        // A grab that changes nothing starts the looks over: not said again.
+        c.app.grab_text(Some(&belt));
+        c.ticks(2);
+        assert_eq!(c.log(), said);
+        c.says(line);
+    }
+
+    // What the item's text does not say no reader can look for.
+    let c = Craft::on(&unclear_belt(), &[LIFE, ARMOUR, FIRE], &[], None);
+    c.offer(&[CHARMS, ARMOUR_T2]);
+    c.says(NO_LABELS);
+    assert_eq!(c.badges(), None);
+    assert_eq!((c.screen.looks().len(), c.screen.reads()), (0, 2));
+    assert_eq!(c.log(), [NOT_SAID]);
+
+    // No longer wanted, the line is what it is without the feature; wanted
+    // again, it is said again.
+    turn(&c, false);
+    c.says(WATCHING);
+    c.tick();
+    c.says(WATCHING);
+    turn(&c, true);
+    c.ticks(2);
+    c.says(NO_LABELS);
+    assert_eq!(
+        c.log(),
+        [
+            NOT_SAID,
+            "reveal overlay: off",
+            "reveal overlay: on",
+            NOT_SAID
+        ]
+    );
+
+    // Every other state of the watch speaks in its own words.
+    c.screen.show(TooltipRead::Covered);
+    c.tick();
+    c.warns("The overlay covers the item: move it in Settings, or grab the item.");
+    c.screen.show(TooltipRead::NoTooltip);
+    c.tick();
+    c.says(NO_LABELS);
+    c.screen.set(Ok(GameWindow::NotInFront));
+    c.tick();
+    c.says("Paused: the game is not in front.");
+
+    // So does an item no hover can read, before one is tried.
+    let marked = format!(
+        "{}\n{{ Suffix Modifier \"\" (Tier: 1) }}\nBloodmarked by Rithva — Unscalable Value\n",
+        belt.trim_end()
+    );
+    let c = Craft::on(&marked, &[LIFE, ARMOUR, FIRE], &[], None);
+    c.screen.rec().no_reader = true;
+    c.ticks(2);
+    assert_eq!(c.log(), [NO_READER]);
+    c.warns("Can't read the item (a Forgemark or Bloodmark): grab the item after each step.");
+}
+
+// -- found, and settled or not -----------------------------------------------
+
+/// The log says that the window was found before its options are known, once
+/// for each time it opens.
+#[test]
+fn a_found_window_is_said_before_it_is_settled() {
+    let c = Craft::prefix();
+    c.ticks(2);
+    assert_eq!(c.log(), ["reveal: looking"]);
+    c.open(&[CHARMS, ARMOUR_T2]);
+    c.tick();
+    c.says(READING);
+    assert_eq!(c.log(), ["reveal: looking", "reveal: window found"]);
+    // A grab that changes nothing reads it again: the same opening.
+    c.app.grab_text(Some(&reveal_belt("belt-unrevealed")));
+    c.ticks(2);
+    let found = |c: &Craft| {
+        let log = c.log();
+        let count = |line: &str| log.iter().filter(|l| *l == line).count();
+        (count("reveal: window found"), count("reveal: window gone"))
+    };
+    assert!(c.badges().is_some());
+    assert_eq!(found(&c), (1, 0));
+    c.screen.open(None);
+    c.ticks(2);
+    assert_eq!(found(&c), (1, 1));
+
+    // Found with an option under the overlay, before any text is read.
+    let mut covered = FakeReveal::of(&[CHARMS, ARMOUR_T2]);
+    covered.covered = true;
+    c.screen.open(Some(covered));
+    c.ticks(2);
+    assert_eq!(found(&c), (2, 1));
+    c.offer(&[CHARMS, ARMOUR_T2]);
+    assert_eq!(found(&c), (2, 1));
+    c.screen.open(None);
+    c.tick();
+    assert_eq!(found(&c), (2, 2));
+}
+
+/// A row that OCR reads only now and then never gives two reads alike: after
+/// six it is named as one the app cannot read, with no pick.
+#[test]
+fn a_flickering_row_is_settled_as_unread() {
+    let c = Craft::prefix();
+    let flicker: [&[&str]; 2] = [&[ARMOUR_T2, CHARMS], &[ARMOUR_T2, GARBLED]];
+    c.take_turns(5, &flicker);
+    c.says(READING);
+    assert_eq!(c.badges(), None);
+    assert_eq!(c.log(), ["reveal: looking", "reveal: window found"]);
+    c.open(flicker[1]);
+    c.tick();
+    assert_eq!(c.words(), ["T2 of 10 | target", "Can't read this one"]);
+    c.warns("Read option 2 yourself: the app can't, so no best is marked.");
+    let log = [
+        "reveal: looking",
+        "reveal: window found",
+        "reveal: not settled (option 2)",
+        "reveal: options T2/10, unread",
+        "reveal: no pick (option unread)",
+        "reveal: badges shown",
+    ];
+    assert_eq!(c.log(), log);
+
+    // Still flickering, one read of the text a second: as it is.
+    for _ in 0..4 {
+        for set in flicker {
+            c.open(set);
+            c.ticks(2);
+        }
+    }
+    assert_eq!(c.log(), log);
+    // Read twice alike after all, it joins the set, and the pick comes.
+    c.open(flicker[0]);
+    c.ticks(4);
+    assert_eq!(c.words(), ["Best | T2 of 10 | target", "T1 of 1"]);
+    assert_eq!(c.shell.rec().reveal, [true], "never hidden");
+}
+
+/// Rows read as different things may be a misread or a reroll: neither is a
+/// set, however often, and the log says which rows differ, once.
+#[test]
+fn known_rows_that_differ_never_confirm() {
+    for (other, line) in [
+        (&[CHARMS, ARMOUR_T3][..], "reveal: not settled (option 2)"),
+        (&[ARMOUR_T2, CHARMS], "reveal: not settled (options 1, 2)"),
+        // The number of rows is no better known.
+        (&[CHARMS], "reveal: not settled (option count)"),
+        // No fit is known too: clear text of another item.
+        (&[CHARMS, REMNANTS], "reveal: not settled (option 2)"),
+    ] {
+        let c = Craft::prefix();
+        c.take_turns(20, &[&[CHARMS, ARMOUR_T2], other]);
+        c.says(READING);
+        assert_eq!(c.badges(), None);
+        assert_eq!(
+            c.log(),
+            ["reveal: looking", "reveal: window found", line],
+            "{other:?}"
+        );
+        // Opened again it is said again.
+        c.screen.open(None);
+        c.tick();
+        c.take_turns(6, &[&[CHARMS, ARMOUR_T2], other]);
+        assert_eq!(
+            c.log()[3..],
+            ["reveal: window gone", "reveal: window found", line],
+            "{other:?}"
+        );
+        // The control: one of the two for good.
+        c.offer(&[CHARMS, ARMOUR_T2]);
+        assert!(c.badges().is_some());
+    }
+}
+
+// -- text under a badge ------------------------------------------------------
+
+/// A longer option under a badge is read only up to the badge's edge, so its
+/// box touches the badge and never lies across it. The badges go, the options
+/// are read without them, and they are placed clear of the whole text.
+#[test]
+fn text_cut_at_a_badge_is_read_again() {
+    let c = Craft::prefix();
+    let window = |options: &[&str]| {
+        let mut w = FakeReveal::of(options);
+        w.char_width = 9;
+        w
+    };
+    c.screen.open(Some(window(&[ARMOUR_T3, ARMOUR_T2])));
+    c.ticks(2);
+    let shown = c.badges().unwrap();
+    assert_eq!(shown.place, RevealPlace::RowRight);
+    let badges = c.shell.badges_on_screen();
+
+    // Another first row, long enough to reach under its badge. The second
+    // row still says it is the same offer.
+    let long = window(&[CHARMS, ARMOUR_T2]);
+    assert!(badges[0].intersects(&long.line_rect(0, 0)));
+    c.screen.open(Some(long.clone()));
+    let ask = RevealAsk {
+        badges: badges.clone(),
+        text: true,
+    };
+    let look = c.screen.backend().read_reveal(0x1234, CLIENT, &ask);
+    let Ok(RevealLook::Options(cut)) = look else {
+        panic!("{look:?}");
+    };
+    let line = &cut.set.options[0].lines[0];
+    assert_eq!(line.bbox.right, badges[0].left, "it ends at the badge");
+    assert!(CHARMS.starts_with(&line.text) && line.text != CHARMS);
+
+    c.ticks(2);
+    assert_eq!(c.badges(), None);
+    c.says(READING);
+    assert_eq!(
+        c.log().last().unwrap(),
+        "reveal: badges hidden (reading again)"
+    );
+    c.ticks(2);
+    assert_eq!(c.words(), ["T1 of 1", "Best | T2 of 10 | target"]);
+    let now = c.shell.badges_on_screen();
+    assert!(!now.iter().any(|b| b.intersects(&long.line_rect(0, 0))));
+}
+
+/// The badges stand 8 px from the text beside them, and nearer to an option
+/// that fills the panel they stand beside: neither is text under a badge,
+/// also when a measured edge wobbles.
+#[test]
+fn a_badge_beside_untouched_text_is_not_over_it() {
+    // In the rows, 8 px from the second one's text.
+    let mut in_rows = FakeReveal::of(&[ARMOUR_T2, CHARMS]);
+    in_rows.char_width = 8;
+    in_rows.row.0 = 8 * CHARMS.len() as i32 + 2 * (92 + 4 + 8);
+    // Beside the panel, 2 px with the notch from an option of which no text
+    // was read, so that its text is taken to fill the row.
+    let beside = FakeReveal::of(&[ARMOUR_T2, ""]);
+    for (window, place, gap) in [
+        (in_rows, RevealPlace::RowRight, 8),
+        (beside, RevealPlace::PanelRight, 2),
+    ] {
+        let c = Craft::prefix();
+        c.screen.open(Some(window.clone()));
+        c.ticks(2);
+        assert_eq!(c.badges().unwrap().place, place);
+        let text = match window.options[1].is_empty() {
+            true => window.row_rect(1),
+            false => window.line_rect(1, 0),
+        };
+        assert_eq!(c.shell.badges_on_screen()[1].left - text.right, gap);
+        let log = c.log();
+        for by in [0, 3, -3, 0] {
+            let mut wobbled = window.clone();
+            wobbled.at.0 += by;
+            c.screen.open(Some(wobbled));
+            c.ticks(4);
+            assert_eq!(c.log(), log, "{place:?} {by}");
+        }
+        assert_eq!(c.shell.rec().reveal, [true], "{place:?}");
+    }
+}
+
 // -- another offer -----------------------------------------------------------
 
 /// The old badges go with the first read that shows another offer, the new
@@ -557,6 +969,7 @@ fn a_reroll_replaces_the_badges_and_the_pick() {
         log,
         [
             "reveal: looking",
+            "reveal: window found",
             "reveal: options T1/1, T1/1",
             "reveal: no target, option 2 unless rerolled",
             "reveal: badges shown",
@@ -567,6 +980,7 @@ fn a_reroll_replaces_the_badges_and_the_pick() {
             "reveal: badges shown",
             "reveal: window gone",
             "reveal: badges hidden (window gone)",
+            "reveal: window found",
             "reveal: options T1/1, T1/1",
             "reveal: no target, option 2 unless rerolled",
             "reveal: badges shown",
@@ -595,7 +1009,7 @@ fn a_changed_highlight_is_not_a_reroll() {
         );
     }
     assert_eq!(c.shell.rec().reveal, [true]);
-    assert_eq!(c.log().len(), 4);
+    assert_eq!(c.log().len(), 5);
 
     // Read again after the badges went, it is still the first set. The
     // control is `a_reroll_replaces_the_badges_and_the_pick`.
@@ -742,7 +1156,7 @@ fn an_incomplete_set_shows_no_best() {
     assert_eq!(c.badges().unwrap().place, RevealPlace::PanelRight);
     let log = c.log();
     assert_eq!(
-        &log[1..3],
+        &log[2..4],
         [
             "reveal: options T2/10, T1/1 (may be incomplete)",
             "reveal: no pick (may be incomplete)"
@@ -792,7 +1206,7 @@ fn a_span_that_decides_shows_no_best() {
     );
     c.warns("Compare them yourself: option 2 could be T1 or T2, so no best is marked.");
     assert_eq!(
-        c.log()[1..3],
+        c.log()[2..4],
         [
             "reveal: options T1/1, T1-2/2",
             "reveal: no pick (tier not settled)"
@@ -1276,8 +1690,24 @@ fn reveal_diag_lines_name_no_modifier() {
     c.open(&[STRENGTH_DEXTERITY, IGNITE, STRENGTH_INTELLIGENCE]);
     c.ticks(4);
     log.extend(diag_lines(c.tmp.path()));
+    // Never settled, by a row and by the number of rows; and not looked for.
+    for other in [&[IGNITE, STRENGTH_INTELLIGENCE][..], &[IGNITE]] {
+        let c = Craft::suffix(&NO_REMOVAL);
+        c.take_turns(6, &[&[IGNITE, STRENGTH_DEXTERITY], other]);
+        log.extend(diag_lines(c.tmp.path()));
+    }
+    let unclear = Craft::on(&unclear_belt(), &[LIFE, ARMOUR, FIRE], &[], None);
+    for c in [unclear, Craft::without_a_reader()] {
+        c.tick();
+        log.extend(diag_lines(c.tmp.path()));
+    }
     log.retain(|l| l.contains("reveal:"));
     for said in [
+        "reveal: window found",
+        "reveal: not settled (option 2)",
+        "reveal: not settled (option count)",
+        "reveal: not looking (no reader)",
+        "reveal: not looking (the item does not say what it can reveal)",
         "reveal: options T1/1, T2/10, T1-2/2",
         "reveal: options T2/10, unread",
         "reveal: options no fit, T2/10",
@@ -1291,7 +1721,8 @@ fn reveal_diag_lines_name_no_modifier() {
     let known = [
         "reveal", "looking", "options", "option", "unread", "no", "fit", "window", "gone", "pick",
         "target", "more", "likely", "tie", "unless", "rerolled", "not", "the", "grabbed", "item",
-        "badges", "shown", "hidden", "reading", "again",
+        "badges", "shown", "hidden", "reading", "again", "found", "settled", "count", "reader",
+        "does", "say", "what", "it", "can",
     ];
     for line in &log {
         for word in line.split(|c: char| !c.is_ascii_alphanumeric()) {

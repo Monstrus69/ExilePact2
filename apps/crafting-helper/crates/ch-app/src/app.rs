@@ -81,8 +81,8 @@
 //!
 //! The reveal labels ([`crate::reveal`]): at a guided craft's reveal step,
 //! with `reveal_overlay` on and the watch reading, the thread also looks for
-//! the game's reveal window. A set of options read twice alike is ranked by
-//! the engine (`Engine::reveal_pick`) with no lock held, on copies of the
+//! the game's reveal window. A set of options that counts is ranked by the
+//! engine (`Engine::reveal_pick`) with no lock held, on copies of the
 //! guide, the item and the costs, and applied only while the generation, the
 //! set and the costs are still those: a grab moves the generation on, a new
 //! set or a new cost ranks again. The answer is the watch line while the
@@ -92,11 +92,14 @@
 //! hidden through the shell ([`Shell::place_reveal`],
 //! [`Shell::set_reveal_visible`]) in the same order as the overlay. With no
 //! room for every badge there is none, and the line says so. `diag.log` gets
-//! `reveal: looking`, `reveal: options <tiers>`, `reveal: pick option <k>
-//! (<why>)` and the like, `reveal: badges shown`, `reveal: badges hidden
-//! (<why>)` and `reveal: window gone`, each when it changes: numbers and
-//! kinds, never a modifier. Outside a reveal step, or with the switch off,
-//! nothing of it runs.
+//! `reveal: looking` or `reveal: not looking (<why>)`, `reveal: window
+//! found` and `reveal: window gone`, `reveal: not settled (<what differs>)`
+//! once while a window's options keep reading differently, `reveal: options
+//! <tiers>`, `reveal: pick option <k> (<why>)` and the like, `reveal: badges
+//! shown` and `reveal: badges hidden (<why>)`, each when it changes: numbers
+//! and kinds, never a modifier. While the window is not looked for, the
+//! watch line says that no labels will come. Outside a reveal step, or with
+//! the switch off, nothing of it runs.
 //!
 //! The trade panel ([`crate::trade`]): `set_trade_search` takes the panel's
 //! whole selection (never an address) and returns the [`View`];
@@ -189,11 +192,11 @@ use crate::reveal::{
     REVEAL_COVERED_LINE, REVEAL_NO_ROOM, REVEAL_READING_LINE,
 };
 use crate::screen::{
-    self, item_unreadable_line, unreadable_line, ClientRect, Demand, GameWindow, OcrReadiness,
-    Report, RevealReport, ScreenSetup, Seen, Watch, WatchFailure, WatchMsg, ANOTHER_ITEM_LINE,
-    BLACK_LINE, CHECKING_LINE, COVERED_LINE, MARK_LINE, MINIMIZED_LINE, NOT_IN_FRONT_LINE,
-    NO_BACKEND_LINE, NO_OCR_LINE, STUCK_LINE, UNCHANGED_LINE, UNEXPECTED_LINE, WATCHING_LINE,
-    WATCH_OFF_LINE, WATCH_STOP_DEADLINE,
+    self, item_unreadable_line, unreadable_line, ClientRect, Demand, GameWindow, Looks,
+    OcrReadiness, Report, RevealReport, ScreenSetup, Seen, Watch, WatchFailure, WatchMsg,
+    ANOTHER_ITEM_LINE, BLACK_LINE, CHECKING_LINE, COVERED_LINE, MARK_LINE, MINIMIZED_LINE,
+    NOT_IN_FRONT_LINE, NO_BACKEND_LINE, NO_LABELS_LINE, NO_OCR_LINE, STUCK_LINE, UNCHANGED_LINE,
+    UNEXPECTED_LINE, WATCHING_LINE, WATCH_OFF_LINE, WATCH_STOP_DEADLINE,
 };
 use crate::prices::{hour_to_ask, read_prices, PriceState, CLOCK_REASON};
 use crate::settings::{
@@ -450,8 +453,13 @@ struct RevealNow {
     /// Raised with each set, each ranking begun and each new demand: a
     /// ranking begun before is not applied.
     ticket: u64,
-    /// `reveal: looking` was written since the looks began.
-    looking: bool,
+    /// Whether the window is looked for, as the log last said it since the
+    /// reveal was wanted.
+    looks: Option<Looks>,
+    /// `reveal: window found` was written for the window as it is open now,
+    /// and `reveal: not settled (…)` was.
+    found: bool,
+    unsettled: bool,
     /// The set the last `reveal: options …` line was of (whether it was
     /// complete with it), and the last answer's line; both forgotten when the
     /// window closes.
@@ -475,7 +483,9 @@ impl Default for RevealNow {
             gone: WINDOW_GONE,
             set: None,
             ticket: 0,
-            looking: false,
+            looks: None,
+            found: false,
+            unsettled: false,
             said: None,
             pick_line: None,
             badges: None,
@@ -499,6 +509,11 @@ impl RevealNow {
         self.ticket += 1;
         self.said = None;
         self.pick_line = None;
+        // A set that was not ranked leaves the window as open as it was.
+        if why != NOT_RANKED {
+            self.found = false;
+            self.unsettled = false;
+        }
     }
 
     /// The options shown are to be read again.
@@ -1257,7 +1272,7 @@ impl App {
     /// with no lock held.
     fn reveal_report(&self, generation: u64, report: RevealReport) {
         let before = self.watch_now();
-        let mut line = None;
+        let mut lines = Vec::new();
         let mut rank = false;
         {
             let mut guard = self.lock();
@@ -1266,22 +1281,26 @@ impl App {
                 return;
             }
             let reveal = &mut st.screen.reveal;
-            if !matches!(report, RevealReport::Looking | RevealReport::NotLooking) {
+            if !matches!(report, RevealReport::Looks(_)) {
                 // The call worked.
                 st.screen.read_failed = None;
             }
+            let there = matches!(
+                report,
+                RevealReport::Reading | RevealReport::Covered | RevealReport::Set(..)
+            );
+            if there && !std::mem::replace(&mut reveal.found, true) {
+                lines.push("reveal: window found".to_string());
+            }
             match report {
-                RevealReport::Looking => {
-                    if !std::mem::replace(&mut reveal.looking, true) {
-                        line = Some("reveal: looking".to_string());
+                RevealReport::Looks(looks) => {
+                    if reveal.looks.replace(looks) != Some(looks) {
+                        lines.push(looks.diag_line().to_string());
                     }
                 }
-                RevealReport::NotLooking => {
-                    if !std::mem::replace(&mut reveal.looking, true) {
-                        line = Some(
-                            "reveal: not looking (the item does not say what it can reveal)"
-                                .to_string(),
-                        );
+                RevealReport::Unsettled(unsettled) => {
+                    if !std::mem::replace(&mut reveal.unsettled, true) {
+                        lines.push(unsettled.diag_line());
                     }
                 }
                 RevealReport::Reading => {
@@ -1297,7 +1316,7 @@ impl App {
                     // tiers may be the last one's.
                     let read = (set.reads.clone(), set.complete);
                     if reveal.said.as_ref() != Some(&read) {
-                        line = Some(options_diag(&set));
+                        lines.push(options_diag(&set));
                         reveal.said = Some(read);
                         reveal.pick_line = None;
                     }
@@ -1310,16 +1329,16 @@ impl App {
                     }
                 }
                 RevealReport::Gone => {
-                    if reveal.seen != RevealSeen::Nothing {
-                        line = Some("reveal: window gone".to_string());
+                    if reveal.found {
+                        lines.push("reveal: window gone".to_string());
                     }
                     reveal.lose(WINDOW_GONE);
                 }
                 RevealReport::NotRead => reveal.lose(NOT_READ),
             }
         }
-        if let Some(line) = line {
-            self.diag(&line);
+        for line in &lines {
+            self.diag(line);
         }
         if rank {
             self.rank_reveal();
@@ -1523,7 +1542,7 @@ impl App {
                 st.screen.reveal.read_again();
             } else {
                 st.screen.reveal.lose(WINDOW_GONE);
-                st.screen.reveal.looking = false;
+                st.screen.reveal.looks = None;
             }
             if force {
                 st.screen.seen = None;
@@ -3005,6 +3024,16 @@ fn watch_line_view(st: &State) -> Option<WatchLineView> {
         // No hover can give this step's result: said before one is tried.
         None | Some(Seen::NoTooltip | Seen::Unreadable { .. }) if st.craft.grab_only() => {
             line(MARK_LINE, true)
+        }
+        // The options' labels are wanted, and none will come.
+        None | Some(Seen::NoTooltip)
+            if st.reveal_wanted()
+                && matches!(
+                    st.screen.reveal.looks,
+                    Some(Looks::NotSaid | Looks::NoReader)
+                ) =>
+        {
+            line(NO_LABELS_LINE, false)
         }
         None | Some(Seen::NoTooltip) => line(WATCHING_LINE, false),
         Some(Seen::Unchanged) => line(UNCHANGED_LINE, false),

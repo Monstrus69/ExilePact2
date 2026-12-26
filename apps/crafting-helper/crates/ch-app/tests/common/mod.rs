@@ -512,13 +512,20 @@ pub fn start_watching(
     shell: &FakeShell,
     screen: &FakeScreen,
 ) -> (Arc<App>, Arc<AtomicU64>) {
+    start_watching_over(dir, shell, screen.backend())
+}
+
+/// [`start_watching`] over a backend of the test's own.
+pub fn start_watching_over(
+    dir: &Path,
+    shell: &FakeShell,
+    backend: Box<dyn ScreenBackend>,
+) -> (Arc<App>, Arc<AtomicU64>) {
     let ms = Arc::new(AtomicU64::new(0));
     let app = App::new(AppConfig {
         store: Store::open(dir),
         shell: Box::new(shell.clone()),
-        screen: Some(
-            ScreenSetup::manual(screen.backend()).with_clock(Box::new(FakeClock(Arc::clone(&ms)))),
-        ),
+        screen: Some(ScreenSetup::manual(backend).with_clock(Box::new(FakeClock(Arc::clone(&ms))))),
     });
     app.start();
     (app, ms)
@@ -641,6 +648,8 @@ pub struct ScreenRec {
     pub reveal_areas: Vec<(isize, ClientRect)>,
     /// The next looks for it fail.
     pub reveal_fails: Option<WatchFailure>,
+    /// The next looks for it find no reader, as the trait's own does.
+    pub no_reader: bool,
     /// The shell whose badges are in the copies ([`FakeScreen::sees`]).
     pub shell: Option<FakeShell>,
 }
@@ -703,6 +712,39 @@ impl FakeReveal {
         RevealRect::new(middle - width / 2, top, middle + width / 2, top + 20)
     }
 
+    /// The line `text` at `at` as a reader sees it that ignores the pixels of
+    /// `ignored`: the characters they touch are gone, and a line one of them
+    /// cuts has its box end at that one's edge ([`RevealAsk::badges`]).
+    /// `None` when nothing of it is left.
+    fn cut(
+        &self,
+        text: &str,
+        at: RevealRect,
+        ignored: &[RevealRect],
+    ) -> Option<(String, RevealRect)> {
+        let over: Vec<&RevealRect> = ignored.iter().filter(|b| b.intersects(&at)).collect();
+        let mut left = at;
+        for b in &over {
+            if b.left <= left.left {
+                left.left = b.right;
+            }
+            if b.right >= left.right {
+                left.right = b.left;
+            }
+        }
+        let character = |n: usize| {
+            let x = at.left + n as i32 * self.char_width;
+            RevealRect::new(x, at.top, x + self.char_width, at.bottom)
+        };
+        let text: String = text
+            .chars()
+            .enumerate()
+            .filter(|(n, _)| !over.iter().any(|b| b.intersects(&character(*n))))
+            .map(|(_, c)| c)
+            .collect();
+        (!text.trim().is_empty()).then_some((text, left))
+    }
+
     pub fn panel(&self) -> RevealPanel {
         let last = self.row_rect(self.options.len().max(1) - 1);
         let rect = RevealRect::new(self.at.0, self.at.1, self.at.0 + self.row.0, last.bottom);
@@ -719,13 +761,15 @@ impl FakeReveal {
 
     /// What a reader makes of a copy with `badges` of ours on it (in client
     /// pixels) when it was told to ignore those at `ignored`: a badge it was
-    /// not told of is read as one more line of the option it stands on.
+    /// not told of is read as one more line of the option it stands on, and a
+    /// line that runs under one it ignores is read up to its edge.
     fn read(&self, badges: &[RevealRect], ignored: &[RevealRect]) -> RevealOptions {
         let options = (0..self.options.len()).map(|k| {
             let row = self.row_rect(k);
-            let mut lines = self.options[k].clone();
-            let mut rects: Vec<RevealRect> =
-                (0..lines.len()).map(|n| self.line_rect(k, n)).collect();
+            let seen = self.options[k].iter().enumerate();
+            let (mut lines, mut rects): (Vec<String>, Vec<RevealRect>) = seen
+                .filter_map(|(n, line)| self.cut(line, self.line_rect(k, n), ignored))
+                .unzip();
             for b in badges {
                 if b.intersects(&row) && !ignored.contains(b) {
                     lines.push("T2 of 8".to_string());
@@ -780,6 +824,7 @@ impl Default for ScreenRec {
             reveal_asks: Vec::new(),
             reveal_areas: Vec::new(),
             reveal_fails: None,
+            no_reader: false,
             shell: None,
         }
     }
@@ -917,6 +962,9 @@ impl ScreenBackend for FakeBackend {
         r.in_read = false;
         if let Some(failure) = &r.reveal_fails {
             return Err(failure.clone());
+        }
+        if r.no_reader {
+            return r.tooltip.clone().map(RevealLook::NoReader);
         }
         let Some(window) = &r.reveal else {
             return r.tooltip.clone().map(RevealLook::NoWindow);

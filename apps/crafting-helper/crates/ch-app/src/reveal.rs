@@ -10,8 +10,10 @@
 //!   the look for the reveal window and, when it is not there, the tooltips;
 //! - what several reads come to ([`Tracker`]): a set counts once two reads
 //!   at least [`CONFIRM_AFTER`] apart gave the same options in the same
-//!   order; from then on the text is read at most every
-//!   [`REVEAL_TEXT_EVERY`], and the reads between only ask whether the
+//!   order, or once [`SETTLE_READS`] in a row differ in nothing but rows
+//!   that some of them could not read, which then count as unread, and in
+//!   whether every option was found; from then on the text is read at most
+//!   every [`REVEAL_TEXT_EVERY`], and the reads between only ask whether the
 //!   window is still there;
 //! - the words ([`RevealWords`]): each badge's, the watch line's and the
 //!   `diag.log` lines', as `docs/crafting-helper/ui-design.md` § "Reveal
@@ -32,7 +34,9 @@
 //!
 //! **The app's own badges are in the picture.** They are drawn on or beside
 //! the options, so each look is given their places ([`RevealAsk::badges`]),
-//! and the backend ignores those pixels.
+//! and the backend ignores those pixels. Text that runs under one is read up
+//! to its edge alone: the badges then go, and the options are read again
+//! without them.
 //!
 //! Every rectangle here is in the game's client, in physical pixels from its
 //! top-left corner ([`RevealRect`]); `App` adds the client's place on the
@@ -40,6 +44,7 @@
 //! modifiers' ids, tiers and values and the places are kept, and no line of
 //! `diag.log` names a modifier.
 
+use std::collections::VecDeque;
 use std::time::Duration;
 
 use ch_engine::chain::TOLERANCE;
@@ -56,6 +61,11 @@ use crate::view::{RevealBadgeKind, RevealBadgeView, RevealPlace, RevealView};
 /// confirmed; the reads between only look whether the window is there (a
 /// starting value, as [`crate::screen::READ_EVERY`] is).
 pub const REVEAL_TEXT_EVERY: Duration = Duration::from_millis(1000);
+
+/// After this many reads of the text in a row that gave no set, what they
+/// differ in is said, and a row that some of them could not read no longer
+/// keeps the others waiting (a starting value: about three seconds).
+const SETTLE_READS: usize = 6;
 
 /// How far a measured edge may move between two reads, in physical pixels,
 /// and still be the same place: the badges are not placed again for it.
@@ -165,10 +175,21 @@ pub struct RevealLayout {
 }
 
 impl RevealLayout {
-    /// `new` with what it could not measure and this one had.
-    fn keep(&self, mut new: RevealLayout) -> RevealLayout {
-        for (now, before) in new.options.iter_mut().zip(&self.options) {
+    /// `new`, whose options read as `reads`, with what it could not measure
+    /// and this one had, while the options stand where they stood. A row that
+    /// could not be read may have lost some of its text, which is on the
+    /// screen all the same: it stands wherever either of the two saw it.
+    fn keep(&self, mut new: RevealLayout, reads: &[OptionRead]) -> RevealLayout {
+        let mut both = new.options.iter().zip(&self.options);
+        if both.any(|(now, before)| now.rect.moved_from(&before.rect)) {
+            return new;
+        }
+        let before = self.options.iter().zip(reads);
+        for (now, (before, read)) in new.options.iter_mut().zip(before) {
             now.row = now.row.or(before.row);
+            if *read == OptionRead::Unread {
+                now.text = now.text.union(&before.text);
+            }
         }
         new.panel = new.panel.or_else(|| self.panel.clone());
         new
@@ -203,7 +224,10 @@ impl RevealLayout {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RevealAsk {
     /// The app's own badges, notches included, where they stand now: the
-    /// backend ignores these pixels.
+    /// backend ignores these pixels. A line of text that one of them cuts has
+    /// its box end at that badge's edge, not at the last whole word before
+    /// it: that is how text running under a badge is told from text beside
+    /// one.
     pub badges: Vec<RevealRect>,
     /// Read the options' text. Without it only whether the window is there
     /// is asked, and no OCR runs for it.
@@ -213,6 +237,9 @@ pub struct RevealAsk {
 /// What one look saw, in one copy of the game's client.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RevealLook {
+    /// The backend has no reader for the window, so nothing was looked for:
+    /// the copy's item tooltips, which go on as at any step.
+    NoReader(TooltipRead),
     /// No reveal window: the item tooltips of the same copy instead, as
     /// [`crate::ScreenBackend::read_tooltips`] gives them (a black copy
     /// among them).
@@ -272,7 +299,7 @@ impl RevealOptions {
 // ---------------------------------------------------------------------------
 // From reads to a confirmed set.
 
-/// A set read twice alike.
+/// A set that counts: read twice alike, or settled by [`SETTLE_READS`] reads.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Confirmed {
     pub(crate) reads: Vec<OptionRead>,
@@ -298,6 +325,53 @@ pub(crate) enum Tracked {
     Gone,
 }
 
+/// What [`SETTLE_READS`] reads in a row that gave no set differ in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Unsettled {
+    /// How many options there are.
+    Count,
+    /// These options, counted from 0.
+    Options(Vec<usize>),
+    /// Only whether every option was found.
+    Completeness,
+}
+
+impl Unsettled {
+    /// What `recent` differ in; `None` when they are alike, and so only too
+    /// close together to count.
+    fn of(recent: &VecDeque<TextRead>) -> Option<Unsettled> {
+        let first = recent.front()?;
+        let rows = first.reads.len();
+        if recent.iter().any(|r| r.reads.len() != rows) {
+            return Some(Unsettled::Count);
+        }
+        let differs = |k: &usize| recent.iter().any(|r| r.reads[*k] != first.reads[*k]);
+        let options: Vec<usize> = (0..rows).filter(differs).collect();
+        if !options.is_empty() {
+            return Some(Unsettled::Options(options));
+        }
+        let differs = recent.iter().any(|r| r.complete != first.complete);
+        differs.then_some(Unsettled::Completeness)
+    }
+
+    /// Its `diag.log` line, which names no modifier.
+    pub(crate) fn diag_line(&self) -> String {
+        let what = match self {
+            Unsettled::Count => "option count".to_string(),
+            Unsettled::Options(options) => numbered(options),
+            Unsettled::Completeness => "may be incomplete".to_string(),
+        };
+        format!("reveal: not settled ({what})")
+    }
+}
+
+/// One read of the text.
+struct TextRead {
+    reads: Vec<OptionRead>,
+    complete: bool,
+    layout: RevealLayout,
+}
+
 struct Pending {
     reads: Vec<OptionRead>,
     complete: bool,
@@ -317,6 +391,11 @@ pub(crate) struct Tracker {
     /// Something other than "gone" was said last.
     told: bool,
     pending: Option<Pending>,
+    /// The last reads in a row that gave no set, oldest first: at most
+    /// [`SETTLE_READS`].
+    recent: VecDeque<TextRead>,
+    /// What those differ in, when the last read made them that many.
+    unsettled: Option<Unsettled>,
     /// The confirmed set the badges stand on.
     shown: Option<Shown>,
     /// The last complete set confirmed while the window stayed open.
@@ -358,6 +437,7 @@ impl Tracker {
     pub(crate) fn covered(&mut self) -> Tracked {
         self.told = true;
         self.pending = None;
+        self.recent.clear();
         self.shown = None;
         Tracked::Covered
     }
@@ -380,10 +460,26 @@ impl Tracker {
             // The badges stand on another offer's rows: they go now.
             self.pending = None;
         }
-        if !self.confirms(now, &reads, complete) {
-            return Some(Tracked::Reading);
-        }
-        Some(self.confirmed(reads, complete, layout))
+        let read = TextRead {
+            reads,
+            complete,
+            layout,
+        };
+        let set = if self.confirms(now, &read.reads, complete) {
+            Some(read)
+        } else {
+            self.settles(read)
+        };
+        Some(match set {
+            Some(set) => self.confirmed(set.reads, set.complete, set.layout),
+            None => Tracked::Reading,
+        })
+    }
+
+    /// What the last [`SETTLE_READS`] reads differed in, when the read just
+    /// given to [`Tracker::text`] was one of so many in a row without a set.
+    pub(crate) fn take_unsettled(&mut self) -> Option<Unsettled> {
+        self.unsettled.take()
     }
 
     /// The offer the badges stand on, read again.
@@ -398,15 +494,15 @@ impl Tracker {
     ) -> Option<Tracked> {
         // Text runs under a badge, whose pixels this read ignored: read
         // again without the badges, and placed again.
-        let under = |o: &OptionPlace| badges.iter().any(|b| b.intersects(&o.text));
-        if layout.options.iter().any(under) {
+        let mut texts = layout.options.iter().zip(&shown.layout.options);
+        if texts.any(|(o, was)| badges.iter().any(|b| runs_under(b, &o.text, &was.text))) {
             self.pending = None;
             return Some(Tracked::Reading);
         }
         let merged = merged(&shown.reads, &reads);
         // Shown complete by two reads, it stays so while the offer does.
         let complete = shown.complete || complete;
-        let layout = shown.layout.keep(layout);
+        let layout = shown.layout.keep(layout, &reads);
         if merged != shown.reads || complete != shown.complete {
             if self.confirms(now, &merged, complete) {
                 return Some(self.confirmed(merged, complete, layout));
@@ -446,12 +542,54 @@ impl Tracker {
         }
     }
 
+    /// Keeps a read that did not confirm a set. The last [`SETTLE_READS`] of
+    /// them in a row are one all the same when they have as many rows each
+    /// and no row is known as two different things among them: a row that any
+    /// of them could not read is unread in it, and it is complete only if
+    /// they all were. The oldest goes as a new one comes, so an offer that
+    /// changed in between holds this up no longer than its last read does.
+    fn settles(&mut self, read: TextRead) -> Option<TextRead> {
+        if self.recent.len() == SETTLE_READS {
+            self.recent.pop_front();
+        }
+        self.recent.push_back(read);
+        if self.recent.len() < SETTLE_READS {
+            return None;
+        }
+        self.unsettled = Unsettled::of(&self.recent);
+        if matches!(self.unsettled, None | Some(Unsettled::Count)) {
+            return None;
+        }
+        let row = |k: usize| {
+            let reads = self.recent.iter().map(|r| &r.reads[k]);
+            let (unread, known): (Vec<_>, Vec<_>) = reads.partition(|r| **r == OptionRead::Unread);
+            if known.windows(2).any(|two| two[0] != two[1]) {
+                return None;
+            }
+            Some(match known.first() {
+                Some(read) if unread.is_empty() => (*read).clone(),
+                _ => OptionRead::Unread,
+            })
+        };
+        let rows = self.recent[0].reads.len();
+        let reads: Option<Vec<OptionRead>> = (0..rows).map(row).collect();
+        let layout = self.recent[0].layout.clone();
+        Some(TextRead {
+            reads: reads?,
+            complete: self.recent.iter().all(|r| r.complete),
+            layout: (self.recent.iter().skip(1))
+                .fold(layout, |before, r| before.keep(r.layout.clone(), &r.reads)),
+        })
+    }
+
     fn confirmed(
         &mut self,
         reads: Vec<OptionRead>,
         complete: bool,
         layout: RevealLayout,
     ) -> Tracked {
+        self.pending = None;
+        self.recent.clear();
         // Only sets that miss no option can be compared row by row.
         if complete {
             self.known = Some(match self.known.take() {
@@ -479,6 +617,17 @@ impl Tracker {
 
 fn ms(d: Duration) -> u64 {
     u64::try_from(d.as_millis()).unwrap_or(u64::MAX)
+}
+
+/// Whether an option's text at `text` runs under the badge at `badge`, whose
+/// pixels its read ignored. What is read of a line that does ends at the
+/// badge's edge ([`RevealAsk::badges`]), so a text that only touches a badge
+/// or ends within [`MOVED_PX`] of one counts too. Not when it stood there
+/// before, at `was`: a badge beside the panel is nearer than that to an
+/// option whose text fills the panel, and one in a row never is.
+fn runs_under(badge: &RevealRect, text: &RevealRect, was: &RevealRect) -> bool {
+    badge.grown(-MOVED_PX).intersects(text)
+        || (badge.grown(MOVED_PX + 1).intersects(text) && text.moved_from(was))
 }
 
 /// Whether two reads of one row may be the same offer: one of them could not
@@ -529,7 +678,7 @@ fn merged(old: &[OptionRead], new: &[OptionRead]) -> Vec<OptionRead> {
 // ---------------------------------------------------------------------------
 // The words (`ui-design.md` § "Reveal badges", "Rust-produced copy").
 
-/// The watch line while the options are not yet read twice alike.
+/// The watch line while the options are not yet known.
 pub const REVEAL_READING_LINE: &str = "Reading the options: keep the window open.";
 /// The watch line with an option under the guide overlay.
 pub const REVEAL_COVERED_LINE: &str = "The overlay covers the options: move it in Settings.";
@@ -854,32 +1003,26 @@ impl Say<'_> {
 
     /// `reveal: …`, numbers and kinds only.
     fn diag(&self) -> String {
-        let nth = |options: &[usize]| {
-            let all: Vec<String> = options.iter().map(|k| (k + 1).to_string()).collect();
-            let word = if options.len() == 1 {
-                "option"
-            } else {
-                "options"
-            };
-            format!("{word} {}", all.join(", "))
-        };
         match &self.pick.answer {
             RevealAnswer::Best { option, .. } if self.pick.reroll => {
-                format!("reveal: no target, {} unless rerolled", nth(&[*option]))
+                format!(
+                    "reveal: no target, {} unless rerolled",
+                    numbered(&[*option])
+                )
             }
             RevealAnswer::Tie { options } if self.pick.reroll => {
-                format!("reveal: no target, {} unless rerolled", nth(options))
+                format!("reveal: no target, {} unless rerolled", numbered(options))
             }
             RevealAnswer::Best { option, by } => format!(
                 "reveal: pick {} ({})",
-                nth(&[*option]),
+                numbered(&[*option]),
                 match by {
                     RevealRank::Target => "target",
                     RevealRank::Chance => "more likely",
                     RevealRank::Cost => "cheaper",
                 }
             ),
-            RevealAnswer::Tie { options } => format!("reveal: tie {}", nth(options)),
+            RevealAnswer::Tie { options } => format!("reveal: tie {}", numbered(options)),
             RevealAnswer::NoPick(why) => format!(
                 "reveal: no pick ({})",
                 match why {
@@ -952,6 +1095,17 @@ fn chance_unknown(options: &[usize]) -> String {
 fn numbers(options: &[usize], last: &str) -> String {
     let all: Vec<String> = options.iter().map(|k| (k + 1).to_string()).collect();
     word_list(&all, last)
+}
+
+/// `option 2`, `options 1, 3`, as `diag.log` writes them.
+fn numbered(options: &[usize]) -> String {
+    let all: Vec<String> = options.iter().map(|k| (k + 1).to_string()).collect();
+    let word = if options.len() == 1 {
+        "option"
+    } else {
+        "options"
+    };
+    format!("{word} {}", all.join(", "))
 }
 
 /// `option 2`, `options 1 and 3`.
@@ -1460,6 +1614,205 @@ mod tests {
         );
         assert!(t.wants_text(5001));
         assert!(!confirm(&mut t, 5500, &set).earlier_set);
+    }
+
+    /// [`SETTLE_READS`] reads half a second apart, of `sets` in turn, each with
+    /// whether it was complete, and what each changed.
+    fn six(t: &mut Tracker, sets: &[(&[OptionRead], bool)]) -> Vec<Option<Tracked>> {
+        let sets = sets.iter().cycle().take(SETTLE_READS).enumerate();
+        sets.map(|(n, (reads, complete))| {
+            let at = 500 * n as u64;
+            t.text(at, reads.to_vec(), *complete, layout(reads.len()), &[])
+        })
+        .collect()
+    }
+
+    #[test]
+    fn six_reads_settle_what_two_cannot() {
+        let (a, b) = (one("a", 2, 30.0), one("b", 1, 5.0));
+        let known: &[OptionRead] = &[a.clone(), b.clone()];
+        let dim: &[OptionRead] = &[a.clone(), OptionRead::Unread];
+        let dark: &[OptionRead] = &[OptionRead::Unread, b.clone()];
+        let part: &[OptionRead] = &[a.clone()];
+        let no_fit: &[OptionRead] = &[a.clone(), OptionRead::NoFit];
+        let nothing = [OptionRead::Unread, OptionRead::Unread];
+        // What the reads were, the log's line, and the set they come to.
+        type Case<'a> = (
+            &'a [(&'a [OptionRead], bool)],
+            &'a str,
+            Option<(&'a [OptionRead], bool)>,
+        );
+        let cases: &[Case] = &[
+            (
+                &[(known, true), (dim, true)],
+                "reveal: not settled (option 2)",
+                Some((dim, true)),
+            ),
+            (
+                &[(dark, true), (dim, true)],
+                "reveal: not settled (options 1, 2)",
+                Some((&nothing, true)),
+            ),
+            (
+                &[(known, true), (dim, false)],
+                "reveal: not settled (option 2)",
+                Some((dim, false)),
+            ),
+            // The rows are read alike, and whether they are all is not.
+            (
+                &[(known, true), (known, false)],
+                "reveal: not settled (may be incomplete)",
+                Some((known, false)),
+            ),
+            (
+                &[(known, true), (no_fit, true)],
+                "reveal: not settled (option 2)",
+                None,
+            ),
+            (
+                &[(known, true), (part, true)],
+                "reveal: not settled (option count)",
+                None,
+            ),
+        ];
+        for (sets, line, settled) in cases {
+            let mut t = Tracker::default();
+            let mut said = six(&mut t, sets);
+            let last = said.pop().unwrap();
+            assert!(said.iter().all(|s| *s == Some(Tracked::Reading)), "{line}");
+            assert_eq!(t.take_unsettled().unwrap().diag_line(), *line);
+            match (last, settled) {
+                (Some(Tracked::Set(got)), Some((reads, complete))) => {
+                    assert_eq!((got.reads.as_slice(), got.complete), (*reads, *complete));
+                    assert!(!got.earlier_set);
+                }
+                (Some(Tracked::Reading), None) => {}
+                (last, _) => panic!("{line}: {last:?}"),
+            }
+        }
+
+        // Alike, and only too close together: nothing to say.
+        let mut t = Tracker::default();
+        for _ in 0..SETTLE_READS + 2 {
+            assert_eq!(read(&mut t, 0, known), Some(Tracked::Reading));
+            assert_eq!(t.take_unsettled(), None);
+        }
+    }
+
+    #[test]
+    fn the_six_reads_slide_past_a_reroll() {
+        let (kept, old, new) = (one("k", 1, 5.0), one("a", 2, 30.0), one("c", 4, 12.0));
+        let mut t = Tracker::default();
+        // One read of the offer before the reroll, then the new one with a
+        // row that flickers.
+        let mut reads = vec![vec![old, kept.clone()]];
+        for _ in 0..3 {
+            reads.push(vec![new.clone(), OptionRead::Unread]);
+            reads.push(vec![new.clone(), kept.clone()]);
+        }
+        let last = reads.pop().unwrap();
+        for (n, set) in reads.iter().enumerate() {
+            assert_eq!(read(&mut t, 500 * n as u64, set), Some(Tracked::Reading));
+        }
+        // The old offer is one of the six until the next read.
+        assert_eq!(t.take_unsettled(), Some(Unsettled::Options(vec![0, 1])));
+        let Some(Tracked::Set(got)) = read(&mut t, 3000, &last) else {
+            panic!("not settled");
+        };
+        assert_eq!(got.reads, [new, OptionRead::Unread]);
+
+        // An option under the overlay, or a closed window, ends the row.
+        for end in [
+            |t: &mut Tracker| drop(t.covered()),
+            |t: &mut Tracker| drop(t.gone()),
+        ] {
+            let mut t = Tracker::default();
+            for (n, set) in reads[1..].iter().enumerate() {
+                read(&mut t, 500 * n as u64, set);
+            }
+            end(&mut t);
+            assert_eq!(read(&mut t, 2500, &last), Some(Tracked::Reading));
+            assert_eq!(t.take_unsettled(), None);
+        }
+    }
+
+    /// A row read worse for a while still has all its text on the screen: the
+    /// badges stay clear of all of it.
+    #[test]
+    fn a_row_that_turned_unread_keeps_the_place_of_its_text() {
+        let known = [one("a", 2, 30.0), one("b", 1, 5.0)];
+        let dim = [one("a", 2, 30.0), OptionRead::Unread];
+        let mut narrow = layout(2);
+        narrow.options[1].text = RevealRect::new(280, 130, 300, 150);
+        let mut t = Tracker::default();
+        confirm(&mut t, 0, &known);
+        let less = t.text(2000, dim.to_vec(), true, narrow.clone(), &[]);
+        assert_eq!(less, None);
+        // The control: the same narrower text, known to be all of it.
+        let all = t.text(3000, known.to_vec(), true, narrow.clone(), &[]);
+        assert_eq!(all, Some(Tracked::Moved(narrow.clone())));
+
+        // So does one settled as unread, whichever read comes last.
+        let mut t = Tracker::default();
+        for n in 0..SETTLE_READS as u64 {
+            let (reads, at) = match n % 2 {
+                0 => (&known, layout(2)),
+                _ => (&dim, narrow.clone()),
+            };
+            match t.text(500 * n, reads.to_vec(), true, at, &[]) {
+                Some(Tracked::Set(got)) => assert_eq!((n, got.layout), (5, layout(2))),
+                other => assert_eq!((n < 5, other), (true, Some(Tracked::Reading))),
+            }
+        }
+
+        // In a window that moved, what stood elsewhere says nothing.
+        let mut moved = narrow.clone();
+        for o in &mut moved.options {
+            for r in [&mut o.rect, &mut o.text] {
+                (r.left, r.right) = (r.left + 900, r.right + 900);
+            }
+            o.row = None;
+        }
+        assert_eq!(layout(2).keep(moved.clone(), &dim), moved);
+    }
+
+    #[test]
+    fn a_badge_beside_untouched_text_is_not_over_it() {
+        let set = [one("a", 2, 30.0), one("b", 1, 5.0)];
+        // The set's text ends at 350, and the badge begins `gap` from it.
+        let after = |gap: i32, moved_by: i32| {
+            let mut t = Tracker::default();
+            confirm(&mut t, 0, &set);
+            let badge = RevealRect::new(350 + gap, 25, 442 + gap, 53);
+            let mut now = layout(2);
+            now.options[0].text.right += moved_by;
+            t.text(2000, set.to_vec(), true, now, &[badge])
+        };
+        // 8 px away as in a row, or nearer beside the panel: a text that stands
+        // where it stood is not under it, a wobbling edge included.
+        for gap in [8, 2, 1, 0] {
+            for wobble in -MOVED_PX..=MOVED_PX {
+                assert_eq!(after(gap, wobble), None, "{gap} {wobble}");
+            }
+        }
+        // One that grew to within 3 px of the badge, up to it or into it is.
+        for grown in [5, 8, 9, 20] {
+            assert_eq!(after(8, grown), Some(Tracked::Reading), "{grown}");
+        }
+        assert!(matches!(after(8, 4), Some(Tracked::Moved(_))), "4 px off");
+        // On its other side the same.
+        let left = RevealRect::new(150, 25, 242, 53);
+        let was = RevealRect::new(250, 30, 350, 50);
+        let grown = |by: i32| RevealRect::new(250 - by, 30, 350, 50);
+        assert!(!runs_under(&left, &grown(0), &was) && !runs_under(&left, &grown(4), &was));
+        assert!(runs_under(&left, &grown(5), &was) && runs_under(&left, &grown(8), &was));
+        // The badge of another row is level with none of it.
+        let below = RevealRect::new(358, 125, 450, 153);
+        assert!(!runs_under(
+            &below,
+            &RevealRect::new(200, 30, 400, 50),
+            &was
+        ));
     }
 
     #[test]

@@ -520,17 +520,24 @@ were read twice alike, and a place holds every badge. They go when one of
 them stops holding. They appear, change and go in place, without a
 transition: nothing moves over the game.
 
+Six reads in a row with no two alike count too when they differ only in
+rows that some of them could not read (or in whether every option was
+found): each such row is then an option the app cannot read. Rows read as
+different things, or another number of rows, never count, however often. A
+row that turned unread keeps the place its text was last seen to take, so
+no badge moves onto text that is still on the screen.
+
 **Each state:**
 
 | State | The badges | The watch line |
 |---|---|---|
-| The options are on screen, not yet read twice alike | none | that it is reading |
+| The options are on screen, not yet known | none | that it is reading |
 | One best | every option's tier and fact; `Best` on the pick | take it, and why |
 | A tie | `Equal best` on each tied option | take any of those, and that they are equal |
 | No target offered, on a step with Omen of Abyssal Echoes | `Best if no reroll` on the pick (`Equal if no reroll` on each of a tie): the app cannot see whether the omen is active, and a bare `Best` would talk the player out of the reroll | reroll if the omen is active, else take the pick |
 | No target offered, on a step without that omen, or in a second, different set (the one reroll is spent) | `Best` (`Equal best`) | take it, and why |
 | No target offered, and nothing to rank the options by | tiers and facts, no tag | take any |
-| An option it cannot read | that badge says only `Can't read this one`; the others keep their tier and fact; no tag anywhere | read that option yourself; no best is marked |
+| An option it cannot read, or reads only now and then | that badge says only `Can't read this one`; the others keep their tier and fact; no tag anywhere | read that option yourself; no best is marked |
 | An option that does not fit the grabbed item | that badge says only `Doesn't fit your item`; the others keep theirs; no tag | check the item |
 | The set may be incomplete | the options that were read, beside the panel; no tag | compare them yourself |
 | A tier span that decides the pick | the span on its badge (`T2 or T3 of 9`); no tag | which option it is |
@@ -538,7 +545,7 @@ transition: nothing moves over the game.
 | No room | none | the state's own line, then `No room for the labels.` |
 | A row lights up, or the light moves | unchanged | unchanged |
 | Another offer (a reroll) | the old badges go with the first read that shows a different offer, so no `Best` stays on a row whose modifier changed; the new ones come when the new set is read twice alike | that it is reading, then the new state's |
-| Text running under a badge in a row (a longer option after a reroll) | the badges go, the options are read without them, and they are placed again | as above |
+| Text running under a badge in a row (a longer option after a reroll): it is read up to the badge's edge, so text that reaches to within 3 px of a badge and did not before counts | the badges go, the options are read without them, and they are placed again | as above |
 | The reveal window closed, the step done, the game not in front, a switch off | none | the line the watch has without the reveal |
 
 The app cannot know which option the player took or which omens are active:
@@ -1702,6 +1709,7 @@ Rust to take the warning colour. Rust's words; the
 | The watch | The line | Warning colour |
 |---|---|---|
 | Reading, no tooltip | `Watching: after the step, hover the item in the game.` | |
+| The same, on a reveal step with *Label the reveal options* on, while the app does not look for the reveal window: the item's text does not say what its reveal can offer, or the app has no reader for that window | `No labels for these options: after the step, hover the item in the game.` | |
 | The item unchanged | `Watching: the item has not changed yet.` | |
 | Another item hovered | `Watching: that is another item; hover the one you are crafting.` | |
 | A change, read once | `Checking the change: keep hovering the item.` | |
@@ -1755,7 +1763,7 @@ what to do:
 
 | The reveal window | The line begins | Warning colour |
 |---|---|---|
-| Its options not yet read twice alike | `Reading the options: …` | |
+| Its options not yet known: not read twice alike, nor settled after six reads | `Reading the options: …` | |
 | One best | `Take option <k>: …` | |
 | A tie | `Take option <k> or <m>: …` | |
 | No target, the reroll perhaps unspent | `Reroll if Abyssal Echoes is active, else take …` | |
