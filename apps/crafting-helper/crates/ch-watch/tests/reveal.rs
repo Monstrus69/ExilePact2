@@ -469,9 +469,10 @@ fn an_option_between_two_modifiers_is_unread() {
 }
 
 /// A word OCR loses must not turn one modifier into another: `to Fire and
-/// Resistances` is not Fire Resistance. The one loss no reader can see is one
-/// that leaves another modifier's exact words. A wrong letter in a word never
-/// does so either, and seldom costs the read.
+/// Resistances` is not Fire Resistance. The one loss the text cannot show is
+/// one that leaves another modifier's exact words; the option's picture shows
+/// it (`tests/reveal_window.rs`). A wrong letter in a word never does so
+/// either, and seldom costs the read.
 #[test]
 fn a_lost_word_never_makes_another_modifier() {
     let rings = ch_data::class_data(&ItemClass::Rings).unwrap();

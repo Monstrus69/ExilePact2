@@ -223,13 +223,22 @@ impl Shot {
 // ---------------------------------------------------------------------------
 // The read.
 
+/// What OCR loses of the lines it reads in the panel, top to bottom.
+#[derive(Clone, Copy)]
+enum Loses {
+    Line(usize),
+    /// This word of this line; the line's box stays as wide.
+    Word(usize, usize),
+}
+
 /// The read calls over one image, and Windows' OCR.
 struct ShotCalls {
     image: Image,
     overlay: Option<PixelRect>,
     ocr: WindowsBackend,
-    /// OCR loses the line at this place among those it reads in the panel.
-    loses: Option<usize>,
+    loses: Option<Loses>,
+    /// How many words OCR read in each of the panel's lines, before any loss.
+    words: Vec<usize>,
 }
 
 impl ShotCalls {
@@ -239,6 +248,7 @@ impl ShotCalls {
             overlay: None,
             ocr: WindowsBackend::new(None),
             loses: None,
+            words: Vec::new(),
         }
     }
 
@@ -273,10 +283,19 @@ impl ReadCalls for ShotCalls {
     fn ocr(&mut self, image: &Image) -> Result<Vec<PixelLine>, BackendError> {
         let mut lines = ScreenBackend::ocr(&mut self.ocr, image)?;
         // The panel is by far the highest of the crops a look reads.
-        if let Some(at) = self.loses.filter(|_| image.height * 9 > self.image.height) {
+        if image.height * 9 > self.image.height {
             lines.sort_by_key(|l| l.bbox.top);
-            assert!(at < lines.len(), "OCR read only {} lines", lines.len());
-            lines.remove(at);
+            let words = |l: &PixelLine| l.text.split_whitespace().count();
+            self.words = lines.iter().map(words).collect();
+            match self.loses {
+                Some(Loses::Line(at)) => drop(lines.remove(at)),
+                Some(Loses::Word(at, word)) => {
+                    let mut rest: Vec<&str> = lines[at].text.split_whitespace().collect();
+                    rest.remove(word);
+                    lines[at].text = rest.join(" ");
+                }
+                None => {}
+            }
         }
         Ok(lines)
     }
@@ -356,7 +375,9 @@ fn within(outer: PixelRect, inner: PixelRect) -> bool {
 
 /// The positive control: OCR of the whole shot, no locator, reads most of
 /// the words of every option, underlined and lit ones too. If it does not,
-/// no locator can help.
+/// no locator can help. A word counts only when it is read within the
+/// option's own text as measured: the rest of the screen has a `to` or a
+/// `Life` of its own.
 #[test]
 #[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
 fn ocr_reads_the_options_control() {
@@ -365,16 +386,26 @@ fn ocr_reads_the_options_control() {
     for shot in reveals() {
         let lines = ScreenBackend::ocr(&mut backend, &shot.image())
             .unwrap_or_else(|e| panic!("{}: {}", shot.file, e.message));
-        let text: Vec<&str> = lines.iter().map(|l| l.text.as_str()).collect();
-        let text = normalize(&text.join(" "));
-        let read: Vec<&str> = text.split(' ').collect();
         let options = shot.words();
         assert_eq!(options.len(), shot.options.len(), "{}", shot.file);
         for (n, words) in options.iter().enumerate() {
-            let found = words
+            let at = shot.options[n].text;
+            let own = PixelRect::new(at.left - 6, at.top - 6, at.right + 6, at.bottom + 10);
+            let text: Vec<&str> = lines
                 .iter()
-                .filter(|w| read.iter().any(|r| fuzzy_score(w, r) >= 0.8))
-                .count();
+                .filter(|l| within(own, l.bbox))
+                .map(|l| l.text.as_str())
+                .collect();
+            let text = normalize(&text.join(" "));
+            // Each word read is found once.
+            let mut read: Vec<&str> = text.split(' ').collect();
+            let mut found = 0;
+            for word in words {
+                if let Some(k) = read.iter().position(|r| fuzzy_score(word, r) >= 0.8) {
+                    read.remove(k);
+                    found += 1;
+                }
+            }
             println!(
                 "{}: option {}: {found} of {} words",
                 shot.file,
@@ -569,11 +600,42 @@ fn an_image_missing_an_option_is_not_complete() {
             .collect();
         for (at, option) in lines.iter().enumerate() {
             let mut calls = ShotCalls::new(shot.image());
-            calls.loses = Some(at);
+            calls.loses = Some(Loses::Line(at));
             let window = calls.options(&[], &shot.file);
             let mut want = expected(&shot);
             want[*option] = format!("unread ({})", UnreadOption::NoText.as_str());
             assert_eq!(offers(&pool, &window), want, "{} line {at}", shot.file);
+        }
+    }
+}
+
+/// Each word OCR reads, lost in turn with the line's box as wide as before,
+/// leaves its option unread, at both sizes and in a green row too: never
+/// another modifier, and never this one at a guess.
+#[test]
+#[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
+fn a_word_lost_inside_a_line_leaves_its_option_unread() {
+    for file in ["19-", "24-", "26-"] {
+        let shot = shot(file);
+        let pool = shot.pool();
+        let mut calls = ShotCalls::new(shot.image());
+        let whole = calls.options(&[], &shot.file);
+        assert_eq!(offers(&pool, &whole), expected(&shot), "{file}");
+        let words = calls.words.clone();
+        let options: Vec<usize> = (whole.set.options.iter().enumerate())
+            .flat_map(|(n, o)| o.lines.iter().map(move |_| n))
+            .collect();
+        assert_eq!(words.len(), options.len(), "{file}");
+        println!("{file}: {} words lost in turn", words.iter().sum::<usize>());
+        for (line, option) in options.iter().enumerate() {
+            assert!(words[line] >= 3, "{file} line {line}");
+            for word in 0..words[line] {
+                calls.loses = Some(Loses::Word(line, word));
+                let mut want = expected(&shot);
+                want[*option] = format!("unread ({})", UnreadOption::NoText.as_str());
+                let window = calls.options(&[], &shot.file);
+                assert_eq!(offers(&pool, &window), want, "{file} line {line}: {word}");
+            }
         }
     }
 }

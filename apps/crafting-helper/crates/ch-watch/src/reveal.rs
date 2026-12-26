@@ -383,20 +383,21 @@ fn alike(a: &str, b: &str, least: f64) -> f64 {
 const WORD_THRESHOLD: f64 = 0.6;
 
 /// Whether the text read is `text` word for word: as many words, each alike
-/// its own (one or two letters are too few to compare), or the same letters
-/// with the spaces elsewhere. A whole line is alike another at
-/// [`LINE_THRESHOLD`] with a word lost, and `to Fire and Resistances`, the
-/// `Chaos` in it unread, is then nearest the plain `to Fire Resistance`. A
-/// tooltip's line has the item it is on to hold such a read against; an
-/// option has nothing.
+/// its own (one or two letters are too few to compare). A whole line is alike
+/// another at [`LINE_THRESHOLD`] with a word lost, and `to Fire and
+/// Resistances`, the `Chaos` in it unread, is then nearest the plain `to Fire
+/// Resistance`. A tooltip's line has the item it is on to hold such a read
+/// against; an option has nothing but its picture, whose words the locator
+/// counts (`reveal_window.rs`). So the same letters with the spaces elsewhere
+/// are not enough either: with one word lost and another taken apart there
+/// are as many words as in the picture.
 fn same_words(read: &str, text: &str) -> bool {
     let short = |w: &str| w.chars().count() <= 2;
     let (a, b): (Vec<&str>, Vec<&str>) = (read.split(' ').collect(), text.split(' ').collect());
-    let word_for_word = a.len() == b.len()
+    a.len() == b.len()
         && a.iter()
             .zip(&b)
-            .all(|(x, y)| (short(x) && short(y)) || similarity(x, y) >= WORD_THRESHOLD);
-    word_for_word || a.concat() == b.concat()
+            .all(|(x, y)| (short(x) && short(y)) || similarity(x, y) >= WORD_THRESHOLD)
 }
 
 /// How often each letter, digit and the space occurs; every other character
@@ -485,8 +486,8 @@ mod tests {
         assert!(!same_words("to fire and resistances", "to fire resistance"));
         assert!(!same_words("to fire", "to fire resistance"));
         // A space lost, or one read into a word.
-        assert!(same_words("tofire resistance", "to fire resistance"));
-        assert!(same_words("to fire resis tance", "to fire resistance"));
+        assert!(!same_words("tofire resistance", "to fire resistance"));
+        assert!(!same_words("to fire resis tance", "to fire resistance"));
     }
 
     #[test]

@@ -161,9 +161,9 @@ pub struct OptionBox {
     /// The option, in client pixels.
     pub rect: PixelRect,
     /// All of its text's lines, in reading order; boxes in client pixels. A
-    /// line missed here is not noticed later: one line of a two-line modifier
-    /// may be another modifier's whole text. So there are none when OCR did
-    /// not read every line whole.
+    /// line or a word missed here is not noticed later: one line of a two-line
+    /// modifier, or a line without one of its words, may be another modifier's
+    /// whole text. So there are none when OCR did not read every line whole.
     pub lines: Vec<PixelLine>,
 }
 

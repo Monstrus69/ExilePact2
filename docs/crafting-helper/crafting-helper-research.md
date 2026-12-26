@@ -1279,12 +1279,16 @@ reveals: the owner's Vaal Mitts (19), a Plate Belt (20 to 22 and 24) and a
 Slipstrike Vest (23 and 26). 19 to 24, without 23, are 2560 x 1440; 23 and 26
 are the game in a 1920 x 1080 window, copied with its title bar. The control
 came first: Windows' OCR (en-US) of each whole shot, with no locator, read
-every word of all 18 options shown, the underlined and the green ones too
-(`ocr_reads_the_options_control`; a word counts when the match is at least
-0.8). So OCR reads this window.
+every word, the numbers aside, of all 18 options shown, the underlined and
+the green ones too (`ocr_reads_the_options_control`; a word counts when a
+line read within that option's own text has one at least 0.8 alike it, and
+the test itself asks only for more than half of an option's words). The
+values are checked by the tiers they give, below. So OCR reads this window.
 
-**The panel** (measured on the pixels, client pixels; the same lengths at both
-sizes once scaled by the client's height):
+**The panel** (measured on the pixels, client pixels). The lengths at 1080 are
+three quarters of those at 1440, to the pixel's rounding. Both sizes are 16:9,
+so whether the client's height or its width sets the scale is **not
+established**; the app assumes the height.
 
 | | 2560 x 1440 | 1920 x 1080 |
 |---|---|---|
@@ -1319,12 +1323,17 @@ sizes once scaled by the client's height):
   Confirm button gold (24, and the owner's word). In 19 row and button have
   the same colours to a tenth, so that row had been clicked: green says
   "selected", not "best". Pointing at a row only lifts its gray, text and all,
-  by at most 12 of 255 (22 against 21; the owner: "gray"). The rows not
-  touched
-  are pixel for pixel the same in 21, 22 and 24, taken over three and a half
-  minutes: nothing moves behind the options once they are out.
-- **Alt** adds nothing: in the panel 23 differs from 26 only in the row
-  pointed at (elsewhere by at most 4 of 255). That Alt was held rests on the
+  by at most 12 of 255 on the belt (22 against 21; the owner: "gray") and 13
+  on the vest (23 against 26).
+- **Rows not touched**, per reveal, each row compared 4 pixels inside its
+  edges. The belt: pixel for pixel the same in 21, 22 and 24, taken over three
+  and a half minutes. The vest: 23 and 26, about as far apart, differ in both
+  such rows, by at most 4 of 255 in 3% and 6% of their pixels. The cause is
+  not established (Alt held in 23, the way that shot was taken, or the game).
+  So no movement was seen behind the options once they are out, but an
+  untouched row is not always the same picture, and nothing may rest on that.
+- **Alt** adds nothing that shows: in the panel 23 differs from 26 in the row
+  pointed at and by the little just given. That Alt was held rests on the
   owner's word, which was the same for the belt.
 - **Before the reveal** (20) the window has the same title, a line of
   instructions, a `REVEAL` button and no panel.
@@ -1337,15 +1346,19 @@ sizes once scaled by the client's height):
   prefix is `"Veiled"`.
 - **What was offered**, by the ids in `data/classes`: one exclusive modifier
   and two ordinary ones on the gloves and on the belt, and three ordinary
-  ones on the vest. So a set need hold no exclusive one. All were of the
-  hidden modifier's side.
+  ones on the vest. So a set need hold no exclusive one. On the belt and the
+  vest, whose copies name the hidden modifier's side, all three were of that
+  side. The gloves' three were all suffixes; which side was hidden there was
+  not recorded.
 
 **Which static readings held.** In these shots: one text for each option and
 no fourth thing in the panel; the stat lines with their values and no tier,
 level or range; a click that changes the row's art and text colour, while
 pointing does not recolour the text. What did not show: an extra line on an
-option, and any effect of the display mode Alt switches. Not testable on
-still images: the videos and the blend while the options appear.
+option, or a wording around its text. In the older exe both depend on the
+modifier, so nine options without them do not show that they are gone. Nor
+did any effect of the display mode Alt switches. Not testable on still images:
+the videos and the blend while the options appear.
 
 **How the app reads it** (`ch-watch`, `reveal_window.rs`). The cue is the
 panel's frame: a side is a line where a band 7 pixels thick is brighter than
@@ -1356,10 +1369,32 @@ six shots, and nothing in the fifteen tooltip shots or in 20 gets past 69% at
 the game is stored. The rows come from the panel's height, a whole
 number of rows, and from the dark line where two rows meet, which is there
 whatever a row's light; that, never the number three, is what makes a set
-complete. How many lines a row has and how far each reaches is measured on
-the ink before OCR is asked, so an option that OCR reads only in part is
-left unread instead of taken for a shorter modifier. Then OCR reads the title
-(or, with the title covered, the button) and the panel's inside.
+complete. Then OCR reads the title (or, with the title covered, the button)
+and the panel's inside.
+
+An option that OCR reads only in part is left unread instead of taken for a
+shorter modifier. How many lines a row has and how far each reaches is
+measured on the ink. So is the number of words in each line, because the box
+Windows' OCR gives a line spans a word it lost inside: on a wand, `+3 to Level
+of all Fire Spell Skills` (tier 2) without its `Fire` is another modifier's
+whole text at tier 1. Two words stand further apart than any two letters. In
+pixels without a letter, on the 20 lines of the six shots and on 55 modifier
+lines of the tooltip shots, which have the same letters
+(`words_stand_further_apart_than_letters`):
+
+| | lines | between two letters, at most | between two words, at least |
+|---|---|---|---|
+| 1440 | 58 | 5 | 7 |
+| 1080 | 17 | 4 | 5 |
+
+A line whose words read are not as many as its words in the ink is unread,
+also when OCR ran two words together or took one apart; none of the 20 lines
+was. Every word of 19, 24 and 26 taken from what OCR read, one at a time and
+with the line's box left as it was, left its option unread
+(`a_word_lost_inside_a_line_leaves_its_option_unread`). At 1080 one pixel
+separates the two gaps, so with letters not seen in these shots they may meet.
+An option where they do is unread, unless two of its words stand that close
+and OCR loses a word of the same line: only then do the counts agree.
 
 **The reads** (`tests/reveal_shots.rs`): all 18 options of the six shots
 settle on one modifier at one tier. The fifteen tooltip shots and 20 read as
@@ -1372,15 +1407,15 @@ of the whole client once it is copied, OCR included (median of 5,
 
 | Shot | With the text | of it OCR | Only whether it is there |
 |---|---|---|---|
-| `19-reveal-first.png` | 84 ms | 56 ms | 26 ms |
-| `21-reveal-a-options.png` | 81 ms | 54 ms | 25 ms |
-| `22-reveal-a-hover.png` | 82 ms | 55 ms | 26 ms |
-| `24-reveal-a-selected.png` | 83 ms | 55 ms | 26 ms |
-| `23-reveal-a-alt.png` | 53 ms | 36 ms | 14 ms |
-| `26-reveal-b-1080p.png` | 36 ms | 25 ms | 10 ms |
-| `20-reveal-a-closed.png`, no options yet | 61 ms | 0 ms | 59 ms |
+| `19-reveal-first.png` | 76 ms | 46 ms | 28 ms |
+| `21-reveal-a-options.png` | 69 ms | 39 ms | 21 ms |
+| `22-reveal-a-hover.png` | 111 ms | 75 ms | 33 ms |
+| `24-reveal-a-selected.png` | 92 ms | 64 ms | 23 ms |
+| `23-reveal-a-alt.png` | 45 ms | 28 ms | 16 ms |
+| `26-reveal-b-1080p.png` | 44 ms | 32 ms | 16 ms |
+| `20-reveal-a-closed.png`, no options yet | 58 ms | 0 ms | 52 ms |
 
-The slowest single read was 85 ms. Without the window, the look for tooltips
+The slowest single read was 119 ms. Without the window, the look for tooltips
 in the same copy is part of the time. The copy itself is not (about 50 ms
 with the locating, § "Live 1" above).
 
@@ -1391,6 +1426,8 @@ shows; a line too long for its row; a reveal of any other number of options
 than three, which is also what is documented
 ([`crafting-slots-spec.md`](../models/crafting-slots-spec.md),
 `desecrate-adds-unrevealed`); the picture while the options appear; and any
-other window size, screen shape or client language. Lengths at other sizes
-are scaled by the client's height, as the two sizes measured agree with, and
-a panel they do not fit is not found or not called complete.
+other window size, screen shape or client language. At those the app scales
+the lengths by the client's height, which is an assumption (above). Where it
+is wrong, on a 21:9 or 16:10 screen say, the panel is not found or not called
+complete, and there are no labels or no pick. One screenshot of the options at
+a size that is not 16:9 would settle it.

@@ -1076,11 +1076,13 @@ How each was read, with the controls:
   `mod_selection_frame`, `mod_selection_layout`, `unveiling_description` and
   `item_popup_frame` (static reading, both exes).
 - **Layout** (measured, both sizes): the title, the item's picture, a framed
-  panel of options, a Confirm button under it. Lengths scale with the
-  client's height. At 2560 x 1440 the frame is 699 x 340 outside and 7 thick,
-  its top at 647; at 1920 x 1080 it is 523 x 255, its top at 485. The window
-  is centred, or further left with the inventory open (the frame's left edge
-  at 931 or 487 at 1440).
+  panel of options, a Confirm button under it. At 2560 x 1440 the frame is 699
+  x 340 outside and 7 thick, its top at 647; at 1920 x 1080 it is 523 x 255,
+  its top at 485. The window is centred, or further left with the inventory
+  open (the frame's left edge at 931 or 487 at 1440).
+- **Scale**: the lengths at 1080 are three quarters of those at 1440
+  (measured). Both sizes are 16:9, so whether the client's height or its width
+  sets them is not established; the crafting helper assumes the height.
 - **Options** (measured): rows of equal height, 685 x 108 at 1440 and 514 x
   81 at 1080, that fill the panel with nothing between them; three in each of
   three reveals. The older exe makes one for each entry of a list, with no
@@ -1089,26 +1091,35 @@ How each was read, with the controls:
   `desecrate-adds-unrevealed`); that it is always three is not established.
 - **An option's text** (measured): the modifier's stat lines with their
   values, centred, in small caps, one or two lines (29 pixels apart at 1440).
-  No tier, level, range or other line, as the older exe also read.
+  No tier, level, range or other line on any of the options seen. The older
+  exe hands the text no tier, level or range either, but adds one extra line
+  for some modifiers and can put a wording around the whole text; the words
+  of neither were read (static reading), so both may still exist.
 - **Underlined words** (measured): names of game terms, some and not all. What
   pointing at one shows is not established.
 - **Selecting** (measured): a click turns the row's ground, edges and text
-  green and the Confirm button gold. Pointing at a row lifts its gray by at
-  most 12 of 255 and recolours nothing. So a green row is the selected one.
+  green and the Confirm button gold. Pointing at a row lifts its gray, by at
+  most 12 of 255 on the belt and 13 on the body armour, and recolours nothing.
+  So a green row is the selected one.
 - **Alt held**: adds nothing visible (one screenshot, and the owner's word on
   two items). The older exe switches a display mode of the text (static
   reading); what that does is not established.
-- **Movement** (measured): once the options are out, nothing moves behind
-  them; rows nobody touched are pixel for pixel the same minutes apart. While
-  they appear, each plays a video (static reading, older exe; the installed
+- **Movement** (measured): none was seen behind the options once they are out.
+  Rows nobody touched were pixel for pixel the same in three shots of the belt
+  over three and a half minutes, but differed by at most 4 of 255 between the
+  two shots of the body armour, one of them with Alt held; the cause is not
+  established. So an equal picture is no test for an untouched row. While the
+  options appear, each plays a video (static reading, older exe; the installed
   exe no longer names those files); not measured.
 - **Before the reveal** (measured): the same title, a line of instructions, a
   `REVEAL` button, and no panel.
 - **Reopening** without a Confirm offers the same options (the owner's word,
   one item).
-- **Which modifiers** (measured, joined to the crafting helper's data): all of
-  the hidden modifier's side; one exclusive (desecrated) and two ordinary ones
-  on gloves and on a belt, three ordinary ones on a body armour.
+- **Which modifiers** (measured, joined to the crafting helper's data): one
+  exclusive (desecrated) and two ordinary ones on gloves and on a belt, three
+  ordinary ones on a body armour. On the belt and the body armour, whose copies
+  name the hidden modifier's side, all were of that side; the gloves' were all
+  suffixes, their hidden side not recorded.
 - **The item's copy** (measured): a hidden prefix is `"Veiled"`, a hidden
   suffix `"of the Veil"`. After the Confirm the option has a `Desecrated`
   header with its tier, which was the tier the data gives for the value the

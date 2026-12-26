@@ -7,14 +7,16 @@
 mod common;
 
 use ch_engine::ch_item::Rarity;
-use ch_watch::{ReadCalls, Reader, RevealRead, RevealWindow, TooltipRead};
+use ch_watch::{
+    ReadCalls, Reader, RevealPool, RevealRead, RevealWindow, TooltipRead, UnreadOption,
+};
 use common::{draw_tooltip, fill, noisy_scene, plain_image};
 use qt_screen::{BackendError, Image, OverlayState, PixelLine, PixelRect, WindowHandle};
 
 const GAME: WindowHandle = WindowHandle(0x1234);
 
 /// A drawn window: where its frame starts, how high the client is, and each
-/// row's lines of text (each its words' width at 1440).
+/// row's lines of text (each its words' width at 1440, all together).
 #[derive(Clone)]
 struct Drawn {
     left: i32,
@@ -25,6 +27,8 @@ struct Drawn {
     lit: Option<usize>,
     /// The height of a row, 108 as measured unless a test says otherwise.
     row: f64,
+    /// How many words each line has: `option 0 line 0` has four.
+    words: i32,
 }
 
 const GREY: [u8; 3] = [130, 165, 160];
@@ -39,6 +43,7 @@ impl Drawn {
             rows: vec![vec![430], vec![386], vec![264, 180]],
             lit: None,
             row: 108.0,
+            words: 4,
         }
     }
 
@@ -125,20 +130,29 @@ impl Drawn {
         }
     }
 
-    /// Strokes with the gaps of letters, the last one ending the box, and a
-    /// line under the first word.
+    /// The box of word `w` of `line`: words of one width, the gaps between
+    /// them as narrow as the narrowest measured (7 at 1440, 5 at 1080).
+    fn word(&self, line: PixelRect, w: i32) -> PixelRect {
+        let gap = self.px(7.0);
+        let start = |w: i32| line.left + w * (line.width() + gap) / self.words;
+        PixelRect::new(start(w), line.top, start(w + 1) - gap, line.bottom)
+    }
+
+    /// Each word as strokes with the widest gaps measured between letters (5
+    /// at 1440, 4 at 1080), the last one ending the word, and a line under
+    /// the first word.
     fn write(&self, image: &mut Image, line: PixelRect, colour: [u8; 3]) {
-        let mut x = line.left;
-        while x + 3 < line.right {
-            fill(
-                image,
-                PixelRect::new(x, line.top, x + 3, line.bottom),
-                colour,
-            );
-            x += 6;
+        let gap = self.px(5.0);
+        for word in (0..self.words).map(|w| self.word(line, w)) {
+            let mut stroke = |x: i32| {
+                let at = PixelRect::new(x, line.top, x + 3, line.bottom);
+                fill(image, at, colour);
+            };
+            (word.left..word.right - 3)
+                .step_by(3 + gap as usize)
+                .for_each(&mut stroke);
+            stroke(word.right - 3);
         }
-        let last = PixelRect::new(line.right - 3, line.top, line.right, line.bottom);
-        fill(image, last, colour);
         let y = line.bottom + self.px(3.0);
         let under = PixelRect::new(line.left, y, line.left + self.px(80.0), y + self.px(2.0));
         fill(image, under, colour);
@@ -295,7 +309,9 @@ fn texts(window: &RevealWindow) -> Vec<Vec<&str>> {
 
 /// Wherever the window stands and whatever the client's height, the panel,
 /// each option's row and each line's place are found, and the set is
-/// complete.
+/// complete. The window is drawn with the locator's own assumption, lengths
+/// that go with the client's height, so the sizes that are not 16:9 say
+/// nothing of how the game draws it there: no screenshot of one was measured.
 #[test]
 fn the_window_is_found_with_a_row_for_each_option() {
     for (width, height, left, top) in [
@@ -562,13 +578,101 @@ fn a_line_read_in_part_leaves_its_option_without_text() {
             rest.text = "the rest".to_string();
             rest.bbox.left = middle + gap;
             l[0].bbox.right = middle;
+            l[0].text = "option 0".to_string();
             l.push(rest);
         }
     };
     let (lines, window) = look(&split(4));
     assert_eq!(lines, [1, 1, 2]);
-    assert_eq!(texts(&window)[0], ["option 0 line 0 the rest"]);
+    assert_eq!(texts(&window)[0], ["option 0 the rest"]);
     assert_eq!(look(&split(60)).0, [0, 1, 2]);
+}
+
+/// A word OCR loses inside a line leaves the line's box as wide as it was:
+/// the words in the ink tell, so the option has no text. Words run together
+/// or taken apart are not told from a lost one, and are not read either.
+#[test]
+fn a_word_lost_inside_a_line_leaves_its_option_without_text() {
+    // Just wide enough for the window: only the height sets the lengths.
+    for (width, height, lit) in [(1240, 1440, Some(0)), (1100, 1080, Some(2))] {
+        let mut drawn = Drawn::new(487, 647 * height as i32 / 1440, height);
+        drawn.lit = lit;
+        let scene = drawn.scene(width);
+        // The first and the last of the four lines read as `text`, then the
+        // two between them: how many lines each option has.
+        let look = |lines: [usize; 2], text: &str| -> Vec<usize> {
+            let mut calls = Calls::new(&drawn, scene.clone());
+            for line in lines {
+                calls.lines[line].text = text.to_string();
+            }
+            let window = found(calls.look(&[], true));
+            assert!(window.set.complete);
+            (window.set.options.iter().map(|o| o.lines.len())).collect()
+        };
+        // Four words, whatever stands beside them.
+        for text in ["to maximum Fire Resistance", "+ 12% to - Fire Resistance ."] {
+            assert_eq!(look([0, 3], text), [1, 1, 2], "{text}");
+        }
+        for text in [
+            // The second lost, the third, the first and the last.
+            "to Fire Resistance",
+            "to maximum Resistance",
+            "maximum Fire Resistance",
+            "to maximum Fire",
+            // Read as something that is no word.
+            "to -- Fire Resistance",
+            // Run together, and taken apart.
+            "tomaximum Fire Resistance",
+            "to maxi mum Fire Resistance",
+        ] {
+            assert_eq!(look([0, 3], text), [0, 1, 0], "{height}: {text}");
+            assert_eq!(look([1, 2], text), [1, 0, 0], "{height}: {text}");
+        }
+    }
+}
+
+/// What such a loss would do: on a wand, `+3 to Level of all Fire Spell
+/// Skills` (tier 2) without its `Fire` is another modifier's whole text at
+/// its tier 1. With the words of the ink counted it is unread; drawn with as
+/// many words as it reads, the same text is that other modifier.
+#[test]
+fn a_lost_word_never_gives_another_modifiers_tier() {
+    let item = common::parse(
+        "Item Class: Wands\nRarity: Rare\nGale Song\nBone Wand\n--------\n\
+         Item Level: 82\n--------\n{ Unrevealed Desecrated Prefix Modifier }\n",
+    );
+    let pool = RevealPool::of(&item).expect("a wand that waits for a reveal");
+    let look = |words: i32, text: &str| {
+        let mut drawn = Drawn::new(487, 647, 1440);
+        drawn.words = words;
+        drawn.rows = vec![vec![430]];
+        let mut calls = Calls::new(&drawn, drawn.scene(2560));
+        calls.lines[0].text = text.to_string();
+        let window = found(calls.look(&[], true));
+        let option = &window.set.options[0];
+        let offers: Vec<String> = (pool.read(option).offers().iter())
+            .map(|o| format!("{} T{}", o.mod_id, o.tier))
+            .collect();
+        (offers, pool.why_unread(option))
+    };
+    let fire = "prefix-to-level-of-all-fire-spell-skills T2".to_string();
+    let any = "prefix-to-level-of-all-spell-skills T1".to_string();
+    let whole = "+3 to Level of all Fire Spell Skills";
+    let short = "+3 to Level of all Spell Skills";
+    assert_eq!(look(8, whole), (vec![fire], None));
+    assert_eq!(look(7, short), (vec![any], None));
+    assert_eq!(look(8, short), (vec![], Some(UnreadOption::NoText)));
+    // Another word taken apart as well: as many words as the ink has, but
+    // not as many as either modifier's text.
+    for split in [
+        "+3 to Level of all Sp ell Skills",
+        "+3 to Lev el of all Spell Skills",
+        "+ 3 to Level of all Spell Ski lls",
+    ] {
+        let (offers, why) = look(8, split);
+        assert!(offers.is_empty(), "{split}: {offers:?}");
+        assert_eq!(why, Some(UnreadOption::NotWordForWord), "{split}");
+    }
 }
 
 /// The app's own badges are ignored, in a row and beside the panel, over the
@@ -608,9 +712,11 @@ fn a_badge_is_ignored_and_ends_the_line_it_cuts() {
         assert!(with(&badges) == whole, "{badges:?}");
     }
     // Over the last fifty pixels of the first line; and from the gap before
-    // a word that it hides whole.
+    // a word that it hides whole. OCR's words are then not counted: the app
+    // reads again without the badge.
     let line = drawn.line(0, 0);
-    for left in [line.right - 50, line.right - 49, line.right - 48] {
+    let gap = drawn.word(line, 3).left - 4;
+    for left in [line.right - 50, line.right - 49, line.right - 48, gap] {
         let window = with(&[PixelRect::new(
             left,
             line.top - 20,

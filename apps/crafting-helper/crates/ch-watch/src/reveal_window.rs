@@ -4,8 +4,10 @@
 //! Measured on the owner's screenshots of 2026-12-26 (three reveals, 2560 x
 //! 1440 and 1920 x 1080; the research note's `## Reveal window (Well of
 //! Souls)`). Lengths are given for a 1440-pixel client and scaled by the
-//! client's height; at another window size than those two they are not
-//! established, and a window they do not fit is not found.
+//! client's height. That it is the height is an assumption: both sizes
+//! measured are 16:9, so the width would give the same lengths there. At any
+//! other size or shape they are not established, and a window they do not fit
+//! is not found.
 //!
 //! - **The panel** the options stand in has a frame on all four sides: a band
 //!   [`BAND`] pixels thick, brighter than the dark lines along both its
@@ -23,10 +25,11 @@
 //! - **The text** is far brighter than anything else in a row ([`INK`]),
 //!   whatever the row's light, but for the flecks along a lit row's edges
 //!   ([`ROW_EDGE`]). It is centred, in lines of its own, with a thin line
-//!   under some words. So how many lines a row has, and how far each reaches,
-//!   is known without OCR, and an option OCR read only in part is told: its
-//!   lines are left out, since one line of a two-line modifier may be another
-//!   modifier's whole text.
+//!   under some words. So how many lines a row has, how far each reaches and
+//!   how many words it holds ([`Plane::words`]) is known without OCR, and an
+//!   option OCR read only in part is told: its lines are left out, since one
+//!   line of a two-line modifier, or a line without one of its words, may be
+//!   another modifier's whole text.
 //! - **Whose window it is** is said by its title or its button's word, which
 //!   OCR reads with the options.
 
@@ -71,6 +74,15 @@ const ROW_EDGE: f64 = 13.0;
 /// higher than [`TALLEST`] is two lines run together.
 const THINNEST: f64 = 6.0;
 const TALLEST: f64 = 26.0;
+/// Between two words no column is as bright as [`LETTER_INK`] over more than
+/// [`WORD_GAP`]. Measured on the 20 lines of the six shots, grey and lit, and
+/// on the tooltips' modifier lines, which have the same letters: at 1440 at
+/// most 5 pixels between two letters and at least 7 between two words, at
+/// 1080 at most 4 and at least 5 (`words_stand_further_apart_than_letters`).
+/// At [`INK`] thin strokes are lost at 1080, and letters stand 5 apart too.
+/// The ground of a lit row is 74 at most.
+const LETTER_INK: u32 = 80;
+const WORD_GAP: f64 = 6.0;
 /// Two lines of one option start this close; two options' never do.
 const LINE_STEP: f64 = 40.0;
 /// How far OCR's box may end from the ink it read, and a centred line's two
@@ -480,6 +492,23 @@ impl<'a> Plane<'a> {
             .any(|x| (ink.top..ink.bottom).any(|y| self.at(x, y) >= INK && !self.is_hidden(x, y)))
     }
 
+    /// The widths of the gaps in the line whose ink is `ink`: its columns
+    /// without a letter.
+    fn gaps(&self, ink: PixelRect) -> Vec<i32> {
+        let letter = |&x: &i32| {
+            (ink.top..ink.bottom).any(|y| self.at(x, y) >= LETTER_INK && !self.is_hidden(x, y))
+        };
+        let letters: Vec<i32> = (ink.left..ink.right).filter(letter).collect();
+        let gaps = letters.windows(2).map(|two| two[1] - two[0] - 1);
+        gaps.filter(|&gap| gap > 0).collect()
+    }
+
+    /// How many words that line has, by the gaps between them.
+    fn words(&self, ink: PixelRect, scale: f64) -> usize {
+        let apart = |&&gap: &&i32| f64::from(gap) > WORD_GAP * scale;
+        self.gaps(ink).iter().filter(apart).count() + 1
+    }
+
     /// The options in `panel`, from OCR's `lines` of its inside (boxes in the
     /// copy's pixels). `badges` are the app's own, over which nothing was
     /// read. `None` when no row shows any text.
@@ -552,8 +581,11 @@ impl<'a> Plane<'a> {
     }
 
     /// The line of text whose ink is `ink`: OCR's pieces of it, left to
-    /// right; `None` when they do not account for all of the ink. Where a
-    /// badge cuts the line, its box ends at the badge's edge.
+    /// right; `None` when they do not account for all of the ink, to its ends
+    /// and word for word. A piece's box spans a word lost inside it, so the
+    /// words are counted. Where a badge cuts the line, its box ends at the
+    /// badge's edge and the words are not counted: the text is known to be
+    /// cut, and who asked reads it again without the badge.
     fn line(
         &self,
         panel: &Panel,
@@ -596,12 +628,14 @@ impl<'a> Plane<'a> {
             || pieces
                 .windows(2)
                 .any(|two| self.any_ink(ink, two[0].bbox.right + slack, two[1].bbox.left - slack));
-        if missed {
+        let text: Vec<&str> = pieces.iter().map(|l| l.text.as_str()).collect();
+        let text = text.join(" ");
+        let cut = cut_left.is_some() || cut_right.is_some();
+        if missed || !cut && words_read(&text) != self.words(ink, panel.scale) {
             return None;
         }
-        let text: Vec<&str> = pieces.iter().map(|l| l.text.as_str()).collect();
         Some(PixelLine::new(
-            text.join(" "),
+            text,
             PixelRect::new(
                 cut_left.unwrap_or(ink.left),
                 ink.top,
@@ -610,6 +644,12 @@ impl<'a> Plane<'a> {
             ),
         ))
     }
+}
+
+/// How many words OCR read; a mark it reads alone (`+ 12%`, `--`) is none.
+fn words_read(text: &str) -> usize {
+    let is_word = |w: &&str| w.contains(char::is_alphanumeric);
+    text.split_whitespace().filter(is_word).count()
 }
 
 /// `rect` of `image` with every pixel of `hidden` painted over: in each row
@@ -647,7 +687,141 @@ pub(crate) fn painted(image: &Image, rect: PixelRect, hidden: &[PixelRect]) -> I
 
 #[cfg(all(test, windows))]
 mod tests {
+    use qt_capture::WindowsBackend;
+    use qt_screen::{BackendError, OverlayState, ScreenBackend, WindowHandle};
+
     use super::*;
+    use crate::{ReadCalls, Reader, RevealRead, TooltipRead};
+
+    fn folder() -> std::path::PathBuf {
+        std::env::var_os("CH_TOOLTIP_SHOTS")
+            .expect("set CH_TOOLTIP_SHOTS")
+            .into()
+    }
+
+    /// The game's client in a screenshot: left, top, right, bottom.
+    fn client_image(file: &str, client: &[i32]) -> Image {
+        let shot = qt_capture::decode_jpeg_file(&folder().join(file))
+            .unwrap_or_else(|e| panic!("{file}: {}", e.message));
+        let mut bgra = Vec::new();
+        for y in client[1]..client[3] {
+            let start = (y as usize * shot.width as usize + client[0] as usize) * 4;
+            let width = (client[2] - client[0]) as usize * 4;
+            bgra.extend_from_slice(&shot.bgra[start..start + width]);
+        }
+        Image {
+            width: (client[2] - client[0]) as u32,
+            height: (client[3] - client[1]) as u32,
+            bgra,
+        }
+    }
+
+    /// The read calls over one image, and Windows' OCR.
+    struct Calls(Image, WindowsBackend);
+
+    impl ReadCalls for Calls {
+        fn capture(&mut self, _: WindowHandle, _: PixelRect) -> Result<Image, BackendError> {
+            Ok(self.0.clone())
+        }
+
+        fn overlay(&mut self) -> Result<Option<OverlayState>, BackendError> {
+            Ok(None)
+        }
+
+        fn ocr(&mut self, image: &Image) -> Result<Vec<PixelLine>, BackendError> {
+            ScreenBackend::ocr(&mut self.1, image)
+        }
+    }
+
+    /// The margin [`WORD_GAP`] stands in, on every line of the options and,
+    /// for more letters, on every modifier line of the tooltips that OCR read
+    /// as the item's copy has it: the gaps between its words are the widest.
+    #[test]
+    #[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
+    fn words_stand_further_apart_than_letters() {
+        let letters = |text: &str| -> String {
+            // A `(min-max)` range is drawn with Alt held alone.
+            let mut deep = 0;
+            let outside = text.chars().filter(|c| {
+                deep += i32::from(*c == '(') - i32::from(*c == ')');
+                deep == 0
+            });
+            let letters = outside.filter(|c| c.is_alphabetic());
+            letters.flat_map(char::to_lowercase).collect()
+        };
+        // For each client's height, in hundreds (shot 19 is 1439 high): lines,
+        // the widest gap between letters, the narrowest between words.
+        let mut seen = std::collections::BTreeMap::new();
+        let mut take = |plane: &Plane, line: &PixelLine, what: &str| {
+            let mut gaps = plane.gaps(line.bbox);
+            gaps.sort_unstable_by(|a, b| b.cmp(a));
+            let between = words_read(&line.text) - 1;
+            assert!(gaps.len() > between, "{what}");
+            let at = seen.entry(plane.h / 100).or_insert((0, 0, 99));
+            at.0 += 1;
+            at.1 = at.1.max(gaps[between]);
+            at.2 = at.2.min(gaps[..between].last().copied().unwrap_or(99));
+            let scale = f64::from(plane.h) / BASE_HEIGHT;
+            assert_eq!(plane.words(line.bbox, scale), between + 1, "{what}");
+        };
+        let numbers = |words: &[&str]| -> Vec<i32> {
+            words.iter().map(|w| w.parse().expect("a number")).collect()
+        };
+        let (mut options, mut modifiers) = (0, 0);
+        for line in include_str!("../tests/reveal_shots.txt").lines() {
+            let w: Vec<&str> = line.split_whitespace().collect();
+            if w.first() != Some(&"shot") || w[2] == "closed" {
+                continue;
+            }
+            let image = client_image(w[1], &numbers(&w[3..7]));
+            let area = PixelRect::new(0, 0, image.width as i32, image.height as i32);
+            let mut calls = Calls(image.clone(), WindowsBackend::new(None));
+            let read = Reader::new().look(&mut calls, WindowHandle(0), area, &[], true);
+            let Ok(RevealRead::Options(window)) = read else {
+                panic!("{}: no options", w[1]);
+            };
+            let plane = Plane::new(&image, &[]);
+            for option in &window.set.options {
+                assert!(!option.lines.is_empty(), "{}: an option unread", w[1]);
+                for line in &option.lines {
+                    take(&plane, line, w[1]);
+                    options += 1;
+                }
+            }
+        }
+        for line in include_str!("../tests/shots.txt").lines() {
+            let w: Vec<&str> = line.split_whitespace().collect();
+            if w.is_empty() || w[0].starts_with('#') {
+                continue;
+            }
+            let Ok(copy) = std::fs::read_to_string(folder().join(w[0]).with_extension("txt"))
+            else {
+                continue;
+            };
+            // The copy's lines with a number, its headers left out.
+            let own: Vec<String> = (copy.lines())
+                .filter(|l| !l.contains(['{', ':']) && l.contains(|c: char| c.is_ascii_digit()))
+                .map(letters)
+                .filter(|l| l.len() > 4)
+                .collect();
+            let image = client_image(w[0], &numbers(&w[2..6]));
+            let area = PixelRect::new(0, 0, image.width as i32, image.height as i32);
+            let mut calls = Calls(image.clone(), WindowsBackend::new(None));
+            let read = Reader::new().read(&mut calls, WindowHandle(0), area);
+            let Ok(TooltipRead::Boxes(boxes)) = read else {
+                continue;
+            };
+            let plane = Plane::new(&image, &[]);
+            for line in boxes.iter().flat_map(|b| &b.lines) {
+                if own.contains(&letters(&line.text)) {
+                    take(&plane, line, w[0]);
+                    modifiers += 1;
+                }
+            }
+        }
+        println!("{options} option lines, {modifiers} modifier lines: {seen:?}");
+        assert!(options == 20 && modifiers > 40, "{options}, {modifiers}");
+    }
 
     /// The margin [`SIDE_SHARE`] stands in: for each of the owner's
     /// screenshots the place whose weakest side of three (top, left and
@@ -655,7 +829,6 @@ mod tests {
     #[test]
     #[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
     fn nothing_else_comes_near_the_frame() {
-        let dir = std::env::var_os("CH_TOOLTIP_SHOTS").expect("set CH_TOOLTIP_SHOTS");
         let numbers = |words: &[&str]| -> Vec<i32> {
             words.iter().map(|w| w.parse().expect("a number")).collect()
         };
@@ -676,20 +849,7 @@ mod tests {
         }
         assert_eq!(shots.len(), 22);
         for (file, client, frame) in shots {
-            let path = std::path::Path::new(&dir).join(file);
-            let shot = qt_capture::decode_jpeg_file(&path)
-                .unwrap_or_else(|e| panic!("{file}: {}", e.message));
-            let mut bgra = Vec::new();
-            for y in client[1]..client[3] {
-                let start = (y as usize * shot.width as usize + client[0] as usize) * 4;
-                let width = (client[2] - client[0]) as usize * 4;
-                bgra.extend_from_slice(&shot.bgra[start..start + width]);
-            }
-            let image = Image {
-                width: (client[2] - client[0]) as u32,
-                height: (client[3] - client[1]) as u32,
-                bgra,
-            };
+            let image = client_image(file, &client);
             let plane = Plane::new(&image, &[]);
             let scale = f64::from(plane.h) / BASE_HEIGHT;
             let at = |v: f64| ((v * scale).round() as i32).max(1);
