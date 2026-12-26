@@ -36,7 +36,10 @@
 //! for a grab ([`MARK_LINE`]). A change is confirmed when a later read, at least
 //! [`CONFIRM_AFTER`] after the first, gives the same read item (rarity,
 //! explicit modifier ids and tiers); it is reported once per generation.
-//! Once a minute while guiding it reports its counts and its busy time.
+//! Once a minute while guiding it reports its counts and its busy time, and
+//! for a minute in which the reveal window was wanted (below) how many looks
+//! a reader answered, how many found it and how far the others got. A minute
+//! cut short by the end of the guiding is reported then, if it had such looks.
 //!
 //! `App` drops a report of an older generation, so a grab, which moves the
 //! generation on, wins over a read in flight. No backend call, matcher run
@@ -83,7 +86,9 @@ use ch_watch::{
 };
 
 use crate::app::App;
-use crate::reveal::{Confirmed, RevealAsk, RevealLayout, RevealLook, Tracked, Tracker, Unsettled};
+use crate::reveal::{
+    Confirmed, LookCounts, RevealAsk, RevealLayout, RevealLook, Tracked, Tracker, Unsettled,
+};
 use crate::updates::{Clock, SteadyClock};
 
 /// The game's window title (measured 2026-10-28, the waystone roller's
@@ -369,8 +374,13 @@ pub(crate) enum Report {
     Reveal(RevealReport),
     /// The read's call failed.
     ReadFailed(WatchFailure),
-    /// A minute's counts while guiding.
-    Minute { counts: ReadCounts, busy_ms: u64 },
+    /// A minute's counts while guiding, with the looks for the reveal window
+    /// when it was wanted at any time in it.
+    Minute {
+        counts: ReadCounts,
+        busy_ms: u64,
+        looks: Option<LookCounts>,
+    },
 }
 
 pub(crate) enum WatchMsg {
@@ -418,6 +428,7 @@ fn run(app: Weak<App>, rx: Receiver<WatchMsg>, setup: ScreenSetup) {
         last_read: None,
         minute: None,
         busy: Duration::ZERO,
+        counted: None,
         tracker: Tracker::default(),
         pool: None,
         looks: None,
@@ -483,6 +494,9 @@ struct Watcher {
     minute: Option<u64>,
     /// Time spent in backend calls and the matcher this minute.
     busy: Duration,
+    /// This minute's looks for the reveal window; `None` while it was not
+    /// wanted in it.
+    counted: Option<LookCounts>,
     /// What the reads of the reveal window came to in this generation.
     tracker: Tracker,
     /// What the demand's item may be offered, once asked for in this
@@ -522,11 +536,38 @@ impl Watcher {
             self.looks = None;
         }
         if !d.guiding {
+            // A reveal is often a craft's last step: its looks are said.
+            if self.counted.as_ref().is_some_and(LookCounts::any) {
+                self.say_minute();
+            }
+            self.counted = None;
             self.minute = None;
             self.last_read = None;
             self.blacks = 0;
         }
         self.demand = d;
+        self.count_looks();
+    }
+
+    /// From here on this minute's looks are counted, when the reveal window
+    /// is wanted.
+    fn count_looks(&mut self) {
+        if self.demand.reveal {
+            self.counted.get_or_insert_with(LookCounts::default);
+        }
+    }
+
+    /// Reports the counts so far, which start over; false when the app is
+    /// gone.
+    fn say_minute(&mut self) -> bool {
+        let counts = self.backend.take_counts();
+        let busy_ms = ms(std::mem::take(&mut self.busy));
+        let looks = self.counted.take();
+        self.report(Report::Minute {
+            counts,
+            busy_ms,
+            looks,
+        })
     }
 
     /// One tick while guiding: a look at the game's window, a read when one
@@ -568,10 +609,10 @@ impl Watcher {
         }
         if let Some(start) = self.minute {
             if now.saturating_sub(start) >= ms(MINUTE_EVERY) {
-                let counts = self.backend.take_counts();
-                let busy_ms = ms(std::mem::take(&mut self.busy));
                 self.minute = Some(now);
-                return self.report(Report::Minute { counts, busy_ms });
+                let alive = self.say_minute();
+                self.count_looks();
+                return alive;
             }
         }
         true
@@ -688,6 +729,9 @@ impl Watcher {
             // Whether there is a reader is not known from it.
             Err(failure) => return Looked::Tooltips(Err(failure)),
         };
+        if let Some(counted) = &mut self.counted {
+            counted.add(&look);
+        }
         let looks = match &look {
             RevealLook::NoReader(_) => Looks::NoReader,
             _ => Looks::Looking,
@@ -697,7 +741,7 @@ impl Watcher {
         }
         let started = Instant::now();
         let tracked = match look {
-            RevealLook::NoReader(read) | RevealLook::NoWindow(read) => {
+            RevealLook::NoReader(read) | RevealLook::NoWindow(read, _) => {
                 return Looked::Tooltips(Ok(read));
             }
             RevealLook::There => None,

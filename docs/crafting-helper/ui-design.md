@@ -408,16 +408,18 @@ Settings switch, the watch line); this document calls them badges. This
 direction was critiqued before the page was built:
 [`design/review-reveal-badges.md`](design/review-reveal-badges.md).
 
-**What it is drawn over.** Seen in one screenshot of the owner's
-(2026-12-26, 2560 x 1440): the options are rows stacked in one panel, each
-option's text centred in its row, one row lit green with green text, the
-others grey on near-black, a Confirm button under the panel. **Not
-established:** the rows' height and width and how they follow the
-resolution, how much of a row a long or a two-line option leaves free, the
-exact colours, what lights a row (hovering, selecting or both), what Alt
-adds, and whether there are always three. So this section gives the badge
-its own sizes and the rules for its place, and fixes no place, count or
-colour of the game's.
+**What it is drawn over.** Measured in the owner's screenshots (2026-12-26:
+three reveals, at 2560 x 1440 and in a 1920 x 1080 window): the options are
+rows of equal height in one panel, with nothing between them and a Confirm
+button under the panel; three rows each time, 685 x 108 pixels at 1440 high
+and 514 x 81 at 1080; each option's text centred in its row, on one line or
+two, grey on near-black; the row the player clicked green, its text too.
+**Not established:** whether there are always three, the rows' size at any
+other resolution, and what an option too long for its row looks like. The
+rest, with how each was read:
+[`RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal window
+(Well of Souls)". This section gives the badge its own sizes and the rules
+for its place, and fixes no place, count or colour of the game's.
 
 **The window.** Transparent, undecorated, always on top, off the taskbar,
 not resizable, never focused, every click and the cursor let through, as
@@ -516,9 +518,9 @@ first place is free is not established: it depends on the row's free space.
 **When they show.** All of these hold: a craft is guided and active, its
 current step is the reveal, *Read the item from the screen* and *Label the
 reveal options* are on, the game is in front, the reveal window's options
-were read twice alike, and a place holds every badge. They go when one of
-them stops holding. They appear, change and go in place, without a
-transition: nothing moves over the game.
+were read twice alike, the app could rank them, and a place holds every
+badge. They go when one of them stops holding. They appear, change and go
+in place, without a transition: nothing moves over the game.
 
 Six reads in a row with no two alike count too when they differ only in
 rows that some of them could not read (or in whether every option was
@@ -541,6 +543,7 @@ no badge moves onto text that is still on the screen.
 | An option that does not fit the grabbed item | that badge says only `Doesn't fit your item`; the others keep theirs; no tag | check the item |
 | The set may be incomplete | the options that were read, beside the panel; no tag | compare them yourself |
 | A tier span that decides the pick | the span on its badge (`T2 or T3 of 9`); no tag | which option it is |
+| The app could not rank the options (no item is known to cause it) | none, until a change of the costs or another set is ranked | compare them yourself |
 | An option under the guide overlay | none | move the overlay |
 | No room | none | the state's own line, then `No room for the labels.` |
 | A row lights up, or the light moves | unchanged | unchanged |
@@ -589,6 +592,7 @@ amount as *Show average cost* writes it.
 | Line, an option that does not fit | `Check the item: option <k> does not fit the one you grabbed, so no best is marked.`; several `…: options <k> and <m> do not fit …` |
 | Line, the set may be incomplete | `Compare them yourself: the app may not see every option, so no best is marked.` |
 | Line, a tier span that decides | `Compare them yourself: option <k> could be T2 or T3, so no best is marked.` |
+| Line, the options not ranked | `Compare them yourself: the app could not rank these options, so no best is marked.` |
 | Line, an option under the guide overlay | `The overlay covers the options: move it in Settings.` |
 | Line, no room for the badges | the state's line, then ` No room for the labels.` |
 
@@ -1770,7 +1774,7 @@ what to do:
 | No target, nothing to rank by | `Take any option: …` | |
 | An option unread | `Read option <k> yourself: …` | yes |
 | An option that does not fit the grabbed item | `Check the item: …` | yes |
-| The set may be incomplete, or a tier span decides the pick | `Compare them yourself: …` | yes |
+| The set may be incomplete, or a tier span decides the pick, or the app could not rank the options | `Compare them yourself: …` | yes |
 | An option under the guide overlay | `The overlay covers the options: …` | yes |
 | No room for the badges | the state's line, then ` No room for the labels.` | as the state's |
 

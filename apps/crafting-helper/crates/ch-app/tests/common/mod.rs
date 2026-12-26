@@ -650,6 +650,8 @@ pub struct ScreenRec {
     pub reveal_fails: Option<WatchFailure>,
     /// The next looks for it find no reader, as the trait's own does.
     pub no_reader: bool,
+    /// How far the reader says it got when it finds no window.
+    pub reveal_miss: Option<&'static str>,
     /// The shell whose badges are in the copies ([`FakeScreen::sees`]).
     pub shell: Option<FakeShell>,
 }
@@ -825,6 +827,7 @@ impl Default for ScreenRec {
             reveal_areas: Vec::new(),
             reveal_fails: None,
             no_reader: false,
+            reveal_miss: None,
             shell: None,
         }
     }
@@ -967,7 +970,8 @@ impl ScreenBackend for FakeBackend {
             return r.tooltip.clone().map(RevealLook::NoReader);
         }
         let Some(window) = &r.reveal else {
-            return r.tooltip.clone().map(RevealLook::NoWindow);
+            let miss = r.reveal_miss;
+            return (r.tooltip.clone()).map(|read| RevealLook::NoWindow(read, miss));
         };
         if window.covered {
             return Ok(RevealLook::Covered);

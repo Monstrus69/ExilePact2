@@ -44,7 +44,7 @@
 //! modifiers' ids, tiers and values and the places are kept, and no line of
 //! `diag.log` names a modifier.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::time::Duration;
 
 use ch_engine::chain::TOLERANCE;
@@ -242,8 +242,10 @@ pub enum RevealLook {
     NoReader(TooltipRead),
     /// No reveal window: the item tooltips of the same copy instead, as
     /// [`crate::ScreenBackend::read_tooltips`] gives them (a black copy
-    /// among them).
-    NoWindow(TooltipRead),
+    /// among them), and how far the reader got before it gave up, for the
+    /// minute line: one of its own fixed words, never text it read. `None`
+    /// for a black copy, or when it does not say.
+    NoWindow(TooltipRead, Option<&'static str>),
     /// The window is there, and its text was not asked for.
     There,
     /// The window is there with an option under the guide overlay: nothing
@@ -293,6 +295,60 @@ impl RevealOptions {
                 .collect(),
             panel: self.panel.clone(),
         }
+    }
+}
+
+// How the minute line names a look without the window whose reader gave no
+// word of its own.
+const BLACK_COPY: &str = "black copy";
+const NO_REASON: &str = "no reason";
+
+/// The looks for the window that a reader answered in one minute, counted on
+/// the watch thread.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct LookCounts {
+    looks: u32,
+    /// Those that found the window.
+    found: u32,
+    /// The others, by how far the reader got.
+    missed: BTreeMap<&'static str, u32>,
+}
+
+impl LookCounts {
+    pub(crate) fn add(&mut self, look: &RevealLook) {
+        let missed = match look {
+            RevealLook::NoReader(_) => return,
+            RevealLook::NoWindow(TooltipRead::Black, _) => Some(BLACK_COPY),
+            RevealLook::NoWindow(_, why) => Some(why.unwrap_or(NO_REASON)),
+            RevealLook::There | RevealLook::Covered | RevealLook::Options(_) => None,
+        };
+        self.looks += 1;
+        match missed {
+            Some(why) => *self.missed.entry(why).or_default() += 1,
+            None => self.found += 1,
+        }
+    }
+
+    /// Whether there was a look at all.
+    pub(crate) fn any(&self) -> bool {
+        self.looks > 0
+    }
+
+    /// What the minute line ends with: `, 9 reveal looks, 6 found the window
+    /// (black copy 1, no reason 2)`, the reasons in the order of their words.
+    pub(crate) fn diag_part(&self) -> String {
+        let missed: Vec<String> = (self.missed.iter())
+            .map(|(why, n)| format!("{why} {n}"))
+            .collect();
+        let missed = if missed.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", missed.join(", "))
+        };
+        format!(
+            ", {} reveal looks, {} found the window{missed}",
+            self.looks, self.found
+        )
     }
 }
 
@@ -682,6 +738,9 @@ fn merged(old: &[OptionRead], new: &[OptionRead]) -> Vec<OptionRead> {
 pub const REVEAL_READING_LINE: &str = "Reading the options: keep the window open.";
 /// The watch line with an option under the guide overlay.
 pub const REVEAL_COVERED_LINE: &str = "The overlay covers the options: move it in Settings.";
+/// The watch line when the engine would not rank the options.
+pub const REVEAL_NOT_RANKED_LINE: &str =
+    "Compare them yourself: the app could not rank these options, so no best is marked.";
 /// What the watch line ends with when no place holds every badge.
 pub const REVEAL_NO_ROOM: &str = " No room for the labels.";
 /// How the watch line begins when none is a target and the reroll may be

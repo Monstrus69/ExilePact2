@@ -91,7 +91,10 @@
 //! overlay ([`crate::reveal::place_badges`]) and sized, moved, shown and
 //! hidden through the shell ([`Shell::place_reveal`],
 //! [`Shell::set_reveal_visible`]) in the same order as the overlay. With no
-//! room for every badge there is none, and the line says so. `diag.log` gets
+//! room for every badge there is none, and the line says so. A set the engine
+//! will not rank gets no badges and a line that says so, and is kept for a new
+//! cost to rank (`error: reveal: the options were not ranked: <why>`, once for
+//! a set and a reason). `diag.log` gets
 //! `reveal: looking` or `reveal: not looking (<why>)`, `reveal: window
 //! found` and `reveal: window gone`, `reveal: not settled (<what differs>)`
 //! once while a window's options keep reading differently, `reveal: options
@@ -188,8 +191,8 @@ use crate::hotkey::{is_game_item_copy, DEFAULT_HOTKEY};
 use crate::league::{self, load_league, ENDED_LEAGUE_NOTE, TRADE_LEAGUE_KEY};
 use crate::overlay::{overlay_guide, overlay_origin};
 use crate::reveal::{
-    options_diag, placed_badges, reveal_words, Confirmed, PlacedBadges, RevealRect, RevealWords,
-    REVEAL_COVERED_LINE, REVEAL_NO_ROOM, REVEAL_READING_LINE,
+    options_diag, placed_badges, reveal_words, Confirmed, LookCounts, PlacedBadges, RevealRect,
+    RevealWords, REVEAL_COVERED_LINE, REVEAL_NOT_RANKED_LINE, REVEAL_NO_ROOM, REVEAL_READING_LINE,
 };
 use crate::screen::{
     self, item_unreadable_line, unreadable_line, ClientRect, Demand, GameWindow, Looks,
@@ -439,6 +442,9 @@ enum RevealSeen {
     Covered,
     /// Its options, ranked and in words.
     Ranked(RevealWords),
+    /// Its options, which the engine would not rank: the set is kept, for a
+    /// change of the costs to rank it again.
+    NotRanked,
 }
 
 /// The reveal window and the badges as the app last told the shell and the
@@ -461,14 +467,19 @@ struct RevealNow {
     found: bool,
     unsettled: bool,
     /// The set the last `reveal: options …` line was of (whether it was
-    /// complete with it), and the last answer's line; both forgotten when the
-    /// window closes.
+    /// complete with it), the last answer's line, and why the engine would not
+    /// rank the set, each reason as it was written once; all forgotten when
+    /// the window closes.
     said: Option<(Vec<OptionRead>, bool)>,
     pick_line: Option<String>,
+    refusals: Vec<&'static str>,
+    /// What a test has the engine answer with in place of a ranking
+    /// ([`App::set_reveal_refusal`]).
+    refusal: Option<GuideError>,
     /// The badges shown now, and their window on the screen.
     badges: Option<Box<PlacedBadges>>,
     placed: Option<(i32, i32, u32, u32)>,
-    /// The last line that said why a set with an answer has no badges.
+    /// The last line that said why a set that was read has no badges.
     hidden_line: Option<String>,
     /// No place holds every badge of the set.
     no_room: bool,
@@ -488,6 +499,8 @@ impl Default for RevealNow {
             unsettled: false,
             said: None,
             pick_line: None,
+            refusals: Vec::new(),
+            refusal: None,
             badges: None,
             placed: None,
             hidden_line: None,
@@ -509,11 +522,9 @@ impl RevealNow {
         self.ticket += 1;
         self.said = None;
         self.pick_line = None;
-        // A set that was not ranked leaves the window as open as it was.
-        if why != NOT_RANKED {
-            self.found = false;
-            self.unsettled = false;
-        }
+        self.refusals.clear();
+        self.found = false;
+        self.unsettled = false;
     }
 
     /// The options shown are to be read again.
@@ -699,6 +710,7 @@ impl State {
             RevealSeen::Nothing => return Badges::Hide(reveal.gone),
             RevealSeen::Reading => return Badges::Hide(READING_AGAIN),
             RevealSeen::Covered => return Badges::Hide(COVERED),
+            RevealSeen::NotRanked => return Badges::Hide(NOT_RANKED),
             RevealSeen::Ranked(words) => words,
         };
         let overlay = match overlay {
@@ -1059,6 +1071,14 @@ impl App {
         self.lock().craft.base_builder = Some(build);
     }
 
+    /// While set, the reveal window's options are refused with this instead
+    /// of ranked: how a test sees a refusal, since no item that reaches a
+    /// reveal step is known to cause one. Not for the shell.
+    #[doc(hidden)]
+    pub fn set_reveal_refusal(&self, refusal: Option<GuideError>) {
+        self.lock().screen.reveal.refusal = refusal;
+    }
+
     /// The global hotkey was pressed: reads the clipboard once and grabs
     /// its text. A refusal beeps.
     pub fn hotkey_pressed(&self) {
@@ -1109,10 +1129,17 @@ impl App {
             Report::Read { seen, confirmed } => self.read_report(generation, seen, confirmed),
             Report::Reveal(report) => self.reveal_report(generation, report),
             Report::ReadFailed(failure) => self.read_failure(failure),
-            Report::Minute { counts, busy_ms } => {
-                if self.lock().guiding() {
+            Report::Minute {
+                counts,
+                busy_ms,
+                looks,
+            } => {
+                // The looks of a craft that ended since are said all the same.
+                let looked = looks.as_ref().is_some_and(LookCounts::any);
+                if looked || self.lock().guiding() {
+                    let looks = looks.map_or_else(String::new, |l| l.diag_part());
                     self.diag(&format!(
-                        "watch: minute: {} copies, {} tooltips, {} OCR reads, busy {busy_ms} ms",
+                        "watch: minute: {} copies, {} tooltips, {} OCR reads, busy {busy_ms} ms{looks}",
                         counts.copies, counts.tooltips, counts.ocr_reads
                     ));
                 }
@@ -1319,6 +1346,7 @@ impl App {
                         lines.push(options_diag(&set));
                         reveal.said = Some(read);
                         reveal.pick_line = None;
+                        reveal.refusals.clear();
                     }
                     reveal.set = Some(Box::new((*set, offered)));
                     rank = true;
@@ -1351,14 +1379,15 @@ impl App {
     /// Ranks the set confirmed last with the costs of now, on copies and with
     /// no lock held, and puts the answer into words: applied only while the
     /// demand's generation and the set are still those it was begun with, and
-    /// no other ranking was begun since. Called from the watch thread for a
-    /// new set, and from whoever changed the costs. The caller brings the
-    /// badges in line and sends the view.
+    /// no other ranking was begun since. A set the engine refuses to rank is
+    /// kept, and the watch line says so. Called from the watch thread for a new
+    /// set, and from whoever changed the costs. The caller brings the badges in
+    /// line and sends the view.
     fn rank_reveal(&self) {
         let Some(engine) = self.engine.as_ref() else {
             return;
         };
-        let (generation, ticket, guide, item, set, costing) = {
+        let (generation, ticket, guide, item, set, costing, refusal) = {
             let mut guard = self.lock();
             let st = &mut *guard;
             if !st.reveal_wanted() {
@@ -1372,25 +1401,29 @@ impl App {
             st.screen.reveal.ticket += 1;
             let costing = st.show_cost.then(|| Costing::new(st.prices.read()));
             let ticket = st.screen.reveal.ticket;
-            (st.screen.generation, ticket, guide, item, set, costing)
+            let refusal = st.screen.reveal.refusal.clone();
+            let generation = st.screen.generation;
+            (generation, ticket, guide, item, set, costing, refusal)
         };
         let (read, offered) = &*set;
-        let answer = engine
-            .reveal_pick(&guide, &item, offered, |route| {
+        let ranked = match refusal {
+            Some(refusal) => Err(refusal),
+            None => engine.reveal_pick(&guide, &item, offered, |route| {
                 per_item_cost(route, costing.as_ref())
-            })
-            .map(|pick| {
-                reveal_words(
-                    &read.reads,
-                    &pick,
-                    |offer| mod_text_of(&item, &offer.mod_id),
-                    |cost| {
-                        let carried = costing.as_ref()?.carried(cost)?;
-                        Some(carried_words(&carried, false))
-                    },
-                    chance_percent,
-                )
-            });
+            }),
+        };
+        let answer = ranked.map(|pick| {
+            reveal_words(
+                &read.reads,
+                &pick,
+                |offer| mod_text_of(&item, &offer.mod_id),
+                |cost| {
+                    let carried = costing.as_ref()?.carried(cost)?;
+                    Some(carried_words(&carried, false))
+                },
+                chance_percent,
+            )
+        });
         let line = {
             let mut guard = self.lock();
             let st = &mut *guard;
@@ -1410,7 +1443,9 @@ impl App {
                     new.then_some(line)
                 }
                 Err(e) => {
-                    reveal.lose(NOT_RANKED);
+                    reveal.seen = RevealSeen::NotRanked;
+                    // An answer that comes after it is said again.
+                    reveal.pick_line = None;
                     // The error's own words may name the item's modifiers.
                     let why = match e {
                         GuideError::NotActive { .. } => "the guide is not active",
@@ -1418,7 +1453,11 @@ impl App {
                         GuideError::Rejected { .. } => "the item is not the guide's",
                         _ => "the guide refused",
                     };
-                    Some(format!("error: reveal: the options were not ranked: {why}"))
+                    let new = !reveal.refusals.contains(&why);
+                    if new {
+                        reveal.refusals.push(why);
+                    }
+                    new.then(|| format!("error: reveal: the options were not ranked: {why}"))
                 }
             }
         };
@@ -2938,8 +2977,8 @@ fn sync_reveal(
                 out.show = Some(false);
                 out.changed = true;
             }
-            // These two are said of a set that never had its badges, too.
-            let of_the_set = matches!(why, COVERED | NO_ROOM);
+            // These are said of a set that never had its badges, too.
+            let of_the_set = matches!(why, COVERED | NO_ROOM | NOT_RANKED);
             let line = format!("reveal: badges hidden ({why})");
             if shown || (of_the_set && reveal.hidden_line.as_ref() != Some(&line)) {
                 lines.push(line.clone());
@@ -3014,6 +3053,7 @@ fn watch_line_view(st: &State) -> Option<WatchLineView> {
             RevealSeen::Nothing => {}
             RevealSeen::Reading => return line(REVEAL_READING_LINE, false),
             RevealSeen::Covered => return line(REVEAL_COVERED_LINE, true),
+            RevealSeen::NotRanked => return line(REVEAL_NOT_RANKED_LINE, true),
             RevealSeen::Ranked(words) if reveal.no_room => {
                 return line(&format!("{}{REVEAL_NO_ROOM}", words.line), words.warning)
             }

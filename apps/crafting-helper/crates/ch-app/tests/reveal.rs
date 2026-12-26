@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ch_app::ch_engine::Target;
+use ch_app::ch_engine::{GuideError, Target};
 use ch_app::{
     place_badges, App, BadgeAsk, ClientRect, CraftMode, GameWindow, GuideStatusView, OcrReadiness,
     OptionPlace, OverlayPosition, ReadCounts, RevealAsk, RevealBadgeKind, RevealLayout, RevealLook,
@@ -251,6 +251,26 @@ impl Craft {
             .into_iter()
             .filter(|l| l.contains("reveal"))
             .collect()
+    }
+
+    /// What each `watch: minute: ...` line so far says after its busy time.
+    fn minutes(&self) -> Vec<String> {
+        let log = diag_lines(self.tmp.path());
+        let minutes = log.iter().filter(|l| l.starts_with("watch: minute: "));
+        minutes
+            .map(|l| l.split_once(" ms").expect("a busy time").1.to_string())
+            .collect()
+    }
+
+    /// One look more, a minute later, which ends the minute; what its line
+    /// says of the looks.
+    fn end_minute(&self) -> String {
+        let before = self.minutes().len();
+        self.ms.fetch_add(60_000, Ordering::SeqCst);
+        self.app.tick_watch();
+        let mut minutes = self.minutes();
+        assert_eq!(minutes.len(), before + 1);
+        minutes.remove(before)
     }
 }
 
@@ -731,6 +751,177 @@ fn looking_and_not_looking_are_each_said() {
     c.ticks(2);
     assert_eq!(c.log(), [NO_READER]);
     c.warns("Can't read the item (a Forgemark or Bloodmark): grab the item after each step.");
+}
+
+// -- the minute line ---------------------------------------------------------
+
+/// The minute line tells a window that never opened, or was never found,
+/// from no look at all.
+#[test]
+fn the_minute_line_tells_a_look_that_found_nothing() {
+    let c = Craft::prefix();
+    c.ticks(3);
+    assert_eq!(c.minutes(), Vec::<String>::new());
+    assert_eq!(
+        c.end_minute(),
+        ", 4 reveal looks, 0 found the window (no reason 4)"
+    );
+
+    // Found, however the look went on: the text read twice, only seen to be
+    // there, and with an option under the guide overlay.
+    c.open(&[CHARMS, ARMOUR_T2]);
+    c.ticks(3);
+    assert!(!c.screen.looks().last().unwrap().text);
+    let mut covered = FakeReveal::of(&[CHARMS, ARMOUR_T2]);
+    covered.covered = true;
+    c.screen.open(Some(covered));
+    c.tick();
+    c.screen.open(None);
+    c.tick();
+    assert_eq!(
+        c.end_minute(),
+        ", 6 reveal looks, 4 found the window (no reason 2)"
+    );
+    c.open(&[CHARMS, ARMOUR_T2]);
+    assert_eq!(c.end_minute(), ", 1 reveal looks, 1 found the window");
+
+    // Wanted all along, and the game never in front: no look.
+    c.screen.set(Ok(GameWindow::NotInFront));
+    assert_eq!(c.end_minute(), ", 0 reveal looks, 0 found the window");
+
+    // Turned off, that minute still tells of it; the next is as it was
+    // without the feature.
+    c.screen.set(in_front(CLIENT));
+    c.tick();
+    c.app
+        .update_settings(&json!({ "reveal_overlay": false }))
+        .unwrap();
+    assert_eq!(c.end_minute(), ", 1 reveal looks, 1 found the window");
+    assert_eq!(c.end_minute(), "");
+    // Turned on in a minute that began without it, it tells of it too.
+    c.tick();
+    c.app
+        .update_settings(&json!({ "reveal_overlay": true }))
+        .unwrap();
+    assert_eq!(c.end_minute(), ", 1 reveal looks, 1 found the window");
+}
+
+/// A look that found no window says how far the reader got, in its fixed
+/// words; a black copy and a reader that gives no word are told apart.
+#[test]
+fn the_minute_line_says_why_a_window_was_not_found() {
+    let c = Craft::prefix();
+    let look = |tooltip: TooltipRead, miss: Option<&'static str>, n: usize| {
+        c.screen.show(tooltip);
+        c.screen.rec().reveal_miss = miss;
+        c.ticks(n);
+    };
+    look(TooltipRead::NoTooltip, Some("stage two"), 1);
+    look(TooltipRead::Black, None, 2);
+    look(TooltipRead::NoTooltip, None, 1);
+    look(TooltipRead::NoTooltip, Some("stage one"), 3);
+    look(TooltipRead::NoTooltip, Some("stage two"), 1);
+    c.open(&[CHARMS, ARMOUR_T2]);
+    assert_eq!(
+        c.end_minute(),
+        ", 9 reveal looks, 1 found the window (black copy 2, no reason 1, stage one 3, stage two 2)"
+    );
+    // A minute's reasons are its own.
+    c.screen.open(None);
+    assert_eq!(
+        c.end_minute(),
+        ", 1 reveal looks, 0 found the window (stage two 1)"
+    );
+    // What the hover shows has no part in it.
+    c.screen.show(tooltip_of(&reveal_belt("belt-unrevealed")));
+    assert_eq!(
+        c.end_minute(),
+        ", 1 reveal looks, 0 found the window (stage two 1)"
+    );
+}
+
+/// Only a look that a reader answered counts: not one with no reader, not a
+/// failed call, and none where the item does not say what to look for.
+#[test]
+fn no_looks_are_counted_without_a_reader() {
+    const NONE: &str = ", 0 reveal looks, 0 found the window";
+    let c = Craft::without_a_reader();
+    c.ticks(3);
+    assert_eq!(c.end_minute(), NONE);
+
+    let c = Craft::on(&unclear_belt(), &[LIFE, ARMOUR, FIRE], &[], None);
+    c.ticks(3);
+    assert_eq!(c.end_minute(), NONE);
+
+    let c = Craft::prefix();
+    c.screen.rec().reveal_fails = Some(WatchFailure {
+        call: "copy".to_string(),
+        error: "os error 5".to_string(),
+    });
+    c.ticks(3);
+    assert_eq!(c.end_minute(), NONE);
+    // The control: the same calls, answered.
+    c.screen.rec().reveal_fails = None;
+    c.ticks(3);
+    assert_eq!(
+        c.end_minute(),
+        ", 4 reveal looks, 0 found the window (no reason 4)"
+    );
+}
+
+/// A craft often ends with its reveal: the looks of a minute cut short are
+/// said when guiding ends, once.
+#[test]
+fn looks_of_a_cut_short_minute_are_said() {
+    let wait_for = |c: &Craft, n: usize| {
+        wait_until("the minute line", || c.minutes().len() >= n);
+        // Whatever the thread was sent before this tick, it has done.
+        c.app.tick_watch();
+        let minutes = c.minutes();
+        assert_eq!(minutes.len(), n, "{minutes:?}");
+        minutes
+    };
+    let belt = reveal_belt("belt-unrevealed");
+    let again = |c: &Craft| guide(&c.app, &belt, &[LIFE, ARMOUR, FIRE], &[]);
+
+    // The reveal taken and grabbed: the craft is done, and then ended.
+    let c = Craft::prefix();
+    c.tick();
+    c.offer(&[CHARMS, ARMOUR_T2]);
+    let view = c.app.grab_text(Some(&reveal_belt("belt-revealed-armour")));
+    assert_eq!(status(&view), GuideStatusView::Done);
+    c.tick();
+    assert_eq!(c.minutes(), Vec::<String>::new());
+    c.app.end_craft();
+    let said = wait_for(&c, 1);
+    assert_eq!(said, [", 3 reveal looks, 2 found the window (no reason 1)"]);
+
+    // The next craft counts from nothing, and looks already said are not
+    // said again.
+    again(&c);
+    c.tick();
+    assert_eq!(c.end_minute(), ", 2 reveal looks, 2 found the window");
+    c.app.end_craft();
+    wait_for(&c, 2);
+
+    // Nothing looked at, nothing to say: as without the feature.
+    again(&c);
+    c.screen.set(Ok(GameWindow::NotInFront));
+    c.ticks(2);
+    c.app.end_craft();
+    again(&c);
+    wait_for(&c, 2);
+
+    // The look that ends the minute is in flight as the craft ends.
+    c.screen.set(in_front(CLIENT));
+    c.tick();
+    c.ms.fetch_add(60_000, Ordering::SeqCst);
+    let ticker = look_in_flight(&c);
+    c.app.end_craft();
+    c.screen.hold_read(false);
+    ticker.join().unwrap();
+    let said = wait_for(&c, 3);
+    assert_eq!(said[2], ", 2 reveal looks, 2 found the window");
 }
 
 // -- found, and settled or not -----------------------------------------------
@@ -1221,6 +1412,186 @@ fn equal_options_are_shown_as_a_tie() {
     );
     c.says("Take option 1 or 3: equally good, none a target.");
     assert!(c.log().contains(&"reveal: tie options 1, 3".to_string()));
+}
+
+/// What the watch line says of options the engine would not rank.
+const NOT_RANKED: &str =
+    "Compare them yourself: the app could not rank these options, so no best is marked.";
+const NOT_RANKED_HIDDEN: &str = "reveal: badges hidden (not ranked)";
+const REFUSED: &str = "error: reveal: the options were not ranked: the guide refused";
+
+/// The engine refuses to rank from now on, or no longer. No item that
+/// reaches a reveal step is known to make it.
+fn refuse(c: &Craft, refused: bool) {
+    c.app
+        .set_reveal_refusal(refused.then(|| GuideError::UnknownStep {
+            step: "reveal".to_string(),
+        }));
+}
+
+/// Options the engine will not rank are said to be: no badges, and the
+/// player is told to compare them, for as long as the window shows them.
+#[test]
+fn a_set_not_ranked_is_said_in_words() {
+    let c = Craft::prefix();
+    refuse(&c, true);
+    c.offer(&[CHARMS, ARMOUR_T2]);
+    c.warns(NOT_RANKED);
+    assert_eq!(c.badges(), None);
+    // Looked at again and again, it is said once.
+    c.ticks(6);
+    c.warns(NOT_RANKED);
+    let mut log = vec![
+        "reveal: looking",
+        "reveal: window found",
+        "reveal: options T1/1, T2/10",
+        REFUSED,
+        NOT_RANKED_HIDDEN,
+    ];
+    assert_eq!(c.log(), log);
+
+    // Another set is ranked as any other is.
+    refuse(&c, false);
+    c.open(&[FLASKS, ARMOUR_T2]);
+    c.ticks(2);
+    c.says(READING);
+    c.tick();
+    c.says("Take option 2: +# to Armour (T2 of 10), a target.");
+    assert_eq!(c.words(), ["T1 or T2 of 2", "Best | T2 of 10 | target"]);
+    log.extend([
+        "reveal: options T1-2/2, T2/10",
+        "reveal: pick option 2 (target)",
+        "reveal: badges shown",
+    ]);
+    assert_eq!(c.log(), log);
+
+    // It ends as a ranked set does. The window closed:
+    refuse(&c, true);
+    let not_ranked = |c: &Craft| {
+        c.offer(&[CHARMS, ARMOUR_T2]);
+        c.tick();
+        c.warns(NOT_RANKED);
+        assert_eq!(c.badges(), None);
+    };
+    not_ranked(&c);
+    c.screen.open(None);
+    c.tick();
+    c.says(WATCHING);
+    // Read again, after a grab that changed nothing and in a client of
+    // another size:
+    not_ranked(&c);
+    c.app.grab_text(Some(&reveal_belt("belt-unrevealed")));
+    c.says(READING);
+    not_ranked(&c);
+    let smaller = ClientRect {
+        bottom: CLIENT.bottom - 100,
+        ..CLIENT
+    };
+    c.screen.set(in_front(smaller));
+    c.tick();
+    c.says(READING);
+    // The step left:
+    not_ranked(&c);
+    let view = c.app.grab_text(Some(&reveal_belt("belt-revealed-armour")));
+    assert_eq!(status(&view), GuideStatusView::Done);
+    assert_eq!(view.reveal, None);
+    assert_eq!(view.craft.guiding.unwrap().watch, None);
+}
+
+/// A refused set is kept: a change of the costs ranks it again with no other
+/// read, and a refusal is written once for a set and its reason.
+#[test]
+fn a_cost_change_ranks_a_refused_set_again() {
+    let c = Craft::prefix();
+    refuse(&c, true);
+    c.offer(&[CHARMS, ARMOUR_T2]);
+    let looks = c.screen.looks().len();
+    let cost = |on: bool| {
+        c.app.update_settings(&json!({ "show_cost": on })).unwrap();
+    };
+    let errors = |c: &Craft| {
+        let mut log = c.log();
+        log.retain(|l| l.starts_with("error: "));
+        log
+    };
+    // Refused again, for the same reason, for another, and for the first.
+    let other = || GuideError::StepNotTakeable {
+        step: "reveal".to_string(),
+        why: "it names a modifier".to_string(),
+    };
+    let not_takeable = "error: reveal: the options were not ranked: the step cannot be taken";
+    for (error, said) in [
+        (None, vec![REFUSED]),
+        (Some(other()), vec![REFUSED, not_takeable]),
+        (None, vec![REFUSED, not_takeable]),
+    ] {
+        match error {
+            Some(error) => c.app.set_reveal_refusal(Some(error)),
+            None => refuse(&c, true),
+        }
+        cost(true);
+        cost(false);
+        c.warns(NOT_RANKED);
+        assert_eq!(c.badges(), None);
+        assert_eq!(errors(&c), said);
+    }
+
+    // Ranked at last, on the set as it was read.
+    refuse(&c, false);
+    cost(true);
+    c.says("Take option 2: +# to Armour (T2 of 10), a target.");
+    assert_eq!(c.words(), ["T1 of 1", "Best | T2 of 10 | target"]);
+    assert_eq!(
+        c.shell.last_view().overlay.guide.unwrap().watch,
+        Some(c.line())
+    );
+    // And refused after that: the badges go, and come back with the answer.
+    refuse(&c, true);
+    cost(false);
+    c.warns(NOT_RANKED);
+    assert_eq!(c.badges(), None);
+    refuse(&c, false);
+    cost(true);
+    assert!(c.badges().is_some());
+    assert_eq!(c.screen.looks().len(), looks, "no other read");
+    assert_eq!(errors(&c), [REFUSED, not_takeable]);
+    assert_eq!(
+        c.log()[6..],
+        [
+            "reveal: pick option 2 (target)",
+            "reveal: badges shown",
+            NOT_RANKED_HIDDEN,
+            "reveal: pick option 2 (target)",
+            "reveal: badges shown",
+        ]
+    );
+
+    // Prices that come rank it again too.
+    let tmp = tempfile::tempdir().unwrap();
+    save_settings(tmp.path(), &json!({ "schema": 1, "show_cost": true }));
+    let shell = FakeShell::default();
+    shell.answer_feed(Ok(priced_hour(ch_app::DEFAULT_TRADE_LEAGUE, &[], &[])));
+    shell.hold_feed(true);
+    let screen = FakeScreen::in_front();
+    let (app, ms) = start_watching(tmp.path(), &shell, &screen);
+    let belt = reveal_belt("belt-unrevealed");
+    guide(&app, &belt, &[LIFE, ARMOUR, FIRE], &[]);
+    let c = Craft {
+        tmp,
+        shell,
+        screen,
+        app,
+        ms,
+    };
+    refuse(&c, true);
+    c.offer(&[CHARMS, ARMOUR_T2]);
+    c.warns(NOT_RANKED);
+    refuse(&c, false);
+    c.shell.hold_feed(false);
+    wait_until("the prices to rank the options", || {
+        c.shell.last_view().reveal.is_some()
+    });
+    c.says("Take option 2: +# to Armour (T2 of 10), a target.");
 }
 
 /// With *Show average cost* on the cost ranks them: at once when the prices
