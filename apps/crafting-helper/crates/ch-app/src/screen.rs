@@ -43,6 +43,20 @@
 //! or sleep happens with `App`'s lock held: a report takes the lock
 //! briefly, applies, releases it, and only then calls the shell.
 //!
+//! At a reveal step with *Label the reveal options* on, the demand also says
+//! to look for the game's reveal window (the Well of Souls), and only then
+//! is it ever looked for. Each read is then [`ScreenBackend::read_reveal`],
+//! given the places of the app's own badges: from one copy of the client it
+//! gives the window's options or, when the window is not there, the tooltips,
+//! which go on as above. The options are matched against the item's
+//! ([`ch_watch::RevealPool`]) and tracked on this thread
+//! ([`crate::reveal`]): the thread reports when the looks begin, that the
+//! options are being read, an option under the guide overlay, a set read
+//! twice alike, a set that stands elsewhere, and that the window is gone.
+//! Once a set is confirmed its text is read at most every
+//! [`crate::reveal::REVEAL_TEXT_EVERY`]. Another item, step or craft, the
+//! game leaving the front and a client of another size start it over.
+//!
 //! With [`ScreenSetup::manual`] the thread looks (and reads, with no rate
 //! limit) only when [`crate::App::tick_watch`] asks, and
 //! [`ScreenSetup::with_clock`] gives it the clock the confirmation and the
@@ -59,11 +73,14 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use ch_engine::ch_item::Item;
+use ch_engine::{RevealOption, RevealSet};
 use ch_watch::{
-    classify_step, item_key, ItemKey, ReadCounts, ReadKind, StepChange, TooltipRead, Unreadable,
+    classify_step, item_key, ItemKey, OptionRead, ReadCounts, ReadKind, RevealPool, StepChange,
+    TooltipRead, Unreadable,
 };
 
 use crate::app::App;
+use crate::reveal::{Confirmed, RevealAsk, RevealLayout, RevealLook, Tracked, Tracker};
 use crate::updates::{Clock, SteadyClock};
 
 /// The game's window title (measured 2026-10-28, the waystone roller's
@@ -162,6 +179,25 @@ pub trait ScreenBackend: Send {
         handle: isize,
         client: ClientRect,
     ) -> Result<TooltipRead, WatchFailure>;
+    /// One look for the game's reveal window (the Well of Souls) in one copy
+    /// of the client, asked only at a guided craft's reveal step. When the
+    /// window is not there the same copy's tooltips are the answer
+    /// ([`RevealLook::NoWindow`]), so one copy serves both; when it is, no
+    /// tooltip is read, since the window shows the item's own frame (a static
+    /// reading), which could pass for one. `ask` gives the app's own badges,
+    /// whose pixels are not the game's, and says whether to read the options'
+    /// text or only whether the window is there. An option under the overlay's
+    /// window is [`RevealLook::Covered`]. As with the tooltips, its copies,
+    /// crops and lines are dropped after the read. A backend without a reader
+    /// for the window never finds one.
+    fn read_reveal(
+        &mut self,
+        handle: isize,
+        client: ClientRect,
+        _ask: &RevealAsk,
+    ) -> Result<RevealLook, WatchFailure> {
+        self.read_tooltips(handle, client).map(RevealLook::NoWindow)
+    }
     /// The reader's counts since they were last taken (copies, tooltips,
     /// OCR calls), for the minute line.
     fn take_counts(&mut self) -> ReadCounts;
@@ -208,6 +244,9 @@ pub(crate) struct Demand {
     pub(crate) guiding: bool,
     /// Read the tooltips while the game is in front.
     pub(crate) read: bool,
+    /// Look for the reveal window first, while reading: the step is a reveal
+    /// and its options are to be labelled.
+    pub(crate) reveal: bool,
     /// The item the current step was shown on, while reading.
     pub(crate) item: Option<Box<Item>>,
     /// What that step can do to it, while reading.
@@ -220,10 +259,35 @@ impl Demand {
             generation: 0,
             guiding: false,
             read: false,
+            reveal: false,
             item: None,
             step: StepChange::default(),
         }
     }
+}
+
+/// What the looks for the reveal window tell `App`.
+#[derive(Debug)]
+pub(crate) enum RevealReport {
+    /// The looks begin.
+    Looking,
+    /// They do not: the item's text does not say what its reveal can offer
+    /// (not exactly one unrevealed modifier, or one with no side).
+    NotLooking,
+    /// The window is there and its options are being read, or read again.
+    Reading,
+    /// An option lies under the guide overlay.
+    Covered,
+    /// A set was read twice alike: what was read, and the items it offers for
+    /// the engine.
+    Set(Box<Confirmed>, RevealSet),
+    /// The confirmed set stands elsewhere.
+    Moved(RevealLayout),
+    /// The window is not there.
+    Gone,
+    /// [`BLACK_IN_A_ROW`] black copies in a row: whether it is there is not
+    /// known.
+    NotRead,
 }
 
 /// What one read saw, as `App` keeps it for the watch line.
@@ -274,6 +338,8 @@ pub(crate) enum Report {
         seen: Seen,
         confirmed: Option<(Box<Item>, ItemKey)>,
     },
+    /// The reveal window's part of a read.
+    Reveal(RevealReport),
     /// The read's call failed.
     ReadFailed(WatchFailure),
     /// A minute's counts while guiding.
@@ -325,6 +391,10 @@ fn run(app: Weak<App>, rx: Receiver<WatchMsg>, setup: ScreenSetup) {
         last_read: None,
         minute: None,
         busy: Duration::ZERO,
+        tracker: Tracker::default(),
+        pool: None,
+        looked: false,
+        client_size: None,
     };
     let mut next: Option<Instant> = None;
     loop {
@@ -386,6 +456,26 @@ struct Watcher {
     minute: Option<u64>,
     /// Time spent in backend calls and the matcher this minute.
     busy: Duration,
+    /// What the reads of the reveal window came to in this generation.
+    tracker: Tracker,
+    /// What the demand's item may be offered, once asked for in this
+    /// generation; `Some(None)` when its text does not say.
+    pool: Option<Option<RevealPool>>,
+    /// The first look for the reveal window of this generation was reported.
+    looked: bool,
+    /// The client's size at the last look at the game's window in front.
+    client_size: Option<(u32, u32)>,
+}
+
+/// What a look for the reveal window leaves for the rest of the read.
+enum Looked {
+    /// The window is not there: the tooltips of the same copy, or the call's
+    /// failure.
+    Tooltips(Result<TooltipRead, WatchFailure>),
+    /// The window is there: there is no tooltip to read.
+    Window,
+    /// The app is gone.
+    AppGone,
 }
 
 fn ms(d: Duration) -> u64 {
@@ -397,6 +487,11 @@ impl Watcher {
         if d.generation != self.demand.generation {
             self.pending = None;
             self.reported = None;
+            // What the app shows of the reveal window until the next look is
+            // only known there: a look that finds none says so.
+            self.tracker.start_over(d.reveal);
+            self.pool = None;
+            self.looked = false;
         }
         if !d.guiding {
             self.minute = None;
@@ -424,6 +519,13 @@ impl Watcher {
             Ok(GameWindow::InFront { handle, client }) => Some((*handle, *client)),
             _ => None,
         };
+        let size = front.map(|(_, client)| (client.width(), client.height()));
+        if size != self.client_size {
+            // Nothing measured in the other client holds in this one. With
+            // the game out of front the app forgot the options itself.
+            self.tracker.start_over(self.demand.reveal && size.is_some());
+            self.client_size = size;
+        }
         if !self.report(Report::Window(window)) {
             return false;
         }
@@ -447,8 +549,9 @@ impl Watcher {
         true
     }
 
-    /// One read of the tooltips, asking first whether the OCR reads
-    /// English; the matcher's verdict reported. False when the app is gone.
+    /// One read, asking first whether the OCR reads English: at a reveal step
+    /// the look for the reveal window, then the tooltips when it is not
+    /// there; the matcher's verdict reported. False when the app is gone.
     fn read(&mut self, now: u64, handle: isize, client: ClientRect) -> bool {
         if self.ocr.is_none() {
             let started = Instant::now();
@@ -464,15 +567,23 @@ impl Watcher {
         if self.ocr != Some(true) {
             return true;
         }
-        let Some(item) = self.demand.item.as_deref() else {
+        if self.demand.item.is_none() {
             return true;
-        };
+        }
         self.last_read = Some(now);
-        let started = Instant::now();
-        let read = match self.backend.read_tooltips(handle, client) {
+        let read = if self.demand.reveal {
+            match self.look(now, handle, client) {
+                Looked::Tooltips(read) => read,
+                Looked::Window => return true,
+                Looked::AppGone => return false,
+            }
+        } else {
+            self.tooltips(handle, client)
+        };
+        let read = match read {
             Ok(read) => read,
             Err(failure) => {
-                self.busy += started.elapsed();
+                self.tracker.start_over(false);
                 return self.report(Report::ReadFailed(failure));
             }
         };
@@ -481,11 +592,145 @@ impl Watcher {
         } else {
             0
         };
+        // A black copy or two says nothing of the reveal window; a row of
+        // them, that it can no longer be followed.
+        let reveal = match self.blacks {
+            0 => self.tracker.gone().map(|_| RevealReport::Gone),
+            BLACK_IN_A_ROW.. => self.tracker.gone().map(|_| RevealReport::NotRead),
+            _ => None,
+        };
+        if let Some(reveal) = reveal {
+            if !self.report(Report::Reveal(reveal)) {
+                return false;
+            }
+        }
+        let Some(item) = self.demand.item.as_deref() else {
+            return true;
+        };
+        let started = Instant::now();
         let kind = classify_step(&read, item, self.demand.step);
         drop(read);
         let (seen, confirmed) = self.judge(kind, now);
         self.busy += started.elapsed();
         self.report(Report::Read { seen, confirmed })
+    }
+
+    /// The tooltips in a copy of the client.
+    fn tooltips(
+        &mut self,
+        handle: isize,
+        client: ClientRect,
+    ) -> Result<TooltipRead, WatchFailure> {
+        let started = Instant::now();
+        let read = self.backend.read_tooltips(handle, client);
+        self.busy += started.elapsed();
+        read
+    }
+
+    /// One look for the reveal window, with what it changes reported. The
+    /// item's text decides what can be on offer; when it does not say, the
+    /// window is not looked for and the tooltips are read as at any step.
+    fn look(&mut self, now: u64, handle: isize, client: ClientRect) -> Looked {
+        let item = self.demand.item.as_deref();
+        let pool = self
+            .pool
+            .get_or_insert_with(|| item.and_then(RevealPool::of))
+            .is_some();
+        if !std::mem::replace(&mut self.looked, true) {
+            let first = if pool {
+                RevealReport::Looking
+            } else {
+                RevealReport::NotLooking
+            };
+            if !self.report(Report::Reveal(first)) {
+                return Looked::AppGone;
+            }
+        }
+        if !pool {
+            return Looked::Tooltips(self.tooltips(handle, client));
+        }
+        // The badges stand where the app last put them; read before the
+        // copy, with no lock held across it.
+        let badges = match self.app.upgrade() {
+            Some(app) => app.reveal_badges(),
+            None => return Looked::AppGone,
+        };
+        let ask = RevealAsk {
+            badges,
+            text: self.tracker.wants_text(now),
+        };
+        let started = Instant::now();
+        let look = self.backend.read_reveal(handle, client, &ask);
+        let tracked = match look {
+            Err(failure) => {
+                self.busy += started.elapsed();
+                return Looked::Tooltips(Err(failure));
+            }
+            Ok(RevealLook::NoWindow(read)) => {
+                self.busy += started.elapsed();
+                return Looked::Tooltips(Ok(read));
+            }
+            Ok(RevealLook::There) => None,
+            Ok(RevealLook::Covered) => Some(self.tracker.covered()),
+            Ok(RevealLook::Options(options)) => {
+                let pool = self.pool.as_ref().and_then(Option::as_ref);
+                let reads: Vec<OptionRead> = options
+                    .set
+                    .options
+                    .iter()
+                    .map(|o| pool.map_or(OptionRead::Unread, |p| p.read(o)))
+                    .collect();
+                // The text ends here; the places go on.
+                let (layout, complete) = (options.layout(), options.set.complete);
+                drop(options);
+                self.tracker.text(now, reads, complete, layout, &ask.badges)
+            }
+        };
+        let report = tracked.map(|t| match t {
+            Tracked::Reading => RevealReport::Reading,
+            Tracked::Covered => RevealReport::Covered,
+            Tracked::Set(set) => {
+                let offered = self.offered(&set);
+                RevealReport::Set(set, offered)
+            }
+            Tracked::Moved(layout) => RevealReport::Moved(layout),
+            Tracked::Gone => RevealReport::Gone,
+        });
+        self.busy += started.elapsed();
+        // The window covers any hover: no change is half read, and the copy
+        // was not black.
+        self.blacks = 0;
+        self.pending = None;
+        if report.is_none_or(|r| self.report(Report::Reveal(r))) {
+            Looked::Window
+        } else {
+            Looked::AppGone
+        }
+    }
+
+    /// The set as the engine ranks it: for each option the item revealing it
+    /// would leave.
+    fn offered(&self, set: &Confirmed) -> RevealSet {
+        let pool = self.pool.as_ref().and_then(Option::as_ref);
+        let option = |read: &OptionRead| match read {
+            OptionRead::NoFit => RevealOption::NoFit,
+            read => {
+                let items: Option<Vec<Item>> = read
+                    .offers()
+                    .iter()
+                    .map(|o| pool.and_then(|p| p.revealed(o)))
+                    .collect();
+                match items {
+                    Some(items) if !items.is_empty() => RevealOption::Offers(items),
+                    _ => RevealOption::Unread,
+                }
+            }
+        };
+        RevealSet {
+            options: set.reads.iter().map(option).collect(),
+            complete: set.complete,
+            earlier_set: set.earlier_set,
+        }
     }
 
     /// What a read saw, and the change it confirms: a change read again at

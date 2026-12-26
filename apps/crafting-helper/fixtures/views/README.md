@@ -381,6 +381,32 @@ screenshots):
 - `craft-watch-unavailable`: no English OCR: `Can't read the screen (no
   English OCR): …` (warning).
 
+The labels on the game's reveal window (`reveal`, absent in every other
+view): a guided craft on its reveal step, one of `ch-engine`'s constructed
+belts (`crates/ch-engine/tests/items/last-desecration/`) on the
+`rare-clean-then-slam` route, and the fake backend's reveal window read
+twice alike, 400 ms apart, its options' texts constructed too (where the
+game's own window stands and what it looks like is not established here).
+Each badge has its kind, its words and its place in the label window, and
+the watch line says the result:
+
+- `reveal-best`: the belt that waits for a prefix, Armour at T2 or better
+  its one missing target: option 2 is it, `Best` with `target`; the third
+  option's roll fits two tiers (`T1 or T2 of 2`), which decides nothing.
+  The badges at the rows' right ends (`row-right`).
+- `reveal-tie`: the belt that waits for a suffix, Cold Resistance missing,
+  with the Orb of Annulment, the Chaos Orb and Omen of Abyssal Echoes
+  blocked: options 1 and 3 keep out as much and are `Equal best`, and there
+  is no reroll. The texts fill the rows, so the badges stand to the right of
+  the window (`panel-right`, with the notch on their left).
+- `reveal-reroll`: the same belt with the omen, none of the two options a
+  target: `Reroll if Abyssal Echoes is active, else take option 2: …`, the
+  badge `Best if no reroll`, wider than the others.
+- `reveal-unread`: the first belt, its second option not to be read: no
+  best on any badge, the target on offer still told, the line a warning.
+  The overlay at `top-right` takes the window's right, so the badges stand
+  on its left (`panel-left`).
+
 Every view carries the trade panel's part (`trade`), closed in all of them
 but the `trade-*` ones (a closed part carries the selection and the league
 with its note alone; `league_note` is `null` in every view, the league

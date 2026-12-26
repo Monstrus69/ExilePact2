@@ -1,7 +1,8 @@
 //! The crafting helper's logic without Tauri: the store, the grab of an
 //! item's text on demand, the hotkey's rules, the saved settings, the craft
 //! window (the planning item, its targets, the route preview and the
-//! guide), the overlay over the game while a craft is guiding, the watch
+//! guide), the overlay over the game while a craft is guiding, the labels on
+//! the game's reveal window at a guided craft's reveal step, the watch
 //! thread that tracks the game's window, the views, the commands and the
 //! diagnostic log.
 //!
@@ -10,7 +11,8 @@
 //! pastes into the main window (the page sends the pasted text; no
 //! clipboard is read). While a craft is guiding, the app can also read the
 //! hovered item's tooltip from a copy of the game's window with Windows'
-//! OCR, which the player may hold Alt for themselves. The app never watches
+//! OCR, which the player may hold Alt for themselves, and at a reveal step
+//! the options the game's reveal window offers. The app never watches
 //! the clipboard, never hooks the keyboard, reads no input state and never
 //! sends input.
 //!
@@ -18,14 +20,16 @@
 //! and `src-tauri` split it): it implements [`Shell`] (the global hotkey,
 //! the Win32 clipboard read, the error beep, the `ch:view` and
 //! `ch:app-settings` events, the overlay's size, placement, show and hide,
-//! the Settings window, opening [`CRAFT_OF_EXILE_URL`] and the trade search
+//! the display's scale and the place, size, show and hide of the reveal
+//! labels' window, the Settings window, opening [`CRAFT_OF_EXILE_URL`] and the trade search
 //! link in the default browser, one hour of GGG's Currency Exchange feed
 //! over `ep-net`, for the prices and for the league list, and the UTC clock
 //! the hour is chosen by, and the quit that restarts into an installed
 //! update) and
 //! [`ScreenBackend`] (the game's window when it is in front, by
 //! [`GAME_WINDOW_TITLE`], and its client area; whether Windows' OCR reads
-//! English; the item tooltips read from that client area by `ch-watch`'s
+//! English; the item tooltips, and at a reveal step the reveal window's
+//! options, read from that client area by `ch-watch`'s
 //! reader over the quest tracker's capture), hands
 //! [`App::with_updates`] the update transport over `ep-net` and the running
 //! exe's path, and forwards each IPC command to the [`App`] method of the
@@ -59,6 +63,13 @@
 //!   every [`READ_EVERY`], matches it against the item the step was shown
 //!   on ([`ch_watch`]) and reports a change read twice alike, at least
 //!   [`CONFIRM_AFTER`] apart. No copy, crop or OCR line leaves the read.
+//! - [`reveal`]: at a guided craft's reveal step, with the `reveal_overlay`
+//!   setting on, what the looks for the game's reveal window come to: a set
+//!   of options read twice alike, when another set takes its place, the
+//!   words of its labels and of the watch line once the engine ranked it
+//!   ([`RevealView`]), and where the labels go ([`place_badges`]: in the
+//!   options' rows, else beside the panel, never over an option's text, the
+//!   guide overlay or the window's buttons).
 //! - [`craft`]: the craft window's state (none, refused, planning,
 //!   guiding; in memory only), what a grab does to it, the item nobody
 //!   holds that `plan_base` builds from a base type, its commands' rules
@@ -71,8 +82,8 @@
 //!   named, and what the screen watch is told of a step.
 //! - [`grab`]: the checks and the normalisation of a grab's text.
 //! - [`hotkey`]: the default hotkey and the game's item copy it may not be.
-//! - [`settings`]: what `update_settings` takes, the overlay's position
-//!   and the screen watch, the blocked currencies (catalogue ids only: the
+//! - [`settings`]: what `update_settings` takes, the overlay's position,
+//!   the screen watch and the reveal labels, the blocked currencies (catalogue ids only: the
 //!   catalogue is the list's limit) and the
 //!   catalogue grouped by kind for the pickers ([`CatalogueGroup`]).
 //! - [`updates`]: what the update check is built from ([`UpdateSetup`]), its
@@ -124,6 +135,7 @@ pub mod league;
 pub mod marks;
 pub mod overlay;
 pub mod prices;
+pub mod reveal;
 pub mod screen;
 pub mod settings;
 pub mod store;
@@ -144,6 +156,10 @@ pub use overlay::{overlay_origin, OVERLAY_INSET};
 pub use prices::{
     hour_to_ask, price_table, read_prices, ItemPrice, NoPrice, PriceTable, Prices, Quotes,
     ASK_AFTER_END, CLOCK_REASON, FEED_FLOOR, FEED_HOUR, MAX_PRICE_BODY, NOT_THE_FEED, THIN_BELOW,
+};
+pub use reveal::{
+    place_badges, BadgeAsk, BadgePlaces, OptionPlace, RevealAsk, RevealLayout, RevealLook,
+    RevealOptions, RevealPanel, RevealRect, REVEAL_TEXT_EVERY,
 };
 pub use screen::{
     ClientRect, GameWindow, OcrReadiness, ScreenBackend, ScreenSetup, WatchFailure, BLACK_IN_A_ROW,
@@ -167,7 +183,7 @@ pub use view::{
     HistoryEntry, ImaginaryView, ItemModView, LastResortOfferView, LastResortStepView, MarkCostView, MarkOfferView, MarkRiskView, ModSide, NoticeView, OutcomeSource, OutcomeView, OutcomeWord,
     OverlayGuide, OverlayPosition, OverlayView, PlanBaseView, PlanningView, PreviewView, PricesState,
     PricesView, ProposalAlternativeView, ProposalColumnView, ProposalGainedView, ProposalKind,
-    ProposalCostLineView, ProposalUseView, RecommendationView, RejectedLine, RouteProposalView, RelaxationView, RouteChoice, RouteCostView, RouteView, SettingsView, StatusKind, StatusLine, StepLineView, TargetChoice, TargetChoices, Theme, TwoSidedStepView, View,
+    ProposalCostLineView, ProposalUseView, RecommendationView, RejectedLine, RevealBadgeKind, RevealBadgeView, RevealPlace, RevealView, RouteProposalView, RelaxationView, RouteChoice, RouteCostView, RouteView, SettingsView, StatusKind, StatusLine, StepLineView, TargetChoice, TargetChoices, Theme, TwoSidedStepView, View,
     WatchLineView,
 };
 
@@ -178,7 +194,7 @@ pub use ch_engine::{ch_blueprint, ch_data, ch_item};
 /// The screen watch's pure part (the tooltip read, the matcher), for the
 /// glue's backend, which runs its reader, and the tests' fake one.
 pub use ch_watch;
-pub use ch_watch::{ReadCounts, TooltipBox, TooltipRead, Unreadable};
+pub use ch_watch::{OptionBox, OptionSet, ReadCounts, TooltipBox, TooltipRead, Unreadable};
 
 /// The shared update crate, for the glue's transport and start-up cleanup.
 pub use ep_update;

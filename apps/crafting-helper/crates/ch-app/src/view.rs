@@ -1,6 +1,6 @@
 //! The views the windows render (Context "The IPC contract"): [`View`],
-//! which the `ch:view` event carries to the `main` and `overlay` windows and
-//! the `get_view` command returns, and [`SettingsView`], which the
+//! which the `ch:view` event carries to the `main`, `overlay` and `reveal`
+//! windows and the `get_view` command returns, and [`SettingsView`], which the
 //! `ch:app-settings` event carries to the `settings` window and its commands
 //! return. `src/ipc.ts` mirrors these types field for field, and the
 //! fixtures under `fixtures/` hold one serialised view per state the page
@@ -20,7 +20,8 @@
 //! route that begins with the Fracturing Orb, and the guide's better-route
 //! proposal ([`RouteProposalView`]), after an outcome that gained a target
 //! its step did not plan on, with a better alternative to finishing the
-//! route.
+//! route. The same goes for the reveal window's badges ([`RevealView`]):
+//! present only while they are shown.
 //!
 //! Every type of the main view denies unknown fields, so a field either
 //! side adds, drops or renames fails the fixture test. [`SettingsView`]
@@ -239,11 +240,82 @@ pub struct WatchLineView {
     pub warning: bool,
 }
 
-/// Everything the main window and the overlay show.
+/// Where a set's badges stand: one kind of place for all of them. In the
+/// options' rows the badge is past the end of the text; beside the panel it
+/// is level with its row and carries a notch that points at it. The words sit
+/// against the edge nearest the option: the left one in a `*_right` place,
+/// the right one in a `*_left` place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RevealPlace {
+    RowRight,
+    RowLeft,
+    PanelRight,
+    PanelLeft,
+}
+
+/// What a badge says of its option.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RevealBadgeKind {
+    /// The one best option.
+    Best,
+    /// One of several equally good options.
+    Tied,
+    /// An option that is not the pick, or of a set with none.
+    Plain,
+    /// It could not be read: `tier` says so, alone and in the warning colour.
+    Unread,
+    /// It is not the grabbed item's: as `unread`.
+    NoFit,
+}
+
+/// One option's badge. Its box is in physical pixels from the reveal
+/// window's top-left corner, the notch not counted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RevealBadgeView {
+    pub kind: RevealBadgeKind,
+    /// `Best`, `Equal best`, `Best if no reroll` or `Equal if no reroll`, on
+    /// the pick or each of a tie; `None` on every other badge.
+    pub tag: Option<String>,
+    /// `T2 of 8`, or why there is no tier.
+    pub tier: String,
+    /// `target`, `below your T2 floor` or `target if T2 or better`.
+    pub fact: Option<String>,
+    /// The fact is `target`: a target whichever of its tiers it is.
+    pub target: bool,
+    pub left: u32,
+    pub top: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// The reveal window's badges, one for each option it offers, top to bottom,
+/// as the `reveal` window draws them (`crate::reveal`,
+/// `docs/crafting-helper/ui-design.md` § "Reveal badges"). Rust sized and
+/// placed that window; the page only draws.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RevealView {
+    pub place: RevealPlace,
+    /// The display's scale the boxes were sized at: 100, 125, 150. A box's
+    /// pixels over this are the page's.
+    pub scale_percent: u32,
+    /// The window's size in physical pixels.
+    pub width: u32,
+    pub height: u32,
+    /// How far each badge's notch stands out of its box towards the panel, in
+    /// physical pixels; 0 in the options' rows, where there is none.
+    pub notch: u32,
+    pub badges: Vec<RevealBadgeView>,
+}
+
+/// Everything the main window, the overlay and the reveal badges show.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct View {
-    /// The look the main window and the overlay draw.
+    /// The look the main window, the overlay and the reveal badges draw.
     pub theme: Theme,
     /// The global hotkey registered now (or wanted, when it was refused).
     pub hotkey: String,
@@ -265,6 +337,10 @@ pub struct View {
     /// field of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prices: Option<PricesView>,
+    /// The reveal window's badges, while they are shown; absent (not `null`)
+    /// otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<RevealView>,
 }
 
 /// Where this open's prices stand.
@@ -1413,8 +1489,8 @@ pub struct ProposalAlternativeView {
 
 /// Everything the Settings window shows: `ep-update`'s view of the update
 /// check and install, then the theme, the hotkey, the blocked currencies,
-/// the overlay's position, the screen watch and the trade search's league
-/// with the list offered for it.
+/// the overlay's position, the screen watch, the reveal labels and the trade
+/// search's league with the list offered for it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SettingsView {
     #[serde(flatten)]
@@ -1430,6 +1506,9 @@ pub struct SettingsView {
     /// Whether the app reads the hovered item from the screen while a craft
     /// is guiding.
     pub screen_watch: bool,
+    /// *Label the reveal options*: whether it also reads the reveal window's
+    /// options at a guided craft's reveal step and labels them.
+    pub reveal_overlay: bool,
     /// The league the trade search opens in.
     pub trade_league: String,
     /// The leagues the League select offers, in order: the shipped list

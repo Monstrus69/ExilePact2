@@ -7,7 +7,8 @@ the files named `install-<state>`: `install-unsigned`,
 `install-failed`), then `hotkey-refused` (`set_hotkey` asked for the game's
 own Ctrl+Alt+C), `blocked-currencies` (a list of three catalogue ids) and
 `overlay-settings` (the overlay at `bottom-right`, not the default
-`top-center`, and the screen watch off; every other view has the defaults),
+`top-center`, and the screen watch and the reveal window's labels off;
+every other view has the defaults),
 then the Trade section's four: `trade-league` (`HC Conquerors of
 Wraeclast` chosen, not the default `Conquerors of Wraeclast`, the shipped
 list offered, no note),
@@ -28,7 +29,7 @@ Each is a `SettingsView` exactly as `ch-app` serialises it and the shell
 sends it as `ch:app-settings`: `ep-update`'s `AppSettingsView` fields
 (`version`, `check_updates`, `update`, `install`) with `hotkey`,
 `hotkey_status`, `blocked_currencies`, `overlay_position`,
-`screen_watch`, `trade_league`, `trade_leagues`,
+`screen_watch`, `reveal_overlay`, `trade_league`, `trade_leagues`,
 `trade_leagues_refreshing`, `trade_league_note`, `show_cost` and
 `show_cost_note` beside them. Nothing
 else may be here:

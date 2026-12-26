@@ -79,6 +79,25 @@
 //! the overlay carry the same watch line ([`WatchLineView`]): what the
 //! watch sees and what to do.
 //!
+//! The reveal labels ([`crate::reveal`]): at a guided craft's reveal step,
+//! with `reveal_overlay` on and the watch reading, the thread also looks for
+//! the game's reveal window. A set of options read twice alike is ranked by
+//! the engine (`Engine::reveal_pick`) with no lock held, on copies of the
+//! guide, the item and the costs, and applied only while the generation, the
+//! set and the costs are still those: a grab moves the generation on, a new
+//! set or a new cost ranks again. The answer is the watch line while the
+//! window is there, and one badge per option in a window of its own
+//! ([`View::reveal`]), placed clear of the options' text and of the guide
+//! overlay ([`crate::reveal::place_badges`]) and sized, moved, shown and
+//! hidden through the shell ([`Shell::place_reveal`],
+//! [`Shell::set_reveal_visible`]) in the same order as the overlay. With no
+//! room for every badge there is none, and the line says so. `diag.log` gets
+//! `reveal: looking`, `reveal: options <tiers>`, `reveal: pick option <k>
+//! (<why>)` and the like, `reveal: badges shown`, `reveal: badges hidden
+//! (<why>)` and `reveal: window gone`, each when it changes: numbers and
+//! kinds, never a modifier. Outside a reveal step, or with the switch off,
+//! nothing of it runs.
+//!
 //! The trade panel ([`crate::trade`]): `set_trade_search` takes the panel's
 //! whole selection (never an address) and returns the [`View`];
 //! `open_trade_search`, which takes nothing, asks the shell to open the link
@@ -125,8 +144,8 @@
 //! <reason>`; an answer after shutdown began is dropped.
 //!
 //! The hotkey, `check_updates`, the blocked currencies, `overlay_position`,
-//! `screen_watch`, `trade_league`, `theme` and `show_cost` are saved to
-//! `settings.json` by a saver thread, [`SAVE_DELAY`] after the last change
+//! `screen_watch`, `reveal_overlay`, `trade_league`, `theme` and `show_cost`
+//! are saved to `settings.json` by a saver thread, [`SAVE_DELAY`] after the last change
 //! (debounced), and at once on [`App::flush`] and [`App::shutdown`].
 //!
 //! The update check and install (`ep-update`'s [`Updater`], behind a lock of
@@ -154,29 +173,34 @@ use ep_update::{
 use serde_json::{json, Value};
 
 use ch_engine::ch_item::Item;
-use ch_engine::{Engine, Target};
-use ch_watch::{ItemKey, StepChange};
+use ch_engine::{Engine, GuideError, RevealSet, Target};
+use ch_watch::{ItemKey, OptionRead, StepChange};
 
 use crate::craft::{
-    dropped_words, outcome_title, CommandResult, Costing, Craft, GrabEffect, ScreenEffect,
-    CRAFT_OF_EXILE_URL, PROPOSAL_POINTER,
+    carried_words, chance_percent, dropped_words, mod_text_of, outcome_title, per_item_cost,
+    CommandResult, Costing, Craft, GrabEffect, ScreenEffect, CRAFT_OF_EXILE_URL, PROPOSAL_POINTER,
 };
 use crate::grab::{self, Refusal};
 use crate::hotkey::{is_game_item_copy, DEFAULT_HOTKEY};
 use crate::league::{self, load_league, ENDED_LEAGUE_NOTE, TRADE_LEAGUE_KEY};
 use crate::overlay::{overlay_guide, overlay_origin};
+use crate::reveal::{
+    options_diag, placed_badges, reveal_words, Confirmed, PlacedBadges, RevealRect, RevealWords,
+    REVEAL_COVERED_LINE, REVEAL_NO_ROOM, REVEAL_READING_LINE,
+};
 use crate::screen::{
     self, item_unreadable_line, unreadable_line, ClientRect, Demand, GameWindow, OcrReadiness,
-    Report, ScreenSetup, Seen, Watch, WatchFailure, WatchMsg, ANOTHER_ITEM_LINE, BLACK_LINE,
-    CHECKING_LINE, COVERED_LINE, MARK_LINE, MINIMIZED_LINE, NOT_IN_FRONT_LINE, NO_BACKEND_LINE,
-    NO_OCR_LINE, STUCK_LINE, UNCHANGED_LINE, UNEXPECTED_LINE, WATCHING_LINE, WATCH_OFF_LINE,
-    WATCH_STOP_DEADLINE,
+    Report, RevealReport, ScreenSetup, Seen, Watch, WatchFailure, WatchMsg, ANOTHER_ITEM_LINE,
+    BLACK_LINE, CHECKING_LINE, COVERED_LINE, MARK_LINE, MINIMIZED_LINE, NOT_IN_FRONT_LINE,
+    NO_BACKEND_LINE, NO_OCR_LINE, STUCK_LINE, UNCHANGED_LINE, UNEXPECTED_LINE, WATCHING_LINE,
+    WATCH_OFF_LINE, WATCH_STOP_DEADLINE,
 };
 use crate::prices::{hour_to_ask, read_prices, PriceState, CLOCK_REASON};
 use crate::settings::{
-    blocked_list, catalogue_groups, load_blocked, load_overlay_position, load_screen_watch,
-    load_show_cost, load_theme, read_patch, CatalogueGroup, BLOCKED_CURRENCIES_KEY,
-    CHECK_UPDATES_KEY, OVERLAY_POSITION_KEY, SCREEN_WATCH_KEY, SHOW_COST_KEY, THEME_KEY,
+    blocked_list, catalogue_groups, load_blocked, load_overlay_position, load_reveal_overlay,
+    load_screen_watch, load_show_cost, load_theme, read_patch, CatalogueGroup,
+    BLOCKED_CURRENCIES_KEY, CHECK_UPDATES_KEY, OVERLAY_POSITION_KEY, REVEAL_OVERLAY_KEY,
+    SCREEN_WATCH_KEY, SHOW_COST_KEY, THEME_KEY,
 };
 use crate::store::{Store, StoreError, SETTINGS_SCHEMA};
 use crate::trade::{CraftTargets, Trade, TradeLink, TradeRefusal, TradeSelection};
@@ -284,6 +308,21 @@ pub trait Shell: Send + Sync {
     /// pixels on the screen, and nothing else. Posted to the main thread and
     /// never waited on, as [`Shell::set_overlay_visible`] is.
     fn place_overlay(&self, _x: i32, _y: i32) {}
+    /// The scale (1.0, 1.25, 1.5) of the display the game's client area
+    /// `client` is on, which the reveal labels' boxes are sized by. Called
+    /// from the watch thread and the commands with no lock of the app held; it
+    /// must not wait on the main thread.
+    fn reveal_scale(&self, _client: ClientRect) -> Result<f64, String> {
+        Err("this shell has no reveal window".to_string())
+    }
+    /// Moves the reveal labels' window's top-left corner to `(x, y)` and
+    /// makes it `width` by `height`, all physical pixels, without activating
+    /// it. Posted to the main thread and never waited on, in the order of the
+    /// calls, as [`Shell::set_overlay_visible`] is.
+    fn place_reveal(&self, _x: i32, _y: i32, _width: u32, _height: u32) {}
+    /// Shows the reveal labels' window without activating it, or hides it;
+    /// posted as [`Shell::place_reveal`] is.
+    fn set_reveal_visible(&self, _visible: bool) {}
     /// Opens the Settings window, or brings it up when it is open.
     fn open_settings(&self) -> Result<(), String> {
         Err("this shell has no Settings window".to_string())
@@ -360,8 +399,9 @@ struct ScreenState {
     /// The overlay's size was unknown, and that was logged.
     size_failed: bool,
     /// The last demand sent to the thread (whether guiding, whether to
-    /// read), and its number; a report of another number is dropped.
-    demand: Option<(bool, bool)>,
+    /// read, whether to look for the reveal window), and its number; a report
+    /// of another number is dropped.
+    demand: Option<(bool, bool, bool)>,
     generation: u64,
     /// A screen backend was given.
     has_screen: bool,
@@ -380,6 +420,124 @@ struct ScreenState {
     /// line; both forgotten when guiding ends.
     read_line: Option<String>,
     tooltip_line: Option<String>,
+    /// The game's reveal window and the badges on it.
+    reveal: RevealNow,
+}
+
+/// What the game's reveal window shows, as the thread last reported it.
+#[derive(Debug, Default, PartialEq)]
+enum RevealSeen {
+    /// It is not there, or not looked for.
+    #[default]
+    Nothing,
+    /// Its options are not yet known.
+    Reading,
+    /// An option lies under the guide overlay.
+    Covered,
+    /// Its options, ranked and in words.
+    Ranked(RevealWords),
+}
+
+/// The reveal window and the badges as the app last told the shell and the
+/// log.
+#[derive(Debug)]
+struct RevealNow {
+    seen: RevealSeen,
+    /// Why there is nothing, when `seen` says so: for the badges' line.
+    gone: &'static str,
+    /// The set confirmed last, as read and as the engine ranks it.
+    set: Option<Box<(Confirmed, RevealSet)>>,
+    /// Raised with each set, each ranking begun and each new demand: a
+    /// ranking begun before is not applied.
+    ticket: u64,
+    /// `reveal: looking` was written since the looks began.
+    looking: bool,
+    /// The set the last `reveal: options …` line was of (whether it was
+    /// complete with it), and the last answer's line; both forgotten when the
+    /// window closes.
+    said: Option<(Vec<OptionRead>, bool)>,
+    pick_line: Option<String>,
+    /// The badges shown now, and their window on the screen.
+    badges: Option<Box<PlacedBadges>>,
+    placed: Option<(i32, i32, u32, u32)>,
+    /// The last line that said why a set with an answer has no badges.
+    hidden_line: Option<String>,
+    /// No place holds every badge of the set.
+    no_room: bool,
+    /// The display's scale was unknown, and that was logged.
+    scale_failed: bool,
+}
+
+impl Default for RevealNow {
+    fn default() -> RevealNow {
+        RevealNow {
+            seen: RevealSeen::Nothing,
+            gone: WINDOW_GONE,
+            set: None,
+            ticket: 0,
+            looking: false,
+            said: None,
+            pick_line: None,
+            badges: None,
+            placed: None,
+            hidden_line: None,
+            no_room: false,
+            scale_failed: false,
+        }
+    }
+}
+
+impl RevealNow {
+    /// Nothing is known of the window any more, because of `why`; what was
+    /// said of it may be said again. The badges go at the next sync.
+    fn lose(&mut self, why: &'static str) {
+        if self.seen != RevealSeen::Nothing {
+            self.gone = why;
+        }
+        self.seen = RevealSeen::Nothing;
+        self.set = None;
+        self.ticket += 1;
+        self.said = None;
+        self.pick_line = None;
+    }
+
+    /// The options shown are to be read again.
+    fn read_again(&mut self) {
+        if self.seen != RevealSeen::Nothing {
+            self.seen = RevealSeen::Reading;
+        }
+        self.set = None;
+        self.ticket += 1;
+    }
+}
+
+// Why the badges went, as `reveal: badges hidden (<why>)` says it.
+const WINDOW_GONE: &str = "window gone";
+const NOT_READ: &str = "not read";
+const NOT_RANKED: &str = "not ranked";
+const READING_AGAIN: &str = "reading again";
+const COVERED: &str = "covered";
+const NO_ROOM: &str = "no room";
+const NOT_PLACED: &str = "not placed";
+const STEP_DONE: &str = "step done";
+const SWITCHED_OFF: &str = "off";
+
+/// What a sync makes of the badges.
+enum Badges {
+    Show(Box<PlacedBadges>, ClientRect),
+    Hide(&'static str),
+    /// The game came to the front between the sync's two locks: as they are,
+    /// until the next one.
+    AsTheyAre,
+}
+
+/// The guide overlay's place, for the badges to stay clear of.
+enum OverlayAt {
+    Here(RevealRect),
+    /// Its size is unknown, so nothing can be shown to be clear of it.
+    Unknown,
+    /// Not decided in this sync.
+    Undecided,
 }
 
 impl Default for ScreenState {
@@ -400,6 +558,7 @@ impl Default for ScreenState {
             read_failed: None,
             read_line: None,
             tooltip_line: None,
+            reveal: RevealNow::default(),
         }
     }
 }
@@ -434,6 +593,9 @@ struct State {
     /// Read the hovered item from the screen while guiding; on unless the
     /// saved settings say `false`.
     screen_watch: bool,
+    /// *Label the reveal options*: look for the reveal window at a guided
+    /// craft's reveal step; on unless the saved settings say `false`.
+    reveal_overlay: bool,
     /// The look every window draws; Exile unless saved `claude`.
     theme: Theme,
     /// The craft window's state, in memory only.
@@ -487,6 +649,66 @@ impl State {
             && self.craft.guide_status() == Some(GuideStatusView::Active)
             && self.screen_watch
             && self.screen.ocr != Some(false)
+    }
+
+    /// The watch should look for the reveal window and label its options: it
+    /// reads, the step is a reveal, and `reveal_overlay` is on. Nothing of the
+    /// feature runs otherwise.
+    fn reveal_wanted(&self) -> bool {
+        self.reveal_overlay && self.reads() && self.craft.at_reveal()
+    }
+
+    /// The game's client, with a ranked set to label over it.
+    fn reveal_client(&self) -> Option<ClientRect> {
+        match (&self.screen.reveal.seen, self.screen.game) {
+            (RevealSeen::Ranked(_), Game::InFront(client)) if self.reveal_wanted() => Some(client),
+            _ => None,
+        }
+    }
+
+    /// What to do with the badges now, with the guide overlay at `overlay`
+    /// and the display's scale as the shell gave it (`None`: not asked in
+    /// this sync).
+    fn badges(&self, overlay: OverlayAt, scale: Option<Option<u32>>) -> Badges {
+        let reveal = &self.screen.reveal;
+        if !self.craft.at_reveal() || self.craft.guide_status() != Some(GuideStatusView::Active) {
+            return Badges::Hide(STEP_DONE);
+        }
+        if !self.reveal_wanted() {
+            return Badges::Hide(SWITCHED_OFF);
+        }
+        let Game::InFront(client) = self.screen.game else {
+            return Badges::Hide(NOT_IN_FRONT);
+        };
+        let words = match &reveal.seen {
+            RevealSeen::Nothing => return Badges::Hide(reveal.gone),
+            RevealSeen::Reading => return Badges::Hide(READING_AGAIN),
+            RevealSeen::Covered => return Badges::Hide(COVERED),
+            RevealSeen::Ranked(words) => words,
+        };
+        let overlay = match overlay {
+            OverlayAt::Here(rect) => rect,
+            OverlayAt::Unknown => return Badges::Hide(NOT_PLACED),
+            OverlayAt::Undecided => return Badges::AsTheyAre,
+        };
+        let (Some(scale), Some(set)) = (scale, &reveal.set) else {
+            return Badges::AsTheyAre;
+        };
+        let (Some(scale), false) = (scale, words.badges.is_empty()) else {
+            return Badges::Hide(NOT_PLACED);
+        };
+        let placed = placed_badges(
+            words,
+            &set.0.layout,
+            set.0.complete,
+            (client.width(), client.height()),
+            Some(overlay),
+            scale,
+        );
+        match placed {
+            Some(badges) => Badges::Show(Box::new(badges), client),
+            None => Badges::Hide(NO_ROOM),
+        }
     }
 
     /// Why the watch reads nothing while guiding with the game's window
@@ -605,6 +827,7 @@ impl App {
         let mut blocked_currencies = Vec::new();
         let mut overlay_position = OverlayPosition::default();
         let mut screen_watch = true;
+        let mut reveal_overlay = true;
         let mut theme = Theme::default();
         let mut trade_league = load_league(None);
         let mut show_cost = false;
@@ -644,6 +867,7 @@ impl App {
                     }
                     overlay_position = load_overlay_position(saved.get(OVERLAY_POSITION_KEY));
                     screen_watch = load_screen_watch(saved.get(SCREEN_WATCH_KEY));
+                    reveal_overlay = load_reveal_overlay(saved.get(REVEAL_OVERLAY_KEY));
                     theme = load_theme(saved.get(THEME_KEY));
                     trade_league = load_league(saved.get(TRADE_LEAGUE_KEY));
                     show_cost = load_show_cost(saved.get(SHOW_COST_KEY));
@@ -700,6 +924,7 @@ impl App {
                 blocked_currencies,
                 overlay_position,
                 screen_watch,
+                reveal_overlay,
                 theme,
                 craft: Craft::default(),
                 screen: ScreenState {
@@ -867,6 +1092,7 @@ impl App {
             Report::Window(window) => self.window_report(generation, window),
             Report::Ocr(ready) => self.ocr_report(ready),
             Report::Read { seen, confirmed } => self.read_report(generation, seen, confirmed),
+            Report::Reveal(report) => self.reveal_report(generation, report),
             Report::ReadFailed(failure) => self.read_failure(failure),
             Report::Minute { counts, busy_ms } => {
                 if self.lock().guiding() {
@@ -893,6 +1119,8 @@ impl App {
             let mut st = self.lock();
             let first = st.screen.read_failed.is_none();
             st.screen.read_failed = Some(failure.call.clone());
+            // What the reveal window shows now is not known.
+            st.screen.reveal.lose(NOT_READ);
             first
         };
         if first {
@@ -901,7 +1129,7 @@ impl App {
                 failure.call, failure.error
             ));
         }
-        if self.watch_now() != before {
+        if self.sync_screen() || self.watch_now() != before {
             self.emit();
         }
     }
@@ -1023,6 +1251,171 @@ impl App {
         }
     }
 
+    /// What a look for the reveal window changed, for demand `generation`;
+    /// dropped for another generation or once the step is no reveal. A new
+    /// set is ranked before anything is said of it; then the badges follow,
+    /// with no lock held.
+    fn reveal_report(&self, generation: u64, report: RevealReport) {
+        let before = self.watch_now();
+        let mut line = None;
+        let mut rank = false;
+        {
+            let mut guard = self.lock();
+            let st = &mut *guard;
+            if st.screen.generation != generation || !st.reveal_wanted() {
+                return;
+            }
+            let reveal = &mut st.screen.reveal;
+            if !matches!(report, RevealReport::Looking | RevealReport::NotLooking) {
+                // The call worked.
+                st.screen.read_failed = None;
+            }
+            match report {
+                RevealReport::Looking => {
+                    if !std::mem::replace(&mut reveal.looking, true) {
+                        line = Some("reveal: looking".to_string());
+                    }
+                }
+                RevealReport::NotLooking => {
+                    if !std::mem::replace(&mut reveal.looking, true) {
+                        line = Some(
+                            "reveal: not looking (the item does not say what it can reveal)"
+                                .to_string(),
+                        );
+                    }
+                }
+                RevealReport::Reading => {
+                    reveal.seen = RevealSeen::Reading;
+                    reveal.read_again();
+                }
+                RevealReport::Covered => {
+                    reveal.read_again();
+                    reveal.seen = RevealSeen::Covered;
+                }
+                RevealReport::Set(set, offered) => {
+                    // Another set is said, and its answer with it, though its
+                    // tiers may be the last one's.
+                    let read = (set.reads.clone(), set.complete);
+                    if reveal.said.as_ref() != Some(&read) {
+                        line = Some(options_diag(&set));
+                        reveal.said = Some(read);
+                        reveal.pick_line = None;
+                    }
+                    reveal.set = Some(Box::new((*set, offered)));
+                    rank = true;
+                }
+                RevealReport::Moved(layout) => {
+                    if let Some(set) = &mut reveal.set {
+                        set.0.layout = layout;
+                    }
+                }
+                RevealReport::Gone => {
+                    if reveal.seen != RevealSeen::Nothing {
+                        line = Some("reveal: window gone".to_string());
+                    }
+                    reveal.lose(WINDOW_GONE);
+                }
+                RevealReport::NotRead => reveal.lose(NOT_READ),
+            }
+        }
+        if let Some(line) = line {
+            self.diag(&line);
+        }
+        if rank {
+            self.rank_reveal();
+        }
+        if self.sync_screen() || self.watch_now() != before {
+            self.emit();
+        }
+    }
+
+    /// Ranks the set confirmed last with the costs of now, on copies and with
+    /// no lock held, and puts the answer into words: applied only while the
+    /// demand's generation and the set are still those it was begun with, and
+    /// no other ranking was begun since. Called from the watch thread for a
+    /// new set, and from whoever changed the costs. The caller brings the
+    /// badges in line and sends the view.
+    fn rank_reveal(&self) {
+        let Some(engine) = self.engine.as_ref() else {
+            return;
+        };
+        let (generation, ticket, guide, item, set, costing) = {
+            let mut guard = self.lock();
+            let st = &mut *guard;
+            if !st.reveal_wanted() {
+                return;
+            }
+            let (Some(set), Some((guide, item))) =
+                (st.screen.reveal.set.clone(), st.craft.reveal_copy())
+            else {
+                return;
+            };
+            st.screen.reveal.ticket += 1;
+            let costing = st.show_cost.then(|| Costing::new(st.prices.read()));
+            let ticket = st.screen.reveal.ticket;
+            (st.screen.generation, ticket, guide, item, set, costing)
+        };
+        let (read, offered) = &*set;
+        let answer = engine
+            .reveal_pick(&guide, &item, offered, |route| {
+                per_item_cost(route, costing.as_ref())
+            })
+            .map(|pick| {
+                reveal_words(
+                    &read.reads,
+                    &pick,
+                    |offer| mod_text_of(&item, &offer.mod_id),
+                    |cost| {
+                        let carried = costing.as_ref()?.carried(cost)?;
+                        Some(carried_words(&carried, false))
+                    },
+                    chance_percent,
+                )
+            });
+        let line = {
+            let mut guard = self.lock();
+            let st = &mut *guard;
+            if st.screen.generation != generation
+                || st.screen.reveal.ticket != ticket
+                || !st.reveal_wanted()
+            {
+                return;
+            }
+            let reveal = &mut st.screen.reveal;
+            match answer {
+                Ok(words) => {
+                    let line = words.diag.clone();
+                    let new = reveal.pick_line.as_ref() != Some(&line);
+                    reveal.pick_line = Some(line.clone());
+                    reveal.seen = RevealSeen::Ranked(words);
+                    new.then_some(line)
+                }
+                Err(e) => {
+                    reveal.lose(NOT_RANKED);
+                    // The error's own words may name the item's modifiers.
+                    let why = match e {
+                        GuideError::NotActive { .. } => "the guide is not active",
+                        GuideError::StepNotTakeable { .. } => "the step cannot be taken",
+                        GuideError::Rejected { .. } => "the item is not the guide's",
+                        _ => "the guide refused",
+                    };
+                    Some(format!("error: reveal: the options were not ranked: {why}"))
+                }
+            }
+        };
+        if let Some(line) = line {
+            self.diag(&line);
+        }
+    }
+
+    /// The badges shown now, notches included, in the game's client: what the
+    /// next look for the reveal window ignores.
+    pub(crate) fn reveal_badges(&self) -> Vec<RevealRect> {
+        let st = self.lock();
+        let badges = st.screen.reveal.badges.as_ref();
+        badges.map_or_else(Vec::new, |b| b.covers.clone())
+    }
+
     /// The watch thread's look at the game's window, for demand
     /// `generation`: applied while that is the current demand and the craft
     /// is guiding; then the overlay follows, with no lock held.
@@ -1039,6 +1432,17 @@ impl App {
                 Ok(GameWindow::Minimized) => (Game::Minimized, None),
                 Err(f) => (Game::Failed, Some(f)),
             };
+            // Out of front the reveal window is not looked at; in a client of
+            // another size it stands elsewhere.
+            match (st.screen.game, game) {
+                (Game::InFront(a), Game::InFront(b))
+                    if (a.width(), a.height()) != (b.width(), b.height()) =>
+                {
+                    st.screen.reveal.read_again();
+                }
+                (_, Game::InFront(_)) => {}
+                _ => st.screen.reveal.lose(WINDOW_GONE),
+            }
             st.screen.game = game;
             // Logged once until a call succeeds.
             let first = failure.is_some() && st.screen.window_failed.is_none();
@@ -1090,7 +1494,9 @@ impl App {
     /// Sends the watch thread the demand when it changed, or with `force`,
     /// never waiting; a new demand has a new generation, and with `force`
     /// the watch's last read and an unexpected change turned down are
-    /// forgotten. A craft that stops guiding forgets the game's window, the
+    /// forgotten. What the reveal window showed is forgotten with either, and
+    /// read again when it is still looked for. A craft that stops guiding
+    /// forgets the game's window, the
     /// reads and a failed call, so the next one starts from a fresh look
     /// (and a call that still fails is said and logged again).
     fn send_demand(&self, force: bool) {
@@ -1107,11 +1513,18 @@ impl App {
                 st.screen.tooltip_line = None;
             }
             let read = st.reads();
-            if !force && st.screen.demand == Some((guiding, read)) {
+            let reveal = st.reveal_wanted();
+            if !force && st.screen.demand == Some((guiding, read, reveal)) {
                 return;
             }
-            st.screen.demand = Some((guiding, read));
+            st.screen.demand = Some((guiding, read, reveal));
             st.screen.generation += 1;
+            if reveal {
+                st.screen.reveal.read_again();
+            } else {
+                st.screen.reveal.lose(WINDOW_GONE);
+                st.screen.reveal.looking = false;
+            }
             if force {
                 st.screen.seen = None;
                 st.screen.unexpected = None;
@@ -1120,6 +1533,7 @@ impl App {
                 generation: st.screen.generation,
                 guiding,
                 read,
+                reveal,
                 item: if read {
                     st.craft.step_item().cloned().map(Box::new)
                 } else {
@@ -1142,21 +1556,28 @@ impl App {
     /// state: the line when it changed, the placement when the position,
     /// the client area or the overlay's size changed, then the show or hide.
     /// Decided under the state's lock and carried out after it, in order
-    /// (under `overlay_order`). True when the overlay's visibility changed
-    /// (the views carry it). Nothing without a screen backend.
+    /// (under `overlay_order`). The reveal badges follow in the same way, after
+    /// the overlay they keep clear of. True when the overlay's visibility or
+    /// the badges changed (the views carry both). Nothing without a screen
+    /// backend.
     fn sync_screen(&self) -> bool {
         if !self.has_screen || self.stopped.load(Ordering::Acquire) {
             return false;
         }
         // Read with no lock of the app held, `overlay_order` included.
-        let size = if self.lock().overlay_wanted() {
-            Some(self.shell.overlay_size())
-        } else {
-            None
+        let (size, scale) = {
+            let (overlay, reveal) = {
+                let st = self.lock();
+                (st.overlay_wanted(), st.reveal_client())
+            };
+            (
+                overlay.then(|| self.shell.overlay_size()),
+                reveal.map(|client| self.shell.reveal_scale(client).and_then(scale_percent)),
+            )
         };
         let _order = self.overlay_order.lock().unwrap_or_else(|p| p.into_inner());
         let mut lines: Vec<String> = Vec::new();
-        let (place, show) = {
+        let (place, show, reveal) = {
             let mut guard = self.lock();
             let st = &mut *guard;
             if let Some(line) = watch_line(st) {
@@ -1213,7 +1634,8 @@ impl App {
                     format!("overlay: hidden ({why})")
                 });
             }
-            (place, show)
+            let reveal = sync_reveal(st, &size, scale, &mut lines);
+            (place, show, reveal)
         };
         for line in &lines {
             self.diag(line);
@@ -1224,7 +1646,16 @@ impl App {
         if let Some(shown) = show {
             self.shell.set_overlay_visible(shown);
         }
-        show.is_some()
+        if reveal.show == Some(false) {
+            self.shell.set_reveal_visible(false);
+        }
+        if let Some((x, y, width, height)) = reveal.place {
+            self.shell.place_reveal(x, y, width, height);
+        }
+        if reveal.show == Some(true) {
+            self.shell.set_reveal_visible(true);
+        }
+        show.is_some() || reveal.changed
     }
 
     /// `set_hotkey`: registers `hotkey` in place of the current one. An
@@ -1281,7 +1712,7 @@ impl App {
             hotkey_status,
             blocked_currencies,
             overlay_position,
-            screen_watch,
+            (screen_watch, reveal_overlay),
             trade,
             cost,
         ) = {
@@ -1293,7 +1724,7 @@ impl App {
                 st.hotkey_status.clone(),
                 st.blocked_currencies.clone(),
                 st.overlay_position,
-                st.screen_watch,
+                (st.screen_watch, st.reveal_overlay),
                 (
                     st.trade_league.clone(),
                     league::offered(st.trade_leagues.as_deref(), &st.trade_league),
@@ -1318,6 +1749,7 @@ impl App {
             blocked_currencies,
             overlay_position,
             screen_watch,
+            reveal_overlay,
             trade_league,
             trade_leagues,
             trade_leagues_refreshing,
@@ -1336,8 +1768,8 @@ impl App {
     }
 
     /// `update_settings`: `check_updates`, `blocked_currencies`,
-    /// `overlay_position`, `screen_watch`, `trade_league`, `theme` and
-    /// `show_cost`, any of them (see [`crate::settings`]). Turning
+    /// `overlay_position`, `screen_watch`, `reveal_overlay`, `trade_league`,
+    /// `theme` and `show_cost`, any of them (see [`crate::settings`]). Turning
     /// `show_cost` on sends nothing: the next open asks for prices. Anything else, a value of the wrong
     /// shape, a theme other than `exile` or `claude`, a
     /// blocked id outside the catalogue, an unknown position or a league
@@ -1361,7 +1793,7 @@ impl App {
                 return Err(reason);
             }
         };
-        let (turned, blocked, moved, watch, league, themed, cost) = {
+        let (turned, blocked, moved, watch, reveal, league, themed, cost) = {
             let mut st = self.lock();
             let themed = patch.theme.filter(|t| *t != st.theme);
             if let Some(t) = themed {
@@ -1384,6 +1816,10 @@ impl App {
             let watch = patch.screen_watch.filter(|on| *on != st.screen_watch);
             if let Some(on) = watch {
                 st.screen_watch = on;
+            }
+            let reveal = patch.reveal_overlay.filter(|on| *on != st.reveal_overlay);
+            if let Some(on) = reveal {
+                st.reveal_overlay = on;
             }
             let cost = patch.show_cost.filter(|on| *on != st.show_cost);
             if let Some(on) = cost {
@@ -1408,6 +1844,7 @@ impl App {
                 || blocked.is_some()
                 || moved.is_some()
                 || watch.is_some()
+                || reveal.is_some()
                 || league.is_some()
                 || themed.is_some()
                 || cost.is_some()
@@ -1419,6 +1856,7 @@ impl App {
                 blocked.map(|ids| ids.len()),
                 moved,
                 watch,
+                reveal,
                 league.is_some(),
                 themed,
                 cost,
@@ -1427,6 +1865,9 @@ impl App {
         if let Some(on) = cost {
             self.diag(if on { "cost: on" } else { "cost: off" });
             self.settings_seq.fetch_add(1, Ordering::AcqRel);
+            // The options on offer are ranked by cost or by chance.
+            self.rank_reveal();
+            self.sync_screen();
         }
         if let Some(t) = themed {
             self.diag(&format!("theme: {}", t.name()));
@@ -1445,7 +1886,14 @@ impl App {
                 "screen watch: off"
             });
         }
-        if moved.is_some() || watch.is_some() {
+        if let Some(on) = reveal {
+            self.diag(if on {
+                "reveal overlay: on"
+            } else {
+                "reveal overlay: off"
+            });
+        }
+        if moved.is_some() || watch.is_some() || reveal.is_some() {
             self.screen_changed();
         }
         if let Some(n) = blocked {
@@ -2248,6 +2696,8 @@ impl App {
             }
         };
         self.diag(&line);
+        self.rank_reveal();
+        self.sync_screen();
         self.emit();
     }
 
@@ -2260,6 +2710,7 @@ impl App {
             "blocked_currencies": st.blocked_currencies,
             "overlay_position": st.overlay_position.name(),
             "screen_watch": st.screen_watch,
+            "reveal_overlay": st.reveal_overlay,
             "trade_league": st.trade_league,
             "theme": st.theme.name(),
             "show_cost": st.show_cost,
@@ -2342,6 +2793,7 @@ fn view_of(
             st.craft.trade_targets(&st.blocked_currencies).as_ref(),
         ),
         prices: st.prices.view(st.show_cost, &st.trade_league),
+        reveal: st.screen.reveal.badges.as_ref().map(|b| b.view.clone()),
     }
 }
 
@@ -2401,6 +2853,104 @@ fn watch_line(st: &State) -> Option<String> {
     }
 }
 
+/// What a sync tells the shell of the reveal badges' window.
+#[derive(Debug, Default)]
+struct RevealSync {
+    /// Its place and size on the screen, when they are to be set.
+    place: Option<(i32, i32, u32, u32)>,
+    show: Option<bool>,
+    /// The view's part changed.
+    changed: bool,
+}
+
+/// Decides the badges ([`State::badges`]) and keeps what the shell is told
+/// of them; the lines for `diag.log` go to `lines`. `size`: the overlay's, as
+/// the sync read it; `scale`: the display's, when there is a set to label.
+fn sync_reveal(
+    st: &mut State,
+    size: &Option<Result<(u32, u32), String>>,
+    scale: Option<Result<u32, String>>,
+    lines: &mut Vec<String>,
+) -> RevealSync {
+    let mut out = RevealSync::default();
+    let overlay = match (size, st.screen.game) {
+        (Some(Ok(size)), Game::InFront(client)) => {
+            let (x, y) = overlay_origin(st.overlay_position, client, *size);
+            OverlayAt::Here(overlay_in_client((x, y), *size, client))
+        }
+        (Some(Err(_)), _) => OverlayAt::Unknown,
+        _ => OverlayAt::Undecided,
+    };
+    if let Some(Err(e)) = &scale {
+        if !std::mem::replace(&mut st.screen.reveal.scale_failed, true) {
+            lines.push(format!("error: reveal window: {e}"));
+        }
+    } else if scale.is_some() {
+        st.screen.reveal.scale_failed = false;
+    }
+    let decided = st.badges(overlay, scale.map(Result::ok));
+    let reveal = &mut st.screen.reveal;
+    match decided {
+        Badges::AsTheyAre => {}
+        Badges::Show(badges, client) => {
+            let at = (
+                client.left.saturating_add(badges.window.left),
+                client.top.saturating_add(badges.window.top),
+                badges.view.width,
+                badges.view.height,
+            );
+            let hidden = reveal.badges.is_none();
+            if hidden || reveal.placed != Some(at) {
+                reveal.placed = Some(at);
+                out.place = Some(at);
+            }
+            if hidden {
+                out.show = Some(true);
+                lines.push("reveal: badges shown".to_string());
+            }
+            out.changed = reveal.badges.as_ref().map(|b| &b.view) != Some(&badges.view);
+            reveal.badges = Some(badges);
+            reveal.no_room = false;
+            reveal.hidden_line = None;
+        }
+        Badges::Hide(why) => {
+            let shown = reveal.badges.take().is_some();
+            if shown {
+                out.show = Some(false);
+                out.changed = true;
+            }
+            // These two are said of a set that never had its badges, too.
+            let of_the_set = matches!(why, COVERED | NO_ROOM);
+            let line = format!("reveal: badges hidden ({why})");
+            if shown || (of_the_set && reveal.hidden_line.as_ref() != Some(&line)) {
+                lines.push(line.clone());
+            }
+            reveal.hidden_line = of_the_set.then_some(line);
+            reveal.no_room = why == NO_ROOM;
+        }
+    }
+    out
+}
+
+/// The overlay's window in the game's client, its corner at `origin` on the
+/// screen.
+fn overlay_in_client(origin: (i32, i32), size: (u32, u32), client: ClientRect) -> RevealRect {
+    let left = origin.0.saturating_sub(client.left);
+    let top = origin.1.saturating_sub(client.top);
+    let far = |from: i32, by: u32| from.saturating_add(i32::try_from(by).unwrap_or(i32::MAX));
+    RevealRect::new(left, top, far(left, size.0), far(top, size.1))
+}
+
+/// The display's scale in percent, as the shell gave it (1.25: 125).
+fn scale_percent(scale: f64) -> Result<u32, String> {
+    // Windows offers 100 to 500 percent.
+    if (0.5..=10.0).contains(&scale) {
+        Ok((scale * 100.0).round() as u32)
+    } else {
+        Err(format!("{scale} is no display scale"))
+    }
+}
+
 /// The screen watch's line for the views (`ui-design.md` § "The screen
 /// watch's line"): while guiding, what the watch sees and what to do, the
 /// ones that ask the player to act marked for the warning colour; `None`
@@ -2437,6 +2987,19 @@ fn watch_line_view(st: &State) -> Option<WatchLineView> {
     }
     if let Some(call) = &st.screen.read_failed {
         return line(&failed_line(call), true);
+    }
+    // The reveal window speaks while it is there.
+    if st.reveal_wanted() {
+        let reveal = &st.screen.reveal;
+        match &reveal.seen {
+            RevealSeen::Nothing => {}
+            RevealSeen::Reading => return line(REVEAL_READING_LINE, false),
+            RevealSeen::Covered => return line(REVEAL_COVERED_LINE, true),
+            RevealSeen::Ranked(words) if reveal.no_room => {
+                return line(&format!("{}{REVEAL_NO_ROOM}", words.line), words.warning)
+            }
+            RevealSeen::Ranked(words) => return line(&words.line, words.warning),
+        }
     }
     match &st.screen.seen {
         // No hover can give this step's result: said before one is tried.

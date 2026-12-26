@@ -9,6 +9,7 @@
     "text": ""
   },
   "overlay_position": "bottom-right",
+  "reveal_overlay": false,
   "screen_watch": false,
   "show_cost": false,
   "show_cost_note": null,

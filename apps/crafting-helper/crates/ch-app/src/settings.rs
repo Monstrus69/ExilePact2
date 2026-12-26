@@ -2,11 +2,13 @@
 //! the catalogue the blocked list picks from.
 //!
 //! The file: `schema` 1, `hotkey`, `check_updates`, `blocked_currencies`,
-//! `overlay_position`, `screen_watch`, `trade_league` (the league the
+//! `overlay_position`, `screen_watch`, `reveal_overlay` (*Label the reveal
+//! options*, [`crate::reveal`]), `trade_league` (the league the
 //! trade search opens in, [`crate::league`]), `theme` (`exile` unless it
 //! is saved as `claude`, [`Theme`]) and `show_cost` (*Show average cost*:
 //! the price request at each open, [`crate::prices`]). `check_updates` and
-//! `show_cost` are each off unless saved as `true`; `screen_watch` is on unless it is saved as `false`;
+//! `show_cost` are each off unless saved as `true`; `screen_watch` and
+//! `reveal_overlay` are each on unless saved as `false`;
 //! `overlay_position` is one of [`OverlayPosition`]'s names, and anything
 //! else saved there is the default, `top-center`. The blocked currencies are ids of the engine's catalogue
 //! ([`ch_engine::catalogue`]): every currency, omen, bone, flux, catalyst,
@@ -18,9 +20,9 @@
 //!
 //! `update_settings` takes a patch of [`CHECK_UPDATES_KEY`],
 //! [`BLOCKED_CURRENCIES_KEY`], [`OVERLAY_POSITION_KEY`],
-//! [`SCREEN_WATCH_KEY`], [`TRADE_LEAGUE_KEY`], [`THEME_KEY`] and
-//! [`SHOW_COST_KEY`], any of the seven and nothing else, read whole by [`read_patch`] before anything
-//! changes; a theme that is not exactly `exile` or `claude` is refused, a
+//! [`SCREEN_WATCH_KEY`], [`REVEAL_OVERLAY_KEY`], [`TRADE_LEAGUE_KEY`],
+//! [`THEME_KEY`] and [`SHOW_COST_KEY`], any of the eight and nothing else,
+//! read whole by [`read_patch`] before anything changes; a theme that is not exactly `exile` or `claude` is refused, a
 //! position that is not one of the six names, exactly, is refused, and a
 //! league is trimmed and refused when empty, over 64 characters or holding a
 //! control character ([`crate::league::patch_league`]). `blocked_currencies` replaces
@@ -51,16 +53,20 @@ pub const BLOCKED_CURRENCIES_KEY: &str = "blocked_currencies";
 pub const OVERLAY_POSITION_KEY: &str = "overlay_position";
 /// The `screen_watch` key of a patch and of the file.
 pub const SCREEN_WATCH_KEY: &str = "screen_watch";
+/// The `reveal_overlay` key of a patch and of the file: *Label the reveal
+/// options*.
+pub const REVEAL_OVERLAY_KEY: &str = "reveal_overlay";
 /// The `theme` key of a patch and of the file.
 pub const THEME_KEY: &str = "theme";
 /// The `show_cost` key of a patch and of the file: *Show average cost*.
 pub const SHOW_COST_KEY: &str = "show_cost";
 /// The keys a patch may hold.
-const PATCH_KEYS: [&str; 7] = [
+const PATCH_KEYS: [&str; 8] = [
     CHECK_UPDATES_KEY,
     BLOCKED_CURRENCIES_KEY,
     OVERLAY_POSITION_KEY,
     SCREEN_WATCH_KEY,
+    REVEAL_OVERLAY_KEY,
     TRADE_LEAGUE_KEY,
     THEME_KEY,
     SHOW_COST_KEY,
@@ -75,13 +81,14 @@ pub struct Patch {
     pub blocked_currencies: Option<Vec<String>>,
     pub overlay_position: Option<OverlayPosition>,
     pub screen_watch: Option<bool>,
+    pub reveal_overlay: Option<bool>,
     /// Trimmed.
     pub trade_league: Option<String>,
     pub theme: Option<Theme>,
     pub show_cost: Option<bool>,
 }
 
-/// Reads an `update_settings` patch. Anything but an object of the seven
+/// Reads an `update_settings` patch. Anything but an object of the eight
 /// keys with values of the right shape is refused whole, with the reason.
 pub fn read_patch(patch: &Value) -> Result<Patch, String> {
     let patch = patch
@@ -115,6 +122,11 @@ pub fn read_patch(patch: &Value) -> Result<Patch, String> {
         Some(Value::Bool(on)) => Some(*on),
         Some(_) => return Err(format!("{SCREEN_WATCH_KEY} is not true or false")),
     };
+    let reveal_overlay = match patch.get(REVEAL_OVERLAY_KEY) {
+        None => None,
+        Some(Value::Bool(on)) => Some(*on),
+        Some(_) => return Err(format!("{REVEAL_OVERLAY_KEY} is not true or false")),
+    };
     let trade_league = match patch.get(TRADE_LEAGUE_KEY) {
         None => None,
         Some(v) => Some(patch_league(v)?),
@@ -137,6 +149,7 @@ pub fn read_patch(patch: &Value) -> Result<Patch, String> {
         blocked_currencies,
         overlay_position,
         screen_watch,
+        reveal_overlay,
         trade_league,
         theme,
         show_cost,
@@ -163,6 +176,12 @@ pub fn load_overlay_position(saved: Option<&Value>) -> OverlayPosition {
 
 /// The screen watch a saved file holds: on unless it is saved `false`.
 pub fn load_screen_watch(saved: Option<&Value>) -> bool {
+    saved.and_then(Value::as_bool) != Some(false)
+}
+
+/// *Label the reveal options* as a saved file holds it: on unless it is
+/// saved `false`.
+pub fn load_reveal_overlay(saved: Option<&Value>) -> bool {
     saved.and_then(Value::as_bool) != Some(false)
 }
 
@@ -350,6 +369,8 @@ mod tests {
             json!({ "overlay_position": " top-left" }),
             json!({ "overlay_position": null }),
             json!({ "screen_watch": "on" }),
+            json!({ "reveal_overlay": "off" }),
+            json!({ "reveal_overlay": null }),
             json!({ "theme": "Claude" }),
             json!({ "theme": null }),
             json!({ "theme": "claude", "auto_install": true }),

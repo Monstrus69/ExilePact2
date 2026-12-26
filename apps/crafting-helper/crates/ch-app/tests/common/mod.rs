@@ -3,7 +3,8 @@
 //! and the two release assets, each held on a gate when a test asks, a fake
 //! clock and the running exe in a folder of its own), and a fake screen
 //! backend (the game's window as the test sets it, its calls counted, a call
-//! held in flight on request).
+//! held in flight on request, and the game's reveal window with the badges
+//! the fake shell shows in the copies of it).
 //!
 //! The signed release is the shared signature fixture
 //! (`apps/shared/fixtures/signing/`): its exe asset is `payload.bin`, signed
@@ -23,8 +24,9 @@ use std::time::{Duration, Instant};
 use ch_app::ch_item::Rarity;
 use ch_app::{
     Answer, App, AppConfig, AssetKind, BeepAttempt, ClientRect, Clock, DownloadError, GameWindow,
-    HotkeyError, OcrReadiness, Product, ReadCounts, ScreenBackend, ScreenSetup, SettingsView,
-    Shell, Store, TooltipBox, TooltipRead, TransportError, UpdateConfig, UpdateSetup, UpdateState,
+    HotkeyError, OcrReadiness, OptionBox, OptionSet, Product, ReadCounts, RevealAsk, RevealLook,
+    RevealOptions, RevealPanel, RevealRect, ScreenBackend, ScreenSetup, SettingsView, Shell,
+    Store, TooltipBox, TooltipRead, TransportError, UpdateConfig, UpdateSetup, UpdateState,
     UpdateTransport, Version, View, WatchFailure, CRAFTING_HELPER,
 };
 use serde_json::{json, Value};
@@ -58,6 +60,14 @@ pub struct Recorded {
     pub overlay: Vec<bool>,
     /// Every placement of the overlay's top-left corner, in order.
     pub placed: Vec<(i32, i32)>,
+    /// Every show (`true`) and hide (`false`) of the reveal labels' window,
+    /// and every place and size it was given, in order.
+    pub reveal: Vec<bool>,
+    pub reveal_placed: Vec<(i32, i32, u32, u32)>,
+    /// The display's scale; 1 by default, `Err` when the shell cannot tell.
+    pub reveal_scale: Option<Result<f64, String>>,
+    /// The overlay's size, unless it is [`OVERLAY_SIZE`].
+    pub overlay_size: Option<Result<(u32, u32), String>>,
     /// How often the Settings window was asked to open.
     pub settings_opened: usize,
     /// How often the app asked to quit and start again.
@@ -97,7 +107,7 @@ pub const BUSY: &str = "another program holds the clipboard";
 /// combination is refused and the old one stays), with a clipboard that
 /// counts its reads, a beep counter whose tone can be made to fail, and an
 /// overlay that records each show and hide.
-#[derive(Clone, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct FakeShell {
     pub rec: Arc<Mutex<Recorded>>,
     /// Wakes a feed ask held on `feed_held`.
@@ -157,6 +167,37 @@ impl FakeShell {
     pub fn last_view(&self) -> View {
         self.rec().views.last().cloned().expect("a view was sent")
     }
+
+    /// The badges the player sees, on the screen in physical pixels: drawn
+    /// from the last view sent, in the window where it was last put, with
+    /// their notches; none while the window is hidden.
+    pub fn badges_on_screen(&self) -> Vec<RevealRect> {
+        let r = self.rec();
+        let (Some(true), Some(&(x, y, ..))) = (r.reveal.last(), r.reveal_placed.last()) else {
+            return Vec::new();
+        };
+        let Some(reveal) = r.views.last().and_then(|v| v.reveal.as_ref()) else {
+            return Vec::new();
+        };
+        let (left, right) = match reveal.place {
+            ch_app::RevealPlace::PanelRight => (reveal.notch as i32, 0),
+            ch_app::RevealPlace::PanelLeft => (0, reveal.notch as i32),
+            _ => (0, 0),
+        };
+        reveal
+            .badges
+            .iter()
+            .map(|b| {
+                let (l, t) = (x + b.left as i32, y + b.top as i32);
+                RevealRect::new(
+                    l - left,
+                    t,
+                    l + b.width as i32 + right,
+                    t + b.height as i32,
+                )
+            })
+            .collect()
+    }
 }
 
 impl Shell for FakeShell {
@@ -212,11 +253,23 @@ impl Shell for FakeShell {
     }
 
     fn overlay_size(&self) -> Result<(u32, u32), String> {
-        Ok(OVERLAY_SIZE)
+        self.rec().overlay_size.clone().unwrap_or(Ok(OVERLAY_SIZE))
     }
 
     fn place_overlay(&self, x: i32, y: i32) {
         self.rec().placed.push((x, y));
+    }
+
+    fn reveal_scale(&self, _client: ClientRect) -> Result<f64, String> {
+        self.rec().reveal_scale.clone().unwrap_or(Ok(1.0))
+    }
+
+    fn place_reveal(&self, x: i32, y: i32, width: u32, height: u32) {
+        self.rec().reveal_placed.push((x, y, width, height));
+    }
+
+    fn set_reveal_visible(&self, visible: bool) {
+        self.rec().reveal.push(visible);
     }
 
     fn open_settings(&self) -> Result<(), String> {
@@ -581,6 +634,128 @@ pub struct ScreenRec {
     pub in_read: bool,
     /// What `take_counts` returns next (then zero).
     pub counts: ReadCounts,
+    /// The game's reveal window; `None` while it is not open.
+    pub reveal: Option<FakeReveal>,
+    /// Every look for it, and the client areas looked at.
+    pub reveal_asks: Vec<RevealAsk>,
+    pub reveal_areas: Vec<(isize, ClientRect)>,
+    /// The next looks for it fail.
+    pub reveal_fails: Option<WatchFailure>,
+    /// The shell whose badges are in the copies ([`FakeScreen::sees`]).
+    pub shell: Option<FakeShell>,
+}
+
+/// The game's reveal window as the fake screen draws it, in client pixels:
+/// a panel of rows, each option's text centred in its row, the title and the
+/// close button above and the Confirm button below. The places are made up:
+/// the game's own are not established.
+#[derive(Debug, Clone)]
+pub struct FakeReveal {
+    /// Each option's lines.
+    pub options: Vec<Vec<String>>,
+    /// The reader can show that it found every option.
+    pub complete: bool,
+    /// An option lies under the guide overlay.
+    pub covered: bool,
+    /// The reader measured the rows' bounds, and the panel's.
+    pub rows_measured: bool,
+    pub panel_measured: bool,
+    /// The panel's top-left corner, the rows' size and the space between.
+    pub at: (i32, i32),
+    pub row: (i32, i32),
+    pub gap: i32,
+    /// The width of one character of an option's text.
+    pub char_width: i32,
+}
+
+impl FakeReveal {
+    /// The window open with `options`, one line each, every one found.
+    pub fn of(options: &[&str]) -> FakeReveal {
+        FakeReveal {
+            options: options
+                .iter()
+                .map(|o| o.lines().map(str::to_string).collect())
+                .collect(),
+            complete: true,
+            covered: false,
+            rows_measured: true,
+            panel_measured: true,
+            at: (1000, 420),
+            row: (640, 80),
+            gap: 6,
+            char_width: 7,
+        }
+    }
+
+    pub fn row_rect(&self, k: usize) -> RevealRect {
+        let (left, top) = self.at;
+        let top = top + k as i32 * (self.row.1 + self.gap);
+        RevealRect::new(left, top, left + self.row.0, top + self.row.1)
+    }
+
+    /// The box of option `k`'s line `n`.
+    pub fn line_rect(&self, k: usize, n: usize) -> RevealRect {
+        let row = self.row_rect(k);
+        let lines = &self.options[k];
+        let width = lines[n].chars().count() as i32 * self.char_width;
+        let middle = (row.left + row.right) / 2;
+        let top = (row.top + row.bottom) / 2 - 11 * lines.len() as i32 + 22 * n as i32;
+        RevealRect::new(middle - width / 2, top, middle + width / 2, top + 20)
+    }
+
+    pub fn panel(&self) -> RevealPanel {
+        let last = self.row_rect(self.options.len().max(1) - 1);
+        let rect = RevealRect::new(self.at.0, self.at.1, self.at.0 + self.row.0, last.bottom);
+        let middle = (rect.left + rect.right) / 2;
+        RevealPanel {
+            rect,
+            keep_clear: vec![
+                RevealRect::new(middle - 120, rect.top - 70, middle + 120, rect.top - 30),
+                RevealRect::new(rect.right - 40, rect.top - 70, rect.right, rect.top - 30),
+                RevealRect::new(middle - 80, rect.bottom + 20, middle + 80, rect.bottom + 60),
+            ],
+        }
+    }
+
+    /// What a reader makes of a copy with `badges` of ours on it (in client
+    /// pixels) when it was told to ignore those at `ignored`: a badge it was
+    /// not told of is read as one more line of the option it stands on.
+    fn read(&self, badges: &[RevealRect], ignored: &[RevealRect]) -> RevealOptions {
+        let options = (0..self.options.len()).map(|k| {
+            let row = self.row_rect(k);
+            let mut lines = self.options[k].clone();
+            let mut rects: Vec<RevealRect> =
+                (0..lines.len()).map(|n| self.line_rect(k, n)).collect();
+            for b in badges {
+                if b.intersects(&row) && !ignored.contains(b) {
+                    lines.push("T2 of 8".to_string());
+                    rects.push(*b);
+                }
+            }
+            let mut option = OptionBox::from_text(&lines);
+            for (line, r) in option.lines.iter_mut().zip(&rects) {
+                line.bbox.left = r.left;
+                line.bbox.top = r.top;
+                line.bbox.right = r.right;
+                line.bbox.bottom = r.bottom;
+            }
+            option.rect.left = row.left;
+            option.rect.top = row.top;
+            option.rect.right = row.right;
+            option.rect.bottom = row.bottom;
+            option
+        });
+        RevealOptions {
+            set: OptionSet {
+                options: options.collect(),
+                complete: self.complete,
+            },
+            rows: (0..self.options.len())
+                .map(|k| self.rows_measured.then(|| self.row_rect(k)))
+                .collect(),
+            panel: self.panel_measured.then(|| self.panel()),
+        }
+    }
 }
 
 impl Default for ScreenRec {
@@ -601,6 +776,11 @@ impl Default for ScreenRec {
             hold_read: false,
             in_read: false,
             counts: ReadCounts::default(),
+            reveal: None,
+            reveal_asks: Vec::new(),
+            reveal_areas: Vec::new(),
+            reveal_fails: None,
+            shell: None,
         }
     }
 }
@@ -662,6 +842,22 @@ impl FakeScreen {
     pub fn ocr_checks(&self) -> usize {
         self.rec().ocr_checks
     }
+
+    /// The game's reveal window opens, or its options change; `None`: it
+    /// closes.
+    pub fn open(&self, reveal: Option<FakeReveal>) {
+        self.rec().reveal = reveal;
+    }
+
+    /// The copies hold the badges `shell` shows, as the game's screen does.
+    pub fn sees(&self, shell: &FakeShell) {
+        self.rec().shell = Some(shell.clone());
+    }
+
+    /// Every look for the reveal window so far.
+    pub fn looks(&self) -> Vec<RevealAsk> {
+        self.rec().reveal_asks.clone()
+    }
 }
 
 struct FakeBackend(FakeScreen);
@@ -700,6 +896,50 @@ impl ScreenBackend for FakeBackend {
         }
         r.in_read = false;
         r.tooltip.clone()
+    }
+
+    fn read_reveal(
+        &mut self,
+        handle: isize,
+        client: ClientRect,
+        ask: &RevealAsk,
+    ) -> Result<RevealLook, WatchFailure> {
+        let (lock, cv) = &*self.0.rec;
+        let mut r = lock.lock().unwrap();
+        r.reveal_asks.push(ask.clone());
+        r.reveal_areas.push((handle, client));
+        // The copy is made as the read begins.
+        let on_screen = r.shell.as_ref().map(FakeShell::badges_on_screen);
+        r.in_read = true;
+        while r.hold_read {
+            r = cv.wait(r).unwrap();
+        }
+        r.in_read = false;
+        if let Some(failure) = &r.reveal_fails {
+            return Err(failure.clone());
+        }
+        let Some(window) = &r.reveal else {
+            return r.tooltip.clone().map(RevealLook::NoWindow);
+        };
+        if window.covered {
+            return Ok(RevealLook::Covered);
+        }
+        if !ask.text {
+            return Ok(RevealLook::There);
+        }
+        let badges: Vec<RevealRect> = on_screen
+            .unwrap_or_default()
+            .iter()
+            .map(|b| {
+                RevealRect::new(
+                    b.left - client.left,
+                    b.top - client.top,
+                    b.right - client.left,
+                    b.bottom - client.top,
+                )
+            })
+            .collect();
+        Ok(RevealLook::Options(window.read(&badges, &ask.badges)))
     }
 
     fn take_counts(&mut self) -> ReadCounts {
@@ -782,6 +1022,17 @@ pub fn ring_targets() -> Vec<ch_app::ch_engine::Target> {
         .iter()
         .map(|id| ch_app::ch_engine::Target::new(*id, Some(3)))
         .collect()
+}
+
+/// A belt of `ch-engine`'s last desecration
+/// (`crates/ch-engine/tests/items/last-desecration/`, constructed; its README
+/// lists them): `belt-unrevealed` waits for the reveal of a prefix,
+/// `belt-2p1s` is the belt before the desecration.
+pub fn reveal_belt(name: &str) -> String {
+    let path = app_root()
+        .join("crates/ch-engine/tests/items/last-desecration")
+        .join(format!("{name}.txt"));
+    read_item(&path)
 }
 
 /// The blueprint the ring's walk follows.

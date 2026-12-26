@@ -510,7 +510,7 @@ impl Costing {
     /// prices (`ch_engine::cost::carried`): the one way a cost of the view
     /// is written, so every amount of a view uses the same rates. `None`
     /// with no prices, and for an amount of 0, which is no cost line.
-    fn carried(&self, exalted: f64) -> Option<Carried> {
+    pub(crate) fn carried(&self, exalted: f64) -> Option<Carried> {
         let book = self.book.as_ref()?;
         cost::carried(exalted, book.get(cost::CHAOS_ORB), book.get(cost::DIVINE_ORB))
     }
@@ -1386,6 +1386,23 @@ impl Craft {
                 .map(|s| marks::step_change(&s.step))
                 .unwrap_or_default(),
             _ => StepChange::default(),
+        }
+    }
+
+    /// While guiding, the current step is a reveal.
+    pub(crate) fn at_reveal(&self) -> bool {
+        let Mode::Guiding(g) = &self.mode else {
+            return false;
+        };
+        matches!(&g.next, Next::Step { step } if step.goal == Goal::Reveal)
+    }
+
+    /// At a reveal step: a copy of the guide and of the item that waits for
+    /// the reveal, to rank what it offers with no lock held.
+    pub(crate) fn reveal_copy(&self) -> Option<(Guide, Item)> {
+        match &self.mode {
+            Mode::Guiding(g) if self.at_reveal() => Some((g.guide.clone(), g.item.item.clone())),
+            _ => None,
         }
     }
 
@@ -2849,7 +2866,7 @@ fn windfall_sources(own: &WeightSources, than: &WeightSources) -> String {
 /// A route's cost per finished item in Exalted Orbs, with no base price,
 /// where it is a full number: nothing left out and a known chance above 0
 /// (as the fractured-base note counts it). `None` with the cost off.
-fn per_item_cost(route: &Route, costing: Option<&Costing>) -> Option<f64> {
+pub(crate) fn per_item_cost(route: &Route, costing: Option<&Costing>) -> Option<f64> {
     let book = costing?.book.as_ref()?;
     let u = cost::three_units(&route.chance, book, None)?;
     (!u.at_least && route.chance.chance.is_some_and(|p| p > 0.0)).then_some(u.exalted)
@@ -3576,7 +3593,7 @@ pub(crate) fn mod_text(lines: &[String]) -> String {
 }
 
 /// A modifier id's text on the item's class, or the id.
-fn mod_text_of(item: &Item, id: &str) -> String {
+pub(crate) fn mod_text_of(item: &Item, id: &str) -> String {
     ch_data::variant_of(item)
         .ok()
         .and_then(|(data, _)| {
@@ -4917,7 +4934,7 @@ pub fn outcome_title(word: OutcomeWord) -> &'static str {
 /// but `over 99%` for one short of certain that would round to `~100%`: a
 /// route whose tries can still end without the item (a fractured
 /// non-target that leaves a target no room) never reads as a sure thing.
-fn chance_percent(chance: f64) -> String {
+pub(crate) fn chance_percent(chance: f64) -> String {
     if chance >= 1.0 - 1e-9 {
         "certain".to_string()
     } else if chance >= 0.995 {
@@ -5492,7 +5509,7 @@ fn left_out_lines(carried: &Carried, costing: &Costing) -> Vec<String> {
 /// cost, and `at least less than 1` reads as a small one
 /// (docs/models/crafting-cost-spec.md § "The cost as one carried amount",
 /// "At least").
-fn carried_words(carried: &Carried, at_least: bool) -> String {
+pub(crate) fn carried_words(carried: &Carried, at_least: bool) -> String {
     let words = carried.to_string();
     match words.strip_prefix("less than 1 ") {
         Some(orb) if at_least => format!("a fraction of 1 {orb}"),
