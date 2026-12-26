@@ -96,9 +96,61 @@ export interface WatchLineView {
   warning: boolean;
 }
 
-/** Everything the main window and the overlay show. */
+export const REVEAL_PLACES = ['row_right', 'row_left', 'panel_right', 'panel_left'] as const;
+/**
+ * Where a set's badges stand, one kind of place for all of them: past the end
+ * of the text in the options' rows, or beside the panel and level with their
+ * rows, where each carries a notch that points at its row. The words sit
+ * against the edge nearest the option: the left one in a `*_right` place, the
+ * right one in a `*_left` place.
+ */
+export type RevealPlace = (typeof REVEAL_PLACES)[number];
+
+export const REVEAL_BADGE_KINDS = ['best', 'tied', 'plain', 'unread', 'no_fit'] as const;
+/**
+ * What a badge says of its option: the one best, one of several equally good
+ * ones, neither, or that it could not be read or is not the grabbed item's
+ * (`tier` then says so, alone and in the warning colour).
+ */
+export type RevealBadgeKind = (typeof REVEAL_BADGE_KINDS)[number];
+
+/** One option's badge: Rust's words, and its box in physical pixels from the reveal window's top left corner, the notch not counted. */
+export interface RevealBadgeView {
+  kind: RevealBadgeKind;
+  /** `Best`, `Equal best`, `Best if no reroll` or `Equal if no reroll`, on the pick or each of a tie; null on every other badge. */
+  tag: string | null;
+  /** `T2 of 8`, or why there is no tier. */
+  tier: string;
+  /** `target`, `below your T2 floor` or `target if T2 or better`. */
+  fact: string | null;
+  /** The fact is `target`: a target whichever of its tiers it is. */
+  target: boolean;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The reveal window's badges, one for each option the game offers, top to
+ * bottom (`ui-design.md` § "Reveal badges"). Rust sized and placed the window;
+ * the page only draws.
+ */
+export interface RevealView {
+  place: RevealPlace;
+  /** The display's scale the boxes were sized at: 100, 125, 150. */
+  scale_percent: number;
+  /** The window's size in physical pixels. */
+  width: number;
+  height: number;
+  /** How far each notch stands out of its box towards the panel, in physical pixels; 0 in the options' rows, where there is none. */
+  notch: number;
+  badges: RevealBadgeView[];
+}
+
+/** Everything the main window, the overlay and the reveal badges show. */
 export interface View {
-  /** The look the main window and the overlay draw; a view without one (an older shell) is Exile. */
+  /** The look the main window, the overlay and the reveal badges draw; a view without one (an older shell) is Exile. */
   theme?: Theme;
   /** The global hotkey, e.g. `Ctrl+Alt+X`. */
   hotkey: string;
@@ -118,6 +170,8 @@ export interface View {
    * (not null) otherwise. The page does not draw it yet.
    */
   prices?: PricesView;
+  /** The reveal window's badges, while they are shown; absent (not null) otherwise. */
+  reveal?: RevealView;
 }
 
 export const PRICES_STATES = ['asking', 'ready', 'no_trades', 'none'] as const;
@@ -1442,6 +1496,27 @@ const prices = record<PricesView>({
   priced: uint,
 });
 
+const reveal = record<RevealView>({
+  place: oneOf(REVEAL_PLACES),
+  scale_percent: uint,
+  width: uint,
+  height: uint,
+  notch: uint,
+  badges: list(
+    record<RevealBadgeView>({
+      kind: oneOf(REVEAL_BADGE_KINDS),
+      tag: nullable(str),
+      tier: str,
+      fact: nullable(str),
+      target: bool,
+      left: uint,
+      top: uint,
+      width: uint,
+      height: uint,
+    }),
+  ),
+});
+
 const view = record<View>({
   theme,
   hotkey: str,
@@ -1452,6 +1527,7 @@ const view = record<View>({
   craft,
   trade,
   prices: optional(prices),
+  reveal: optional(reveal),
 });
 
 /** Every way `value` differs from a `View`; empty when it is one. */

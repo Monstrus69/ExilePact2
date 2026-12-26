@@ -2,7 +2,8 @@
 // corner-safety`), adapted from the quest tracker's
 // (`apps/quest-tracker/scripts/corner-safety-core.mjs`): decode a PNG, turn
 // its alpha into an artwork mask, count the artwork pixels each content box
-// covers, the flush and readability rules, and the legacy pixel comparison.
+// covers, the flush and readability rules, the reveal badges' own rule, and
+// the legacy pixel comparison.
 // No DOM and no Node API, so the unit test (`src/corner-safety.test.ts`)
 // runs the same code the runner does on the kit frame's real alpha, and the
 // runner feeds it browser screenshots.
@@ -493,6 +494,45 @@ export function typeReasons(run) {
   const tracking = run.fontSize > 0 ? run.letterSpacing / run.fontSize : 0;
   const most = rendered < SMALL_TEXT - 0.05 ? 0.05 : 0.1;
   if (tracking > most + 0.001) reasons.push(`tracking ${Math.round(tracking * 1000) / 1000}em > ${most}em`);
+  return reasons;
+}
+
+// ------------------------------------------------------------ reveal badges
+// The reveal badges' boxes are what the app keeps off the game's own text,
+// so nothing the page draws may leave them: the words stay inside the edge,
+// the box and its notch inside the window, and no badge touches another.
+
+/**
+ * @typedef {{
+ *   label: string, box: Rect, drawn: Rect, edge: number, words: Rect[],
+ *   fontSize: number, fit: number,
+ * }} Badge  `box` is the badge without its notch and `drawn` with it; `edge`
+ *   how far in its edge reaches; `words` the words' block and each line's
+ *   text; `fontSize` before `fit`, the scale the page draws the words at
+ */
+
+/**
+ * What is wrong with a set of badges in their window. At the ordinary text
+ * size (`asDesigned`) the words must also be drawn at their full size: a page
+ * that has to shrink them there has outgrown the boxes the app gives it.
+ *
+ * @param {Rect} window
+ * @param {Badge[]} badges
+ * @param {boolean} asDesigned
+ * @returns {string[]}
+ */
+export function badgeReasons(window, badges, asDesigned) {
+  const reasons = [];
+  if (!badges.length) reasons.push('no badge drawn');
+  for (const [k, badge] of badges.entries()) {
+    const inside = grow(badge.box, -badge.edge);
+    if (badge.words.some((words) => !containsRect(inside, words))) reasons.push(`${badge.label} words leave the badge`);
+    if (!containsRect(window, badge.drawn)) reasons.push(`${badge.label} leaves the window`);
+    if (badges.slice(0, k).some((other) => intersect(other.drawn, badge.drawn))) reasons.push(`${badge.label} lies on another badge`);
+    if (asDesigned && badge.fit !== 1) reasons.push(`${badge.label} words drawn at ${round1(badge.fit * 100)}%`);
+    const rendered = badge.fontSize * badge.fit;
+    if (rendered < MIN_TEXT - 0.05) reasons.push(`${badge.label} words at ${round1(rendered)}px < ${MIN_TEXT}`);
+  }
   return reasons;
 }
 

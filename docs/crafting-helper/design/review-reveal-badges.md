@@ -189,4 +189,106 @@ one answer.
 - Whether the wait before the first badge feels long, and whether the
   owner reads `Best if no reroll` as meant: his to judge in the game.
 - The audit of the rendered page (both themes, bright, dark and the
-  stand-in rows, text at 200 %), which this file gets when it exists.
+  stand-in rows, text at 200 %): done, in the next section.
+
+## Audit of the built badges
+
+Run: 2026-12-26, `impeccable` 4.7.1, `audit` of the badges' page
+(`reveal.html`, `src/reveal/`) and the switch in the Settings window's
+Overlay section (`src/settings/OverlaySection.svelte`) in the browser
+preview, against [`../ui-design.md`](../ui-design.md) § "Reveal badges" and
+the critique above.
+
+**DEGRADED: single-context** (the audit ran in the implementer session that
+built the page, with no sub-agent tool and no way to ask the owner). How the
+evidence was gathered:
+
+- **The states looked at:** `reveal-best`, `reveal-tie`, `reveal-reroll` and
+  `reveal-unread`, each in both themes over `scene=bright`, `dark` and
+  `rows` (a lit row among them); Settings' `overlay-settings` at 440 × 720
+  in both themes; `reveal-reroll`, the longest of the four watch lines, in
+  the main window at 960 × 680 and 600 × 480 and on the overlay.
+- **Looking at the render:** headless Microsoft Edge on `127.0.0.1`, the
+  badges at a device scale of 2. The pictures stay on the implementer's
+  machine; no image is committed.
+- **`npm run corner-safety -- --only reveal`:** 87 cases, 0 failures, both
+  controls detected at every scale. 72 of them are the badges' page: every
+  state in both themes at scales 0.75, 1, 1.33 and 2, and at text 200 %. On
+  each, the words are inside their badge's edge, the badges and notches
+  inside the window and off each other, the words at full size at text
+  100 % and at least 12 px at 200 %, and every text run at least 4.5:1
+  against the worst pixel behind it. The badges' control draws the words at
+  twice their size and must be caught; it was, on 3 badges of 3.
+- **The page as the app runs it:** the same page with a stand-in for the
+  app's bridge that sends the view, its boxes scaled as Rust scales them,
+  at display scales of 100, 125, 150, 175 and 200 % and with Windows' text
+  size at 225 % (display 100 %) and 150 % (display 150 %), in
+  `reveal-best`, `reveal-tie` and `reveal-unread`. Every badge stood within
+  half a physical pixel of the box it was sent, with no scrollbar and a
+  transparent page. This was Edge with a set pixel ratio, not the app's own
+  window.
+- **Detector:** `impeccable detect --json` returned `[]` for the source and
+  for the pages `reveal-tie` (dark), `reveal-unread` (rows, Claude) and
+  `overlay-settings`; on `reveal-best` over the bright scene it returned two
+  warnings ("Checked and left as is").
+
+### Audit health
+
+| # | Dimension | Score | Key finding |
+|---|---|---|---|
+| 1 | Accessibility | 3 | Every state is told by words, and the pick by a plate and a heavier edge besides; the switch is native, labelled and described by its help line. The badges are not announced, and the tiers of the options not picked are on them only, as the direction states |
+| 2 | Performance | 4 | Two or three badges in every state, inline shapes, no images, no motion; the words are measured when they change, not in a loop |
+| 3 | Theming | 4 | Colours and type from the copied tokens in both themes; the only literal colours are the preview's stand-in scenes |
+| 4 | Responsive | 4 | The boxes are Rust's at every display scale; words that would outgrow them are drawn smaller, by one factor for the set |
+| 5 | Implementation integrity | 3 → 4 | The page renders what Rust sends and decides nothing; a class name shared with the app's stylesheet had shrunk the words (finding 1) |
+| **Total** | | **18/20 → 19/20** | **Excellent** |
+
+The pick is the first thing read in every state: over white, the dark line
+around its light edge keeps the edge visible, and next to the lit row it
+still reads as the pick, because nothing on the badges is green.
+
+### Findings and what changed
+
+1. **[P1] The pick's words were drawn at 95 to 96 % of their size**
+   (Implementation integrity). The tag's line had the class `tag`, which the
+   app's stylesheet gives a border and padding, so the words were 2 px too
+   tall for the box and the page shrank the whole set. The page's tests run
+   without layout and could not see it.
+   *Changed:* the line has its own class, and `corner-safety` now fails a
+   badge whose words are not at full size at text 100 %.
+2. **[P2] Windows' text size setting would have moved the badges off their
+   boxes** (Responsive). By Microsoft's reference for WebView2, a page's
+   scale is the display's times that setting; Rust sizes the boxes by the
+   display's scale alone.
+   *Changed:* inside the app the page takes the setting back out, so a badge
+   keeps the size the direction gives it. Read in the reference and tried
+   with a set pixel ratio; not measured in the app's own window.
+3. **[P2] No check covered words leaving a badge.** The existing ones look
+   at the frame's artwork, which this page does not have, and at size and
+   contrast.
+   *Changed:* `corner-safety` has the badges' own rule and control, above.
+
+### Checked and left as is
+
+- **The detector's two `low-contrast` warnings** (1.3:1, light words on
+  white) over the bright scene. It reads the page's background and not the
+  drawn shape under the words; `corner-safety` measures the pixels, and the
+  same runs pass 4.5:1.
+- **The reroll line is cut on the overlay** after `take option 2: +# to
+  Strength and …`, in both themes. The option and what to do come first, as
+  the direction planned; the main window shows the whole line.
+- **At text 200 % the badges look as they do at 100 %.** The box is what
+  Rust kept off the game's text, so the words stay in it at their own size;
+  the craft window's line is the one that grows.
+- **An unread option's badge is as wide as the rest** and has no plate; its
+  words are in the warning colour. No badge of such a set says `Best`.
+- **The switch stays usable while *Read the item from the screen* is off.**
+  Its help line says that it needs it.
+
+### Not established
+
+- How the badges look over the game itself: its rows' sizes, colours and
+  free space have not been measured, and the scenes here are flat
+  rectangles.
+- The page in the app's own transparent window, at a display scale other
+  than 100 % or with a larger text size setting.

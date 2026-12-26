@@ -10,12 +10,13 @@ export default defineConfig(({ mode }) => ({
   // condition) so components mount in jsdom; the dev server and the build
   // keep Vite's default conditions.
   resolve: mode === 'test' ? { conditions: ['browser'] } : undefined,
-  // Three pages: the main window (`index.html`), the Settings window its
-  // header's button opens (`settings.html`) and the click-through overlay
-  // (`overlay.html`). Paths are relative to the Vite root, this folder.
+  // Four pages: the main window (`index.html`), the Settings window its
+  // header's button opens (`settings.html`), the click-through overlay
+  // (`overlay.html`) and the labels on the game's reveal window
+  // (`reveal.html`). Paths are relative to the Vite root, this folder.
   build: {
     rolldownOptions: {
-      input: { main: 'index.html', settings: 'settings.html', overlay: 'overlay.html' },
+      input: { main: 'index.html', settings: 'settings.html', overlay: 'overlay.html', reveal: 'reveal.html' },
     },
   },
   // Keep Rust errors visible when run under `tauri dev`.

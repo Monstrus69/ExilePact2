@@ -104,7 +104,10 @@ export const COST_FIXTURE_NAMES = [
   'cost-better-route-destructive',
 ] as const;
 
-/** Every main-view state, one file each: M3's, the overlay's two, the craft window's, the trade panel's, then the prices' and the cost's. */
+/** The labels on the game's reveal window, one file each, a guided craft on its reveal step (`fixtures/views/README.md`); no other view has `reveal`. */
+export const REVEAL_FIXTURE_NAMES = ['reveal-best', 'reveal-tie', 'reveal-reroll', 'reveal-unread'] as const;
+
+/** Every main-view state, one file each: M3's, the overlay's two, the craft window's, the trade panel's, the prices' and the cost's, then the reveal labels'. */
 export const FIXTURE_NAMES = [
   'empty',
   'grabbed-item',
@@ -117,6 +120,7 @@ export const FIXTURE_NAMES = [
   ...TRADE_FIXTURE_NAMES,
   ...PRICES_FIXTURE_NAMES,
   ...COST_FIXTURE_NAMES,
+  ...REVEAL_FIXTURE_NAMES,
 ] as const;
 
 /** `fixtures/catalogue.json`: what `get_catalogue` answers, written by `ch-app`'s fixtures test. */

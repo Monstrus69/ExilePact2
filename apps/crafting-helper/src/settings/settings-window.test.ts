@@ -223,10 +223,10 @@ describe('the Settings window', () => {
       // The version line.
       expect(text(root.querySelector('.version'))).toBe(`Version ${view.version}`);
 
-      // The Overlay section shows the saved position and the screen watch.
+      // The Overlay section shows the saved position, the screen watch and the reveal labels.
       const overlay = overlaySection(root);
       expect(overlay.querySelector<HTMLSelectElement>('select')!.value, name).toBe(view.overlay_position);
-      expect(overlay.querySelector<HTMLInputElement>('input[role="switch"]')!.checked, name).toBe(view.screen_watch);
+      expect([...overlay.querySelectorAll<HTMLInputElement>('input[role="switch"]')].map((s) => s.checked), name).toEqual([view.screen_watch, view.reveal_overlay]);
 
       // The Trade section offers the view's leagues, the saved one selected,
       // the refresh icon disabled exactly while a refresh runs.
@@ -616,6 +616,11 @@ describe('the Settings window', () => {
     const noWatch = fixture('idle') as unknown as Record<string, unknown>;
     delete noWatch.screen_watch;
     expect(settingsProblems(noWatch)).toEqual(['app_settings.screen_watch: missing']);
+    const badLabels = fixture('idle') as unknown as Record<string, unknown>;
+    badLabels.reveal_overlay = 1;
+    expect(settingsProblems(badLabels)).toEqual(['app_settings.reveal_overlay: expected a boolean']);
+    delete badLabels.reveal_overlay;
+    expect(settingsProblems(badLabels)).toEqual(['app_settings.reveal_overlay: missing']);
 
     // The trade league, the offered list, the refresh mark and the note.
     const badTrade = fixture('trade-league-refresh-refused') as unknown as Record<string, unknown>;
@@ -755,6 +760,46 @@ describe('the Settings window', () => {
     toggle(root).click();
     flushSync();
     expect(bridge.calls[3]).toEqual({ name: 'update_settings', args: { patch: { check_updates: true } } });
+  });
+
+  it('settings_overlay_section_sends_the_reveal_labels', async () => {
+    // On in every view but the one whose Overlay section is changed.
+    for (const name of PREVIEW_STATES) {
+      expect(fixture(name).reveal_overlay, name).toBe(name !== 'overlay-settings');
+    }
+    const saved = fixture('overlay-settings');
+    const bridge = fakeBridge(saved);
+    const root = await render(bridge);
+    const region = overlaySection(root);
+
+    // The section's last control, after the switch it depends on: named by
+    // its label, described by its help, off as saved.
+    const switches = [...region.querySelectorAll<HTMLInputElement>('input[role="switch"]')];
+    expect(switches.map((s) => text(s.closest('label')))).toEqual(['Read the item from the screen', 'Label the reveal options']);
+    const labels = switches[1];
+    expect(labels.checked).toBe(false);
+    expect(text(document.getElementById(labels.getAttribute('aria-describedby')!))).toBe(
+      "On a craft's reveal step, each option at the Well of Souls gets its tier, and the best one for your craft is marked. Works only with Read the item from the screen on. Off: the options are not read.",
+    );
+    expect(labels.getAttribute('aria-describedby')).not.toBe(switches[0].getAttribute('aria-describedby'));
+
+    // It stays enabled with the screen watch off, and sends its one key.
+    expect(saved.screen_watch).toBe(false);
+    expect(labels.disabled).toBe(false);
+    labels.click();
+    flushSync();
+    expect(bridge.calls).toEqual([{ name: 'update_settings', args: { patch: { reveal_overlay: true } } }]);
+
+    // It follows the next view, not its own click, and leaves the watch alone.
+    bridge.push({ ...saved, reveal_overlay: true });
+    expect([switches[0].checked, labels.checked]).toEqual([false, true]);
+    bridge.push(saved);
+    expect([switches[0].checked, labels.checked]).toEqual([false, false]);
+    bridge.push({ ...saved, reveal_overlay: true });
+    labels.click();
+    flushSync();
+    expect(bridge.calls[1]).toEqual({ name: 'update_settings', args: { patch: { reveal_overlay: false } } });
+    expect(bridge.calls).toHaveLength(2);
   });
 
   it('blocked_currencies_picker_offers_only_catalogue_names', async () => {
@@ -1090,9 +1135,10 @@ describe('the Settings window', () => {
     expect(bridge.calls).toHaveLength(2);
 
     // Chance has no row: the window's switches are the screen watch, the
-    // cost and the update check.
+    // reveal labels, the cost and the update check.
     expect([...root.querySelectorAll('input[role="switch"]')].map((s) => text(s.closest('label')))).toEqual([
       'Read the item from the screen',
+      'Label the reveal options',
       'Show average cost',
       'Automatically check for updates',
     ]);

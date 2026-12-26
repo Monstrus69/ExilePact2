@@ -458,6 +458,10 @@ describe('the craft window', () => {
       'cost-better-route': 'Grim Flight',
       'cost-better-route-fracture': 'Storm Trail',
       'cost-better-route-destructive': 'Storm Trail',
+      'reveal-best': 'Cord Snare',
+      'reveal-tie': 'Cord Snare',
+      'reveal-reroll': 'Cord Snare',
+      'reveal-unread': 'Cord Snare',
     });
 
     // Refused: the reason as sent, how to grab another, the grabbed text open.

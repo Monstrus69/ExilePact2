@@ -27,7 +27,13 @@
 // `trade-refused` at 960 x 680 and 600 x 480. Settings: `idle`,
 // `available`, `install-downloading`, `install-failed`, `overlay-settings`,
 // `trade-league` at 440 x 720. Overlay: `overlay-active` over
-// `scene=bright` and `scene=dark` at 480 x 168. Scales are device scale
+// `scene=bright` and `scene=dark` at 480 x 168. The labels on the game's
+// reveal window (every such case has `reveal` in its name, so `--only
+// reveal` runs them alone): the badges' own page in each `reveal-*` state
+// and in both themes, over `scene=bright`, `dark` and `rows` at scale 1 and
+// over `rows` at the others, in a 640 x 320 browser window; and
+// `reveal-reroll`, the longest of their watch lines, in the main window at
+// 600 x 480 and on the overlay over both scenes. Scales are device scale
 // factors (these windows have no in-app zoom): 0.75, 1, 1.33 and 2 at text
 // 100 %, plus text 200 % at scale 1 (every element's computed font size and
 // numeric line height doubled). Each case at the top, middle and end of
@@ -46,14 +52,21 @@
 // 13 px and up, a weight of at least 400, no `font-variant-caps`, tracking
 // of at most 0.05em below 13 px (0.1em above), and at least 4.5:1 against
 // the worst pixel behind it (a disabled control's text exempt; the overlay
-// over both scenes).
+// over both scenes); and on the badges' page, which has no frame, that the
+// words stay inside their badge's edge, the badges and their notches inside
+// the window and off each other, and the words at their designed size at
+// text 100 % and no smaller than 12 px at 200 %.
 //
 // The control: at every scale a probe over the rendered bottom-left knot of
 // the frame must be reported as overlapping, or the run fails. It runs on
 // the first case at each scale that is a main window, or an overlay that
 // carries the frame (`.material-art`, as Exile's does while it shows a
 // step), so a run of the overlay's cases alone (`--only 480x168`) proves
-// its own instrument; a Settings case never takes it.
+// its own instrument; a Settings case never takes it, and the badges' page
+// has no frame to take it with, so `--only reveal` has it from the main
+// window's `reveal-reroll` case. The badges have a control of their own: on
+// the first of their cases at each scale the words are drawn at twice their
+// size in the same boxes, and that must be reported, or the run fails.
 //
 // Flags:
 //   --root <app dir>        serve another tree's app
@@ -97,7 +110,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 import { chromium } from 'playwright-core';
 import {
-  alphaMask, artPadding, artPixels, clipRect, contrastReasons, decodePng, findOverlaps, flushReasons, grow, legacyLine,
+  alphaMask, artPadding, artPixels, badgeReasons, clipRect, contrastReasons, decodePng, findOverlaps, flushReasons, grow, legacyLine,
   parseColour, pixelDiff, summaryLine, typeReasons, worstContrast,
 } from './corner-safety-core.mjs';
 
@@ -114,6 +127,12 @@ const SETTINGS_SIZE = [440, 720];
 const SETTINGS_STATES = ['idle', 'available', 'install-downloading', 'install-failed', 'overlay-settings', 'trade-league', 'cost-turned-on'];
 const OVERLAY_SIZE = [480, 168];
 const OVERLAY_SCENES = ['bright', 'dark'];
+/** The browser window the badges' preview is drawn in: the badges, and the stand-in rows on either side. */
+const REVEAL_SIZE = [640, 320];
+const REVEAL_STATES = ['reveal-best', 'reveal-tie', 'reveal-reroll', 'reveal-unread'];
+const REVEAL_SCENES = ['bright', 'dark', 'rows'];
+/** The state whose watch line is the longest, for the two windows that show that line. */
+const REVEAL_LINE_STATE = 'reveal-reroll';
 /** Where Tab is walked: the main window's and the Settings window's default case at scale 1. */
 const FOCUS_CASES = ['main craft-planning 960x680 s1 t100', 'settings idle 440x720 s1 t100'];
 /**
@@ -129,12 +148,14 @@ const READY = {
   main: '.app[data-state] .material-art',
   settings: '.window[data-state]:not([data-state="none"]) .material-art',
   overlay: '.overlay .panel',
+  reveal: '.reveal .badge',
 };
 /** The same, under Claude (no frame): the legacy comparison and the references. */
 const READY_PLAIN = {
   main: '.app[data-state]',
   settings: '.window[data-state]:not([data-state="none"])',
   overlay: '.overlay .panel',
+  reveal: '.reveal .badge',
 };
 
 /** The legacy comparison's cases: kind, query (without theme) and size. */
@@ -154,9 +175,12 @@ const SCREENSHOTS = [
   ['exile-settings-idle', 'settings', '/settings.html?state=idle&theme=exile', 440, 720],
   ['exile-overlay-bright', 'overlay', '/overlay.html?state=overlay-active&scene=bright&theme=exile', 480, 168],
   ['exile-overlay-dark', 'overlay', '/overlay.html?state=overlay-active&scene=dark&theme=exile', 480, 168],
+  ['exile-reveal-best', 'reveal', '/reveal.html?state=reveal-best&scene=rows&theme=exile', ...REVEAL_SIZE],
+  ['exile-reveal-tie', 'reveal', '/reveal.html?state=reveal-tie&scene=rows&theme=exile', ...REVEAL_SIZE],
   ['claude-main-planning', 'main', '/?state=craft-planning&theme=claude', 960, 680],
   ['claude-settings-idle', 'settings', '/settings.html?state=idle&theme=claude', 440, 720],
   ['claude-overlay-bright', 'overlay', '/overlay.html?state=overlay-active&scene=bright&theme=claude', 480, 168],
+  ['claude-reveal-best', 'reveal', '/reveal.html?state=reveal-best&scene=rows&theme=claude', ...REVEAL_SIZE],
 ];
 
 /**
@@ -235,6 +259,28 @@ function declareCases(full) {
           url: `/overlay.html?state=overlay-active&scene=${scene}&theme=exile`,
         });
       }
+      const [lw, lh] = MAIN_SIZES[MAIN_SIZES.length - 1];
+      cases.push({
+        name: `main ${REVEAL_LINE_STATE} ${lw}x${lh} s${scale} t${text}`, kind: 'main', width: lw, height: lh, scale, text,
+        url: `/?state=${REVEAL_LINE_STATE}&theme=exile`,
+      });
+      for (const scene of OVERLAY_SCENES) {
+        cases.push({
+          name: `overlay ${REVEAL_LINE_STATE} ${scene} ${ow}x${oh} s${scale} t${text}`, kind: 'overlay', width: ow, height: oh, scale, text,
+          url: `/overlay.html?state=${REVEAL_LINE_STATE}&scene=${scene}&theme=exile`,
+        });
+      }
+      const [rw, rh] = REVEAL_SIZE;
+      for (const theme of ['exile', 'claude']) {
+        for (const state of REVEAL_STATES) {
+          for (const scene of scale === '1' ? REVEAL_SCENES : ['rows']) {
+            cases.push({
+              name: `badges ${state} ${theme} ${scene} ${rw}x${rh} s${scale} t${text}`, kind: 'reveal', width: rw, height: rh, scale, text,
+              url: `/reveal.html?state=${state}&scene=${scene}&theme=${theme}`,
+            });
+          }
+        }
+      }
     }
   }
   return cases;
@@ -285,7 +331,7 @@ function maskStyleInPage(on) {
  * (`top`, `mid`, `end`) with every other at the top.
  */
 function scrollInPage(target) {
-  const root = document.querySelector('.app[data-state]') || document.querySelector('.window') || document.querySelector('.overlay');
+  const root = document.querySelector('.app[data-state]') || document.querySelector('.window') || document.querySelector('.overlay') || document.querySelector('.reveal');
   if (!root) return [];
   const scrollers = [root, ...root.querySelectorAll('*')].filter((el) => {
     const cs = getComputedStyle(el);
@@ -312,8 +358,8 @@ function scrollInPage(target) {
  * own ratio of the two.
  */
 function measureInPage() {
-  const root = document.querySelector('.app[data-state]') || document.querySelector('.window') || document.querySelector('.overlay');
-  if (!root) return { error: 'no .app, .window or .overlay rendered' };
+  const root = document.querySelector('.app[data-state]') || document.querySelector('.window') || document.querySelector('.overlay') || document.querySelector('.reveal');
+  if (!root) return { error: 'no .app, .window, .overlay or .reveal rendered' };
   const EXCLUDED = '.material-art, [data-cs-probe], .visually-hidden';
   const WELL_ART = /masonry-charcoal/;
   const CONTROLS = 'img, .status-mark, .icon, input, select, textarea, button, [role="button"], [role="switch"], [role="slider"], [role="checkbox"], [role="radio"], [role="tab"], [role="combobox"], [role="option"]';
@@ -578,7 +624,7 @@ function measureInPage() {
  * run clipped away here is left for the position that shows it.
  */
 function textRunsInPage() {
-  const root = document.querySelector('.app[data-state]') || document.querySelector('.window') || document.querySelector('.overlay');
+  const root = document.querySelector('.app[data-state]') || document.querySelector('.window') || document.querySelector('.overlay') || document.querySelector('.reveal');
   if (!root) return [];
   const EXCLUDED = '.material-art, [data-cs-probe], .visually-hidden';
   const viewport = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
@@ -657,12 +703,49 @@ function hideTextInPage(on) {
   document.head.append(style);
 }
 
+/** The reveal badges as drawn, for `badgeReasons`: viewport px, the words after the scale the page draws them at. */
+function badgesInPage() {
+  const plain = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+  const page = document.querySelector('.reveal');
+  const fit = parseFloat(page.style.getPropertyValue('--fit'));
+  const badges = [...page.querySelectorAll('.badge')].map((badge) => {
+    const words = badge.querySelector('.words');
+    const range = document.createRange();
+    const lines = [...words.querySelectorAll('.line')].flatMap((line) => {
+      range.selectNodeContents(line);
+      return [...range.getClientRects()].map(plain);
+    });
+    return {
+      label: `badge "${badge.textContent.trim().replace(/\s+/g, ' ')}"`,
+      box: plain(badge.getBoundingClientRect()),
+      drawn: plain(badge.querySelector('.shape').getBoundingClientRect()),
+      // The pick's edge is 2 px with 1 px of the ground outside it.
+      edge: badge.dataset.pick === 'true' ? 3 : 1,
+      words: [plain(words.getBoundingClientRect()), ...lines],
+      fontSize: Math.min(...[...words.querySelectorAll('.line')].map((line) => parseFloat(getComputedStyle(line).fontSize))),
+      fit,
+    };
+  });
+  return { window: plain(page.getBoundingClientRect()), badges };
+}
+
+/** Draws the badges' words at twice their size in the same boxes (the badges' control), or undoes that. */
+function oversizeInPage(on) {
+  const id = 'corner-safety-oversize';
+  document.getElementById(id)?.remove();
+  if (!on) return;
+  const style = document.createElement('style');
+  style.id = id;
+  style.textContent = '.reveal .words { transform: scale(2) !important; }';
+  document.head.append(style);
+}
+
 /** Places the knot probe and returns its box and clips, or removes it. */
 function probeInPage(options) {
   document.querySelectorAll('[data-cs-probe]').forEach((el) => el.remove());
   if (!options) return null;
   const art = document.querySelector('.material-art');
-  const root = document.querySelector('.app[data-state]') || document.querySelector('.window') || document.querySelector('.overlay');
+  const root = document.querySelector('.app[data-state]') || document.querySelector('.window') || document.querySelector('.overlay') || document.querySelector('.reveal');
   if (!art || !root) return null;
   // Beside the window's content, not in it, so no clip of its own can hide it:
   // the control asks whether art under a painted box is seen, nothing else.
@@ -922,6 +1005,25 @@ async function focusReasons(page, topMask, topArt) {
   return { reasons, count };
 }
 
+/** The badges' own check, and with `withControl` its control first: words drawn over their boxes must be reported. */
+async function badgeCheck(page, c, withControl, print) {
+  let failures = 0;
+  if (withControl) {
+    await page.evaluate(oversizeInPage, true);
+    await settle(page);
+    const { window, badges } = await page.evaluate(badgesInPage);
+    const seen = badgeReasons(window, badges, false).filter((r) => r.includes('words leave the badge')).length;
+    await page.evaluate(oversizeInPage, false);
+    await settle(page);
+    print(`${c.name} @badges-control: ${seen > 0 ? `ok (words at twice their size reported on ${seen} of ${badges.length})` : 'FAIL words at twice their size were not reported'}`);
+    if (seen === 0) failures++;
+  }
+  const { window, badges } = await page.evaluate(badgesInPage);
+  const reasons = badgeReasons(window, badges, c.text === 100);
+  print(`${c.name} @badges: ${reasons.length ? `FAIL ${named(reasons)}` : `ok (${badges.length} badges)`}`);
+  return failures + (reasons.length ? 1 : 0);
+}
+
 /** Opens a case's page and waits until it drew its first view. */
 async function open(page, base, url, ready, width, height) {
   await page.setViewportSize({ width, height });
@@ -932,7 +1034,8 @@ async function open(page, base, url, ready, width, height) {
 
 /**
  * One case: every scroll position, the flush check, focus where declared,
- * and the control when asked. `padding` is the frame PNG's own.
+ * the badges' own check on their page, and the control when asked (the
+ * badges' own there). `padding` is the frame PNG's own.
  */
 async function runCase(page, base, c, withControl, padding, print) {
   await open(page, base, c.url, READY[c.kind], c.width, c.height);
@@ -971,7 +1074,7 @@ async function runCase(page, base, c, withControl, padding, print) {
     for (const r of readable.reasons) unreadable.add(r);
     // An overlay takes the control only when it is framed: with no art there
     // is no knot to probe, and the case leaves the control to another.
-    if (withControl && control === null && (c.kind !== 'overlay' || m.art)) {
+    if (withControl && control === null && c.kind !== 'reveal' && (c.kind !== 'overlay' || m.art)) {
       const probe = await page.evaluate(probeInPage, KNOT_PROBE);
       await page.evaluate(probeInPage, null);
       control = !!probe && findOverlaps(mask, [probe]).length === 1;
@@ -984,9 +1087,10 @@ async function runCase(page, base, c, withControl, padding, print) {
   }
   print(`${c.name} @readability: ${unreadable.size ? `FAIL ${named([...unreadable])}` : `ok (${runs} runs)`}`);
   if (unreadable.size) failures++;
+  if (c.kind === 'reveal') failures += await badgeCheck(page, c, withControl, print);
   // Flush: the frame is fixed to the window, so the top position's mask stands for all.
   let flushed = 0;
-  if (c.kind !== 'overlay' || hasArt) {
+  if ((c.kind !== 'overlay' && c.kind !== 'reveal') || hasArt) {
     const reasons = flushReasons(topMask, await page.evaluate(frameInPage), padding);
     print(`${c.name} @flush: ${reasons.length ? `FAIL ${named(reasons)}` : 'ok'}`);
     if (reasons.length) failures++;
@@ -1217,7 +1321,7 @@ async function serve(root, browser) {
   const base = `http://127.0.0.1:${port}`;
   const context = await browser.newContext({ deviceScaleFactor: 1 });
   const page = await context.newPage();
-  for (const url of ['/?state=craft-planning', '/settings.html?state=idle', '/overlay.html?state=overlay-active']) {
+  for (const url of ['/?state=craft-planning', '/settings.html?state=idle', '/overlay.html?state=overlay-active', '/reveal.html?state=reveal-best']) {
     await page.goto(base + url, { waitUntil: 'networkidle' });
   }
   await context.close();
@@ -1367,6 +1471,7 @@ async function main() {
     let flushed = 0;
     let readable = 0;
     const controlled = new Map();
+    const badgesControlled = new Set();
     for (const scale of SCALES) {
       const cases = declared.filter((c) => c.scale === scale);
       if (!cases.length) continue;
@@ -1376,7 +1481,9 @@ async function main() {
         for (const c of cases) {
           // The control runs on the first main case at each scale, or on the
           // first overlay case that carries the frame (runCase decides that).
-          const withControl = !controlled.has(scale) && (c.kind === 'main' || c.kind === 'overlay');
+          // The badges' control runs on their first case at each scale.
+          const withControl = c.kind === 'reveal' ? !badgesControlled.has(scale) : !controlled.has(scale) && (c.kind === 'main' || c.kind === 'overlay');
+          if (c.kind === 'reveal') badgesControlled.add(scale);
           try {
             const r = await runCase(page, server.base, c, withControl, padding, print);
             failures += r.failures;
