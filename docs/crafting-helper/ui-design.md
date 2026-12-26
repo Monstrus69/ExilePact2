@@ -384,6 +384,203 @@ The page is not a live region and has no accessible role beyond its
 text: the main window's status line already announces each outcome, and a
 second announcement from a window the player cannot focus would repeat it.
 
+### Reveal badges
+
+`reveal.html`, window label `reveal`: while a guided craft is on its reveal
+step and the game's reveal window ("The Well of Souls") is open, one small
+badge per offered modifier, on or beside its row. Its one question is
+*"which one do I take, and how good is each?"*. Why the pick is the pick is
+one sentence in the watch line (§ "The screen watch's line"), on the
+overlay and in the craft window. To the player these are "labels" (the
+Settings switch, the watch line); this document calls them badges. This
+direction was critiqued before the page was built:
+[`design/review-reveal-badges.md`](design/review-reveal-badges.md).
+
+**What it is drawn over.** Seen in one screenshot of the owner's
+(2026-12-26, 2560 x 1440): the options are rows stacked in one panel, each
+option's text centred in its row, one row lit green with green text, the
+others grey on near-black, a Confirm button under the panel. **Not
+established:** the rows' height and width and how they follow the
+resolution, how much of a row a long or a two-line option leaves free, the
+exact colours, what lights a row (hovering, selecting or both), what Alt
+adds, and whether there are always three. So this section gives the badge
+its own sizes and the rules for its place, and fixes no place, count or
+colour of the game's.
+
+**The window.** Transparent, undecorated, always on top, off the taskbar,
+not resizable, never focused, every click and the cursor let through, as
+the overlay: a badge in a row never stops the player choosing that row. It
+is as large as the box around the badges and no larger, never the client;
+the space between badges is empty.
+
+**The badge.** One to three lines, in this order, each left out when it has
+nothing to say:
+
+| Line | What it says | How it is drawn |
+|---|---|---|
+| The tag, on the pick alone (on each tied option of a tie) | `Best`, `Equal best`, `Best if no reroll`, `Equal if no reroll` | a filled plate, `--color-text-primary` with the words in `--color-panel-bg`, `--font-weight-title`; 16 px high in its 18 px line, 6 px at each side of the words |
+| The tier, on every badge; on an option that could not be read or placed, the words that say so | `T2 of 8` | `--color-text-primary`, 500 weight; the words of an unread or unplaced option in `--color-warning` |
+| The fact, when there is one | `target`, `below your T2 floor`, `target if T2 or better` | `target` in `--color-text-primary` at `--font-weight-title`; the other two in `--color-text-secondary` |
+
+- The tier always comes with its count, because nearly every exclusive
+  (desecrated) modifier has one tier: a bare `T1` on such an option would
+  read as a great roll.
+- An option that is no target and below no floor has no fact line. Its
+  tier alone is the whole answer.
+- All type is `--size-step` (14 px) on 18 px lines, in both themes: the
+  overlay's body size, and no caption text. Figures are lining and tabular
+  (`font-variant-numeric: lining-nums tabular-nums`): the face's default
+  figures are old-style, and its low `1` makes `T1 of 1` hard to tell.
+- **The box is fixed by the kind of words, not measured from them**, because
+  Rust places the badges before the page draws them. Height, at scale 1:
+  28 px for one line, 46 for two, 64 for three (10 px and 18 a line). Width:
+  one width for every badge of a set, 92 px, or 136 px when any badge of
+  the set holds `Best if no reroll`, `Equal if no reroll`, a floor fact,
+  `Can't read this one`, `Doesn't fit your item` or a span with a
+  two-digit tier. Measured in the theme's font, the widest words of each
+  group need 88 and 134 px with their padding. Rust scales the box by the
+  display's scale.
+- The words are never cut and never leave the box. Where a larger text
+  setting would outgrow it, the page draws them at the size that fits: the
+  box is what Rust kept off the game's text. The pick and its reason are in
+  the craft window, at the player's own text size.
+
+**The pick is not the game's highlight.** The game may light any row green,
+so green never means "best" here and is used on no badge (which rules out
+Claude's `--want`). The pick is told three ways that need no colour: its
+tag's words, the filled plate, and a 2 px edge in `--color-text-primary`
+where the others have 1 px in `--color-panel-border`. Around the pick's
+light edge runs 1 px of `--color-panel-bg`, inside the box, or the edge
+would vanish over a bright scene (1.2:1 against white). A row that is lit,
+or a light that moves, changes nothing on the badges, and is never read as
+the player's choice.
+
+**Both themes.** One design, each theme's tokens. The ground is
+`--color-panel-bg` at `--opacity-default` (0.92), so the words keep their
+contrast over a lit row, a dark one and the scene beside the panel alike.
+Computed, over white and over black: Claude's primary 12.1:1 and 15.1:1,
+secondary 7.4:1 and 9.3:1, warning 6.3:1 and 7.8:1; Exile's 13.1:1 and
+15.7:1, 7.4:1 and 8.9:1, 8.5:1 and 10.1:1; the tag's words on their plate
+14.8:1 and 15.6:1. Square corners, no shadow, no blur, no gradient. Exile
+draws no frame art and no masonry on a badge (the kit's frame needs 48 px a
+side, more than a one-line badge is high), and its words are in Alegreya
+Sans, never Cinzel. The page takes `View.theme` as the overlay does.
+
+**Where the badges sit.** Rust computes the places (a pure, tested
+`ch-app` function) from what the reader measured in this copy of the
+screen; the page only draws. One kind of place for the whole set, the first
+that holds every badge:
+
+1. **In the option's row**, past the end of the text: at the right end of
+   the rows, else at the left end. Only when the reader measured the row's
+   own bounds, and the badge fits between them with 8 px to any option's
+   text and 4 px to the row's edges.
+2. **Beside the panel**, level with the row: on its right, else on its
+   left, 8 px clear of it. Here the badge carries a **notch**, a triangle
+   6 px deep on the edge facing the panel, at the height of the option's
+   middle, drawn as one shape with the badge (same ground, same edge), so it
+   points at its row.
+3. Neither: **no badges**, and the watch line says the result in words.
+
+In every place:
+
+- a badge's middle is its option's middle, and the badges of a set start on
+  one line, so they read as a column beside the options;
+- the words sit against the edge nearest the option (left-aligned to its
+  right, right-aligned to its left);
+- two badges keep at least 4 px between them, so none stands between two
+  rows where it could belong to either;
+- no badge, notch included, covers any option's text, the Confirm button,
+  the window's title or its close button, or the guide overlay, or leaves
+  the game's client;
+- it is all of the set or none of it: a badge missing from one option would
+  read as "nothing to say about this one";
+- a set that may be incomplete is only ever labelled beside the panel, so
+  no badge can lie on an option the app did not see.
+
+The distances are at scale 1 and follow the display's scale. How often the
+first place is free is not established: it depends on the row's free space.
+
+**When they show.** All of these hold: a craft is guided and active, its
+current step is the reveal, *Read the item from the screen* and *Label the
+reveal options* are on, the game is in front, the reveal window's options
+were read twice alike, and a place holds every badge. They go when one of
+them stops holding. They appear, change and go in place, without a
+transition: nothing moves over the game.
+
+**Each state:**
+
+| State | The badges | The watch line |
+|---|---|---|
+| The options are on screen, not yet read twice alike | none | that it is reading |
+| One best | every option's tier and fact; `Best` on the pick | take it, and why |
+| A tie | `Equal best` on each tied option | take any of those, and that they are equal |
+| No target offered, on a step with Omen of Abyssal Echoes | `Best if no reroll` on the pick (`Equal if no reroll` on each of a tie): the app cannot see whether the omen is active, and a bare `Best` would talk the player out of the reroll | reroll if the omen is active, else take the pick |
+| No target offered, on a step without that omen, or in a second, different set (the one reroll is spent) | `Best` (`Equal best`) | take it, and why |
+| No target offered, and nothing to rank the options by | tiers and facts, no tag | take any |
+| An option it cannot read | that badge says only `Can't read this one`; the others keep their tier and fact; no tag anywhere | read that option yourself; no best is marked |
+| An option that does not fit the grabbed item | that badge says only `Doesn't fit your item`; the others keep theirs; no tag | check the item |
+| The set may be incomplete | the options that were read, beside the panel; no tag | compare them yourself |
+| A tier span that decides the pick | the span on its badge (`T2 or T3 of 9`); no tag | which option it is |
+| An option under the guide overlay | none | move the overlay |
+| No room | none | the state's own line, then `No room for the labels.` |
+| A row lights up, or the light moves | unchanged | unchanged |
+| Another offer (a reroll) | the old badges go with the first read that shows a different offer, so no `Best` stays on a row whose modifier changed; the new ones come when the new set is read twice alike | that it is reading, then the new state's |
+| Text running under a badge in a row (a longer option after a reroll) | the badges go, the options are read without them, and they are placed again | as above |
+| The reveal window closed, the step done, the game not in front, a switch off | none | the line the watch has without the reveal |
+
+The app cannot know which option the player took or which omens are active:
+after the reveal the player grabs the item, as after every step.
+
+The page is not a live region, takes no focus and has no role beyond its
+text, as the overlay's. The pick and its reason, or why there is none, are
+also in the main window, in the watch line; the tiers of the options not
+picked are on the badges only.
+
+**Not in this version:** a badge outside a guided craft's reveal step, the
+odds or the cost on a badge (the watch line gives the number that decided),
+the option's number on its badge (beside `T2 of 8` it would be a third
+figure to tell apart), and motion of any kind.
+
+#### Rust-produced copy
+
+The page and the watch line render these as sent; `ch-app`'s tests pin each
+form. `<k>` and `<m>` are options counted from the top; `<name>` is the
+modifier as the target lists write it, from the app's data and never from
+the text read on the screen; `<tier>` is the words on its badge; `<p>` is a
+percent in the odds' short form (`~62%`, `certain`); `<amount>` is an
+amount as *Show average cost* writes it.
+
+| What | Form |
+|---|---|
+| Badge, tier | `T<n> of <count>`, the count being the modifier's tiers on the item's variant: `T2 of 8`, `T1 of 1` |
+| Badge, tier span | two tiers `T2 or T3 of 9`; more `T2 to T4 of 9` |
+| Badge, fact | `target`; `below your T<floor> floor` for a target's modifier under its floor; `target if T<floor> or better` when the span holds tiers on both sides of the floor; none otherwise |
+| Badge, tag | `Best`; `Equal best`; with the reroll advice `Best if no reroll`, `Equal if no reroll` |
+| Badge, unread | `Can't read this one`, alone |
+| Badge, no fit | `Doesn't fit your item`, alone |
+| Line, reading | `Reading the options: keep the window open.` |
+| Line, the only target, or the first by targets alone | `Take option <k>: <name> (<tier>), a target.` |
+| Line, the best of several targets | `Take option <k>: <name> (<tier>), the target with the cheapest finish (<amount> per finished item).` ranked by cost; `…, the target likeliest to finish (<p>).` ranked by chance |
+| Line, no target, one best | `Take option <k>: <name> (<tier>), not a target but the cheapest finish (<amount> per finished item).`; `…, not a target but the likeliest to finish (<p>).` |
+| Line, a tie | `Take option <k> or <m>: equally good, both targets.`; three or more `Take option 1, 2 or 3: equally good, all targets.`; no target `…: equally good, none a target.` |
+| Line, no target and nothing to rank by | `Take any option: none is a target, and this route's chance is unknown.` |
+| Line, no target, with the reroll advice | `Reroll if Abyssal Echoes is active, else ` and then the no-target line in its lower case: `Reroll if Abyssal Echoes is active, else take option 2: +# to Dexterity (T3 of 9), not a target but the likeliest to finish (~62%).` |
+| Line, an option unread | `Read option <k> yourself: the app can't, so no best is marked.`; several `Read options <k> and <m> yourself: …` |
+| Line, an option that does not fit | `Check the item: option <k> does not fit the one you grabbed, so no best is marked.`; several `…: options <k> and <m> do not fit …` |
+| Line, the set may be incomplete | `Compare them yourself: the app may not see every option, so no best is marked.` |
+| Line, a tier span that decides | `Compare them yourself: option <k> could be T2 or T3, so no best is marked.` |
+| Line, an option under the guide overlay | `The overlay covers the options: move it in Settings.` |
+| Line, no room for the badges | the state's line, then ` No room for the labels.` |
+
+Every line leads with what to do and names the option before the reason,
+because the overlay cuts it: Exile's Screen row, the narrower of the two
+themes', holds about 384 px of text at scale 1. The longest lead,
+`Reroll if Abyssal Echoes is active, else take option 1, 2 or 3`, takes 366
+(measured in the theme's font); with the omen's full name even one option's
+number would be cut, so the line says "Abyssal Echoes"; the step's
+instruction, on the same overlay, names the omen in full.
+
 ## Craft window
 
 The craft area of the main window. The view's craft part is always present
@@ -1521,6 +1718,34 @@ succeeds or the craft stops guiding. A failed window call never reads as
 known. None of these lines, nor any other, carries OCR text, a pixel or
 a window title.
 
+**On a reveal step** with *Label the reveal options* on, the line also
+speaks for the reveal window, in the same two places, while that window
+shows options: it takes the place of `Watching: …`, and gives it back when
+the window closes. It is the only place that says why an option is the
+pick, and with no room for the badges the only place that names it. The
+full forms are § "Reveal badges" › "Rust-produced copy"; each leads with
+what to do:
+
+| The reveal window | The line begins | Warning colour |
+|---|---|---|
+| Its options not yet read twice alike | `Reading the options: …` | |
+| One best | `Take option <k>: …` | |
+| A tie | `Take option <k> or <m>: …` | |
+| No target, the reroll perhaps unspent | `Reroll if Abyssal Echoes is active, else take …` | |
+| No target, nothing to rank by | `Take any option: …` | |
+| An option unread | `Read option <k> yourself: …` | yes |
+| An option that does not fit the grabbed item | `Check the item: …` | yes |
+| The set may be incomplete, or a tier span decides the pick | `Compare them yourself: …` | yes |
+| An option under the guide overlay | `The overlay covers the options: …` | yes |
+| No room for the badges | the state's line, then ` No room for the labels.` | as the state's |
+
+A pick is a result, so it keeps the secondary colour; the warning colour is
+for the states where the app marks no best and the player has to look for
+themselves. With no reveal window open, with the switch off, or at any other
+step, the line is exactly what the first table gives. A state that stops the
+reading (paused, black copies, no English OCR, a failed call) speaks first,
+in its own words above.
+
 ### The currency picker
 
 One component, used by the craft window's Blocked for this craft and the
@@ -2117,7 +2342,7 @@ From the top:
   status of the last change (`hotkey_status`, polite live region; an error
   starts with `!`). The field is cleared on Set; the hotkey shown is always
   the view's.
-- **Overlay**: two controls, each saving itself (one save model, as the
+- **Overlay**: three controls, each saving itself (one save model, as the
   rest of the window):
   - **Position**, a native select labelled "Position" with the six places
     in reading order, "Top left", "Top center", "Top right", "Bottom
@@ -2130,6 +2355,17 @@ From the top:
     "After each step, hover the item in the game and the helper reads it.
     Copies of the screen stay in memory; nothing is saved or sent. Off:
     grab the item after each step."
+  - **Label the reveal options**, the same switch, sending
+    `update_settings { reveal_overlay }`; on by default, because it reads
+    nothing outside a guided craft's reveal step. Help line: "On a craft's
+    reveal step, each option at the Well of Souls gets its tier, and the
+    best one for your craft is marked. Works only with Read the item from
+    the screen on. Off: the options are not read." It comes last because it
+    depends on the switch above it, and it stays enabled when that one is
+    off, so the player's choice is kept for when it is on again; the help
+    line says why nothing shows meanwhile. Off, the app is the app without
+    this feature: the reveal window is never looked for. What the labels
+    show is § "Reveal badges".
   The select offers only the six names the app takes, so the page cannot
   send a position the app refuses; should the shell refuse a change all the
   same, the saved value stays, the next view shows it and the bridge logs
@@ -2350,7 +2586,10 @@ view fixture's name works, `craft-done` for instance, and `scene=bright` or
 `scene=dark` paints a flat white or near-black stand-in for the game behind
 the panel, in the preview only, so its legibility over both can be
 checked; the preview draws the page at the window's 480 × 168 inside a
-dashed outline, so the panel's height and anchoring show), and
+dashed outline, so the panel's height and anchoring show),
+`http://127.0.0.1:1422/reveal.html?state=reveal-best` (the default; the
+others are `reveal-tie`, `reveal-reroll` and `reveal-unread`, and a view
+with no badges, any other fixture's, shows an empty page; below), and
 `http://127.0.0.1:1422/settings.html?state=install-downloading&scale=2`
 (default `idle`; `scale` zooms the page as the webview's scale would). The
 pickers read `fixtures/catalogue.json`. Commands are logged, not acted on: a
@@ -2387,6 +2626,17 @@ mark step after it and `?state=craft-forge` the forge step; since 1.0.5
 `?state=grab-unknown-mark` the refusal of an unknown mark. The
 fixtures are reached only on the dev server, so the release bundle carries
 none.
+
+The badges' page (`reveal.html`) is drawn inside a dashed outline of the
+window's own size, the box around the badges, and takes the overlay's
+`scene=bright` and `scene=dark`, in both themes. `scene=rows` paints a
+stand-in for the options behind the badges, the one thing neither flat
+scene can show: a dark band centred on each badge's middle, running from
+the badge toward the panel's side, the first band green as a row the game
+lights. The bands are plain rectangles the page draws; no game art and no
+text from the game is in the preview. With them one look answers the two
+questions the badges live by: which row is this badge for, and is the pick
+still the pick when another row is green?
 
 ## Accessibility
 
