@@ -125,7 +125,9 @@ Chaos reroll route from the item as it stands. *Start crafting* guides you:
 take the step in the game and hover the item, and the app reads the item's
 tooltip from the game's window with Windows' own OCR and says whether the
 step hit or missed and what is next; when it cannot read the item, you
-grab it again. After a missed reveal or essence it can offer to turn the
+grab it again. At a guided craft's reveal step it also reads the modifiers
+the Well of Souls offers, labels each with its tier and marks the one that is
+best for the craft. After a missed reveal or essence it can offer to turn the
 missed modifier into a Forgemark or a Bloodmark, so the step can be tried
 again, and when no safe way is left it can offer a Forgemark as a last
 resort, with the chance that the forge gives the missing target. A
@@ -139,7 +141,8 @@ reads the clipboard once per grab and never watches it, keeps its copies
 of the game's window in memory (never saved, logged or sent), uses no
 keyboard hook and sends the game nothing: no keys, no mouse input, no
 memory read. Its *Settings* window holds the hotkey, the overlay's
-position, a switch for reading the screen, a saved list of blocked
+position, switches for reading the screen and for the reveal labels, a
+saved list of blocked
 currencies, the trade League (with a refresh icon that asks GGG's public
 Currency Exchange data which leagues traded in a recent hour, only when
 clicked), *Show average cost* (off by default; when on, the app asks that
