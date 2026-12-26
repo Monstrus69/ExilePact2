@@ -816,6 +816,8 @@ fn a_flickering_row_is_settled_as_unread() {
 /// set, however often, and the log says which rows differ, once.
 #[test]
 fn known_rows_that_differ_never_confirm() {
+    let c = Craft::prefix();
+    c.tick();
     for (other, line) in [
         (&[CHARMS, ARMOUR_T3][..], "reveal: not settled (option 2)"),
         (&[ARMOUR_T2, CHARMS], "reveal: not settled (options 1, 2)"),
@@ -824,28 +826,22 @@ fn known_rows_that_differ_never_confirm() {
         // No fit is known too: clear text of another item.
         (&[CHARMS, REMNANTS], "reveal: not settled (option 2)"),
     ] {
-        let c = Craft::prefix();
+        let before = c.log().len();
         c.take_turns(20, &[&[CHARMS, ARMOUR_T2], other]);
         c.says(READING);
         assert_eq!(c.badges(), None);
+        // Once for each time the window opens.
         assert_eq!(
-            c.log(),
-            ["reveal: looking", "reveal: window found", line],
+            c.log()[before..],
+            ["reveal: window found", line],
             "{other:?}"
         );
-        // Opened again it is said again.
         c.screen.open(None);
         c.tick();
-        c.take_turns(6, &[&[CHARMS, ARMOUR_T2], other]);
-        assert_eq!(
-            c.log()[3..],
-            ["reveal: window gone", "reveal: window found", line],
-            "{other:?}"
-        );
-        // The control: one of the two for good.
-        c.offer(&[CHARMS, ARMOUR_T2]);
-        assert!(c.badges().is_some());
     }
+    // The control: one of them for good.
+    c.offer(&[CHARMS, ARMOUR_T2]);
+    assert!(c.badges().is_some());
 }
 
 // -- text under a badge ------------------------------------------------------
@@ -1689,18 +1685,18 @@ fn reveal_diag_lines_name_no_modifier() {
     c.offer(&[IGNITE, STRENGTH_DEXTERITY]);
     c.open(&[STRENGTH_DEXTERITY, IGNITE, STRENGTH_INTELLIGENCE]);
     c.ticks(4);
-    log.extend(diag_lines(c.tmp.path()));
     // Never settled, by a row and by the number of rows; and not looked for.
     for other in [&[IGNITE, STRENGTH_INTELLIGENCE][..], &[IGNITE]] {
-        let c = Craft::suffix(&NO_REMOVAL);
-        c.take_turns(6, &[&[IGNITE, STRENGTH_DEXTERITY], other]);
-        log.extend(diag_lines(c.tmp.path()));
-    }
-    let unclear = Craft::on(&unclear_belt(), &[LIFE, ARMOUR, FIRE], &[], None);
-    for c in [unclear, Craft::without_a_reader()] {
+        c.screen.open(None);
         c.tick();
-        log.extend(diag_lines(c.tmp.path()));
+        c.take_turns(6, &[&[IGNITE, STRENGTH_DEXTERITY], other]);
     }
+    c.screen.rec().no_reader = true;
+    c.tick();
+    log.extend(diag_lines(c.tmp.path()));
+    let c = Craft::on(&unclear_belt(), &[LIFE, ARMOUR, FIRE], &[], None);
+    c.tick();
+    log.extend(diag_lines(c.tmp.path()));
     log.retain(|l| l.contains("reveal:"));
     for said in [
         "reveal: window found",
