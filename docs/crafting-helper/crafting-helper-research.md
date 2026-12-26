@@ -7,9 +7,10 @@ crafting mechanics themselves (currencies, omens, essences, desecration and
 the rest) are described in [`crafting-mechanics.md`](crafting-mechanics.md).
 
 The data is poe2db's reference data about item classes, not a structure of
-the game client, so nothing here goes into `docs/RUNTIME_DATA_MODELS.md`. No
-decompiler was used. The sources are poe2db.tw's item-class pages and five
-of its item lists, fetched 2026-12-24 by the tool below (61 pages and
+the game client, so none of it goes into `docs/RUNTIME_DATA_MODELS.md`, and no
+decompiler was used for it; what this note read in the game's exe is in
+§ "Reveal window (Well of Souls)" alone. The sources are
+poe2db.tw's item-class pages and five of its item lists, fetched 2026-12-24 by the tool below (61 pages and
 robots.txt, one request at a time, 3 s apart), after the game's patch 1.0.1
 ([`patch-1-0-1.md`](patch-1-0-1.md)); before that on 2026-12-17, when they
 showed Path of Exile 2 1.0 ([`patch-1-0.md`](patch-1-0.md) § "Is each poe2db
@@ -1171,3 +1172,109 @@ tooltip covered by the overlay` line, an unexpected change, and an
 and `none` a second or two at a time, without any outcome. The owner's
 remarks on the app from this session went to the post-Live fix batch and
 are recorded with the app, not here.
+
+## Reveal window (Well of Souls)
+
+The window at the Well of Souls that offers the modifiers an unrevealed
+desecrated modifier can become, as far as it was known before the app reads
+it. What comes from the game's code is a **static reading**, most of it of an
+exe from before 1.0; nothing in this section is measured. The facts alone are
+in [`docs/RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal
+window (Well of Souls)".
+
+**What was read.** Two copies of `PathOfExile.exe`, both on the owner's
+machine only:
+
+| Copy | File date | SHA-256 starts | Read |
+|---|---|---|---|
+| the older exe | 2026-10-19, before 1.0 | `984e7bb2` | names and code (it is the copy the local Ghidra project holds) |
+| the installed exe | 2026-12-24 | `23fcca71` | names, and which code refers to them, on 2026-12-26 |
+
+The names had first been looked for in an exe of 2026-12-18. The installed
+file has been replaced since and no copy of that one was found, so nothing
+below rests on it.
+
+**The instrument and its control.** The Ghidra MCP's string search finds
+nothing for the window's name, and that empty answer counts for nothing: the
+control, the same search for `default_mouse_cursor`, which both copies hold,
+is empty too, because the project's string table lists only the names of
+imported libraries and functions. A scan of the file's bytes for the names
+in UTF-16 did see the control, once in each copy, and nothing for a made-up
+name; it found the window, `UnveilingWindow`, and its parts
+`mod_selection_frame`, `mod_selection_layout`, `unveiling_description` and
+`item_popup_frame` in both. The code that refers to those names was then read
+by address in the older exe. For a re-run, with Ghidra's image base
+`0x140000000`: one option is built at `0x140daa7e0`, the options are filled
+in at `0x140db1e50`, one is selected at `0x140db1c30`, an option updates
+itself at `0x140dabed0` and plays its reveal at `0x140dabfe0`, and the reroll
+part is built at `0x140da9ac0`. These are findings for that one file, never
+for code that ships.
+
+**What the older exe does** (static reading, exe of 2026-10-19):
+
+- **One text control per offered modifier.** The window is handed a list and
+  makes one option for each entry. No number of options is written into that
+  code, so three is not a limit it sets.
+- **An option's text is the modifier's stat lines**, values filled in, one
+  under the other in a small-caps style, and for some modifiers one extra
+  line. Its width is limited to a little less than the option's own art, so a
+  long line can be expected to wrap (inferred from the limit, not seen).
+- **No tier, level or roll range is passed to that text.** Two things keep
+  this from being "none is shown": the extra line's words, and a wording put
+  around the whole text that depends on a two-way property of the modifier,
+  come from the game's data files and were not read.
+- **Selecting recolours the text; hovering was not seen to.** A left click
+  selects an option. One is selected at a time, and it gets other art and the
+  highlighted text colour, with a sound. Hovering changes a state of the
+  option's art only. An earlier reading of the same exe had hovering recolour
+  the text; read again on 2026-12-26, the highlighted colour was found in the
+  selection and in the reveal's animation, not in the hover.
+- **Holding Alt switches a display mode of the option's text.** What the mode
+  shows was not read.
+- **Each option plays a video of its own when it is revealed**, numbered by
+  its place in the list, while its text blends between the two colours.
+  Whether anything keeps moving behind the text afterwards was not read.
+- **The reroll is a part of its own**, with a background, a button and a
+  count.
+
+**What the installed exe shows** (static reading of names, exe of
+2026-12-24): the window, its parts, the option's art and the reroll's
+background are still named. Gone are the names of the selected option's art
+and of the per-option videos. The two text colours have new names,
+`VeiledModAbyssNormal` and `VeiledModAbyssHighlighted`, and no reference to
+either was found in the code that builds or selects an option (the first is
+used by the reroll part, the second by another window). A data table,
+`VeiledModArt`, is new. So the window was reworked, and none of the older
+exe's behaviour may be assumed for the current game.
+
+**The owner's first screenshot, 2026-12-26.** This is the owner's description
+of a scaled image (2560 x 1440 shown at 2000 x 1125, compressed), and it is
+evidence of layout only: no coordinate, colour or OCR behaviour is taken from
+it.
+
+- A centred window under its title, the item's picture below the title, three
+  options stacked as rows in one panel, and a Confirm button under the panel.
+- The top row was lit green, the other two were grey. Why it was lit is not
+  established, so a lit row says neither "chosen" nor "best".
+- Small caps, some words underlined. No tier and no reroll button in view.
+  The app's guide overlay, at top-center, did not cover the window.
+- The item was the owner's Vaal Mitts (the owner's word, the same day). The
+  options, by their ids in `data/classes/gloves.json`, were
+  `desecrated-suffix-to-strength-and-intelligence`, `suffix-to-dexterity` and
+  `suffix-increased-attack-speed`. By their values and that data they are T1
+  of 1, T3 of 9 and T3 of 4; the game printed none of this. One exclusive
+  modifier beside two ordinary ones is one observation, not a rule.
+
+The full-size original was found later that day and is kept with the tooltip
+shots, outside the repository, as `19-reveal-first.png` (2559 x 1439, one
+pixel short each way). Nothing here was measured on it.
+
+**Not established**, and left for screenshots of the current game: sizes,
+places and colours; whether OCR reads the options, underlined words above
+all; whether hovering or selecting lights a row; what Alt and the underlined
+words show; how an option with two lines looks; whether the background moves
+once the options are out; the window before a reveal and during a reroll;
+whether closing and reopening it offers the same set; and whether the count
+is always three, which is documented
+([`crafting-slots-spec.md`](../models/crafting-slots-spec.md),
+`desecrate-adds-unrevealed`) and was so in the one screenshot.

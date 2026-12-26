@@ -859,8 +859,8 @@ otherwise, and adds to the waystone text layout in § "Item search box
   (Tier 4) and the gloves' `of Exile` (Tier 2) join to modifiers in poe2db's
   normal section, not its desecrated one, at those tiers; test
   `desecrated_mods_join_to_normal_section` in the same file. So a reveal
-  may yield a normal-pool modifier; how many options a reveal offers is not
-  established.
+  may yield a normal-pool modifier; how many options a reveal offers is
+  documented as three, not measured (§ "Reveal window (Well of Souls)").
 - **A Bloodmark not yet forged** (measured, one item: the owner's Magic Jade
   Amulet of item level 79, 2026-12-22,
   `fixtures/real/amulets-magic-bloodmark-advanced.txt`; copy key not
@@ -1043,3 +1043,51 @@ Nothing here was read from the game's code.
   stat lines into one (no item in the shots had two), a unique's tooltip,
   how it draws a Forgemark or Bloodmark not yet forged, and how a tooltip
   looks over a bright scene.
+
+## Reveal window (Well of Souls)
+
+The window at the Well of Souls that offers the modifiers an unrevealed
+desecrated modifier can become. Nothing here is measured. "Older exe" is a
+static reading of a `PathOfExile.exe` dated 2026-10-19, from before 1.0;
+"installed exe" is a static reading of names alone in the one dated
+2026-12-24; "screenshot" is the owner's description, 2026-12-26, of one
+scaled image, good for layout only. How each was read, with the control that
+showed the first search was blind:
+[`crafting-helper/crafting-helper-research.md`](crafting-helper/crafting-helper-research.md)
+§ "Reveal window (Well of Souls)".
+
+- **Names**: the window is `UnveilingWindow`, with the parts
+  `mod_selection_frame`, `mod_selection_layout`, `unveiling_description` and
+  `item_popup_frame` (static reading, both exes).
+- **Options**: one text control per offered modifier, as many as the list the
+  window is given (static reading, older exe). Three are documented
+  ([`models/crafting-slots-spec.md`](models/crafting-slots-spec.md),
+  `desecrate-adds-unrevealed`), and the screenshot had three; that it is
+  always three is not established.
+- **An option's text**: the modifier's stat lines with their values, and for
+  some modifiers an extra line, within a limited width. No tier, level or
+  range is passed to it (static reading, older exe), and none was visible in
+  the screenshot; what the extra line says is not established.
+- **Selecting**: a left click selects one option at a time, which changes its
+  art and its text colour; hovering changes a state of its art only (static
+  reading, older exe). The installed exe no longer names the selected art and
+  names other colours, so what lights a row in the current game is not
+  established.
+- **Alt held**: switches a display mode of the options' text (static reading,
+  older exe). What it shows is not established.
+- **Animation**: each option plays a video when it is revealed (static
+  reading, older exe; the installed exe no longer names those files). Whether
+  the background keeps moving is not established.
+- **Reroll**: a part of its own with a button and a count (static reading,
+  older exe); none was visible in the screenshot. When it shows is not
+  established.
+- **Layout**: a centred window under its title, the item's picture below the
+  title, the options stacked as rows in one panel, a Confirm button under it;
+  one row lit green, the others grey; small caps, some words underlined (the
+  owner's description, 2026-12-26).
+- **Which modifiers**: that set held one exclusive (desecrated) modifier and
+  two ordinary ones, all suffixes, on gloves (the owner's description,
+  2026-12-26, joined to the crafting helper's data). One set, not a rule.
+- Not established: sizes, places and colours; whether OCR reads the options;
+  what the underlined words show; an option with two lines; the window before
+  a reveal and during a reroll; whether reopening it offers the same set.
