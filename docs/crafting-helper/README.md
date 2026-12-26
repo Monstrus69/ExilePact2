@@ -1686,7 +1686,13 @@ write a row by hand.
   logged or passed on. Only when it is the game, the guide is active and
   the setting is on does it copy the game's client area (a GDI copy, at
   most twice a second), and read the tooltips in it with Windows' own OCR,
-  on this machine. At a guided craft's reveal step, with *Label the reveal
+  on this machine. **The reveal labels are not wired into the app yet**
+  (after 1.0.7): their reader and their Settings switch exist, but the app
+  neither calls the reader nor has the window the labels go in. Until it
+  does, a reveal step is read for tooltips only, whatever the switch says;
+  with it on, the watch line says `No labels for these options: …` before a
+  hover, and `diag.log` says `reveal: not looking` with the reason. Once
+  they are wired in: at a guided craft's reveal step, with *Label the reveal
   options* on as well (the default), the same copy is also searched for the
   game's reveal window (Well of Souls) and the text of its options is read
   the same way, to label each with its tier in a click-through window of the
