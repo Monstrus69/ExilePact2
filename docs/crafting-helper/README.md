@@ -170,7 +170,15 @@ start from a bought base.
     route no step offers an Exalted Orb without a side omen while a side's
     last free slots are kept for its missing targets and the other side
     has room (when the other side is full the exalt can only land on the
-    open side, so the step names no side Exaltation omen, since 0.2.1);
+    open side, so the step names no side Exaltation omen, since 0.2.1),
+    with one exception (after 1.0.7), the two-sided slam: on a rare with
+    exactly one free prefix and one free suffix and a missing target for
+    each, one Perfect Exalted Orb with Omen of Greater Exaltation and no
+    side omen, taken when planning with it is cheaper per finished item
+    (both plans fully priced) or else likelier to finish; that one
+    modifier lands on each side is inferred, not measured
+    ([`crafting-slots-spec.md`](../models/crafting-slots-spec.md) § "The
+    two-sided slam");
     a step names Omen
     of Greater Exaltation where two free slots take two targets; a step
     that closes a finished side says so in the app's words (`Exalted Orb
@@ -631,8 +639,9 @@ start from a bought base.
     three desecrated modifiers, best first, those of equal chance together,
     and only those that raise the exalt's chance; with none, there is no
     Blocker line. Only desecrated
-    modifiers are candidates, and the app does not read the Well of Souls
-    screen, so it cannot tell which of them were offered (Known
+    modifiers are candidates, and the line is worked out before the
+    reveal, so it does not know which of them will be offered; the labels
+    on the reveal window (Privacy, below) do not change it (Known
     limitations). Listed-order routes give no blocker advice.
 
     **A fractured modifier narrows an essence's removal** (since 0.2.0,
@@ -1677,7 +1686,15 @@ write a row by hand.
   logged or passed on. Only when it is the game, the guide is active and
   the setting is on does it copy the game's client area (a GDI copy, at
   most twice a second), and read the tooltips in it with Windows' own OCR,
-  on this machine. The copies, the tooltip crops and the OCR text are
+  on this machine. At a guided craft's reveal step, with *Label the reveal
+  options* on as well (the default), the same copy is also searched for the
+  game's reveal window (Well of Souls) and the text of its options is read
+  the same way, to label each with its tier in a click-through window of the
+  app's own. Of an option the app keeps only the modifier's ids, tiers and
+  values and its place on screen; `diag.log` gets `reveal:` lines with
+  numbers, tiers and kinds, never a modifier. Outside a reveal step, or with
+  either switch off, the reveal window is not looked for. No image or video
+  is saved or sent. The copies, the tooltip crops and the OCR text are
   kept in memory while a read is processed (the last read's crops and
   lines, to skip an unchanged one), never written to a file and never
   logged: `diag.log` gets only states, counts, ids and reasons. Nothing of
@@ -3406,13 +3423,11 @@ release already exists, only its assets are replaced.
     prefix in every try), each one equally likely (`removal-equally-likely`,
     not established); its
     odds are that removal's and leave out the reveal's own chance.
-  - **The blocker advice names desecrated modifiers only, and the app
-    does not read the reveal screen** (since 0.2.0). The Well of Souls
-    shows three modifiers to choose from, which the app never sees (the
-    screen watch reads item tooltips alone), so the reveal step's Blocker
-    line is advice given before the reveal: if the target is not offered,
-    take one of these if it is. Its candidates are the class's desecrated
-    modifiers on that side at the item level; an ordinary modifier a
+  - **The blocker advice names desecrated modifiers only, and is given
+    before the reveal** (since 0.2.0). The reveal step's Blocker line does
+    not use what the app later reads in the reveal window: if the target is
+    not offered, take one of these if it is. Its candidates are the
+    class's desecrated modifiers on that side at the item level; an ordinary modifier a
     reveal may also offer (`reveal-offers-base`, not established) is never
     named, since which ones is not known. Each candidate's gain is the
     engine's reading that a revealed modifier's families leave the exalt's
