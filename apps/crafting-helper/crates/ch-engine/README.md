@@ -81,11 +81,13 @@ the data, the join and the add and removal odds are `ch-data`'s
   `Guide::last_resort`** (1.0.5): all of the craft's switches at once.
   `Switches::marks` is the one above; `Switches::last_resort` lets the route
   mark a modifier no safe way is left to remove; `Switches::catalysing`
-  (1.0.7) names the orb grade the slams may use with catalysts, or none. Each
+  (1.0.7) names the orb grade the slams may use with catalysts, or none;
+  `Switches::two_sided` (after 1.0.7) lets the route take the two-sided slam.
+  Each
   is off by default and changes nothing about the others; `Guide::switches`
-  gives all three, and a guide saved without one loads with it off. See "The
+  gives all four, and a guide saved without one loads with it off. See "The
   last-resort mark" under "State order in brief" below, and
-  `src/catalysing.rs` further down.
+  `src/catalysing.rs` and `src/two_sided.rs` further down.
 - **`Engine::last_resort_offer(guide, item) ->
   Result<Option<LastResortOffer>, GuideError>`** (1.0.5): for a guide whose
   last-resort switch is off, the last-resort mark that turning it on would
@@ -329,7 +331,8 @@ engine computes the same numbers and picks the same steps.
   **reserved** when every free slot is needed, **closable** when it needs
   nothing and the other side does, **open** with a free slot. The
   conditions `blocked_side`, `closable_side`, `one_side_open` and
-  `desecrated_unwanted` read these (in listed blueprints too).
+  `desecrated_unwanted` read these (in listed blueprints too), and so does
+  `one_free_each_side`, a state-ordered step's alone.
 - **Next step**: the first step in file order that is a candidate on the
   item as it stands: its `guard` holds, its binding is made, its goal is not
   met, its side rule (`target`, `close`, `blocked`) finds a side and an
@@ -491,7 +494,8 @@ engine computes the same numbers and picks the same steps.
   `crystallisation-special-essences` when a special essence goes with an
   omen.
 - **Fitting**: an Exalted Orb without a side omen is passed over while both
-  sides are open and one is reserved; a side Exaltation omen on an exalt
+  sides are open and one is reserved (but for the two-sided slam, below); a
+  side Exaltation omen on an exalt
   whose other side is full is left out rather than named (above), so a
   blocked one passes nothing over; `greater-omen` resolves to Omen of
   Greater Exaltation only where the side has two free slots the step can
@@ -730,6 +734,35 @@ draw the route chance follows read one pool.
 
 The engine does not read the quality an item already has.
 
+After 1.0.7 (`src/two_sided.rs`; the slots spec's § "The two-sided slam"): on a
+rare with one free prefix and one free suffix, a target missing for each, a
+Perfect Exalted Orb with Omen of Greater Exaltation and no side omen may take
+both. An `add-wanted` step guarded by `one_free_each_side = true` is read as
+that slam.
+
+- **The switch.** `Switches::two_sided`, off by default. Off, the step is
+  silent: no candidate, no reason, no entry in `Route::skipped`, so every plan
+  is as before. On, `two_sided::problem` refuses it on a jewel, under item
+  level 50, beside an unrevealed modifier, and unless each side misses a target
+  and the orb can place every missing one.
+- **The figures.** `StepView::two_sided` (`TwoSided`): each target's chance,
+  at least one, which is what the step's `odds` say, and one on each side.
+  `two_draws` works them out from the two sides' pools: the first modifier from
+  both together, the second from the other side's less the first one's
+  families. The odds' basis names both pools, their weights, and that one
+  landing on each side is inferred, not measured in game
+  (`greater-one-each-side`).
+- **The choice.** `Engine::plan_priced`, once the Catalysing grade of a route
+  is settled, plans it once more with the switch on and keeps that plan where
+  `two_sided_is_better` says so: the lower cost per finished item where both
+  are fully priced, else the higher chance to finish, a tie staying one side at
+  a time. So it chooses without prices too. `Route::two_sided` says what was
+  taken; `Engine::start_with` starts the guide with it, and `Guide::two_sided`
+  keeps it to the craft's end. The second plan is not made where it cannot be
+  taken.
+- **A miss** needs no rule of its own: the route chance already draws twice for
+  Omen of Greater Exaltation, and the next step is picked from the item.
+
 Since 0.3.0 (issue #49): a reveal's odds are an estimate from the slot
 spec's § "Reveal odds", the same in both orders. On the side of the
 unrevealed modifier on the item as the step finds it (with none, the one
@@ -877,6 +910,8 @@ cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test essence_general
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test whittle_erasure
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test catalysing
+cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test two_sided
+cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test two_sided --release -- --ignored
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test seeds_guides
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test relax
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test blocker
@@ -1044,6 +1079,16 @@ the shipped blueprints with copies without the three alternatives
 item level, the catalysts of every try, the choice by price, a jewel and a
 blocked omen, catalyst or orb. `tests/slots.rs` holds the picks to the slot
 model over `tests/items/slots/catalysing-cases.json`.
+`tests/two_sided.rs` (after 1.0.7) holds the two-sided slam to the slot model
+over `tests/items/slots/two-sided-cases.json` (when it is on offer, the figures
+and the choice), compares the shipped blueprints, the switch off, with copies
+without the step (`two_sided_off_plans_as_before_baseline`), gives the figures
+of the owner's gloves (`the_owners_mitts_give_the_four_figures`), follows each
+kind of miss and checks the choice by price and by chance. No test there shows
+that one modifier lands on each side: that is inferred. Its one ignored test is
+a time, for a release build: the gloves' whole plan with prices in under a
+second (`the_owners_mitts_plan_in_under_a_second`; 398 to 539 ms on
+2026-12-26, 99 ms without the step).
 `tests/reveal_odds.rs` (0.3.0) runs the slot model's reveal cases,
 `tests/items/slots/reveal-odds.json`, through `reveal_chance`
 (`reveal_chance_matches_the_model_cases`, with the equal-weight switch on

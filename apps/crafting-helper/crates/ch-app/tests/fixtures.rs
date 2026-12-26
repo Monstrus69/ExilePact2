@@ -1063,9 +1063,13 @@ fn main_views() -> Vec<(&'static str, View)> {
     // Chaos reroll landed Fire Resistance, a target the Fracturing Orb can
     // pick on them now, and fracturing first is cheaper per finished item
     // than finishing the reroll (`tests/better_route.rs`
-    // `a_cheaper_fracture_is_proposed_with_its_gamble`).
+    // `a_cheaper_fracture_is_proposed_with_its_gamble`). The boots have one
+    // free slot on each side, so their hour keeps the craft to one side at a
+    // time: the slam followed lands one modifier.
     let shell = FakeShell::default();
-    shell.answer_feed(Ok(priced()));
+    let orbs = [("chaos-orb", CHAOS_RATE), ("divine-orb", DIVINE_RATE)];
+    let rates = [&orbs[..], &BOOTS_ONE_SIDE_AT_A_TIME].concat();
+    shell.answer_feed(Ok(hour_at(&rates, &[], &[])));
     let app = cost_app(&tmp.path().join("cost-better-route-fracture"), &shell);
     wait_until("the prices", || {
         app.get_view()

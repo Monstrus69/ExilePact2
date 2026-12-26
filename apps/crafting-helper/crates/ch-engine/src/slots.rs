@@ -128,6 +128,12 @@ impl Slots {
     pub fn two_open_one_reserved(&self) -> bool {
         self.open_count() == 2 && self.any(|s| s.reserved)
     }
+
+    /// Exactly one prefix slot and one suffix slot free: two adds then land
+    /// one on each side (`greater-one-each-side`, inferred, not measured).
+    pub fn one_free_each_side(&self) -> bool {
+        self.both().iter().all(|s| s.free == 1)
+    }
 }
 
 /// What a removal step may aim at: a modifier that is not a target and not

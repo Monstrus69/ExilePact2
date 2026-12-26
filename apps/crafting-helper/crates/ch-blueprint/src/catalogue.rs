@@ -1044,6 +1044,7 @@ pub const NOT_ESTABLISHED: &[&str] = &[
     "void-flux-cold-tiers",
     "greater-with-side-omen",
     "greater-needs-two-free",
+    "greater-one-each-side",
     "open-side-landing",
     "whittling-mod-level",
     "whittling-skips-fractured",

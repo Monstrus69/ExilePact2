@@ -248,6 +248,7 @@ const STEP_CONDITION: &[Field] = &[
     opt("unrevealed", Ty::Bool),
     opt("wanted_remaining_at_most", Ty::Uint),
     opt("wanted_remaining_exactly", Ty::Uint),
+    opt("one_free_each_side", Ty::Bool),
 ];
 
 /// The keys of an action (`[[step.action]]`).
@@ -472,10 +473,14 @@ fn meaning(errors: &mut Errors<'_>, b: &Blueprint) {
 /// one's starts and steps: its guide never asks them.
 fn check_listed_conditions(errors: &mut Errors<'_>, b: &Blueprint) {
     let state_only = |cond: &crate::model::Condition| {
-        [("fractured", &cond.fractured), ("fracture_fits", &cond.fracture_fits)]
-            .into_iter()
-            .filter_map(|(key, value)| value.as_ref().map(|v| (key, v.span())))
-            .collect::<Vec<_>>()
+        [
+            ("fractured", &cond.fractured),
+            ("fracture_fits", &cond.fracture_fits),
+            ("one_free_each_side", &cond.one_free_each_side),
+        ]
+        .into_iter()
+        .filter_map(|(key, value)| value.as_ref().map(|v| (key, v.span())))
+        .collect::<Vec<_>>()
     };
     let steps = b.steps.iter().map(|s| s.get_ref()).flat_map(|s| [&s.requires, &s.until, &s.guard]);
     let conditions = b.starts.iter().map(Some).chain(steps.map(Option::as_ref)).flatten();

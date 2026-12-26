@@ -331,6 +331,27 @@ pub fn priced_hour(league: &str, left_out: &[&str], thin: &[&str]) -> Answer {
 /// `chaos` and the Divine Orb at `divine` Exalted Orbs (to the hundredth),
 /// so an amount can hold all three orbs.
 pub fn rates_hour(chaos: f64, divine: f64, left_out: &[&str], thin: &[&str]) -> Answer {
+    hour_at(&[("chaos-orb", chaos), ("divine-orb", divine)], left_out, thin)
+}
+
+/// For [`hour_at`]: the prices under which the Chaos reroll of `ch-engine`'s
+/// boots (`fracture/boots-five.txt` without its Fire Resistance, one free slot
+/// on each side) is slammed one side at a time, not both sides at once (the
+/// slots spec's § "The two-sided slam"), for the tests that follow a slam of
+/// one modifier there. To finish, one side at a time uses some 47 and 26 of the
+/// first two against some 18 and 5 with the two-sided slam, and some 0.7 of the
+/// third against some 3.3: the suffix is then more often the last target, which
+/// a desecration places. A dear Omen of Greater Exaltation would not do it: one
+/// side at a time uses more of those too, some 23 against some 12.
+pub const BOOTS_ONE_SIDE_AT_A_TIME: [(&str, f64); 3] = [
+    ("omen-of-dextral-annulment", 0.5),
+    ("omen-of-dextral-exaltation", 0.5),
+    ("omen-of-dextral-necromancy", 80.0),
+];
+
+/// [`priced_hour`]'s hour in the default league, but each item of `prices`,
+/// by catalogue id, at its own price in Exalted Orbs (to the hundredth).
+pub fn hour_at(prices: &[(&str, f64)], left_out: &[&str], thin: &[&str]) -> Answer {
     let mut markets = Vec::new();
     for row in ch_app::prices::price_ids().unwrap() {
         let Some(feed) = row.base_item.as_deref() else {
@@ -339,11 +360,8 @@ pub fn rates_hour(chaos: f64, divine: f64, left_out: &[&str], thin: &[&str]) -> 
         if feed == EXALTED || left_out.contains(&row.id.as_str()) {
             continue;
         }
-        let price = match row.id.as_str() {
-            "chaos-orb" => chaos,
-            "divine-orb" => divine,
-            _ => HOUR_PRICE,
-        };
+        let own = prices.iter().find(|(id, _)| *id == row.id);
+        let price = own.map_or(HOUR_PRICE, |(_, price)| *price);
         let n = if thin.contains(&row.id.as_str()) { 4 } else { 100 };
         let paid = (price * n as f64).round() as u64;
         markets.push(market(ch_app::DEFAULT_TRADE_LEAGUE, feed, EXALTED, n, paid));

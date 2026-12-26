@@ -304,8 +304,8 @@ fn slams(route: &Route) -> bool {
     uses.is_some_and(|u| u.get(CATALYSING_OMEN).is_some_and(|n| *n > 0.0))
 }
 
-/// The cost [`cheapest`] compares.
-fn cost_of(route: &Route, prices: &PriceBook, base: Option<BasePrice>) -> Option<f64> {
+/// The cost [`cheapest`] compares, and the choice of the two-sided slam.
+pub(crate) fn cost_of(route: &Route, prices: &PriceBook, base: Option<BasePrice>) -> Option<f64> {
     let RouteCost {
         complete, per_item, ..
     } = route_cost(&route.chance, prices, base);
@@ -313,13 +313,19 @@ fn cost_of(route: &Route, prices: &PriceBook, base: Option<BasePrice>) -> Option
 }
 
 impl Engine {
-    /// [`Engine::plan_with`], each route with catalysts where that makes a
-    /// finished item cheaper (the spec's "Catalysing Exaltation in state
-    /// order", "The choice"): planned with the switch off and on each orb
-    /// grade, the cheapest plan kept and its grade written on it
-    /// ([`Route::catalysing`]), to start the guide with. `prices` `None`,
-    /// or nothing for a catalyst to favour: exactly the plan with the switch
-    /// off, whatever `switches` says of it.
+    /// [`Engine::plan_with`], each route with the catalysts and the two-sided
+    /// slam that its choice picks, whatever `switches` says of them, and both
+    /// written on it to start the guide with.
+    ///
+    /// Catalysts first, where they make a finished item cheaper (the spec's
+    /// "Catalysing Exaltation in state order", "The choice"): planned with
+    /// that switch off and on each orb grade, the cheapest plan kept with its
+    /// grade ([`Route::catalysing`]); off with `prices` `None`, or with
+    /// nothing for a catalyst to favour. Then the slam ("The two-sided slam",
+    /// "The choice"), with prices or without: each route planned once more
+    /// with that switch on and its own grade, and that plan kept
+    /// ([`Route::two_sided`]) where it is cheaper, or, where either is not
+    /// fully priced, likelier to finish.
     pub fn plan_priced(
         &self,
         item: &Item,
@@ -329,6 +335,27 @@ impl Engine {
         prices: Option<&PriceBook>,
         base: Option<BasePrice>,
     ) -> Result<Plan, Refusal> {
+        let mut plan = self.plan_catalysing(item, targets, blocked, switches, prices, base)?;
+        if self.choose_two_sided(item, targets, blocked, switches, prices, base, &mut plan)? {
+            self.recommend(&mut plan.routes);
+        }
+        Ok(plan)
+    }
+
+    /// [`Engine::plan_priced`]'s choice of catalysts, the slam left off.
+    fn plan_catalysing(
+        &self,
+        item: &Item,
+        targets: &[Target],
+        blocked: &[String],
+        switches: Switches,
+        prices: Option<&PriceBook>,
+        base: Option<BasePrice>,
+    ) -> Result<Plan, Refusal> {
+        let switches = Switches {
+            two_sided: false,
+            ..switches
+        };
         let off = Switches {
             catalysing: None,
             ..switches

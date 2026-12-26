@@ -31,10 +31,15 @@ route (bench-mark-frees-place). \
 With last resort turned on, a modifier no safe removal is left for may \
 become a Forgemark too, for the forge to turn into a missing target; a miss \
 leaves another modifier there for good. \
-The preview assumes every step hits."""
+The preview assumes every step hits. \
+With one slot free on each side and a target missing for each, one Perfect \
+Exalted Orb with Omen of Greater Exaltation may take both, where that is \
+cheaper, or likelier to finish: one modifier on each side is inferred, not \
+measured in game (greater-one-each-side)."""
 order = "state"
 relies_on = [
     "greater-needs-two-free",
+    "greater-one-each-side",
     "open-side-landing",
     "omens-active-before-use",
     "removal-equally-likely",
@@ -291,6 +296,20 @@ guard = { rarity = ["rare"] }
 [[step.action]]
 currency = "desecrate"
 omens = ["side-omen"]
+
+# One slot free on each side and a target missing for each: both modifiers of
+# one exalt, one a side. Only where the craft is planned with this slam; with
+# any other plan the step is not there (docs/models/crafting-slots-spec.md,
+# "The two-sided slam"; greater-one-each-side is inferred, not measured).
+[[step]]
+id = "two-sided-slam"
+say = "Exalt for a target on each side at once (Omen of Greater Exaltation)"
+goal = "add-wanted"
+guard = { one_free_each_side = true }
+
+[[step.action]]
+currency = "perfect-exalted-orb"
+omens = ["omen-of-greater-exaltation"]
 
 [[step]]
 id = "side-slam"

@@ -642,7 +642,7 @@ const WHITTLE_BESIDE_MARK: &str = "which modifier Omen of Whittling takes beside
      Bloodmark, whose modifier level is not known (whittling-beside-mark: not established)";
 
 /// The basis note of an add beside a Forgemark or Bloodmark.
-const MARK_NO_FAMILY: &str = "the Forgemark or Bloodmark on the item taken to exclude no family \
+pub(crate) const MARK_NO_FAMILY: &str = "the Forgemark or Bloodmark on the item taken to exclude no family \
      (bench-mark-fills-slot: simulator (Craft of Exile 2), not measured in game)";
 
 /// The Forgemarks and Bloodmarks the action's removal may take, with the

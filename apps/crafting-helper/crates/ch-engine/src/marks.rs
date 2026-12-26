@@ -27,6 +27,7 @@ use crate::odds::with_basis_note;
 use crate::route::{remainder_for, BenchMark, ChosenAction, Route, StepView};
 use crate::slots::{Slots, SIDES};
 use crate::state_order::{self, Bindings, Pick};
+use crate::two_sided;
 
 /// The modifier level a Perfect Forgemark's result starts at.
 const PERFECT_LEVEL: u32 = 50;
@@ -175,7 +176,8 @@ pub(crate) fn fills_to_mark(step: &Step) -> bool {
 
 /// Whether the step has nothing to say on the item: a mark step of either
 /// kind while its own switch is off, a forge step while both are off and no
-/// mark is on the item, and the fill before a Bloodvial ([`fills_to_mark`]).
+/// mark is on the item, the two-sided slam while its switch is off, and the
+/// fill before a Bloodvial ([`fills_to_mark`]).
 /// While a Bloodforged target is missing its own two steps speak, the switch
 /// on or off: there is no route without them. A silent step is never passed
 /// over in words, so a craft without marks reads as it did before there were
@@ -189,7 +191,7 @@ pub(crate) fn silent(ctx: &Ctx, st: &State, step: &Step) -> bool {
         Goal::Mark => !ctx.marks,
         Goal::LastResort => !ctx.last_resort && !blood,
         Goal::Forge => !ctx.marks && !ctx.last_resort && !any(st),
-        _ => false,
+        _ => !ctx.two_sided && two_sided::is_slam(step),
     }
 }
 

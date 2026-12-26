@@ -160,6 +160,7 @@ fn remainder_ignores_the_start_conditions() {
         marks: false,
         last_resort: false,
         catalysing: None,
+        two_sided: false,
     };
     let rest = shipped.remainder(&guide, &ring).unwrap();
     assert!(!rest.steps.is_empty());

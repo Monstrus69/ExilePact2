@@ -188,6 +188,11 @@
 //!   and Omen of Catalysing Exaltation; the guide holds the choice to the
 //!   craft's end. The step is one: a grab after the catalysts and before the
 //!   orb, whose modifiers are all as they were, changes nothing.
+//! - **The two-sided slam** (after 1.0.7; the same spec § "The two-sided
+//!   slam"): the same call then plans each route once more with one Perfect
+//!   Exalted Orb and Omen of Greater Exaltation for a target on each side,
+//!   and keeps the cheaper plan, or the likelier one without prices. The
+//!   guide holds that choice too.
 //! - **The offer to mark a modifier** (1.0.4, and 1.0.5 for the last
 //!   resort; [`crate::marks`], docs/models/crafting-slots-spec.md § "Marks
 //!   as recovery" and § "The last-resort mark"): after a kept outcome that
@@ -1280,7 +1285,8 @@ impl Craft {
     /// `accept_craft`: starts the guide on the previewed route; refused on
     /// an item nobody holds, which cannot be watched or grabbed. `costing` is
     /// what the preview read, so the guide starts with that route's own choice
-    /// about catalysts and keeps it (`Guide::catalysing`).
+    /// about catalysts and the two-sided slam and keeps it
+    /// (`Guide::catalysing`, `Guide::two_sided`).
     pub(crate) fn accept(
         &mut self,
         engine: Option<&Engine>,
@@ -2012,8 +2018,10 @@ fn previewed<'a>(routes: &'a [Route], chosen: Option<&str>) -> Option<&'a Route>
 
 /// The craft's plan as the preview shows it and as it is started: each route
 /// with catalysts where the prices *Show average cost* reads make that
-/// cheaper (`Engine::plan_priced`), the typed base price counted. With the
-/// cost off, or with no prices, no route takes any.
+/// cheaper (`Engine::plan_priced`), the typed base price counted, and then
+/// with the two-sided slam where that is cheaper. With the cost off, or with
+/// no prices, no route takes catalysts, and the slam only where it makes a
+/// finish likelier.
 fn priced_plan(
     engine: &Engine,
     item: &Item,
@@ -2029,10 +2037,12 @@ fn priced_plan(
     engine.plan_priced(item, targets, blocked, on, prices, base)
 }
 
-/// `on` with the orb `route` takes catalysts with, if it does.
+/// `on` with what the plan chose for `route`: the orb it takes catalysts
+/// with, if it does, and whether it may take the two-sided slam.
 fn on_route(on: Switches, route: &Route) -> Switches {
     Switches {
         catalysing: route.catalysing,
+        two_sided: route.two_sided,
         ..on
     }
 }
@@ -2091,8 +2101,8 @@ fn preview(
             fracture_offer: None,
         };
     };
-    // The route's own choice about catalysts, for all that is planned again
-    // beside it.
+    // The route's own choice about catalysts and the two-sided slam, for all
+    // that is planned again beside it.
     let on = on_route(on, route);
     let blueprint = engine.blueprint(&route.blueprint).map(|r| r.blueprint());
     // The same blueprint's route with Omen of Whittling added to the list,

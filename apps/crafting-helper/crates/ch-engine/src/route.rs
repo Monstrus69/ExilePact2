@@ -38,6 +38,7 @@ use crate::reroll;
 use crate::slots::SIDES;
 use crate::state_order;
 use crate::catalysing::{self, CatalystUse, ExaltGrade};
+use crate::two_sided::TwoSided;
 use crate::swap::EssenceSwap;
 
 /// The jewel class's name in the data.
@@ -202,6 +203,12 @@ pub struct StepView {
     /// all of them come. Empty on every other step.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub awaits: Vec<String>,
+    /// State order, the two-sided slam (docs/models/crafting-slots-spec.md,
+    /// "The two-sided slam"): the chance of each target, of at least one,
+    /// which is what `odds` say, and of one on each side. `None` on every
+    /// other step, and where `odds` are unknown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub two_sided: Option<TwoSided>,
     /// State order, in a route's preview: the step's average tries, its
     /// expected uses on an attempt that reaches it, misses and loops
     /// counted (docs/models/crafting-slots-spec.md, "Route chance and
@@ -383,6 +390,10 @@ pub struct Route {
     /// off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub catalysing: Option<ExaltGrade>,
+    /// The craft's two-sided switch this route was planned with
+    /// ([`Switches::two_sided`]), left out while it is off.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub two_sided: bool,
 }
 
 /// The chance of a whole route ([`Route::chance`]).
@@ -851,6 +862,7 @@ fn route_after_start(
         chance: RouteChance::unknown(LISTED_CHANCE),
         recommendation: None,
         catalysing: ctx.catalysing.filter(|_| b.order() == Order::State),
+        two_sided: ctx.two_sided && b.order() == Order::State,
     };
 
     if b.order() == Order::State {
@@ -1116,6 +1128,7 @@ pub(crate) fn pick_step(
         forge: None,
         last_resort: None,
         awaits: Vec::new(),
+        two_sided: None,
         tries: None,
         expected_uses: BTreeMap::new(),
     }))

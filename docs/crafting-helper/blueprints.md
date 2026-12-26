@@ -128,6 +128,7 @@ and `guard` take the same keys plus the step-only ones.
 | `blocked_side` | start, step | `true`: some side is blocked (below). `false`: none is. |
 | `closable_side` | start, step | `true`: some side is closable. |
 | `one_side_open` | start, step | `true`: exactly one side is open. |
+| `one_free_each_side` | step only; state order only | `true`: exactly one prefix slot and exactly one suffix slot are free. `false`: not so. The two-sided slam's guard (§ "The seed blueprints"). |
 | `desecrated_unwanted` | start, step | `true`: a revealed desecrated modifier on the item is not a target. |
 | `modifiers_at_least`, `modifiers_at_most` | start, step | At least (at most) n explicit modifiers are on the item, fractured, desecrated and unrevealed ones counted (since 0.1.4; `fracture-first` starts from exactly four). A Fracturing Orb counts differently: only modifiers it can fracture (§ "Outcomes: hit, miss and unexpected"). |
 | `fractured` | start, step; state order only | `true`: a fractured modifier is on the item, a target or not. `false`: none is. |
@@ -855,7 +856,8 @@ Since 0.1.4 it also refuses, each at the value at fault:
   `void-flux-cold-tiers` (both simulator readings) joined it. Since 1.0.7 it
   holds `whittling-skips-fractured`, `whittling-tied-level`,
   `whittling-with-erasure`, `catalysing-favour` and
-  `catalyst-quality-per-use` too (all simulator).
+  `catalyst-quality-per-use` too (all simulator), and after 1.0.7
+  `greater-one-each-side` (not established: inferred, not measured in game).
 
 Since 1.0 it also refuses, each with its reason:
 
@@ -1153,6 +1155,29 @@ orb, if any, is a choice by price, made per route when it is planned
 ([`crafting-slots-spec.md`](../models/crafting-slots-spec.md) § "Catalysing
 Exaltation in state order").
 
+**The two-sided slam** (added 2026-12-26, after 1.0.7). The eight
+state-ordered blueprints with a
+`side-slam` (the six above, `weapons-physical-generic` and
+`body-armours-single-prefix`) list one more step directly before it,
+`two-sided-slam`: goal `add-wanted`, no `side`, the guard
+`one_free_each_side = true`, and one action, `perfect-exalted-orb` with
+`omen-of-greater-exaltation`. On a rare with one free prefix and one free
+suffix, a target missing for each and every missing target one the orb can
+place, it takes both slots with one orb and one omen, where two side slams
+spend an orb and a side omen each.
+
+An `add-wanted` step with that guard is what the engine reads as this slam, so
+do not put the guard on another add. Like the Catalysing slams it is a choice
+the engine makes per route when it is planned, never the player's: by the lower
+cost per finished item where both plans are fully priced, else by the higher
+chance to finish, a tie keeping one side at a time. Anywhere else the step
+counts as not listed, so a route reads as it did before, with no entry among
+the steps it passes over. That one modifier lands on each side is inferred from
+the slot limits, not measured in game (`greater-one-each-side`). The rule, the
+figures and the choice are in
+[`crafting-slots-spec.md`](../models/crafting-slots-spec.md) § "The two-sided
+slam".
+
 Steps that rest on a mechanic the docs mark not established (how a flux
 other than a Void Flux on a cold resistance maps a tier, rune sockets, which
 side a Contempt modifier
@@ -1173,6 +1198,7 @@ list). "The first four" are `close-a-side`,
 |---|---|---|
 | `greater-with-side-omen` | Greater Exaltation with a Sinistral or Dextral Exaltation omen adds two modifiers, both on that side. | the first four, `weapons-physical-generic` |
 | `greater-needs-two-free` | Greater Exaltation needs two free slots (on the restricted side, with a side omen). | the first four, `weapons-physical-generic`, `body-armours-single-prefix` |
+| `greater-one-each-side` | Two modifiers added by Greater Exaltation to an item with one free prefix and one free suffix land one on each side: inferred from the slot limits, not measured in game (after 1.0.7). | the two-sided slam of the first four, `chaos-reroll`, `chaos-reroll-fracture-first`, `weapons-physical-generic` and `body-armours-single-prefix` |
 | `open-side-landing` | An exalt or augment with no side omen, on an item whose other side is full, lands on the open side; since 0.2.1 (issue #42) the engine leaves a side Exaltation omen out of an exalt whose other side is full, so every blueprint with a side-omened exalt relies on it. | the first four, `weapons-physical-generic` (its augment, and its side-omened exalts), `body-armours-single-prefix` (its isolating Greater exalt), and the listed `amulets-resist-spirit`, `boots-runic-ward`, `caster-cast-speed`, `fracture-first`, `gloves-crit-melee`, `jewellery-catalyst-exalt`, `rings-flat-attack` |
 | `whittling-mod-level` | Whittling takes the modifier with the lowest modifier level: simulator (Craft of Exile 2), not measured in game (since 1.0.7). | the first four, `chaos-reroll` and `chaos-reroll-fracture-first` |
 | `omens-active-before-use` | A Necromancy omen must be active before the bone, Abyssal Echoes before the reveal. | all four state-ordered ones of 0.1.1 (the other three since 0.1.2's last-target desecration), the four of 0.1.4, `fractured-essence-swap`, and `jewellery-catalyst-exalt` (its Catalysing and side omens before each slam) |

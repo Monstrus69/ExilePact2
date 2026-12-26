@@ -527,15 +527,18 @@ the orbs (`1 Divine, 5 Chaos, 4 Exalted`), its `amounts` the parts shown.
   Both alternatives are `Cheaper` and ranked by cost, the cheapest
   first: another route (`3 Chaos, 1 Exalted` to finish), marked
   `Cheapest` and named by the lead line `Best: Another route from this
-  item, 3 Chaos, 1 Exalted against 1 Divine, 7 Chaos, 1 Exalted per
+  item, 3 Chaos, 1 Exalted against 1 Divine, 10 Chaos per
   finished item.`, then
-  `"kind": "fracture"` (fracture Fire Resistance, `9 Chaos`, with the
-  gamble's `odds`, `text` and `detail`): three columns, every one always
+  `"kind": "fracture"` (fracture Fire Resistance, `11 Chaos, 6 Exalted`, with
+  the gamble's `odds`, `text` and `detail`): three columns, every one always
   finishing (`chance` `certain`, `chance_words` `always finishes (misses
   are retried)`; the Fracturing Orb cannot miss here, every modifier it
   may pick being a target). Their least is `3 Exalted`, `1 Chaos,
   1 Exalted` and `6 Exalted`, each below its average to finish: every route has
-  a step that can miss.
+  a step that can miss. Three omens have their own price in its hour
+  (`BOOTS_ONE_SIDE_AT_A_TIME` in `tests/common/mod.rs`), so that the reroll is
+  planned one side at a time and not with the two-sided slam, which adds two
+  modifiers and would be the cheaper plan with every item at 3 Exalted Orbs.
 - `cost-better-route-destructive` (since 1.0.2): a step whose miss ends
   the attempt, the cost on. Fracturing first (`chaos-reroll-fracture-first`)
   on `ch-engine`'s constructed `fracture/boots-four.txt` (Movement Speed,

@@ -91,6 +91,11 @@ pub struct Guide {
     /// is off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub catalysing: Option<ExaltGrade>,
+    /// Whether the craft may take the two-sided slam (the same spec, "The
+    /// two-sided slam"), as its route was planned ([`Route::two_sided`]).
+    /// Kept, saved and left out like [`Guide::catalysing`].
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub two_sided: bool,
 }
 
 impl Guide {
@@ -100,6 +105,7 @@ impl Guide {
             marks: self.marks,
             last_resort: self.last_resort,
             catalysing: self.catalysing,
+            two_sided: self.two_sided,
         }
     }
 }
@@ -282,6 +288,7 @@ impl Engine {
             marks: switches.marks,
             last_resort: switches.last_resort,
             catalysing: switches.catalysing,
+            two_sided: switches.two_sided,
         };
         let next = if state {
             walk_state(&mut guide, &ctx, &st, steps, None)

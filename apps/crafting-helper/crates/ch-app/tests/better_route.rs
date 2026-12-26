@@ -485,8 +485,13 @@ fn the_next_outcome_clears_the_proposal() {
 
 /// A started app with *Show average cost* on, the hour priced.
 fn cost_quiver_app(dir: &std::path::Path) -> Arc<App> {
+    cost_app(dir, priced_hour(ch_app::DEFAULT_TRADE_LEAGUE, &[], &[]))
+}
+
+/// A started app with *Show average cost* on and `hour` its prices.
+fn cost_app(dir: &std::path::Path, hour: ch_app::Answer) -> Arc<App> {
     let shell = FakeShell::default();
-    shell.answer_feed(Ok(priced_hour(ch_app::DEFAULT_TRADE_LEAGUE, &[], &[])));
+    shell.answer_feed(Ok(hour));
     save_settings(dir, &json!({ "schema": 1, "show_cost": true }));
     let app = start(dir, &shell);
     wait_until("the prices", || {
@@ -658,8 +663,8 @@ fn every_column_shows_the_least_and_the_cost_to_finish() {
 
 /// With the cost on and every alternative with a full cost per finished
 /// item, the boots' alternatives are ranked by it, the cheapest first: the
-/// other route (some 25 Exalted Orbs) before fracturing first (some 144),
-/// against some 222 for finishing the Chaos reroll. The cheapest alone is
+/// other route (some 25 Exalted Orbs) before fracturing first (some 94),
+/// against some 180 for finishing the Chaos reroll. The cheapest alone is
 /// marked, and the lead line names it with both totals.
 #[test]
 fn the_cheapest_route_comes_first_and_is_marked() {
@@ -731,9 +736,11 @@ fn boots_targets() -> Vec<Target> {
     own_targets_plus(&boots_after(), ("prefix-increased-evasion-rating", None))
 }
 
-/// With the cost on, the boots guided on the Chaos reroll up to the slam.
+/// With the cost on, the boots guided on the Chaos reroll up to the slam. They
+/// have one free slot on each side, so the hour keeps the craft to one side at
+/// a time: the slam these tests follow lands one modifier.
 fn cost_boots_app(dir: &std::path::Path) -> Arc<App> {
-    let app = cost_quiver_app(dir);
+    let app = cost_app(dir, hour_at(&BOOTS_ONE_SIDE_AT_A_TIME, &[], &[]));
     app.grab_text(Some(&boots_before()));
     app.set_targets(&boots_targets());
     app.choose_route(REROLL);
@@ -805,13 +812,14 @@ fn a_cheaper_fracture_is_proposed_with_its_gamble() {
 
 /// The same windfall read from the screen raises a proposal, and the
 /// status line points at it. The boots (the screen watch reads no item
-/// with a fractured or unrevealed modifier), with the cost on.
+/// with a fractured or unrevealed modifier), with the cost on, in
+/// `cost_boots_app`'s hour.
 #[test]
 fn a_screen_read_windfall_raises_the_proposal() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path().join("screen");
     let shell = FakeShell::default();
-    shell.answer_feed(Ok(priced_hour(ch_app::DEFAULT_TRADE_LEAGUE, &[], &[])));
+    shell.answer_feed(Ok(hour_at(&BOOTS_ONE_SIDE_AT_A_TIME, &[], &[])));
     save_settings(&dir, &json!({ "schema": 1, "show_cost": true }));
     let screen = FakeScreen::in_front();
     screen.show(tooltip_of(&boots_after()));

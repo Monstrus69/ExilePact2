@@ -48,8 +48,13 @@ it does not know.
   `side`, `bind`, `requires`, `until` and `guard` (conditions: the start
   keys plus `free_prefixes_at_least`, `free_suffixes_at_least`,
   `no_desecrated`, `unrevealed`, `wanted_remaining_at_most`,
-  `wanted_remaining_exactly`), `when = "bound"`, `on_hit`, `on_miss`, and
-  its `[[step.action]]` alternatives in preference order.
+  `wanted_remaining_exactly`, and in state order `one_free_each_side`),
+  `when = "bound"`, `on_hit`, `on_miss`, and its `[[step.action]]`
+  alternatives in preference order.
+- **`one_free_each_side`** (added 2026-12-26): exactly one prefix slot and
+  exactly one suffix slot are free. An `add-wanted` step with it set to
+  `true` is the two-sided slam (the spec's "The two-sided slam"), which
+  `ch-engine` reads as listed only in a craft planned with it.
 - **Which order takes which step key**: `requires`, `until`, `on_hit` and
   `on_miss` are listed order's, and refused in a state-ordered blueprint;
   `guard` and the side rules are state order's, and refused in a listed
@@ -164,6 +169,9 @@ change.
   keeps them in the list, and added `whittling-skips-fractured`,
   `whittling-tied-level`, `whittling-with-erasure`, `catalysing-favour` and
   `catalyst-quality-per-use` (all simulator).
+  `greater-one-each-side` (not established, added 2026-12-26) follows
+  `greater-needs-two-free`: that a slam with Omen of Greater Exaltation puts
+  one modifier on each side is inferred, not measured in game.
   Among 1.0.2's additions, `ancient-bone-reveal-level` comes last and no
   blueprint names it: a reveal's estimate does.
 - **Readings, not measurements**: which group Sceptres, Foci and Bucklers

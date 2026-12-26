@@ -267,8 +267,12 @@
             "cost": {
               "amounts": [
                 {
-                  "amount": "9",
+                  "amount": "11",
                   "unit": "Chaos"
+                },
+                {
+                  "amount": "6",
+                  "unit": "Exalted"
                 }
               ],
               "at_least": false,
@@ -294,20 +298,20 @@
                 },
                 {
                   "name": "Omen of Dextral Annulment",
-                  "price": "3 Exalted Orbs",
-                  "share": "5.4 Exalted Orbs",
+                  "price": "0.5 Exalted Orbs",
+                  "share": "0.9 Exalted Orbs",
                   "uses": "1.8"
                 },
                 {
                   "name": "Omen of Dextral Exaltation",
-                  "price": "3 Exalted Orbs",
-                  "share": "3.4 Exalted Orbs",
+                  "price": "0.5 Exalted Orbs",
+                  "share": "0.6 Exalted Orbs",
                   "uses": "1.1"
                 },
                 {
                   "name": "Omen of Dextral Necromancy",
-                  "price": "3 Exalted Orbs",
-                  "share": "1.2 Exalted Orbs",
+                  "price": "80 Exalted Orbs",
+                  "share": "31 Exalted Orbs",
                   "uses": "0.4"
                 },
                 {
@@ -364,7 +368,7 @@
                 "The base is not counted.",
                 "(an estimate: a step reached after a miss has estimated odds; pre-1.0 weights from poe2db fetched 2026-12-24)"
               ],
-              "text": "9 Chaos per attempt",
+              "text": "11 Chaos, 6 Exalted per attempt",
               "thin": null
             },
             "detail": "Each modifier it can fracture is taken as equally likely: simulator (Craft of Exile 2), not measured in game.",
@@ -389,13 +393,17 @@
             "to_finish": {
               "amounts": [
                 {
-                  "amount": "9",
+                  "amount": "11",
                   "unit": "Chaos"
+                },
+                {
+                  "amount": "6",
+                  "unit": "Exalted"
                 }
               ],
               "at_least": false,
               "label": "On average, to finish",
-              "text": "On average, to finish: 9 Chaos",
+              "text": "On average, to finish: 11 Chaos, 6 Exalted",
               "words": null
             },
             "uses_basis": "to finish"
@@ -467,12 +475,8 @@
                 "unit": "Divine"
               },
               {
-                "amount": "7",
+                "amount": "10",
                 "unit": "Chaos"
-              },
-              {
-                "amount": "1",
-                "unit": "Exalted"
               }
             ],
             "at_least": false,
@@ -492,20 +496,20 @@
               },
               {
                 "name": "Omen of Dextral Annulment",
-                "price": "3 Exalted Orbs",
-                "share": "26 Exalted Orbs",
+                "price": "0.5 Exalted Orbs",
+                "share": "4.3 Exalted Orbs",
                 "uses": "8.7"
               },
               {
                 "name": "Omen of Dextral Exaltation",
-                "price": "3 Exalted Orbs",
-                "share": "14 Exalted Orbs",
+                "price": "0.5 Exalted Orbs",
+                "share": "2.4 Exalted Orbs",
                 "uses": "4.8"
               },
               {
                 "name": "Omen of Dextral Necromancy",
-                "price": "3 Exalted Orbs",
-                "share": "2.2 Exalted Orbs",
+                "price": "80 Exalted Orbs",
+                "share": "59 Exalted Orbs",
                 "uses": "0.7"
               },
               {
@@ -562,7 +566,7 @@
               "The base is not counted.",
               "(an estimate: a step reached after a miss has estimated odds; pre-1.0 weights from poe2db fetched 2026-12-24)"
             ],
-            "text": "1 Divine, 7 Chaos, 1 Exalted per attempt",
+            "text": "1 Divine, 10 Chaos per attempt",
             "thin": null
           },
           "first_step": "Perfect Exalted Orb for #% increased Evasion Rating",
@@ -586,17 +590,13 @@
                 "unit": "Divine"
               },
               {
-                "amount": "7",
+                "amount": "10",
                 "unit": "Chaos"
-              },
-              {
-                "amount": "1",
-                "unit": "Exalted"
               }
             ],
             "at_least": false,
             "label": "On average, to finish",
-            "text": "On average, to finish: 1 Divine, 7 Chaos, 1 Exalted",
+            "text": "On average, to finish: 1 Divine, 10 Chaos",
             "words": null
           },
           "uses_basis": "to finish"
@@ -608,7 +608,7 @@
             "text": "+#% to Fire Resistance"
           }
         ],
-        "lead": "Best: Another route from this item, 3 Chaos, 1 Exalted against 1 Divine, 7 Chaos, 1 Exalted per finished item.",
+        "lead": "Best: Another route from this item, 3 Chaos, 1 Exalted against 1 Divine, 10 Chaos per finished item.",
         "note": "Not counted: the item's base price, already paid. A failed attempt counts as starting again on a like item. The route changes only if you choose; switching clears this craft's history.",
         "text": "+#% to Fire Resistance (T3) landed: the harder of the targets this step aimed at (1 in 23.2, against 1 in 14.7 for #% increased Evasion Rating; pre-1.0 weights from poe2db fetched 2026-12-24)."
       },

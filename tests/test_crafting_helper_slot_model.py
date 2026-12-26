@@ -2962,6 +2962,175 @@ class CatalysingSlam(unittest.TestCase):
                 sm.case_from_dict(bad)
 
 
+TWO_SIDED = "two-sided-slam"
+
+
+def without_two_sided(bp):
+    """The blueprint as it was before the two-sided slam."""
+    old = copy.deepcopy(bp)
+    old.steps = [s for s in old.steps if s.id != TWO_SIDED]
+    return old
+
+
+class TwoSidedSlam(unittest.TestCase):
+    """The spec's "The two-sided slam", held to the engine through
+    `two-sided-cases.json`."""
+    BLUEPRINTS = {**{b: sm.BLUEPRINTS[b] for b in V2}, **sm.REROLL_BLUEPRINTS}
+    CLEAN = "rare-clean-then-slam"
+    OFFERED = {"two-sided-on-offer", "two-sided-after-a-certain-removal"}
+    # where a route that desecrates first comes to it, by the step's place
+    LATER = {("two-sided-two-free-suffixes", "essence-desecrate-double-slam"): [2],
+             ("two-sided-unrevealed-modifier", "essence-desecrate-double-slam"): [1]}
+
+    def cases(self):
+        return {c["id"]: sm.case_from_dict(c) for c in sm.load_two_sided()["cases"]}
+
+    def mitts(self, **changes):
+        return with_changes(self.cases()["two-sided-on-offer"], **changes)
+
+    def slams(self, c, bp_id=CLEAN):
+        route = sm.plan(self.BLUEPRINTS[bp_id], c)
+        return [i for i, s in enumerate(route.steps) if s.step.id == TWO_SIDED]
+
+    # --- baselines ---
+
+    def test_the_switch_off_plans_as_before_baseline(self):
+        two_sided = [with_changes(c, two_sided=False) for c in self.cases().values()]
+        for c in load_cases() + list(reroll_cases().values()) + two_sided:
+            for bp_id, bp in self.BLUEPRINTS.items():
+                with self.subTest(case=c.id, blueprint=bp_id):
+                    now, old = sm.plan(bp, c), sm.plan(without_two_sided(bp), c)
+                    self.assertEqual(now.reroll_record(), old.reroll_record())
+                    # nor does a refusal name the step or give it a reason
+                    self.assertEqual((now.kind, now.why, now.detail), (old.kind, old.why, old.detail))
+
+    # --- targets ---
+
+    def test_the_switch_on_moves_only_a_route_with_one_free_slot_a_side(self):
+        moved = []
+        for c in load_cases():
+            on = with_changes(c, two_sided=True)
+            for bp_id, bp in self.BLUEPRINTS.items():
+                if sm.plan(bp, c).record() == sm.plan(bp, on).record():
+                    continue
+                moved.append((c.id, bp_id))
+                route = sm.plan(bp, on)
+                for i in self.slams(on, bp_id):
+                    acc = route.steps[i].accounting
+                    self.assertEqual([(acc[s].free, acc[s].need > 0) for s in sm.SIDES], [(1, True), (1, True)])
+        # an alchemy makes a rare with two modifiers a side
+        self.assertEqual(moved, [("alchemy-normal-start", "magic-augment-essence")])
+
+    def test_the_step_stands_directly_before_the_side_slam(self):
+        for bp_id, bp in self.BLUEPRINTS.items():
+            with self.subTest(blueprint=bp_id):
+                ids = [s.id for s in bp.steps]
+                self.assertEqual(ids[ids.index("side-slam") - 1], TWO_SIDED)
+                self.assertIn("greater-one-each-side", bp.relies_on)
+                step = bp.steps[ids.index(TWO_SIDED)]
+                self.assertEqual((step.goal, step.side, step.guard), ("add-wanted", None, (("one_free_each_side", True),)))
+                self.assertEqual([(a.currency, a.omens) for a in step.actions], [("perfect-exalted-orb", (GREATER,))])
+
+    def test_the_owner_s_gloves_are_slammed_on_both_sides_at_once(self):
+        route = sm.plan(self.BLUEPRINTS[self.CLEAN], self.mitts())
+        slam = route.steps[0]
+        self.assertEqual((slam.step.id, slam.record["side"], slam.record["currency"], slam.record["omens"]),
+                         (TWO_SIDED, None, "perfect-exalted-orb", [GREATER]))
+        self.assertTrue(route.complete)
+        # the first missing target of each side is placed
+        self.assertEqual(sm.present(slam.after) - sm.present(slam.before), {"p3", "s2"})
+        self.assertEqual(sm.omen_problems(slam), [])
+
+    def test_the_first_missing_target_of_each_side_is_placed_in_either_order(self):
+        c = self.mitts()
+        c.targets = tuple(sorted(c.targets, key=lambda t: t.side != sm.SUFFIX))
+        slam = sm.plan(self.BLUEPRINTS[self.CLEAN], c).steps[0]
+        self.assertEqual(slam.step.id, TWO_SIDED)
+        self.assertEqual(sm.present(slam.after) - sm.present(slam.before), {"p3", "s2"})
+
+    def test_it_is_on_offer_only_as_the_section_says(self):
+        for case_id, c in self.cases().items():
+            for bp_id in self.BLUEPRINTS:
+                with self.subTest(case=case_id, blueprint=bp_id):
+                    slams = self.slams(c, bp_id)
+                    if case_id not in self.OFFERED:
+                        # never on the item as it stands, and later only once
+                        # a desecration's reveal has left one free slot a side
+                        self.assertEqual(slams, self.LATER.get((case_id, bp_id), []))
+                    elif sm.plan(self.BLUEPRINTS[bp_id], c).kind is None:
+                        self.assertEqual(len(slams), 1)
+        self.assertEqual(self.slams(self.cases()["two-sided-on-offer"]), [0])
+
+    def test_no_single_add_gains_the_exception(self):
+        # the rule the slam is the one exception to, on the owner's gloves:
+        # neither the plain orb nor another step with Greater takes it
+        c = self.mitts()
+        state = sm.State.from_case(c)
+        acc = sm.accounting(state)
+        self.assertTrue(sm.two_open_one_reserved(acc))
+        for step in (dataclasses.replace(sm.TWO_SIDED_SLAM, actions=(sm.Action("perfect-exalted-orb"),)),
+                     dataclasses.replace(sm.TWO_SIDED_SLAM, guard=())):
+            omens, why = sm.fit(state, step, None, 0, acc)
+            self.assertIsNone(omens)
+            self.assertIn("unrestricted exalt", why)
+        self.assertEqual(sm.fit(state, sm.TWO_SIDED_SLAM, None, 0, acc), ([GREATER], ""))
+        # and the projected step without its omen is refused by the checks
+        slam = copy.deepcopy(sm.plan(self.BLUEPRINTS[self.CLEAN], c).steps[0])
+        slam.record["omens"] = []
+        self.assertTrue(sm.omen_problems(slam))
+
+    def test_the_owner_s_gloves_give_the_four_figures(self):
+        prefixes = [{"id": "armour", "weight": 3000, "hits": 1000, "families": []},
+                    {"id": "rest", "weight": 12400, "hits": 0, "families": []}]
+        suffixes = [{"id": "leech", "weight": 2000, "hits": 1000, "families": []},
+                    {"id": "fire", "weight": 2000, "hits": 1000, "families": []},
+                    {"id": "others", "weight": 20400, "hits": 0, "families": []}]
+        got = sm.two_draws(prefixes, suffixes)
+        self.assertEqual(got["each"], {"armour": Fraction(5, 77), "leech": Fraction(5, 122), "fire": Fraction(5, 122)})
+        self.assertEqual((got["at_least_one"], got["both"]), (Fraction(95, 671), Fraction(25, 4697)))
+        # the spec's table is the same one
+        text = SPEC.read_text(encoding="utf-8").replace("\r\n", "\n")
+        section = text.split("\n### The two-sided slam\n", 1)[1].split("\n### ", 1)[0]
+        for said in ("5/77", "5/122", "95/671", "25/4697"):
+            self.assertIn(f"| {said} |", section)
+
+    def test_a_shared_family_makes_the_second_draw_depend_on_the_first(self):
+        shared = next(f for f in sm.load_two_sided()["figures"] if f["id"] == "a-family-on-both-sides")
+        prefixes, suffixes = sm.pool_of(shared["prefixes"]), sm.pool_of(shared["suffixes"])
+        got = sm.two_draws(prefixes, suffixes)
+        self.assertEqual(got["both"], Fraction(3, 10))
+        # control: the same pools with no family shared are two draws apart
+        apart = [{**m, "families": []} for m in suffixes]
+        plain = sm.two_draws(prefixes, apart)
+        self.assertEqual(plain["both"], Fraction(1, 2) * Fraction(1, 3))
+        self.assertEqual(plain["at_least_one"], 1 - Fraction(1, 2) * Fraction(2, 3))
+
+    def test_the_recorded_cases_match_the_model(self):
+        data = sm.load_two_sided()
+        self.assertEqual(data["spec"], "docs/models/crafting-slots-spec.md")
+        self.assertEqual(sm.TWO_SIDED_CASES.name, "two-sided-cases.json")
+        self.assertEqual(sm.two_sided_problems(), [])
+        self.assertEqual({c["two_sided"] for c in data["cases"]}, {True, False})
+        self.assertEqual({c["expect"] for c in data["choices"]}, {True, False})
+        # control: a changed expectation is reported
+        import tempfile
+        mutated = copy.deepcopy(data)
+        mutated["cases"][0]["expect"][self.CLEAN]["steps"][0]["omens"] = []
+        mutated["figures"][0]["expect"]["both"] = "1/188"
+        mutated["choices"][0]["expect"] = not mutated["choices"][0]["expect"]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.json"
+            path.write_text(json.dumps(mutated), encoding="utf-8")
+            self.assertEqual(len(sm.two_sided_problems(path)), 3)
+
+    def test_the_two_chains_are_worked_by_hand(self):
+        one, two = (sm.solve_chain(chains()[c]) for c in ("one-side-at-a-time", "two-sided-slam"))
+        self.assertEqual((one["chance"], two["chance"]), (1.0, 1.0))
+        saved = one["uses"]["perfect-exalted-orb"] - two["uses"]["perfect-exalted-orb"]
+        self.assertAlmostEqual(saved, 1.6)
+        self.assertAlmostEqual(two["uses"][GREATER], 1.6)
+
+
 class StateFlux(unittest.TestCase):
     def test_state_flux_converts_the_one_matching_resistance(self):
         # flux-state-certain: one lightning resistance, no target; the fire

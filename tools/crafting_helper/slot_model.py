@@ -102,7 +102,14 @@ What is here:
   has (`catalyst`), as the model has no pools. `catalyst_count` is the
   average number of catalysts one slam spends at an item level, and
   `cheapest_catalysing` the choice between the plans of one route. All three
-  are held to the engine through `catalysing-cases.json`.
+  are held to the engine through `catalysing-cases.json`;
+- new after 1.0.7 (2026-12-26), the two-sided slam (`TWO_SIDED_SLAM`, the
+  spec's "The two-sided slam"): a case turns it on (`two_sided`). `two_draws`
+  works out its figures, exactly, from two pools a case gives, as the model
+  has none, and `two_sided_is_better` is the choice between a route's plan
+  with it and without. All three are held to the engine through
+  `two-sided-cases.json`. That one modifier lands on each side is inferred
+  from the slot limits, not measured in game (`greater-one-each-side`).
 
 The model has no spawn weights and no floors: a case gives a chain's
 chances; the rest are the engine's (the spec's "Not covered").
@@ -130,6 +137,7 @@ ROUTE_CHANCE = CASES.with_name("route-chance.json")
 MARKS_CASES = CASES.with_name("marks-cases.json")
 LAST_RESORT_CASES = CASES.with_name("last-resort-cases.json")
 CATALYSING_CASES = CASES.with_name("catalysing-cases.json")
+TWO_SIDED_CASES = CASES.with_name("two-sided-cases.json")
 # A recorded reveal chance matches the model's within this.
 REVEAL_TOLERANCE = 1e-9
 # A recorded chain value matches the exact solution within this.
@@ -237,6 +245,9 @@ MIN_LEVEL_GRADES = frozenset(
 JEWELS = "Jewels"
 
 GREATER = "omen-of-greater-exaltation"
+# The Perfect Exalted Orb's Minimum Modifier Level: the two-sided slam's one
+# orb, never on offer under it (spec § "The two-sided slam").
+PERFECT_MIN_LEVEL = 50
 WHITTLING = "omen-of-whittling"
 LIGHT = "omen-of-light"
 CATALYSING = "omen-of-catalysing-exaltation"
@@ -473,6 +484,8 @@ class Case:
     # The craft's Catalysing switch: off (None) or one of EXALTS (spec
     # § "Catalysing Exaltation in state order").
     catalysing: str | None = None
+    # Its two-sided slam's switch (spec § "The two-sided slam").
+    two_sided: bool = False
 
 
 def _mod_from_dict(d):
@@ -597,6 +610,7 @@ def case_from_dict(d):
         last_resort=bool(d.get("last_resort", False)),
         offer=d.get("offer"),
         catalysing=d.get("catalysing"),
+        two_sided=bool(d.get("two_sided", False)),
     )
 
 
@@ -622,13 +636,15 @@ class State:
     item_level: int | None = None
     last_resort: bool = False
     catalysing: str | None = None
+    two_sided: bool = False
 
     @classmethod
     def from_case(cls, case):
         return cls(copy.deepcopy(case.item), case.targets, case.blocked, case.hardest,
                    desecration_pool=case.desecration_pool, cls=case.cls,
                    limits=case.limits, conflict=case.conflict, marks=case.marks,
-                   item_level=case.item_level, last_resort=case.last_resort, catalysing=case.catalysing)
+                   item_level=case.item_level, last_resort=case.last_resort, catalysing=case.catalysing,
+                   two_sided=case.two_sided)
 
 
 def rare_cap(state, side):
@@ -822,6 +838,10 @@ def two_open_one_reserved(acc):
     return all(acc[s].open for s in SIDES) and any(acc[s].reserved for s in SIDES)
 
 
+def one_free_each_side(acc):
+    return all(acc[s].free == 1 for s in SIDES)
+
+
 def landing_sides(state, currency, omens):
     """The sides an adding currency can put its modifier on, as the item
     stands (with a transmute, as the magic item it makes; with a regal, as
@@ -942,6 +962,11 @@ REMOVE = Step("remove", "remove-unwanted", side="blocked", actions=(
     Action(ANNUL, ("side-omen",)),
     Action(ANNUL),
 ))
+# Added 2026-12-26 (spec § "The two-sided slam"): listed directly before the
+# side slam wherever there is one, and not listed at all, as far as a route
+# goes, unless the craft's `two_sided` switch is on.
+TWO_SIDED_SLAM = Step("two-sided-slam", "add-wanted", guard=(("one_free_each_side", True),),
+                      actions=(Action("perfect-exalted-orb", (GREATER,)),))
 SIDE_SLAM = Step("side-slam", "add-wanted", side="target",
                  actions=catalysing_slams(("side-omen",)) + _grades(PERFECT_FIRST, ("greater-omen", "side-omen")))
 ESSENCE_STEP = Step("essence", "add-wanted", bind="essence", when="bound",
@@ -962,7 +987,7 @@ DESECRATE_LAST = Step("desecrate-last", "desecrate", side="target", bind="last-r
 # What the slams with Omen of Catalysing Exaltation rest on, on every
 # blueprint with a side slam.
 CATALYSING_FACTS = ("catalysing-favour", "catalysing-with-side-omen", "catalyst-quality-per-use")
-ALL_GREATER = ("greater-with-side-omen", "greater-needs-two-free",
+ALL_GREATER = ("greater-with-side-omen", "greater-needs-two-free", "greater-one-each-side",
                "whittling-mod-level", "whittling-skips-fractured", "whittling-with-erasure") + CATALYSING_FACTS
 # Every v2 blueprint's desecration carries `lord-omen` (spec § "`lord-omen`").
 LORD_FACTS = ("lord-with-side-omen", "lord-omen-classes")
@@ -1030,6 +1055,7 @@ BLUEPRINTS = {
             Step("slam-open-side", "add-wanted", side="target",
                  guard=(("one_side_open", True),),
                  actions=catalysing_slams() + _grades(PERFECT_FIRST, ("greater-omen",))),
+            TWO_SIDED_SLAM,
             SIDE_SLAM,
             CHAOS_STEP,
             *LAST_STEPS,
@@ -1056,6 +1082,7 @@ BLUEPRINTS = {
                  actions=(Action(DESECRATE, ("side-omen", "lord-omen")),
                           Action(DESECRATE, ("lord-omen",)))),
             DESECRATE_LAST,
+            TWO_SIDED_SLAM,
             SIDE_SLAM,
             *LAST_STEPS,
         ],
@@ -1085,6 +1112,7 @@ BLUEPRINTS = {
                  actions=REMOVE.actions),
             SWAP_STEP,
             DESECRATE_LAST,
+            TWO_SIDED_SLAM,
             SIDE_SLAM,
             *LAST_STEPS,
         ],
@@ -1095,8 +1123,8 @@ BLUEPRINTS = {
         id="rare-clean-then-slam",
         classes=ALL_CLASSES,
         starts=[{"rarity": ("rare",)}],
-        steps=[REVEAL_LAST, MARK_STEP, LIGHT_LAST, FLUX_STEP, REMOVE, SWAP_STEP, DESECRATE_LAST, SIDE_SLAM,
-               CHAOS_STEP, *LAST_STEPS],
+        steps=[REVEAL_LAST, MARK_STEP, LIGHT_LAST, FLUX_STEP, REMOVE, SWAP_STEP, DESECRATE_LAST, TWO_SIDED_SLAM,
+               SIDE_SLAM, CHAOS_STEP, *LAST_STEPS],
         relies_on=ALL_GREATER + LORD_FACTS + CLASS_FACTS + SWAP_FACTS + CHAOS_FACTS + FLUX_FACTS + MARK_FACTS + (
             "open-side-landing", "omens-active-before-use"),
     ),
@@ -1113,7 +1141,7 @@ REMOVE_DOWN = Step("remove-down", "remove-down", side="unwanted", actions=(
 ))
 REROLL = Step("reroll", "reroll", actions=_grades(tuple(reversed(CHAOS_GRADES))))
 REROLL_STEPS = [REVEAL_LAST, LIGHT_LAST, FLUX_STEP, REMOVE_DOWN, SWAP_STEP, REROLL, REMOVE, DESECRATE_LAST,
-                SIDE_SLAM]
+                TWO_SIDED_SLAM, SIDE_SLAM]
 REROLL_FACTS = ALL_GREATER + LORD_FACTS + (
     "open-side-landing", "omens-active-before-use", "removal-equally-likely",
     "essence-full-side-removal", "family-excludes", "chaos-replacement-family",
@@ -1526,6 +1554,8 @@ def condition_failures(state, cond, acc):
             ok = any(m.fractured for m in state.item.mods()) == want
         elif key == "fracture_fits":
             ok = (fracture_problem(state) is None) == want
+        elif key == "one_free_each_side":
+            ok = one_free_each_side(acc) == want
         else:
             raise ValueError(f"the model does not know the condition {key!r}")
         if not ok:
@@ -1767,7 +1797,7 @@ def add_fits(state, bp, acc, side):
     if acc[side].free <= 0 and state.item.rarity == "rare":
         return None
     for step in bp.steps:
-        if step.goal not in ("add-wanted", "desecrate") or is_swap_step(step):
+        if step.goal not in ("add-wanted", "desecrate") or is_swap_step(step) or not listed(state, step):
             continue
         if (step.guard and condition_failures(state, step.guard, acc)) or (
                 step.when == "bound" and step.bind not in state.bindings) or not goal_open(state, step, acc):
@@ -1959,6 +1989,85 @@ def forge_outcomes(state):
     return out
 
 
+# --- the two-sided slam (spec § "The two-sided slam") -------------------------
+
+
+def is_two_sided_step(step):
+    """What the section reads as the slam: an `add-wanted` step guarded by
+    `one_free_each_side = true`."""
+    return step.goal == "add-wanted" and ("one_free_each_side", True) in step.guard
+
+
+def listed(state, step):
+    """Whether the step is there at all: the slam only with its switch on."""
+    return state.two_sided or not is_two_sided_step(step)
+
+
+def adds_one_each_side(step, omens, acc):
+    """The one unrestricted exalt that takes no reserved slot (spec § "The
+    unrestricted exalt"): two adds with one free slot on each side."""
+    return is_two_sided_step(step) and GREATER in omens and one_free_each_side(acc)
+
+
+def two_sided_problem(state, step):
+    """Why the slam is not on offer on the item, or None: the section's
+    conditions 1 to 3 but for the free slots, which the guard reads."""
+    if state.cls == JEWELS:
+        return "a jewel"
+    if state.item_level is not None and state.item_level < PERFECT_MIN_LEVEL:
+        return "the item level is under the orb's Minimum Modifier Level"
+    if any(m.unrevealed for m in state.item.mods()):
+        return "an unrevealed modifier is on the item"
+    miss = missing(state)
+    if {t.side for t in miss} != set(SIDES):
+        return "a side misses no target"
+    can = {t.alias for t in placeable(state, step)} & {t.alias for t in to_place(state)}
+    cannot = [t.alias for t in miss if t.alias not in can or family_on_item(state, t)]
+    return f"the orb cannot place {', '.join(cannot)}" if cannot else None
+
+
+def two_draws(prefixes, suffixes):
+    """The slam's figures (the same section, "The figures"), exactly. Each
+    pool is a list of {id, weight, hits, families}: a modifier's weight at the
+    levels the orb draws from, the part of it that is a missing target at its
+    floor or better (0 for any other), and its families. The first modifier
+    comes from both pools together, the second from the other side's, less the
+    first one's families. The answer: the chance of each target by id, of at
+    least one, and of one on each side."""
+    pools = {PREFIX: prefixes, SUFFIX: suffixes}
+    everything = sum(Fraction(m["weight"]) for pool in pools.values() for m in pool)
+    each = {m["id"]: Fraction(0) for pool in pools.values() for m in pool if m["hits"]}
+    none = both = Fraction(0)
+    for side, pool in pools.items():
+        for first in pool:
+            here = Fraction(first["weight"]) / everything
+            hit = Fraction(first["hits"]) / everything
+            left = [m for m in pools[other(side)] if not set(m["families"]) & set(first["families"])]
+            weight = sum(Fraction(m["weight"]) for m in left)
+            then = sum(Fraction(m["hits"]) for m in left) / weight if weight else Fraction(0)
+            if hit:
+                each[first["id"]] += hit
+            for m in left:
+                if m["hits"]:
+                    each[m["id"]] += here * Fraction(m["hits"]) / weight
+            none += (here - hit) * (1 - then)
+            both += hit * then
+    return {"each": each, "at_least_one": 1 - none, "both": both}
+
+
+def two_sided_is_better(one, two):
+    """Whether a route's plan with the slam (`two`) is taken over its plan
+    without (`one`), each a {cost, chance}: the cost per finished item (None:
+    not fully priced, or never finishing) and the chance to finish (None:
+    unknown). By cost where both have one, else by chance; a tie or an unknown
+    chance keeps one side at a time (the same section, "The choice")."""
+    if one["cost"] is not None and two["cost"] is not None:
+        return one["cost"] - two["cost"] > CHAIN_TOLERANCE * max(one["cost"], 1.0)
+    if one["chance"] is None or two["chance"] is None:
+        return False
+    return two["chance"] - one["chance"] > CHAIN_TOLERANCE
+
+
 # --- fitting an alternative --------------------------------------------------
 
 
@@ -2054,7 +2163,12 @@ def fit(state, step, side, index, acc):
         if item.rarity != needs:
             return None, f"needs a {needs} item"
         restricted = next((omen_side(o) for o in omens if omen_side(o)), None)
-        if k == "exalt" and restricted is None and two_open_one_reserved(acc):
+        if is_two_sided_step(step):
+            why = two_sided_problem(state, step)
+            if why is not None:
+                return None, why
+        if k == "exalt" and restricted is None and two_open_one_reserved(acc) and not adds_one_each_side(
+                step, omens, acc):
             return None, "an unrestricted exalt could take the reserved slot"
         lands = landing_sides(state, action.currency, omens)
         if side is not None:
@@ -2235,6 +2349,8 @@ def evaluate(state, step, acc, bp=None):
     """A Choice when `step` is a candidate, else the reason it is not. A mark
     step also reads the blueprint `bp`: whether it waits for one of its adds
     and whether one of its steps can use the freed place."""
+    if not listed(state, step):
+        return "not listed"
     if step.guard and condition_failures(state, step.guard, acc):
         return "guard false"
     if step.when == "bound" and step.bind not in state.bindings:
@@ -2363,7 +2479,7 @@ def _next_without_last_resort(state, bp, acc, swaps):
     first = None
     picked = None
     for step in bp.steps:
-        if is_swap_step(step) or step.goal == "last-resort":
+        if is_swap_step(step) or step.goal == "last-resort" or not listed(state, step):
             continue
         got = evaluate(state, step, acc, bp)
         if isinstance(got, Choice):
@@ -2918,6 +3034,8 @@ def omen_problems(pstep):
     omens, side = rec["omens"], rec["side"]
     problems = []
     sided = [o for o in omens if omen_side(o)]
+    # the two-sided slam: one free slot on each side and two adds
+    each_side = pstep.step is not None and adds_one_each_side(pstep.step, omens, acc)
     for o in sided:
         # a swap's side is where its modifier lands, its omen's where its
         # removal comes from
@@ -2933,9 +3051,9 @@ def omen_problems(pstep):
     if GREATER in omens:
         if k != "exalt":
             problems.append("Greater Exaltation on a currency that is not an Exalted Orb")
-        if not sided and all(acc[s].open for s in SIDES):
+        if not sided and all(acc[s].open for s in SIDES) and not each_side:
             problems.append("Greater Exaltation without a side omen while both sides are open")
-    if k == "exalt" and not sided and two_open_one_reserved(acc):
+    if k == "exalt" and not sided and two_open_one_reserved(acc) and not each_side:
         problems.append("an unrestricted exalt while a reserved side shares the open slots")
     if k == "exalt":
         for o in sided:
@@ -3257,6 +3375,50 @@ def catalysing_problems(path=None):
     return problems
 
 
+# --- the two-sided slam's case file (spec § "The two-sided slam") --------------
+
+
+def load_two_sided(path=None):
+    return json.loads(Path(path or TWO_SIDED_CASES).read_text(encoding="utf-8"))
+
+
+def pool_of(rows):
+    """A figure case's pool for `two_draws`: `hits` absent is a modifier that
+    is no missing target, `families` absent one that shares none."""
+    return [{"id": r["id"], "weight": r["weight"], "hits": r.get("hits", 0), "families": r.get("families", [])}
+            for r in rows]
+
+
+def figures_computed(raw):
+    """A figure case's chances, as the case file writes them: exact
+    fractions in words."""
+    got = two_draws(pool_of(raw["prefixes"]), pool_of(raw["suffixes"]))
+    return {"each": {i: str(p) for i, p in got["each"].items()},
+            "at_least_one": str(got["at_least_one"]), "both": str(got["both"])}
+
+
+def two_sided_problems(path=None):
+    """Each recorded route, figure and choice that departs from the model's."""
+    data = load_two_sided(path)
+    problems = []
+    for raw in data["cases"]:
+        case = case_from_dict(raw)
+        # the same six routes as the Catalysing cases'
+        for bp_id, got in catalysing_computed(case).items():
+            want = case.expect.get(bp_id)
+            if want is None or not _close(want, got):
+                problems.append(f"{case.id} / {bp_id}: recorded {json.dumps(want)}, model {json.dumps(got)}")
+    for f in data["figures"]:
+        got = figures_computed(f)
+        if got != f["expect"]:
+            problems.append(f"{f['id']} / figures: recorded {json.dumps(f['expect'])}, model {json.dumps(got)}")
+    for c in data["choices"]:
+        got = two_sided_is_better(c["one"], c["two"])
+        if got != c["expect"]:
+            problems.append(f"{c['id']} / choice: recorded {json.dumps(c['expect'])}, model {json.dumps(got)}")
+    return problems
+
+
 def marks_problems(path=None):
     """Each marks case whose recorded route departs from the model's."""
     problems = []
@@ -3519,10 +3681,10 @@ def computed(case):
 
 
 def check(path=CASES, reveal_path=None, reroll_path=None, chance_path=None, marks_path=None,
-          last_resort_path=None, catalysing_path=None):
+          last_resort_path=None, catalysing_path=None, two_sided_path=None):
     problems = (reveal_problems(reveal_path) + reroll_problems(reroll_path) + chance_problems(chance_path)
                 + marks_problems(marks_path) + last_resort_problems(last_resort_path)
-                + catalysing_problems(catalysing_path))
+                + catalysing_problems(catalysing_path) + two_sided_problems(two_sided_path))
     for case in load_cases(path):
         got = computed(case)
         for bp_id in BLUEPRINTS:
@@ -3546,6 +3708,7 @@ def main(argv=None):
     ap.add_argument("--marks", default=str(MARKS_CASES))
     ap.add_argument("--last-resort", default=str(LAST_RESORT_CASES))
     ap.add_argument("--catalysing", default=str(CATALYSING_CASES))
+    ap.add_argument("--two-sided", default=str(TWO_SIDED_CASES))
     args = ap.parse_args(argv)
     if args.command == "show":
         print(json.dumps({c.id: computed(c) for c in load_cases(args.cases)}, indent=2))
@@ -3561,8 +3724,14 @@ def main(argv=None):
                           for c in load_marks_cases(args.last_resort)}, indent=2))
         print(json.dumps({c["id"]: catalysing_computed(case_from_dict(c))
                           for c in load_catalysing(args.catalysing)["cases"]}, indent=2))
+        two_sided = load_two_sided(args.two_sided)
+        print(json.dumps({"cases": {c["id"]: catalysing_computed(case_from_dict(c)) for c in two_sided["cases"]},
+                          "figures": {f["id"]: figures_computed(f) for f in two_sided["figures"]},
+                          "choices": {c["id"]: two_sided_is_better(c["one"], c["two"])
+                                      for c in two_sided["choices"]}}, indent=2))
         return 0
-    problems = check(args.cases, args.reveal, args.reroll, args.chance, args.marks, args.last_resort, args.catalysing)
+    problems = check(args.cases, args.reveal, args.reroll, args.chance, args.marks, args.last_resort, args.catalysing,
+                     args.two_sided)
     for p in problems:
         print(p)
     print("ok" if not problems else f"{len(problems)} difference(s)")

@@ -42,7 +42,18 @@ chain on the reroll case items and `rare-2p1s-prefix-missing.txt`).
   level) and `choices` (the switch picked from the four plans' costs, none of
   them a market price). See "Catalysing cases" below. Its owner and rule are
   `cases.json`'s too.
-- **Every item text here is constructed**, not copied from the game: it is
+- `two-sided-cases.json` is the same contract for the spec's § "The two-sided
+  slam", read by `tests/two_sided.rs` alone, in the form of `cases.json` with
+  the six blueprints `catalysing-cases.json` has. Beside its keys: a case's
+  `two_sided` (that switch, absent: off), `item_level`, `last_resort` and
+  `desecration_pool` (the sides with a desecrated modifier to reveal, absent:
+  both). Beside `cases` it holds `figures` (the two pools the slam draws from,
+  with the exact chances as fractions) and `choices` (whether the plan with the
+  slam is taken, from the two plans' costs and chances, none of them a market
+  price). See "Two-sided cases" below. Its owner and rule are `cases.json`'s
+  too.
+- **Every item text here is constructed** but `rare-one-free-each-side.txt`,
+  not copied from the game: it is
   written in the measured advanced layout (docs/RUNTIME_DATA_MODELS.md §
   "Item text"), with affix names, tiers and value ranges taken from
   `apps/crafting-helper/data/` so each modifier joins its data modifier.
@@ -180,6 +191,32 @@ The cases of `catalysing-cases.json`, over items of the table above.
 | `catalysing-grade-blocked` | `rare-suffixes-full` | The switch's orb blocked: no other grade takes its place, the plain Greater slam is next. |
 | `catalysing-two-suffixes` | `rare-prefixes-full` | Two targets missing: one modifier per slam, never with Omen of Greater Exaltation. |
 | `catalysing-class-without` | `body-armour-prefix-no-pool` | A class no catalyst is used on: nothing changes. |
+
+## Two-sided cases
+
+The cases of `two-sided-cases.json`, abstract like the marks cases:
+`two_sided.rs` keeps the real modifier and target behind each alias. The item
+is `rare-one-free-each-side.txt`, Vaal Mitts at item level 81: the owner's
+gloves of 2026-12-26 as the game copied them, the same text as `VAAL_MITTS` in
+`ch-watch`'s and `ch-app`'s tests, with one free prefix and one free suffix.
+Armour T1 and a crafted Life T3 are its target prefixes; Level of all Melee
+Skills T1 is its target suffix, beside a desecrated Dexterity that is none.
+Increased Armour, Leech of Physical Attack Damage as Life and Fire Resistance
+are missing. The other cases change that item by a modifier, a target or its
+level, and the last is `engine/jewels-rare-sapphire.txt`.
+
+| Case | What it pins |
+|---|---|
+| `two-sided-on-offer` | The slam takes both slots, placing the first missing target of each side. |
+| `two-sided-switch-off` | The switch off: each side is slammed alone, as before the step existed. |
+| `two-sided-after-a-certain-removal` | A third prefix that is no target: the removal first, then the slam. |
+| `two-sided-two-free-suffixes`, `two-sided-one-side-full` | Two free slots on a side, and none: no slam on the item as it stands. In the first, `essence-desecrate-double-slam` comes to it after its desecration. |
+| `two-sided-no-target-missing-on-a-side` | The free prefix is nobody's: no slam. |
+| `two-sided-unrevealed-modifier` | An unrevealed modifier on the item: no slam before its reveal. |
+| `two-sided-desecrated-target-missing`, `two-sided-family-on-the-item`, `two-sided-awaited-target` | A missing target the orb cannot place (a desecrated-pool one, one whose family is on the item) or that a mark waits for: no slam. |
+| `two-sided-orb-blocked`, `two-sided-omen-blocked` | The orb or the omen blocked: no slam. |
+| `two-sided-item-level-49` | Under the orb's Minimum Modifier Level: no slam. |
+| `two-sided-jewel` | Never on a jewel. |
 
 ## Walk states (`walks/`)
 

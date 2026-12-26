@@ -44,11 +44,16 @@ a rare jewel holds two prefixes and two suffixes is not established \
 (rare-jewel-two-two). \
 On an amulet or a ring, with prices shown, a slam may take catalysts to 20% \
 quality and Omen of Catalysing Exaltation, where that makes the finished \
-item cheaper (catalysing-favour, catalyst-quality-per-use)."""
+item cheaper (catalysing-favour, catalyst-quality-per-use). \
+With one slot free on each side and a target missing for each, one Perfect \
+Exalted Orb with Omen of Greater Exaltation may take both, where that is \
+cheaper, or likelier to finish: one modifier on each side is inferred, not \
+measured in game (greater-one-each-side)."""
 order = "state"
 relies_on = [
     "greater-with-side-omen",
     "greater-needs-two-free",
+    "greater-one-each-side",
     "open-side-landing",
     "whittling-mod-level",
     "whittling-skips-fractured",
@@ -355,6 +360,20 @@ guard = { rarity = ["rare"] }
 [[step.action]]
 currency = "desecrate"
 omens = ["side-omen", "lord-omen"]
+
+# One slot free on each side and a target missing for each: both modifiers of
+# one exalt, one a side. Only where the craft is planned with this slam; with
+# any other plan the step is not there (docs/models/crafting-slots-spec.md,
+# "The two-sided slam"; greater-one-each-side is inferred, not measured).
+[[step]]
+id = "two-sided-slam"
+say = "Exalt for a target on each side at once (Omen of Greater Exaltation)"
+goal = "add-wanted"
+guard = { one_free_each_side = true }
+
+[[step.action]]
+currency = "perfect-exalted-orb"
+omens = ["omen-of-greater-exaltation"]
 
 [[step]]
 id = "side-slam"

@@ -146,6 +146,14 @@
 //!   route by the lowest cost per finished item. Such a step names its
 //!   catalyst and the average count ([`CatalystUse`]), and its odds count
 //!   the favour, `catalysing-favour`, a simulator reading.
+//! - The two-sided slam (the same spec, "The two-sided slam"): with
+//!   [`Switches::two_sided`] on, off by default, a rare with one free prefix
+//!   and one free suffix may take both a missing prefix and a missing suffix
+//!   in one Perfect Exalted Orb with Omen of Greater Exaltation. Such a step
+//!   carries its chances ([`TwoSided`]), and [`Engine::plan_priced`] turns it
+//!   on per route where that is cheaper, or without full prices likelier. That
+//!   one modifier lands on each side is inferred, not measured
+//!   (`greater-one-each-side`).
 //!
 //! Every type M5 renders derives `Serialize`; the guide's state ([`Guide`])
 //! derives `Deserialize` too. `ch_data`, `ch_blueprint` and `ch_item` are
@@ -215,6 +223,7 @@ mod route;
 mod slots;
 mod state_order;
 mod swap;
+mod two_sided;
 
 pub use better_route::{windfalls_of, Weighed, Windfall, WindfallWhy};
 pub use blocker::{BlockerAdvice, BlockerMod, BlockerPick, BLOCKER_LIMIT};
@@ -251,3 +260,6 @@ pub use route::{
 };
 pub use state_order::STEP_CAP;
 pub use swap::{EssenceSwap, Survival, SwapMod};
+pub use two_sided::{
+    two_draws, two_sided_is_better, PlanWorth, PoolMod, TargetChance, TwoDraws, TwoSided,
+};
