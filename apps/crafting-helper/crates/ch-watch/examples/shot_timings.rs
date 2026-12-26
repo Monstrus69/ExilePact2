@@ -1,7 +1,9 @@
 //! A developer's measure of one screenshot: how long the locator takes on
 //! the whole client, how long Windows' OCR takes on each tooltip's crop, and
 //! what the read says of the item in the paired copy (the `.txt` beside the
-//! image, when there is one). It prints times, boxes and read kinds, never a
+//! image, when there is one). Before that, the same for the reveal window:
+//! how long a look for it takes with and without its text, on the whole
+//! client, its OCR included. It prints times, boxes and read kinds, never a
 //! line's text.
 //!
 //! ```text
@@ -19,7 +21,7 @@ fn main() {
     use std::path::Path;
     use std::time::Instant;
 
-    use ch_watch::{classify, locate, ReadCalls, ReadKind, Reader, TooltipRead};
+    use ch_watch::{classify, locate, ReadCalls, ReadKind, Reader, RevealRead, TooltipRead};
     use qt_capture::WindowsBackend;
     use qt_screen::{
         BackendError, Image, OverlayState, PixelLine, PixelRect, ScreenBackend, WindowHandle,
@@ -83,6 +85,59 @@ fn main() {
     };
     println!("client {w}x{h}");
 
+    let area = PixelRect::new(0, 0, w as i32, h as i32);
+    let mut calls = Calls {
+        image: image.clone(),
+        ocr: WindowsBackend::new(None),
+        ocr_ms: Vec::new(),
+    };
+    // The first OCR call of a process loads the engine; the watch makes it
+    // once.
+    if let Err(e) = calls.ocr(&image) {
+        eprintln!("OCR failed: {}", e.message);
+        std::process::exit(1);
+    }
+    println!("OCR of the whole client: {} ms", calls.ocr_ms[0]);
+    for text in [true, false] {
+        // A new reader each time: a kept one skips the OCR of an unchanged
+        // panel.
+        let mut looks: Vec<(u128, u128)> = Vec::new();
+        let mut last = None;
+        for _ in 0..5 {
+            calls.ocr_ms.clear();
+            let start = Instant::now();
+            let look = Reader::new().look(&mut calls, WindowHandle(0), area, &[], text);
+            let ms = start.elapsed().as_millis();
+            looks.push((ms, calls.ocr_ms.iter().sum()));
+            last = Some(look);
+        }
+        looks.sort_unstable();
+        let what = match last {
+            Some(Ok(RevealRead::Options(found))) => format!(
+                "{} option(s){}, panel {:?}",
+                found.set.options.len(),
+                if found.set.complete {
+                    ""
+                } else {
+                    ", may be incomplete"
+                },
+                found.panel
+            ),
+            Some(Ok(RevealRead::There)) => "the window is there".to_string(),
+            Some(Ok(RevealRead::NoWindow { gave_up, .. })) => {
+                format!("no window ({gave_up}); the time includes the tooltips'")
+            }
+            Some(Ok(RevealRead::Covered)) => "covered".to_string(),
+            Some(Ok(RevealRead::Black)) => "black".to_string(),
+            Some(Err(e)) => format!("failed: {}", e.message),
+            None => String::new(),
+        };
+        println!(
+            "reveal look, text {text}: {} ms, {} of them OCR (median of 5), most {} ms: {what}",
+            looks[2].0, looks[2].1, looks[4].0
+        );
+    }
+
     let mut times: Vec<u128> = (0..5)
         .map(|_| {
             let start = Instant::now();
@@ -98,17 +153,9 @@ fn main() {
         found.len()
     );
 
-    let mut calls = Calls {
-        image,
-        ocr: WindowsBackend::new(None),
-        ocr_ms: Vec::new(),
-    };
+    calls.ocr_ms.clear();
     let start = Instant::now();
-    let read = match Reader::new().read(
-        &mut calls,
-        WindowHandle(0),
-        PixelRect::new(0, 0, w as i32, h as i32),
-    ) {
+    let read = match Reader::new().read(&mut calls, WindowHandle(0), area) {
         Ok(read) => read,
         Err(e) => {
             eprintln!("read failed: {}", e.message);

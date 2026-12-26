@@ -874,8 +874,8 @@ otherwise, and adds to the waystone text layout in § "Item search box
   (Tier 4) and the gloves' `of Exile` (Tier 2) join to modifiers in poe2db's
   normal section, not its desecrated one, at those tiers; test
   `desecrated_mods_join_to_normal_section` in the same file. So a reveal
-  may yield a normal-pool modifier; how many options a reveal offers is
-  documented as three, not measured (§ "Reveal window (Well of Souls)").
+  may yield a normal-pool modifier; a reveal offered three options each time
+  it was seen (§ "Reveal window (Well of Souls)").
 - **A Bloodmark not yet forged** (measured, one item: the owner's Magic Jade
   Amulet of item level 79, 2026-12-22,
   `fixtures/real/amulets-magic-bloodmark-advanced.txt`; copy key not
@@ -1024,7 +1024,8 @@ Nothing here was read from the game's code.
 - **An unrevealed desecrated modifier** shows as a row of green glyphs,
   then the line `Take this item to the Well of Souls to reveal the
   Desecrated Modifier`; its copy writes `{ Prefix Modifier "Veiled" }` then
-  `Desecrated Prefix` (no tier, no values). A fractured modifier: not
+  `Desecrated Prefix` (no tier, no values), a suffix `{ Suffix Modifier "of
+  the Veil" }` then `Desecrated Suffix`. A fractured modifier: not
   established.
 - **A reducing modifier's range runs high to low** in the copy, best to
   worst: `12(15-10)% reduced Charm Charges used`. A suffix may copy with no
@@ -1062,47 +1063,58 @@ Nothing here was read from the game's code.
 ## Reveal window (Well of Souls)
 
 The window at the Well of Souls that offers the modifiers an unrevealed
-desecrated modifier can become. Nothing here is measured. "Older exe" is a
-static reading of a `PathOfExile.exe` dated 2026-10-19, from before 1.0;
-"installed exe" is a static reading of names alone in the one dated
-2026-12-24; "screenshot" is the owner's description, 2026-12-26, of one
-scaled image, good for layout only. How each was read, with the control that
-showed the first search was blind:
+desecrated modifier can become. "Measured" is read off the pixels of the
+owner's screenshots of the installed game (2026-12-26: three reveals, at 2560 x
+1440 and in a 1920 x 1080 window) or off the item's copied text. "Older exe" is
+a static reading of a `PathOfExile.exe` dated 2026-10-19, from before 1.0;
+"installed exe" is a static reading of names alone in the one dated 2026-12-24.
+How each was read, with the controls:
 [`crafting-helper/crafting-helper-research.md`](crafting-helper/crafting-helper-research.md)
 § "Reveal window (Well of Souls)".
 
 - **Names**: the window is `UnveilingWindow`, with the parts
   `mod_selection_frame`, `mod_selection_layout`, `unveiling_description` and
   `item_popup_frame` (static reading, both exes).
-- **Options**: one text control per offered modifier, as many as the list the
-  window is given (static reading, older exe). Three are documented
+- **Layout** (measured, both sizes): the title, the item's picture, a framed
+  panel of options, a Confirm button under it. Lengths scale with the
+  client's height. At 2560 x 1440 the frame is 699 x 340 outside and 7 thick,
+  its top at 647; at 1920 x 1080 it is 523 x 255, its top at 485. The window
+  is centred, or further left with the inventory open (the frame's left edge
+  at 931 or 487 at 1440).
+- **Options** (measured): rows of equal height, 685 x 108 at 1440 and 514 x
+  81 at 1080, that fill the panel with nothing between them; three in each of
+  three reveals. The older exe makes one for each entry of a list, with no
+  number written in (static reading), and three are documented
   ([`models/crafting-slots-spec.md`](models/crafting-slots-spec.md),
-  `desecrate-adds-unrevealed`), and the screenshot had three; that it is
-  always three is not established.
-- **An option's text**: the modifier's stat lines with their values, and for
-  some modifiers an extra line, within a limited width. No tier, level or
-  range is passed to it (static reading, older exe), and none was visible in
-  the screenshot; what the extra line says is not established.
-- **Selecting**: a left click selects one option at a time, which changes its
-  art and its text colour; hovering changes a state of its art only (static
-  reading, older exe). The installed exe no longer names the selected art and
-  names other colours, so what lights a row in the current game is not
-  established.
-- **Alt held**: switches a display mode of the options' text (static reading,
-  older exe). What it shows is not established.
-- **Animation**: each option plays a video when it is revealed (static
-  reading, older exe; the installed exe no longer names those files). Whether
-  the background keeps moving is not established.
+  `desecrate-adds-unrevealed`); that it is always three is not established.
+- **An option's text** (measured): the modifier's stat lines with their
+  values, centred, in small caps, one or two lines (29 pixels apart at 1440).
+  No tier, level, range or other line, as the older exe also read.
+- **Underlined words** (measured): names of game terms, some and not all. What
+  pointing at one shows is not established.
+- **Selecting** (measured): a click turns the row's ground, edges and text
+  green and the Confirm button gold. Pointing at a row lifts its gray by at
+  most 12 of 255 and recolours nothing. So a green row is the selected one.
+- **Alt held**: adds nothing visible (one screenshot, and the owner's word on
+  two items). The older exe switches a display mode of the text (static
+  reading); what that does is not established.
+- **Movement** (measured): once the options are out, nothing moves behind
+  them; rows nobody touched are pixel for pixel the same minutes apart. While
+  they appear, each plays a video (static reading, older exe; the installed
+  exe no longer names those files); not measured.
+- **Before the reveal** (measured): the same title, a line of instructions, a
+  `REVEAL` button, and no panel.
+- **Reopening** without a Confirm offers the same options (the owner's word,
+  one item).
+- **Which modifiers** (measured, joined to the crafting helper's data): all of
+  the hidden modifier's side; one exclusive (desecrated) and two ordinary ones
+  on gloves and on a belt, three ordinary ones on a body armour.
+- **The item's copy** (measured): a hidden prefix is `"Veiled"`, a hidden
+  suffix `"of the Veil"`. After the Confirm the option has a `Desecrated`
+  header with its tier, which was the tier the data gives for the value the
+  window showed (one item).
 - **Reroll**: a part of its own with a button and a count (static reading,
-  older exe); none was visible in the screenshot. When it shows is not
-  established.
-- **Layout**: a centred window under its title, the item's picture below the
-  title, the options stacked as rows in one panel, a Confirm button under it;
-  one row lit green, the others grey; small caps, some words underlined (the
-  owner's description, 2026-12-26).
-- **Which modifiers**: that set held one exclusive (desecrated) modifier and
-  two ordinary ones, all suffixes, on gloves (the owner's description,
-  2026-12-26, joined to the crafting helper's data). One set, not a rule.
-- Not established: sizes, places and colours; whether OCR reads the options;
-  what the underlined words show; an option with two lines; the window before
-  a reveal and during a reroll; whether reopening it offers the same set.
+  older exe); none was visible without the Omen of Abyssal Echoes. How it
+  looks is not established.
+- Not established: a line too long for its row, other window sizes, screen
+  shapes and client languages.

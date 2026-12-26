@@ -138,14 +138,14 @@ pub fn locate(image: &Image) -> Vec<Located> {
     found
 }
 
-struct Pixels<'a> {
+pub(crate) struct Pixels<'a> {
     image: &'a Image,
-    w: i32,
-    h: i32,
+    pub(crate) w: i32,
+    pub(crate) h: i32,
 }
 
 impl<'a> Pixels<'a> {
-    fn new(image: &'a Image) -> Self {
+    pub(crate) fn new(image: &'a Image) -> Self {
         let complete = image.bgra.len() >= (image.width as usize) * (image.height as usize) * 4;
         let (w, h) = if complete {
             (image.width as i32, image.height as i32)
@@ -162,7 +162,7 @@ impl<'a> Pixels<'a> {
         [p[0] as u32, p[1] as u32, p[2] as u32]
     }
 
-    fn luma(&self, x: i32, y: i32) -> u32 {
+    pub(crate) fn luma(&self, x: i32, y: i32) -> u32 {
         let p = self.at(x, y);
         (114 * p[0] + 587 * p[1] + 299 * p[2]) / 1000
     }

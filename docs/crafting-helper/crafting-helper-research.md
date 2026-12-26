@@ -1176,11 +1176,13 @@ are recorded with the app, not here.
 ## Reveal window (Well of Souls)
 
 The window at the Well of Souls that offers the modifiers an unrevealed
-desecrated modifier can become, as far as it was known before the app reads
-it. What comes from the game's code is a **static reading**, most of it of an
-exe from before 1.0; nothing in this section is measured. The facts alone are
-in [`docs/RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal
-window (Well of Souls)".
+desecrated modifier can become: first what the game's code says of it, a
+**static reading**, most of it of an exe from before 1.0; then what the
+owner's screenshots of the current game show, **measured** on their pixels
+(§ "What the screenshots show" below), and which of the readings held. The
+facts alone are in
+[`docs/RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal window
+(Well of Souls)".
 
 **What was read.** Two copies of `PathOfExile.exe`, both on the owner's
 machine only:
@@ -1267,14 +1269,128 @@ it.
 
 The full-size original was found later that day and is kept with the tooltip
 shots, outside the repository, as `19-reveal-first.png` (2559 x 1439, one
-pixel short each way). Nothing here was measured on it.
+pixel short each way); it is measured below with the others.
 
-**Not established**, and left for screenshots of the current game: sizes,
-places and colours; whether OCR reads the options, underlined words above
-all; whether hovering or selecting lights a row; what Alt and the underlined
-words show; how an option with two lines looks; whether the background moves
-once the options are out; the window before a reveal and during a reroll;
-whether closing and reopening it offers the same set; and whether the count
-is always three, which is documented
+### What the screenshots show
+
+Seven screenshots of the installed game (English client), all of 2026-12-26,
+kept with the tooltip shots outside the repository. Three
+reveals: the owner's Vaal Mitts (19), a Plate Belt (20 to 22 and 24) and a
+Slipstrike Vest (23 and 26). 19 to 24, without 23, are 2560 x 1440; 23 and 26
+are the game in a 1920 x 1080 window, copied with its title bar. The control
+came first: Windows' OCR (en-US) of each whole shot, with no locator, read
+every word of all 18 options shown, the underlined and the green ones too
+(`ocr_reads_the_options_control`; a word counts when the match is at least
+0.8). So OCR reads this window.
+
+**The panel** (measured on the pixels, client pixels; the same lengths at both
+sizes once scaled by the client's height):
+
+| | 2560 x 1440 | 1920 x 1080 |
+|---|---|---|
+| frame, outer edge | 699 x 340 | 523 x 255 |
+| its top left corner | 931, 647 (`19-reveal-first.png`); 487, 647 (`21-reveal-a-options.png`, 22, 24) | 366, 485 (`23-reveal-a-alt.png`, `26-reveal-b-1080p.png`) |
+| the frame's thickness | 7 | 5 |
+| one option's row | 685 x 108 | 514 x 81 |
+| line to line in an option of two lines | 29 | 22 |
+
+- **Place.** The window is centred in 19 and stands 444 pixels further left
+  in the others, where the inventory is open. Its height on the screen is the
+  same. So the place has to be searched for, never assumed.
+- **Rows.** The options are rows of equal height that fill the frame's whole
+  inside, with nothing between them. Three rows in each of the three
+  reveals. A row is as high for an option of two lines as for one of one.
+- **The rest of the window**, from the frame: the title's plate 278 x 47, 374
+  above it and 210 from its left edge, the close button right of the plate,
+  and the Confirm button 227 x 53, 9 below the panel's inside. The item's
+  picture stands between the title and the panel. All of these lie in the
+  same places at both sizes.
+- **Text.** Only the option's own stat lines with their values, in small
+  caps, each line centred on the panel. **No tier, no level, no range and no
+  other line** in any of the six shots. The longest line is 430 of the
+  row's 685 pixels, so none was seen to wrap. The one option of two lines (26,
+  last row) is a modifier of two stat lines.
+- **Underlined words** are the names of game terms (attributes, an ailment, a
+  damage type, a defence), and not all of those have the line: life has none.
+  The line stands 3 or 4 pixels below the letters, 2 pixels thick at 1440 and
+  1 at 1080, and costs OCR nothing. What pointing at such a word shows is not
+  established.
+- **Light.** A click turns the row green, ground, edges and text, and the
+  Confirm button gold (24, and the owner's word). In 19 row and button have
+  the same colours to a tenth, so that row had been clicked: green says
+  "selected", not "best". Pointing at a row only lifts its gray, text and all,
+  by at most 12 of 255 (22 against 21; the owner: "gray"). The rows not
+  touched
+  are pixel for pixel the same in 21, 22 and 24, taken over three and a half
+  minutes: nothing moves behind the options once they are out.
+- **Alt** adds nothing: in the panel 23 differs from 26 only in the row
+  pointed at (elsewhere by at most 4 of 255). That Alt was held rests on the
+  owner's word, which was the same for the belt.
+- **Before the reveal** (20) the window has the same title, a line of
+  instructions, a `REVEAL` button and no panel.
+- **Closing and reopening** the window without confirming brought the same
+  three options (the owner's word, the belt).
+- **After Confirm** the belt's copy holds the option as `{ Desecrated Suffix
+  Modifier "of the Wrestler" (Tier: 8) }`, a normal-pool modifier, at the
+  tier the crafting helper's data gives for the value the window had shown.
+  Before it, the copy named the hidden suffix `"of the Veil"`, where a hidden
+  prefix is `"Veiled"`.
+- **What was offered**, by the ids in `data/classes`: one exclusive modifier
+  and two ordinary ones on the gloves and on the belt, and three ordinary
+  ones on the vest. So a set need hold no exclusive one. All were of the
+  hidden modifier's side.
+
+**Which static readings held.** In these shots: one text for each option and
+no fourth thing in the panel; the stat lines with their values and no tier,
+level or range; a click that changes the row's art and text colour, while
+pointing does not recolour the text. What did not show: an extra line on an
+option, and any effect of the display mode Alt switches. Not testable on
+still images: the videos and the blend while the options appear.
+
+**How the app reads it** (`ch-watch`, `reveal_window.rs`). The cue is the
+panel's frame: a side is a line where a band 7 pixels thick is brighter than
+the dark lines along both its edges. Over the height of one row, the weakest
+of its top, left and right side shows over 90% or more of its length in the
+six shots, and nothing in the fifteen tooltip shots or in 20 gets past 69% at
+1440 and 71% at 1080 (`nothing_else_comes_near_the_frame`). No picture from
+the game is stored. The rows come from the panel's height, a whole
+number of rows, and from the dark line where two rows meet, which is there
+whatever a row's light; that, never the number three, is what makes a set
+complete. How many lines a row has and how far each reaches is measured on
+the ink before OCR is asked, so an option that OCR reads only in part is
+left unread instead of taken for a shorter modifier. Then OCR reads the title
+(or, with the title covered, the button) and the panel's inside.
+
+**The reads** (`tests/reveal_shots.rs`): all 18 options of the six shots
+settle on one modifier at one tier. The fifteen tooltip shots and 20 read as
+no reveal window, and their tooltips read as before. With the app's badges
+drawn in the rows and beside the panel, nothing read changes.
+
+**Time**, release build, on the owner's machine, which was not idle, one read
+of the whole client once it is copied, OCR included (median of 5,
+`examples/shot_timings.rs`):
+
+| Shot | With the text | of it OCR | Only whether it is there |
+|---|---|---|---|
+| `19-reveal-first.png` | 84 ms | 56 ms | 26 ms |
+| `21-reveal-a-options.png` | 81 ms | 54 ms | 25 ms |
+| `22-reveal-a-hover.png` | 82 ms | 55 ms | 26 ms |
+| `24-reveal-a-selected.png` | 83 ms | 55 ms | 26 ms |
+| `23-reveal-a-alt.png` | 53 ms | 36 ms | 14 ms |
+| `26-reveal-b-1080p.png` | 36 ms | 25 ms | 10 ms |
+| `20-reveal-a-closed.png`, no options yet | 61 ms | 0 ms | 59 ms |
+
+The slowest single read was 85 ms. Without the window, the look for tooltips
+in the same copy is part of the time. The copy itself is not (about 50 ms
+with the locating, § "Live 1" above).
+
+**Not established**: the window during and after a reroll, and where the
+reroll's button and count stand (the owner had no Omen of Abyssal Echoes
+active, so that check was not run); what pointing at an underlined word
+shows; a line too long for its row; a reveal of any other number of options
+than three, which is also what is documented
 ([`crafting-slots-spec.md`](../models/crafting-slots-spec.md),
-`desecrate-adds-unrevealed`) and was so in the one screenshot.
+`desecrate-adds-unrevealed`); the picture while the options appear; and any
+other window size, screen shape or client language. Lengths at other sizes
+are scaled by the client's height, as the two sizes measured agree with, and
+a panel they do not fit is not found or not called complete.

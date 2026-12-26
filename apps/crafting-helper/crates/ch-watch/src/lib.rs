@@ -1,14 +1,18 @@
-//! The crafting helper's screen watch, its pure part: the item tooltips in a
-//! copy of the game's client, their lines, and what those lines say of the
-//! item the current craft step was shown on. No thread, no clock, no
-//! Windows call: `ch-app`'s watch thread drives it over the calls the glue
-//! gives it (`qt-capture`'s Windows backend), and the tests over fakes.
+//! The crafting helper's screen watch, its pure part: the item tooltips and
+//! the reveal window in a copy of the game's client, their lines, and what
+//! those lines say of the item the current craft step was shown on. No
+//! thread, no clock, no Windows call: `ch-app`'s watch thread drives it over
+//! the calls the glue gives it (`qt-capture`'s Windows backend), and the
+//! tests over fakes.
 //!
 //! - [`Reader`]: copy the client through [`ReadCalls`], find the tooltips
 //!   ([`locate`]), report one the overlay's window overlaps as covered, OCR
 //!   each other one's crop (once per distinct crop), and return a
 //!   [`TooltipRead`]: no tooltip, covered, a black copy, or per box its name
 //!   lines, its other lines and the rarity its name colour says.
+//!   [`Reader::look`] looks for the reveal window (the Well of Souls) first
+//!   and returns a [`RevealRead`]: its options with their places, that it is
+//!   there or covered, or, without it, the tooltips of the same copy.
 //! - [`classify`]: a read and the item in, a [`ReadKind`] out (no tooltip,
 //!   covered, another item, unreadable with an [`Unreadable`] reason,
 //!   unchanged, or changed with the read item). The matcher prefers
@@ -32,7 +36,10 @@
 //! the box's middle (every tooltip line is centred); the matcher accounts
 //! for the class line and the key hints ([`INTERFACE_STRINGS`]). The plain
 //! form is the one to read: held Alt adds ranges but loses values to OCR.
-//! `tests/shots.rs` reads the screenshots themselves when
+//! The reveal window is found by the frame around its options and its rows
+//! by the frame's height and the dark lines between them (2026-12-26, the
+//! same document, § "Reveal window (Well of Souls)"). `tests/shots.rs` and
+//! `tests/reveal_shots.rs` read the screenshots themselves when
 //! `CH_TOOLTIP_SHOTS` names their folder; the images are never committed.
 //!
 //! OCR text is private. Copies, crops and lines live in memory only while a
@@ -44,6 +51,7 @@ mod locator;
 mod matcher;
 mod reader;
 mod reveal;
+mod reveal_window;
 mod text;
 
 use ch_engine::ch_item::Rarity;
@@ -55,7 +63,7 @@ pub use matcher::{
     INTERFACE_STRINGS, LINE_THRESHOLD,
 };
 pub use reader::{ReadCalls, ReadCounts, Reader};
-pub use reveal::{Offer, OptionRead, RevealPool};
+pub use reveal::{Offer, OptionRead, RevealPool, UnreadOption};
 
 /// One read of the game's client.
 #[derive(Clone, Debug, PartialEq)]
@@ -104,14 +112,37 @@ impl TooltipBox {
 /// game's client.
 #[derive(Clone, Debug, PartialEq)]
 pub enum RevealRead {
-    /// No reveal window in the copy.
-    NoWindow,
+    /// No reveal window with options in the copy.
+    NoWindow {
+        /// How far the look got before it gave up: one of a few fixed words,
+        /// never anything read.
+        gave_up: &'static str,
+        /// The item tooltips of the same copy instead.
+        tooltips: TooltipRead,
+    },
+    /// The window is there, and its options' text was not asked for, or none
+    /// of them shows any.
+    There,
     /// An option lies under the overlay's window: nothing was read.
     Covered,
     /// The copy came back black.
     Black,
     /// The window's options.
-    Options(OptionSet),
+    Options(RevealWindow),
+}
+
+/// The options of the reveal window and where they stand. Every box is in
+/// client pixels.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RevealWindow {
+    pub set: OptionSet,
+    /// Each option's row, in the set's order; `None` where the panel is not
+    /// proven to be rows.
+    pub rows: Vec<Option<PixelRect>>,
+    /// The panel the options stand in, its frame included.
+    pub panel: PixelRect,
+    /// The window's title, its close button and the button below the panel.
+    pub keep_clear: Vec<PixelRect>,
 }
 
 /// The options one read found in the reveal window.
@@ -131,7 +162,8 @@ pub struct OptionBox {
     pub rect: PixelRect,
     /// All of its text's lines, in reading order; boxes in client pixels. A
     /// line missed here is not noticed later: one line of a two-line modifier
-    /// may be another modifier's whole text.
+    /// may be another modifier's whole text. So there are none when OCR did
+    /// not read every line whole.
     pub lines: Vec<PixelLine>,
 }
 

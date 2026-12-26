@@ -5,10 +5,10 @@
 mod common;
 
 use ch_engine::ch_data;
-use ch_engine::ch_item::{Item, ModKind, Rarity};
+use ch_engine::ch_item::{Item, ItemClass, ModKind, Rarity};
 use ch_watch::{
-    classify, classify_step, item_key, ItemKey, MostChange, ReadKind, StepChange, TooltipBox,
-    TooltipRead, Unreadable,
+    classify, classify_step, item_key, ItemKey, MostChange, OptionBox, OptionRead, ReadKind,
+    RevealPool, StepChange, TooltipBox, TooltipRead, Unreadable,
 };
 use common::{parse, ring, ring_text, tooltip, Tip};
 
@@ -1268,5 +1268,39 @@ fn quality_and_a_socket_added_during_the_craft_are_accounted_for() {
             &parse(&grabbed.replace(life, "")),
         ));
         assert_eq!(key(&read), key(&parse(VAAL_MITTS)));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The reveal window's options (`tests/reveal.rs` holds the rest).
+
+/// The first reveal seen in the game (2026-12-26): three options, on the
+/// owner's Vaal Mitts by the owner's word. Each option's text is the data's
+/// own with the value the window showed, and each settles on one tier, the
+/// exclusive modifier among them.
+#[test]
+fn the_first_seen_options_get_their_tiers() {
+    let gloves = ch_data::class_data(&ItemClass::Gloves).unwrap();
+    let mitts = parse(
+        "Item Class: Gloves\nRarity: Rare\nGale Snare\nVaal Mitts\n--------\n\
+         Item Level: 81\n--------\n{ Unrevealed Desecrated Suffix Modifier }\n",
+    );
+    let pool = RevealPool::of(&mitts).expect("gloves that wait for their reveal");
+    for (id, value, tier, of) in [
+        ("desecrated-suffix-to-strength-and-intelligence", 12, 1, 1),
+        ("suffix-to-dexterity", 30, 3, 9),
+        ("suffix-increased-attack-speed", 10, 3, 4),
+    ] {
+        let words = &gloves.find_mod(id).expect("the modifier").lines;
+        let shown: Vec<String> = words
+            .iter()
+            .map(|l| l.replace('#', &value.to_string()))
+            .collect();
+        let read = pool.read(&OptionBox::from_text(&shown));
+        let OptionRead::Settled(offer) = &read else {
+            panic!("{id}: {read:?}");
+        };
+        assert_eq!((offer.mod_id.as_str(), offer.tier, offer.of), (id, tier, of));
+        assert_eq!(offer.values, [f64::from(value)]);
     }
 }

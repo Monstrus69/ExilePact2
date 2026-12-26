@@ -9,7 +9,9 @@ use std::collections::BTreeSet;
 
 use ch_engine::ch_data::{self, ClassData, DataMod, JoinResult, Kind, Section, Tier};
 use ch_engine::ch_item::{Item, ItemClass, ModKind};
-use ch_watch::{Offer, OptionBox, OptionRead, OptionSet, RevealPool, RevealRead};
+use ch_watch::{
+    Offer, OptionBox, OptionRead, OptionSet, RevealPool, RevealRead, RevealWindow, UnreadOption,
+};
 use common::{parse, ring, ring_text, strip_ranges};
 use qt_screen::PixelRect;
 
@@ -149,16 +151,21 @@ fn offered<'a>(
 fn an_option_keeps_its_place_and_prints_no_text() {
     let mut option = OptionBox::from_text(&["+33% to Lightning Resistance"]);
     option.rect = PixelRect::new(10, 20, 300, 60);
-    let shown = RevealRead::Options(OptionSet {
-        options: vec![option.clone()],
-        complete: false,
+    let shown = RevealRead::Options(RevealWindow {
+        set: OptionSet {
+            options: vec![option.clone()],
+            complete: false,
+        },
+        rows: vec![None],
+        panel: PixelRect::new(0, 0, 400, 80),
+        keep_clear: Vec::new(),
     });
     assert!(!format!("{shown:?}").contains("Lightning"));
-    let RevealRead::Options(set) = &shown else {
+    let RevealRead::Options(window) = &shown else {
         unreachable!()
     };
-    assert_eq!(set.options, [option]);
-    assert_ne!(shown, RevealRead::NoWindow);
+    assert_eq!(window.set.options, [option]);
+    assert_ne!(shown, RevealRead::There);
 }
 
 #[test]
@@ -403,6 +410,41 @@ fn a_garbled_option_is_unread() {
     assert_eq!(near.mod_id, "suffix-to-lightning-resistance");
 }
 
+/// An unread option says why, so a log can tell a text that could not be read
+/// from one the data does not hold, and an option that is read says nothing.
+#[test]
+fn an_unread_option_says_why() {
+    let pool = pool(&ring("04-desecrated"));
+    let why = |lines: &[&str]| pool.why_unread(&OptionBox::from_text(lines));
+    let none: &[&str] = &[];
+    for (lines, reason) in [
+        (none, UnreadOption::NoText),
+        (&["~ ;: --"], UnreadOption::NoText),
+        (&["x7 Qv zzr lkm"], UnreadOption::Garbled),
+        // Words the data uses, in a text of no modifier.
+        (
+            &["+33% to Strength while Life Regeneration"],
+            UnreadOption::NotInData,
+        ),
+        // The `Lightning` in it lost.
+        (
+            &["+13% to Fire and Resistances"],
+            UnreadOption::NotWordForWord,
+        ),
+        (
+            &["+933% to Lightning Resistance"],
+            UnreadOption::RollNotInData,
+        ),
+    ] {
+        assert_eq!(why(lines), Some(reason), "{lines:?}");
+        assert_eq!(read(&pool, lines), OptionRead::Unread, "{lines:?}");
+    }
+    assert_eq!(why(&["+33% to Lightning Resistance"]), None);
+    // Clear, but not this item's.
+    assert_eq!(read(&pool, &["+95 to maximum Mana"]), OptionRead::NoFit);
+    assert_eq!(why(&["+95 to maximum Mana"]), None);
+}
+
 /// Two modifiers whose words differ in one, and an OCR text as near the one
 /// as the other: neither is taken, whatever the values say.
 #[test]
@@ -418,9 +460,11 @@ fn an_option_between_two_modifiers_is_unread() {
         .collect();
     assert_eq!(ids.len(), 2, "{ids:?}");
     assert!(ids.iter().all(|id| rings.find_mod(id).is_some()));
+    let between = OptionBox::from_text(&["Adds 5 to 9 xxxx Damage to Attacks"]);
+    assert_eq!(pool.read(&between), OptionRead::Unread);
     assert_eq!(
-        read(&pool, &["Adds 5 to 9 xxxx Damage to Attacks"]),
-        OptionRead::Unread
+        pool.why_unread(&between),
+        Some(UnreadOption::NotWordForWord)
     );
 }
 

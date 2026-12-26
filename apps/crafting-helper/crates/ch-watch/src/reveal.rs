@@ -28,9 +28,11 @@
 //!   on this item (another side, class or variant, or a roll that only one of
 //!   those has), so the window is probably another item's;
 //! - [`OptionRead::Unread`]: everything else, a text the data does not hold
-//!   among it, since nothing tells new words from garbled ones.
+//!   among it, since nothing tells new words from garbled ones for sure.
+//!   [`RevealPool::why_unread`] says which of the two it looks like, for a
+//!   log: nothing decides anything by it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 use ch_engine::ch_data::{self, DataMod, Kind, Section, Tier};
@@ -63,6 +65,39 @@ impl OptionRead {
             OptionRead::Settled(offer) => std::slice::from_ref(offer),
             OptionRead::Span(offers) => offers,
             OptionRead::Unread | OptionRead::NoFit => &[],
+        }
+    }
+}
+
+/// Why an option is [`OptionRead::Unread`]: a fixed phrase each, never any of
+/// the text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnreadOption {
+    /// No text, or not all of it, was read.
+    NoText,
+    /// Words the data does not use, near no modifier's text: most likely
+    /// misread.
+    Garbled,
+    /// Near a modifier's text, but not word for word.
+    NotWordForWord,
+    /// Two modifiers fit about as well.
+    TwoModifiers,
+    /// Words the data uses, in a text no modifier of it has: most likely a
+    /// modifier the data lacks.
+    NotInData,
+    /// A modifier's words, at a roll none of its tiers has.
+    RollNotInData,
+}
+
+impl UnreadOption {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            UnreadOption::NoText => "no text read",
+            UnreadOption::Garbled => "garbled",
+            UnreadOption::NotWordForWord => "not word for word",
+            UnreadOption::TwoModifiers => "two modifiers fit",
+            UnreadOption::NotInData => "not in the data",
+            UnreadOption::RollNotInData => "roll not in the data",
         }
     }
 }
@@ -140,11 +175,24 @@ impl RevealPool {
 
     /// What `option` offers. Its lines are taken in the order they are given.
     pub fn read(&self, option: &OptionBox) -> OptionRead {
-        let text: Vec<&str> = option.lines.iter().map(|l| l.text.as_str()).collect();
-        self.read_text(&prepare(&text.join(" ")))
+        self.judge(option).unwrap_or(OptionRead::Unread)
     }
 
-    fn read_text(&self, read: &Prepared) -> OptionRead {
+    /// Why `option` reads as [`OptionRead::Unread`]; `None` when it does not.
+    pub fn why_unread(&self, option: &OptionBox) -> Option<UnreadOption> {
+        self.judge(option).err()
+    }
+
+    fn judge(&self, option: &OptionBox) -> Result<OptionRead, UnreadOption> {
+        let text: Vec<&str> = option.lines.iter().map(|l| l.text.as_str()).collect();
+        let read = prepare(&text.join(" "));
+        if read.masked.is_empty() {
+            return Err(UnreadOption::NoText);
+        }
+        self.read_text(&read)
+    }
+
+    fn read_text(&self, read: &Prepared) -> Result<OptionRead, UnreadOption> {
         // Exact words are those words. Otherwise each candidate in the line
         // order it is most alike in.
         let mut scored: Vec<(f64, &Candidate, &Wording)> = self
@@ -177,14 +225,24 @@ impl RevealPool {
             if let Some((score, text, rolls)) = more_alike(&read.masked, best) {
                 let clear =
                     score == 1.0 || score - best > BEST_MARGIN && same_words(&read.masked, text);
-                return no_fit(clear && any_holds(rolls, &read.values));
+                return if !clear {
+                    Err(UnreadOption::NotWordForWord)
+                } else if any_holds(rolls, &read.values) {
+                    Ok(OptionRead::NoFit)
+                } else {
+                    Err(UnreadOption::RollNotInData)
+                };
             }
         }
         let Some((_, first, wording)) = scored.iter().find(|(score, ..)| *score == best) else {
-            return OptionRead::Unread;
+            return Err(if known_words(&read.masked) {
+                UnreadOption::NotInData
+            } else {
+                UnreadOption::Garbled
+            });
         };
         if best < 1.0 && !same_words(&read.masked, &wording.masked) {
-            return OptionRead::Unread;
+            return Err(UnreadOption::NotWordForWord);
         }
 
         // Other words about as near (`Cold` for `Fire`) must not fit the
@@ -199,7 +257,7 @@ impl RevealPool {
             };
             for t in c.tiers.iter().filter(|t| ranges_hold(&t.values, &values)) {
                 if !ch_data::same_lines(&c.data.lines, &first.data.lines) {
-                    return OptionRead::Unread;
+                    return Err(UnreadOption::TwoModifiers);
                 }
                 offers.push(Offer {
                     mod_id: c.data.id.clone(),
@@ -210,16 +268,18 @@ impl RevealPool {
             }
         }
         if offers.len() > 1 {
-            return OptionRead::Span(offers);
+            return Ok(OptionRead::Span(offers));
         }
         match offers.pop() {
-            Some(offer) => OptionRead::Settled(offer),
+            Some(offer) => Ok(OptionRead::Settled(offer)),
             // The right words at a roll no tier here has.
-            None => no_fit(
-                every_text()
-                    .get(&wording.masked)
-                    .is_some_and(|ranges| any_holds(ranges, &read.values)),
-            ),
+            None if every_text()
+                .get(&wording.masked)
+                .is_some_and(|ranges| any_holds(ranges, &read.values)) =>
+            {
+                Ok(OptionRead::NoFit)
+            }
+            None => Err(UnreadOption::RollNotInData),
         }
     }
 
@@ -241,14 +301,6 @@ impl RevealPool {
             ..built_modifier(c.data, tier, &offer.values)
         };
         Some(item)
-    }
-}
-
-fn no_fit(yes: bool) -> OptionRead {
-    if yes {
-        OptionRead::NoFit
-    } else {
-        OptionRead::Unread
     }
 }
 
@@ -408,6 +460,13 @@ fn more_alike(masked: &str, best: f64) -> Option<(f64, &'static str, &'static Ro
         }
     }
     found
+}
+
+/// Whether every word of `masked` is one the data's texts use.
+fn known_words(masked: &str) -> bool {
+    static WORDS: OnceLock<BTreeSet<&'static str>> = OnceLock::new();
+    let words = WORDS.get_or_init(|| every_text().keys().flat_map(|t| t.split(' ')).collect());
+    masked.split(' ').all(|w| words.contains(w))
 }
 
 fn any_holds(rolls: &Rolls, values: &[f64]) -> bool {
