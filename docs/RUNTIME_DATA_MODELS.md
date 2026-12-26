@@ -1090,7 +1090,8 @@ How each was read, with the controls:
   ([`models/crafting-slots-spec.md`](models/crafting-slots-spec.md),
   `desecrate-adds-unrevealed`); that it is always three is not established.
 - **An option's text** (measured): the modifier's stat lines with their
-  values, centred, in small caps, one or two lines (29 pixels apart at 1440).
+  values, centred, in small caps, one or two lines. The two are 22 pixels apart
+  at 1080, on the one option of two lines seen; none was seen at 1440.
   No tier, level, range or other line on any of the options seen. The older
   exe hands the text no tier, level or range either, but adds one extra line
   for some modifiers and can put a wording around the whole text; the words
