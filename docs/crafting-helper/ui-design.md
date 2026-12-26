@@ -324,7 +324,19 @@ the panel never grows past 168):
    removal or swap that may take a target, the risk is read where the
    player acts: Rust leads the odds with its short form, `takes a target 1
    in 3; ~33% (…)`, and the row takes `--color-warning` (the words carry
-   it; the colour repeats them). The overlay gains no row: the route's
+   it; the colour repeats them). On the two-sided slam (after 1.0.7) the
+   percent says what it is a chance of, and the chance of a target on each
+   side follows it, before the tries: `~14% any, <1% both, on average 1.2
+   tries` ("any": at least one target; "both": one on each side). The orb's
+   and the omen's names leave the odds 143 px of the row under Exile and
+   156 px under Claude, and the ellipsis takes 8 of them (measured in Edge
+   at 480 px, 2026-12-26). Up to "both" the row takes 111 px, so the
+   ellipsis cuts the tries and keeps both numbers with their words. That is
+   why this row alone writes `under 1%` as `<1%` (spelled out it takes 140,
+   and the ellipsis cuts into "both" under Exile) and says "any" for "at
+   least one" (184).
+   The chance of each target, and that one modifier landing on each side is
+   inferred, stay in the craft window. The overlay gains no row: the route's
    chance, the full risk and note lines and the average cost stay in the
    main window, and the panel keeps its seven rows in 168 px.
 4. `On a hit: <where it goes>`, as Rust sends it.
@@ -971,6 +983,19 @@ the form they have today):
   to): Rust's `On average 7.1 tries.` in `--color-text-secondary`, with
   tabular figures. A step taken once, a certain step or one with unknown
   odds has none: an unknown never becomes a number.
+- the **two-sided line** (after 1.0.7), on the two-sided slam alone (one
+  Perfect Exalted Orb with Omen of Greater Exaltation for a target on each
+  side, [the slot spec](../models/crafting-slots-spec.md) § "The two-sided
+  slam"): right under the odds and their detail, before the average tries,
+  labelled "Chances" (small caps, as Fallback). First Rust's figures, in
+  `--color-text-primary` with tabular figures: each target the slam may land
+  with its side and its chance, then at least one, then one on each side.
+  The step's odds are the "at least one" of them, so the big number and its
+  parts stand together. Then Rust's sentence that one modifier landing on
+  each side is inferred from the slot limits, not measured in game, in
+  `--color-text-secondary`: always drawn, never only in the disclosure,
+  since every figure of the line rests on it. The words carry it, no colour
+  does. No other step has the line.
 - the **risk line**, on a removal or a swap that may take a target:
   labelled "Risk" (small caps, as Fallback), Rust's line in
   `--color-warning` with the chance in words and numbers and the targets
@@ -1317,7 +1342,9 @@ active and stuck, a sunken card with:
   of a listed route names Omen of Whittling or Orb of Annulment, as the app
   decided from the modifier levels, § "Rust-produced copy"); the "Targets" line
   (the target modifiers a hit may place, as in the route's step list); the
-  "Uses" line; the odds as sent; the blocker line when the current step
+  "Uses" line; the odds as sent; the two-sided line when the current step
+  is the two-sided slam (as in the route's step list; the overlay's odds
+  row carries its short form); the blocker line when the current step
   is a reveal that a same-side exalt follows (as in the route's step
   list; the overlay does not show it); the survival line when the
   current step is an essence or alloy swap that may take an unrevealed
@@ -1778,6 +1805,7 @@ The page renders these as sent; `ch-app`'s tests pin each form.
 | An item nobody holds (`crafting-helper-imaginary-base`) | `planning.imaginary`: `routes_note`, `You do not hold this item. These routes start from a white one: a base you buy gets its own routes when you grab it.`, and `start_off`, `There is no item to guide yet: buy the base, then grab it.`; the status line `Planning without an item: Sapphire Ring, item level 82.`, and with a class alone `Rings: choose a base type.` |
 | Known odds | `~14% (9000 of 63700 weight, pre-1.0 weights from poe2db fetched 2026-12-24)`: the percent as an integer from 10 up, with one decimal from 1 to under 10, `under 1%` above 0 and under 1; then the basis in brackets. 100 % is `certain (<basis>)`. Since 1.0.1 a basis that counts poe2db's weights says they are from before 1.0 (since 1.0.7 not on a class 1.0 added: `weights from poe2db fetched <date>`) and when the page was fetched, and one that counts a weight from another source says `<n> of <m> tier weights from <source> read <date>` (`36 of 178 tier weights from Craft of Exile 2 read 2026-12-24`). A flux's and a Fracturing Orb's chance counts modifiers, not weights, and its basis says what it leaves out. Since 1.0.7 an exalt with Omen of Catalysing Exaltation counts the catalyst's favour, its basis naming the catalyst, the average count, the item level that count is from and the two simulator facts (`…, Tul's Catalyst to 20% quality, 16.8 on average (counted at item level 82, not at this item's 76), every modifier of its `cold` tag weighing 5 times (…)`); where no favour can be counted (a jewel, a target no usable catalyst favours) the plain slam's odds say `the catalyst's favour is not counted (Omen of Catalysing Exaltation)` and why. Since 0.3.0 a Well of Souls reveal shows an estimate in the same form, its basis saying so, naming the not-established facts it rests on and, when an ordinary target counts, also giving that Exalted Orb draw's weight count and where its weights come from (`~12% (an estimate: the first option one of 12 exclusive suffix modifiers; …, each a target 3.19% of the time (2000 of 62700 weight, pre-1.0 weights from poe2db fetched 2026-12-24); …; rests on the not-established reveal-exclusive-row, reveal-ordinary-exalt-weights)`); it is styled like any other known odds |
 | Average tries (since 1.0.1) | a step line's `tries`, on a step the route repeats until it lands: `On average <n> tries.`, `<n>` the solver's expected tries for the step, one decimal under 10, a whole number from 10 up with a thousands separator past 999 (`On average 8.3 tries.`, `On average 145 tries.`). Null on a step taken once, a certain step and a step with unknown odds |
+| Two-sided slam (after 1.0.7) | a step line's `two_sided`, on the two-sided slam alone and absent on every other step. `chances`: `<target> (<side>): <p>; … at least one target: <p>; one on each side: <p>.`, the targets in the step's order, every `<p>` in the odds' percent forms (`#% increased Armour (prefix): ~6.5%; Leech #% of Physical Attack Damage as Life (suffix): ~4.1%; +#% to Fire Resistance (suffix): ~4.1%; at least one target: ~14%; one on each side: under 1%.`); one on each side counts a target on each side, whichever ones where a side misses several. `inferred`: `That one modifier lands on each side is inferred from the slot limits, not measured in game.` `both`: the last `<p>` alone, for the overlay's odds row, `<odds> any, <both> both`, then the tries (`~14% any, <1% both, on average 1.2 tries`), short, with `<1%` for `under 1%`, so that both numbers and their words fit the row (§ "Overlay"). The tries are the solver's count of this step's own uses, as on every step: after a miss the route may go on with a clean-up and a slam on one side, so they are no measure of how long the targets take. The step's `odds` are at least one (`~14%`), its `odds_detail` the weights of both draws and the same inference, and its instruction names both sides' targets, each with its side |
 | Route chance (since 1.0.1) | the preview's `chance`: `~<p> that the craft finishes, misses and loops counted (<label>)`, `<p>` in the odds' percent forms (`certain` without `~`), `<label>` the weakest link of every chance it counts, in the odds' own words for their sources (as the Blocker line ends): `an estimate: <what>`, then weights from Craft of Exile 2 (with poe2db's own where both are counted, joined by `; `), then `pre-1.0 weights from poe2db fetched <date>` (`weights from poe2db fetched <date>` on a class 1.0 added). An estimate met only after a miss, on no step of the list, is `an estimate: a step reached after a miss has estimated odds`. Unknown: `unknown: step <n>, <instruction>, has odds unknown: <reason>. Up to step <n>, on average: <uses>.`; for a step of the list whose odds are known but whose chain is not (a loop that never ends), `unknown: step <n>, <instruction>: <reason>.`; for a step off the list, `unknown: a step off this list (<the blueprint's words>): <reason>.`; for a reason of the route's own (a listed route, more than <cap> states), `unknown: <reason>.` (`unknown: a listed route follows its blueprint's transitions, and the route chance is worked only for a route that picks its next step from the item.`). The route select's short form is `~<p>`, `certain` or `chance unknown`. Since 1.0.2 the line itself is that short form, and what followed it is the route's `chance_detail`, shown on demand; the line shows the route's `chance_words`, the short form but `always finishes (misses are retried)` for a certain route with a step that can miss its first try, `always finishes` for one with none |
 | Average uses (since 1.0.1) | `On average per attempt: <n> <name>, …` over every catalogue item one attempt spends (a reveal at the Well of Souls is no catalogue item and is not counted), omens counted once per use of their currency, in the route's order of first use, the numbers in the tries' form (`On average per attempt: 8.3 Chaos Orb, 2 Orb of Annulment, 1 Fracturing Orb.`); null with the chance unknown (the partial total says it) |
 | Recommendation (since 1.0.1) | the preview's `recommendation`, only with both reroll routes of an unfractured item offered: `Route <a>, <what it does>: on average <x> currency uses per finished item, against <y> for Route <b>, <what it does>. A failed attempt counts as starting again on a like item.`; with a number missing, the label "No recommendation" and `Route <a>'s chance is unknown (<why>). Route <b>: on average <y> currency uses per finished item.`; the route numbers are the select's. Both known and equal (no recommendation): `Route <a>, <what it does> and Route <b>, <what it does>: on average <x> currency uses per finished item each. …`. What each route does: `fracture a target first` for the one with a fracture step, else `annul down to one modifier` |
@@ -1811,7 +1839,7 @@ The page renders these as sent; `ch-app`'s tests pin each form.
 | Refusal, rejection, stuck and replan reasons, the status line | Rust's words. No status line names the blueprint (`Route chosen.`, `Craft started.`) |
 | Catalogue group labels and currency names | Rust's (English) |
 | The watch line (guiding card and overlay) | § "The screen watch's line", with whether it takes the warning colour |
-| The overlay's rows | the step number and try count, the instruction, the uses, the odds, both branch lines, the last outcome's word, source and summary, the stuck and replan reason and the watch line: Rust's, in the overlay part of the view; whether it shows and its position too. The blocker and survival lines are not among them. Since 1.0.1 the overlay's odds carry the average tries after the percent, `~12%, on average 8.3 tries (<basis>)`, on a step that has them, and a step with a risk leads them with `takes a target <h> in <n>; ` and the view marks the row for the warning colour; the full risk line, the note, the route chance and the cost lines are not among the rows |
+| The overlay's rows | the step number and try count, the instruction, the uses, the odds, both branch lines, the last outcome's word, source and summary, the stuck and replan reason and the watch line: Rust's, in the overlay part of the view; whether it shows and its position too. The blocker and survival lines are not among them. Since 1.0.1 the overlay's odds carry the average tries after the percent, `~12%, on average 8.3 tries (<basis>)`, on a step that has them, and a step with a risk leads them with `takes a target <h> in <n>; ` and the view marks the row for the warning colour; on the two-sided slam they say the chance of any target, then of both sides (the row "Two-sided slam"); the full risk line, the note, the route chance and the cost lines are not among the rows |
 
 ### UI-owned copy
 
@@ -1837,7 +1865,8 @@ base or item level", its labels "Item class", "Base type", "Filter base types",
 reason lines (§ "Mode none", § "Mode planning"), and the tag "Planned base".
 Since 1.0.5: the heading "Mark a modifier as a last
 resort", the labels "Chance", "Miss" and "Final" in both offers and on a mark
-step, and the group heading "Bloodforged".
+step, and the group heading "Bloodforged". After 1.0.7: the label "Chances"
+on the two-sided slam.
 Labels: "Filter modifiers",
 "Filter currencies", "Blocked only", "Floor for <modifier text>", "Route",
 the route select's options "Route <n>" (`<n>` Rust's route number) with " · " and Rust's short chance after it and " · recommended" after the recommended one, "Uses", "Targets" (a step's line), "Blocker", "Survival", "Fallback", since 1.0.1 "Recommended", "No recommendation", "Chance", "Risk" and "Note", and with *Show average cost* on "Cost", "Base price (Exalted Orbs)" and its help line "What you paid for the base. Counted once per finished item.", "Last:", "best T<n>", "Step <n>", "try <n>", the tags "fractured", "desecrated",
@@ -2530,6 +2559,7 @@ pickers read is `fixtures/catalogue.json`, written by the same test.
 | `craft-mark-offer`, `craft-mark-step`, `craft-forge` (since 1.0.4) | A missed reveal with the offer to mark it (cost off); the offer taken, the mark step current and the history empty; the forge step with its final warning and one Bloodmark's outcome |
 | `craft-last-resort-offer`, `craft-last-resort-step`, `craft-forge-awaited` (since 1.0.5) | The prefixes full with a target missing, and the last-resort offer (cost off); the offer taken, the mark step current with its chance, miss and final warning; the Forgemark on the item, named, and the forge its target waits for, whose miss ends the craft |
 | `craft-bloodforged-target` (since 1.0.5) | An amulet with a Bloodforged modifier chosen: the picker's last group with its note, every other row disabled with its reason, `odds unknown` for it in the picker, the chosen list, the route's target list and its mark and forge steps |
+| `craft-two-sided` (after 1.0.7) | The owner's Vaal Mitts, one prefix and one suffix slot free, guided with the cost on at prices under which the two-sided slam is the cheaper plan: the slam as the current step, naming both sides' targets, its odds, its Chances line with the inference, its average tries and cost; on the overlay, the odds row's `any` and `both`. The one `craft-*` view with prices: with none both plans finish for certain, a tie, and the slam is not taken |
 | `craft-imaginary` (`crafting-helper-imaginary-base`) | A white Sapphire Ring at item level 82 planned without an item, no target yet: "Planned base" and the note under its facts, the picker folded under it, *Find a base on trade* the main button, Start crafting disabled with Rust's reason |
 | `craft-imaginary-targets` (`crafting-helper-imaginary-base`) | The same with the three resistances as targets: the route, chance and tries a white ring has; Start crafting still disabled |
 | `grab-unknown-mark` (since 1.0.5) | A mark in a wording the helper does not know: the item refused, the line quoted and where to report it |
@@ -2623,7 +2653,9 @@ mark step after it and `?state=craft-forge` the forge step; since 1.0.5
 `?state=craft-last-resort-offer`, `?state=craft-last-resort-step` and
 `?state=craft-forge-awaited` the last resort's three,
 `?state=craft-bloodforged-target` the picker's Bloodforged group and
-`?state=grab-unknown-mark` the refusal of an unknown mark. The
+`?state=grab-unknown-mark` the refusal of an unknown mark. After 1.0.7
+`?state=craft-two-sided` shows the two-sided slam in the guide's card, and
+the overlay page its odds row. The
 fixtures are reached only on the dev server, so the release bundle carries
 none.
 
@@ -2772,6 +2804,7 @@ on, the Exile theme's well texture counted as its `--color-panel-bg`):
 | `craft/BetterRoute.svelte` | `.column-first-step .line` | `--color-text-primary` | `--color-panel-bg` |
 | `craft/BetterRoute.svelte` | `.gamble-odds` | `--color-text-primary` | `--color-panel-bg` |
 | `craft/StepFacts.svelte` | `.forge-outcomes ul` | `--color-text-primary` | `--color-panel-bg`, `--color-panel-sunken` |
+| `craft/StepFacts.svelte` | `.two-sided .chances` | `--color-text-primary` | `--color-panel-bg`, `--color-panel-sunken` |
 | `craft/StepFacts.svelte` | `.last-chance .line` | `--color-text-primary` | `--color-panel-bg`, `--color-panel-sunken` |
 | `craft/MarkOffer.svelte` | `.mark-lead` | `--color-text-primary` | `--color-panel-bg` |
 | `craft/MarkOffer.svelte` | `.line` | `--color-text-primary` | `--color-panel-bg` |

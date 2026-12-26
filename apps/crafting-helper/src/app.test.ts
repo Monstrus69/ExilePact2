@@ -432,6 +432,7 @@ describe('the craft window', () => {
       'craft-last-resort-step': 'Doom Loop',
       'craft-forge-awaited': 'Doom Loop',
       'craft-bloodforged-target': 'Doom Loop',
+      'craft-two-sided': 'Storm Vise',
       'craft-imaginary': 'Sapphire Ring',
       'craft-imaginary-targets': 'Sapphire Ring',
       'grab-unknown-mark': "Can't plan this item",
@@ -2739,6 +2740,46 @@ describe('the fracture offer and the better route', () => {
     const steps = (await render(planned)).root.querySelector('.route')!;
     expect(text(steps.querySelector('.last-chance'))).toContain('odds unknown whether');
     expect(text(steps.querySelector('.last-chance-detail summary'))).toBe('Why the odds are unknown');
+  });
+
+  it('two_sided_slam_shows_its_chances_and_that_they_are_inferred', { timeout: 15_000 }, async () => {
+    // `craft-two-sided` (after 1.0.7): right under the odds and their
+    // disclosure, before the tries and the cost, one labelled line of Rust's:
+    // each target's chance, at least one, one on each side, then that this is
+    // inferred, in view without opening anything.
+    const view = fixtureView('craft-two-sided');
+    const step = view.craft.guiding!.step!.step;
+    const line = step.two_sided!;
+    expect(line.chances).toMatch(/\(prefix\): .+\(suffix\): .+; at least one target: .+; one on each side: .+\.$/);
+    expect(line.inferred).toContain('not measured in game');
+    const said = `Chances ${line.chances} ${line.inferred}`;
+    const card = (await render(view)).root.querySelector('.card')!;
+    expect(texts(card, '.two-sided')).toEqual([said]);
+    const facts = [...card.querySelectorAll('.odds, .odds-detail, .two-sided, .tries, .step-cost')];
+    expect(facts.map((el) => el.className.split(' ')[0])).toEqual(['odds', 'odds-detail', 'two-sided', 'tries', 'step-cost']);
+    expect(card.querySelector('.two-sided')!.closest('details')).toBeNull();
+
+    // The preview draws the same component: the line on the slam's step alone.
+    const planned = fixtureView('craft-planning');
+    const steps = planned.craft.planning!.preview!.route!.steps;
+    steps[0].two_sided = line;
+    const items = [...(await render(planned)).root.querySelectorAll('.route ol.steps > li')];
+    expect(items.map((li) => texts(li, '.two-sided'))).toEqual(steps.map((_, i) => (i === 0 ? [said] : [])));
+
+    // The overlay: Rust's odds row, at least one (`any`), then both, then the tries,
+    // `under 1%` as `<1%` for the row's room, and none of the line itself.
+    const over = await renderComponent(Overlay, { bridge: fakeBridge(view) }, () => true);
+    mounted.push(over);
+    const row = text(over.root.querySelector('.uses .odds'));
+    expect(row).toBe(view.overlay.guide!.odds);
+    expect(line.both).toBe('under 1%');
+    expect(row.startsWith(`${step.odds} any, <1% both, on average `)).toBe(true);
+    expect(text(over.root)).not.toMatch(/inferred|one on each side/);
+
+    // Negative control: a step without the slam has no such line.
+    const other = (await render(fixtureView('craft-guiding'))).root;
+    expect(other.querySelector('.card .odds')).not.toBeNull();
+    expect(other.querySelector('.two-sided')).toBeNull();
   });
 
   it('forge_and_mark_loss_lines_are_the_steps_own', { timeout: 15_000 }, async () => {

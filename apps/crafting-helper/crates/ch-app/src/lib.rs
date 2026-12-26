@@ -167,7 +167,7 @@ pub use view::{
     HistoryEntry, ImaginaryView, ItemModView, LastResortOfferView, LastResortStepView, MarkCostView, MarkOfferView, MarkRiskView, ModSide, NoticeView, OutcomeSource, OutcomeView, OutcomeWord,
     OverlayGuide, OverlayPosition, OverlayView, PlanBaseView, PlanningView, PreviewView, PricesState,
     PricesView, ProposalAlternativeView, ProposalColumnView, ProposalGainedView, ProposalKind,
-    ProposalCostLineView, ProposalUseView, RecommendationView, RejectedLine, RouteProposalView, RelaxationView, RouteChoice, RouteCostView, RouteView, SettingsView, StatusKind, StatusLine, StepLineView, TargetChoice, TargetChoices, Theme, View,
+    ProposalCostLineView, ProposalUseView, RecommendationView, RejectedLine, RouteProposalView, RelaxationView, RouteChoice, RouteCostView, RouteView, SettingsView, StatusKind, StatusLine, StepLineView, TargetChoice, TargetChoices, Theme, TwoSidedStepView, View,
     WatchLineView,
 };
 

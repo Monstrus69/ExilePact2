@@ -208,8 +208,9 @@ pub struct OverlayGuide {
     /// The odds in short, while active: the guiding view's step's percent
     /// or word, with its average tries after it and its risk's short form
     /// before it (`~12%, on average 8.3 tries`, `takes a target 1 in 3;
-    /// ~33%`; `crate::craft::overlay_odds`). The detail stays in the
-    /// craft window.
+    /// ~33%`; `crate::craft::overlay_odds`), and on the two-sided slam its two
+    /// chances (`~14% any, <1% both, on average 1.2 tries`).
+    /// The detail stays in the craft window.
     pub odds: Option<String>,
     /// Why it is stuck or must be planned again: the first reason.
     pub why: Option<String>,
@@ -640,6 +641,11 @@ pub struct StepLineView {
     /// (not `null`) otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<String>,
+    /// After 1.0.7, on the two-sided slam: what it may land
+    /// (`crate::craft::two_sided_line`). Absent (not `null`) on every other
+    /// step, and where its odds are unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub two_sided: Option<TwoSidedStepView>,
     /// Since 1.0.4, on a step whose removal may take a Forgemark or
     /// Bloodmark the item holds: the chance it does, with what it counts and
     /// its labels, and what follows (`crate::marks::mark_loss_line`). Absent
@@ -661,6 +667,25 @@ pub struct StepLineView {
     /// on every other step.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub forge: Option<ForgeStepView>,
+}
+
+/// What the two-sided slam may land (after 1.0.7,
+/// docs/models/crafting-slots-spec.md § "The two-sided slam"), every chance in
+/// the odds' short form.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TwoSidedStepView {
+    /// Each target with its side and its chance, then at least one (the
+    /// step's own odds), then one on each side: `#% increased Armour
+    /// (prefix): ~6.5%; …; at least one target: ~14%; one on each side:
+    /// under 1%.`
+    pub chances: String,
+    /// That one modifier landing on each side is inferred, not measured in
+    /// game, as a sentence.
+    pub inferred: String,
+    /// The chance of one on each side alone, for the overlay's odds row
+    /// (`crate::craft::overlay_odds`).
+    pub both: String,
 }
 
 /// What a last-resort mark step gambles on (1.0.5,

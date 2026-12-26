@@ -192,7 +192,10 @@
 //!   slam"): the same call then plans each route once more with one Perfect
 //!   Exalted Orb and Omen of Greater Exaltation for a target on each side,
 //!   and keeps the cheaper plan, or the likelier one without prices. The
-//!   guide holds that choice too.
+//!   guide holds that choice too. The step says what it may land
+//!   ([`two_sided_line`]) and that one modifier on each side is inferred; the
+//!   overlay's odds lead with at least one (`any`), then both
+//!   ([`overlay_odds`]).
 //! - **The offer to mark a modifier** (1.0.4, and 1.0.5 for the last
 //!   resort; [`crate::marks`], docs/models/crafting-slots-spec.md § "Marks
 //!   as recovery" and § "The last-resort mark"): after a kept outcome that
@@ -251,7 +254,7 @@ use crate::view::{
     FracturedBaseEntry, FracturedBaseView, ImaginaryView, ItemModView, ModSide, NoticeView, OutcomeSource, OutcomeView, OutcomeWord, PlanBaseView, PlanningView,
     PreviewView, ProposalAlternativeView, ProposalColumnView, ProposalGainedView, ProposalKind,
     ProposalCostLineView, ProposalUseView, RecommendationView, RejectedLine, RelaxationView, RouteChoice, RouteCostView, RouteProposalView,
-    RouteView, StepLineView, TargetChoice, TargetChoices,
+    RouteView, StepLineView, TargetChoice, TargetChoices, TwoSidedStepView,
 };
 
 /// Craft of Exile's Path of Exile 2 calculator, opened in the default
@@ -2601,6 +2604,7 @@ fn guiding_view(engine: Option<&Engine>, g: &Guiding, costing: Option<&Costing>)
                     reach: None,
                     outcomes: Vec::new(),
                     cost: None,
+                    two_sided: None,
                     mark_loss: None,
                     mark_warning: None,
                     last_resort: None,
@@ -3442,6 +3446,7 @@ fn step_line(
         // The caller's: only the preview's projection and the guide's
         // current step know their expected uses.
         cost: None,
+        two_sided: two_sided_line(step, item),
         mark_loss: marks::mark_loss_line(step),
         mark_warning: marks::mark_warning(step),
         last_resort: marks::last_resort_step(step, targets),
@@ -3792,11 +3797,7 @@ pub fn step_instruction(step: &StepView, item: &Item, wanted: &[Target]) -> Stri
         None => {
             let each: Vec<String> = step_target_ids(step, item)
                 .into_iter()
-                .zip(&targets)
-                .map(|(id, text)| match target_kind(item, id) {
-                    Some(kind) => format!("{text} ({})", side_word(kind)),
-                    None => text.clone(),
-                })
+                .map(|id| text_with_side(item, id))
                 .collect();
             format!("{uses} for {}", word_list(&each, "or"))
         }
@@ -3804,6 +3805,16 @@ pub fn step_instruction(step: &StepView, item: &Item, wanted: &[Target]) -> Stri
     match step.swap.as_ref().and_then(|swap| swap_words(swap, step, item)) {
         Some(swap) => format!("{said}; {swap}"),
         None => said,
+    }
+}
+
+/// A target's text with its side, where a step is tied to neither:
+/// `+#% to Fire Resistance (suffix)`.
+fn text_with_side(item: &Item, id: &str) -> String {
+    let text = mod_text_of(item, id);
+    match target_kind(item, id) {
+        Some(kind) => format!("{text} ({})", side_word(kind)),
+        None => text,
     }
 }
 
@@ -4945,6 +4956,37 @@ pub fn tries_line(step: &StepView) -> Option<String> {
     (uncertain && tries > 1.0 + 1e-9).then(|| format!("On average {} tries.", count_form(tries)))
 }
 
+/// That the two-sided slam's figures rest on one modifier landing on each
+/// side, and how that is known (`greater-one-each-side`,
+/// docs/models/crafting-slots-spec.md): not from the game.
+pub const TWO_SIDED_INFERRED: &str =
+    "That one modifier lands on each side is inferred from the slot limits, not measured in game.";
+
+/// What the two-sided slam may land ([`ch_engine::TwoSided`]): each target
+/// with its side and its chance, in the step's order, then at least one, which
+/// is the step's odds, then one on each side, whichever ones where a side
+/// misses several; in [`odds_percent`]'s forms. `None` on every other step,
+/// and where the engine gave no figures.
+///
+/// - `#% increased Armour (prefix): ~6.5%; +#% to Fire Resistance (suffix):
+///   ~4.1%; at least one target: ~10%; one on each side: under 1%.`
+pub fn two_sided_line(step: &StepView, item: &Item) -> Option<TwoSidedStepView> {
+    let figures = step.two_sided.as_ref()?;
+    let both = percent_words(figures.both);
+    let mut chances: Vec<String> = figures
+        .each
+        .iter()
+        .map(|t| format!("{}: {}", text_with_side(item, &t.target), percent_words(t.percent)))
+        .collect();
+    chances.push(format!("at least one target: {}", percent_words(figures.at_least_one)));
+    chances.push(format!("one on each side: {both}"));
+    Some(TwoSidedStepView {
+        chances: format!("{}.", chances.join("; ")),
+        inferred: TWO_SIDED_INFERRED.to_string(),
+        both,
+    })
+}
+
 /// A removal's or a swap's risk: `Takes a target <h> in <n>: <targets>.`,
 /// and for a swap placed at the least risky point of its route why it is
 /// there. The route that keeps the targets is the preview's
@@ -6049,9 +6091,17 @@ fn fractured_notice(item: &Item, targets: &[Target]) -> Option<NoticeView> {
 /// its average tries after the percent (`~12%, on average 8.3 tries`) and
 /// its risk's short form before it (`takes a target 1 in 3; ~33%`). A
 /// basis still found after the percent (an odds line in words) stays
-/// after the tries.
+/// after the tries. On the two-sided slam the percent is named (`any`: at
+/// least one target) and followed by the chance of one on each side, the tries
+/// last, where the row's ellipsis cuts (`~14% any, <1% both, on average 1.2
+/// tries`). `under 1%` is `<1%` there: spelled out, the ellipsis would cut
+/// into "both" (`ui-design.md` § "Overlay").
 pub fn overlay_odds(step: &StepLineView) -> Option<String> {
     let odds = step.odds.clone()?;
+    let odds = match &step.two_sided {
+        Some(slam) => format!("{odds} any, {} both", slam.both).replace("under 1%", "<1%"),
+        None => odds,
+    };
     let mut odds = match step
         .tries
         .as_deref()

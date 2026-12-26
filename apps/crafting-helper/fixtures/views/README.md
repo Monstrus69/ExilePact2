@@ -298,6 +298,23 @@ Five views since 1.0.5, the first three on another constructed ring of
   mark in a wording the item reader does not know (`Grand Forgemark`, a made-up
   one): refused, the line quoted and where to report it.
 
+One view of the two-sided slam (after 1.0.7), a Perfect Exalted Orb with Omen
+of Greater Exaltation for a target on each side:
+
+- `craft-two-sided.json`: the owner's Vaal Mitts
+  (`crates/ch-engine/tests/items/slots/rare-one-free-each-side.txt`), one
+  prefix and one suffix slot free, with increased Armour and Leech at tier 1
+  and Fire Resistance at tier 2 or better missing, guided on
+  `rare-clean-then-slam`. *Show average cost* is on and its hour is the
+  `cost-*` views' (constructed: every item but the Chaos and the Divine Orb at
+  3 Exalted Orbs), in which the slam is the cheaper plan; it is the one
+  `craft-*` view with `prices`, because without them both plans finish for
+  certain, a tie, and the slam is not taken. The slam is the current step: its
+  instruction names both sides' targets, each with its side; `two_sided` holds
+  each target's chance, at least one (the step's `odds`), one on each side and
+  the sentence that this is inferred, not measured in game; the overlay's
+  `odds` give `any`, then `both`. No other view carries `two_sided`.
+
 Two views plan without an item (`plan_base`), nothing grabbed: a white
 Sapphire Ring at the default item level, 82. They and `trade-craft-start`,
 which opens the trade panel over such a craft, alone carry `imaginary`

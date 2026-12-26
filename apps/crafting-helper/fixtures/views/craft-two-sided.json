@@ -1,0 +1,187 @@
+{
+  "craft": {
+    "guiding": {
+      "blueprint": "rare-clean-then-slam",
+      "history": [],
+      "item": {
+        "base_type": "Vaal Mitts",
+        "class": "Gloves",
+        "item_level": 81,
+        "modifiers": [
+          {
+            "desecrated": false,
+            "fractured": false,
+            "lines": [
+              "+188(160-190) to Armour"
+            ],
+            "meets_target": true,
+            "side": "prefix",
+            "tier": 1,
+            "unrevealed": false
+          },
+          {
+            "desecrated": false,
+            "fractured": false,
+            "lines": [
+              "+107(100-119) to maximum Life"
+            ],
+            "meets_target": true,
+            "side": "prefix",
+            "tier": 3,
+            "unrevealed": false
+          },
+          {
+            "desecrated": false,
+            "fractured": false,
+            "lines": [
+              "+2 to Level of all Melee Skills"
+            ],
+            "meets_target": true,
+            "side": "suffix",
+            "tier": 1,
+            "unrevealed": false
+          },
+          {
+            "desecrated": true,
+            "fractured": false,
+            "lines": [
+              "+30(28-30) to Dexterity"
+            ],
+            "meets_target": false,
+            "side": "suffix",
+            "tier": 3,
+            "unrevealed": false
+          }
+        ],
+        "name": "Storm Vise",
+        "rarity": "Rare"
+      },
+      "reasons": [],
+      "route_name": "Clean a rare, then side slams",
+      "status": "active",
+      "step": {
+        "on_hit": "On a hit: Omen of Light with an Orb of Annulment: the wrong desecrated modifier goes",
+        "on_miss": "On a miss: the next step is picked from the item after the miss",
+        "step": {
+          "blocker": null,
+          "cost": "7 Exalted on average",
+          "fallback": null,
+          "id": "two-sided-slam",
+          "instruction": "Perfect Exalted Orb with Omen of Greater Exaltation for #% increased Armour (prefix), Leech #% of Physical Attack Damage as Life (suffix) or +#% to Fire Resistance (suffix)",
+          "note": null,
+          "number": 1,
+          "odds": "~14%",
+          "odds_detail": "at least one target from two draws, a prefix (1000 of 15400 weight, pre-1.0 weights from poe2db fetched 2026-12-24) and a suffix (2000 of 24400 weight, pre-1.0 weights from poe2db fetched 2026-12-24, 1 of 30 tier weights from Craft of Exile 2 read 2026-12-24); one on each side is inferred from the slot limits, not measured in game (greater-one-each-side)",
+          "outcomes": [],
+          "reach": null,
+          "risk": null,
+          "survival": null,
+          "targets": [
+            "#% increased Armour",
+            "Leech #% of Physical Attack Damage as Life",
+            "+#% to Fire Resistance"
+          ],
+          "tries": "On average 1.2 tries.",
+          "two_sided": {
+            "both": "under 1%",
+            "chances": "#% increased Armour (prefix): ~6.5%; Leech #% of Physical Attack Damage as Life (suffix): ~4.1%; +#% to Fire Resistance (suffix): ~4.1%; at least one target: ~14%; one on each side: under 1%.",
+            "inferred": "That one modifier lands on each side is inferred from the slot limits, not measured in game."
+          },
+          "uses": [
+            "Perfect Exalted Orb",
+            "Omen of Greater Exaltation"
+          ]
+        },
+        "try_number": 1
+      },
+      "watch": {
+        "text": "Screen reading is not available: grab the item after each step.",
+        "warning": false
+      }
+    },
+    "mode": "guiding",
+    "plan_base": null,
+    "planning": null,
+    "refusal": null
+  },
+  "grab": {
+    "line_count": 20,
+    "looks_like_item": true,
+    "source": "paste",
+    "text": "Item Class: Gloves\nRarity: Rare\nStorm Vise\nVaal Mitts\n--------\nQuality: +20% (augmented)\nArmour: 440 (augmented)\n--------\nRequires: Level 75, 94 Str\n--------\nItem Level: 81\n--------\n{ Prefix Modifier \"Encased\" (Tier: 1) — Armour }\n+188(160-190) to Armour\n{ Crafted Prefix Modifier \"Rotund\" (Tier: 3) — Life }\n+107(100-119) to maximum Life\n{ Suffix Modifier \"of Dueling\" (Tier: 1) — Attack }\n+2 to Level of all Melee Skills\n{ Desecrated Suffix Modifier \"of the Jaguar\" (Tier: 3) — Attribute }\n+30(28-30) to Dexterity"
+  },
+  "hotkey": "Ctrl+Alt+X",
+  "overlay": {
+    "guide": {
+      "instruction": "Perfect Exalted Orb with Omen of Greater Exaltation for #% increased Armour (prefix), Leech #% of Physical Attack Damage as Life (suffix) or +#% to Fire Resistance (suffix)",
+      "last": null,
+      "odds": "~14% any, <1% both, on average 1.2 tries",
+      "odds_warning": false,
+      "on_hit": "On a hit: Omen of Light with an Orb of Annulment: the wrong desecrated modifier goes",
+      "on_miss": "On a miss: the next step is picked from the item after the miss",
+      "route_name": "Clean a rare, then side slams",
+      "status": "active",
+      "step_number": 1,
+      "try_number": 1,
+      "uses": [
+        "Perfect Exalted Orb",
+        "Omen of Greater Exaltation"
+      ],
+      "watch": {
+        "text": "Screen reading is not available: grab the item after each step.",
+        "warning": false
+      },
+      "why": null
+    },
+    "position": "top-center",
+    "visible": false
+  },
+  "prices": {
+    "hour": 1797526800,
+    "league": "Conquerors of Wraeclast",
+    "league_changed": false,
+    "line": "Prices: Conquerors of Wraeclast, the hour to 18:00 UTC, 2026-12-17.",
+    "priced": 238,
+    "state": "ready"
+  },
+  "status": {
+    "kind": "info",
+    "text": "Craft started."
+  },
+  "theme": "exile",
+  "trade": {
+    "base_limit": null,
+    "bases": [],
+    "can_add_base": true,
+    "can_pick": true,
+    "can_search": false,
+    "classes": [],
+    "count_line": null,
+    "craft_mods": [],
+    "craft_mods_help": null,
+    "league": "Conquerors of Wraeclast",
+    "league_note": null,
+    "link": null,
+    "not_searchable": [],
+    "pick_limit": null,
+    "prefixes": [],
+    "search_notes": [],
+    "searches": [],
+    "selection": {
+      "any_base": false,
+      "bases": [],
+      "both_slots": true,
+      "class": null,
+      "item_level": null,
+      "open": false,
+      "picks": [],
+      "search_for": "magic",
+      "strength": "as_good_as_hardest"
+    },
+    "skip_line": null,
+    "suffixes": [],
+    "suggested_item_level": null,
+    "why_not": null
+  },
+  "update_available": null
+}

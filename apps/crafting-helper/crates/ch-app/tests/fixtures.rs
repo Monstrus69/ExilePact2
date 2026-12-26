@@ -1109,7 +1109,41 @@ fn main_views() -> Vec<(&'static str, View)> {
         app.grab_text(Some(&destructive_boots_after())),
     ));
     app.shutdown();
+    // The two-sided slam (after 1.0.7): the owner's gloves, one prefix and one
+    // suffix slot free and a target missing on each side, in the same hour
+    // (every omen and every orb but the Chaos and the Divine at one price), where
+    // the slam is the cheaper plan. With no prices both plans finish for
+    // certain, a tie, and it is not taken, so this view has prices.
+    let shell = FakeShell::default();
+    shell.answer_feed(Ok(priced()));
+    let app = cost_app(&tmp.path().join("two-sided"), &shell);
+    wait_until("the prices", || {
+        app.get_view()
+            .prices
+            .is_some_and(|p| p.state != PricesState::Asking)
+    });
+    app.grab_text(Some(&slots_item("rare-one-free-each-side")));
+    app.set_targets(&two_sided_targets());
+    app.choose_route("rare-clean-then-slam");
+    out.push(("craft-two-sided", app.accept_craft()));
+    app.shutdown();
     out
+}
+
+/// The gloves' targets in `craft-two-sided`, at the floors the slots spec's
+/// figures are worked for (§ "The two-sided slam", `tests/two_sided.rs`).
+fn two_sided_targets() -> Vec<ch_app::ch_engine::Target> {
+    [
+        ("prefix-to-armour", None),
+        ("prefix-to-maximum-life", Some(3)),
+        ("suffix-to-level-of-all-melee-skills", None),
+        ("prefix-increased-armour", Some(1)),
+        ("suffix-leech-of-physical-attack-damage-as-life", Some(1)),
+        ("suffix-to-fire-resistance", Some(2)),
+    ]
+    .iter()
+    .map(|(id, floor)| ch_app::ch_engine::Target::new(*id, *floor))
+    .collect()
 }
 
 /// The boots `cost-better-route-fracture` guides the Chaos reroll on after
@@ -1229,7 +1263,9 @@ fn is_percent(s: &str) -> bool {
 }
 
 /// The step odds' short form: `[takes a target N in M; ](~N% | ~N.N% |
-/// under 1% | certain | no chance | odds unknown)[, on average N tries]`.
+/// under 1% | certain | no chance | odds unknown)[, on average N tries]`; on
+/// the overlay, the two-sided slam's `<odds> any, <odds> both` in the odds'
+/// place, with `<1%` for `under 1%`.
 fn is_short_odds(s: &str) -> bool {
     let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
     let number = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',');
@@ -1253,7 +1289,11 @@ fn is_short_odds(s: &str) -> bool {
         }
         rest = odds;
     }
-    is_percent(rest) || ["under 1%", "certain", "no chance", "odds unknown"].contains(&rest)
+    let short = |t: &str| is_percent(t) || ["under 1%", "certain", "no chance", "odds unknown"].contains(&t);
+    match rest.strip_suffix(" both").and_then(|r| r.split_once(" any, ")) {
+        Some((one, both)) => [one, both].iter().all(|t| *t == "<1%" || (short(t) && *t != "under 1%")),
+        None => short(rest),
+    }
 }
 
 /// The marks views' route and targets, the first one held by every ring.
@@ -1535,8 +1575,9 @@ fn fixtures_are_current() {
     assert_eq!(imagined.targets.len(), 3);
     assert!(imagined.preview.as_ref().unwrap().route.is_some());
     assert!(!imagined.can_accept);
-    // The prices: in their three states alone; every other view, made
-    // with the switch off, carries no field of them.
+    // The prices: in their three states, the cost's and the two-sided slam's
+    // alone; every other view, made with the switch off, carries no field of
+    // them.
     for (name, state) in [
         ("prices-asking", PricesState::Asking),
         ("prices-ready", PricesState::Ready),
@@ -1553,7 +1594,7 @@ fn fixtures_are_current() {
         "No prices: the request timed out. They are asked for again the next time the helper opens."
     );
     for (name, v) in &views {
-        if !name.starts_with("prices-") && !name.starts_with("cost-") {
+        if !name.starts_with("prices-") && !name.starts_with("cost-") && *name != "craft-two-sided" {
             assert!(v.prices.is_none(), "{name}");
             let value = serde_json::to_value(v).unwrap();
             assert!(value.get("prices").is_none(), "{name}");
@@ -1764,6 +1805,17 @@ fn fixtures_are_current() {
     assert_eq!(bloodforged.targets[1].odds.as_deref(), Some("odds unknown"));
     assert_eq!(bloodforged.choices.bloodforged.as_ref().unwrap().choices.len(), 9);
     assert_eq!(view("grab-unknown-mark").craft.mode, CraftMode::Refused);
+    // The two-sided slam: its figures in its own view alone, the step the guide
+    // starts on, its odds at least one and the overlay's row both.
+    assert_eq!(with("\"two_sided\""), ["craft-two-sided"]);
+    let slam = current("craft-two-sided");
+    let line = slam.two_sided.as_ref().unwrap();
+    let odds = slam.odds.as_deref().unwrap();
+    assert!(line.chances.contains(&format!("; at least one target: {odds}; one on each side: {}.", line.both)), "{line:?}");
+    let row = view("craft-two-sided").overlay.guide.as_ref().unwrap().odds.clone().unwrap();
+    assert_eq!((odds, line.both.as_str()), ("~14%", "under 1%"));
+    assert!(row.starts_with("~14% any, <1% both, on average "), "{row}");
+    assert!(slam.cost.is_some(), "{slam:?}");
 
     // Each craft view is the mode and state it is named for.
     assert_eq!(view("empty").craft.mode, CraftMode::None);
@@ -2343,7 +2395,7 @@ fn fixtures_are_current() {
         .map(|(n, v)| (*n, serde_json::to_value(v).unwrap()))
         .collect();
     assert_eq!(settings.len(), 20);
-    assert_eq!(views.len(), 71);
+    assert_eq!(views.len(), 72);
     let mut stale = compare(&fixture_dir("app-settings"), &settings);
     stale.extend(compare(&fixture_dir("views"), &views));
     assert!(

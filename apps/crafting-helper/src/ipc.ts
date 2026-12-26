@@ -66,8 +66,9 @@ export interface OverlayGuide {
   /**
    * The odds in short, while active: the percent or word with the average
    * tries after it (`~12%, on average 8.3 tries`) and, on a step that may take
-   * a target, the risk's short form before it (`takes a target 1 in 3; ~33%`).
-   * The detail stays in the craft window.
+   * a target, the risk's short form before it (`takes a target 1 in 3; ~33%`);
+   * on the two-sided slam its two chances, then the tries (`~14% any, <1% both,
+   * on average 1.2 tries`). The detail stays in the craft window.
    */
   odds: string | null;
   /** The odds row takes the warning colour: the step may take a target. */
@@ -383,6 +384,8 @@ export interface StepLineView {
    * carried amount, or `no price for <name>`; absent otherwise. The page does not draw it yet.
    */
   cost?: string;
+  /** After 1.0.7: what the two-sided slam may land; absent on every other step. */
+  two_sided?: TwoSidedStepView;
   /**
    * Since 1.0.4: on a step whose removal may take a Forgemark or Bloodmark
    * the item holds, the chance it does, with its labels, and what follows;
@@ -398,6 +401,16 @@ export interface StepLineView {
   last_resort?: LastResortStepView;
   /** Since 1.0.4: what a forge step says beside its instruction; absent on every other step. */
   forge?: ForgeStepView;
+}
+
+/** What the two-sided slam may land (after 1.0.7); every line is Rust's. */
+export interface TwoSidedStepView {
+  /** Each target with its side and chance, then at least one, then one on each side: `… (prefix): ~6.5%; …; at least one target: ~14%; one on each side: under 1%.` */
+  chances: string;
+  /** That one modifier landing on each side is inferred, not measured in game. */
+  inferred: string;
+  /** The chance of one on each side alone, which Rust puts in the overlay's odds; the page draws `chances`. */
+  both: string;
 }
 
 /** A last-resort mark step's gamble (1.0.5); every line is Rust's. */
@@ -1158,6 +1171,7 @@ const stepLine = record<StepLineView>({
   reach: nullable(str),
   outcomes: list(outcome),
   cost: optional(str),
+  two_sided: optional(record<TwoSidedStepView>({ chances: str, inferred: str, both: str })),
   mark_loss: optional(str),
   mark_warning: optional(str),
   last_resort: optional(record<LastResortStepView>({ chance: str, chance_detail: str, miss: str })),

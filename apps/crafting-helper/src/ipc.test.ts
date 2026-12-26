@@ -64,6 +64,7 @@ describe('the TypeScript IPC types', () => {
       'craft-last-resort-step': ['paste', true, 'info', false, 'guiding', false],
       'craft-forge-awaited': ['paste', true, 'info', false, 'guiding', false],
       'craft-bloodforged-target': ['paste', true, 'info', false, 'planning', false],
+      'craft-two-sided': ['paste', true, 'info', false, 'guiding', false],
       'craft-imaginary': [null, null, 'info', false, 'planning', false],
       'craft-imaginary-targets': [null, null, 'info', false, 'planning', false],
       'grab-unknown-mark': ['paste', true, 'info', false, 'refused', false],
@@ -93,8 +94,10 @@ describe('the TypeScript IPC types', () => {
       'cost-better-route-fracture': ['paste', true, 'info', false, 'guiding', false],
       'cost-better-route-destructive': ['paste', true, 'info', false, 'guiding', false],
     });
-    // The prices are there only in their own three states and the cost's, each its own.
+    // The prices are there only in their own three states, the two-sided
+    // slam's and the cost's, each its own.
     const pricesState: Record<string, string> = {
+      'craft-two-sided': 'ready',
       'prices-asking': 'asking',
       'prices-ready': 'ready',
       'prices-none': 'none',
@@ -195,6 +198,18 @@ describe('the TypeScript IPC types', () => {
     expect(viewProblems(deepResort)).toEqual([
       'view.craft.guiding.item.modifiers[0].mark.text: missing',
       'view.craft.guiding.step.step.last_resort.miss: expected a string',
+    ]);
+    // After 1.0.7: the two-sided slam's line, in its own view alone, and
+    // checked as deep.
+    expect(FIXTURE_NAMES.filter((n) => step(n)?.two_sided !== undefined)).toEqual(['craft-two-sided']);
+    expect(FIXTURE_NAMES.filter((n) => JSON.stringify(FIXTURES[n]).includes('"two_sided"'))).toEqual(['craft-two-sided']);
+    const deepSlam = fixtureView('craft-two-sided');
+    const slam = deepSlam.craft.guiding!.step!.step.two_sided as unknown as Record<string, unknown>;
+    slam.both = 0.5;
+    delete slam.inferred;
+    expect(viewProblems(deepSlam)).toEqual([
+      'view.craft.guiding.step.step.two_sided.inferred: missing',
+      'view.craft.guiding.step.step.two_sided.both: expected a string',
     ]);
     const deepBlood = fixtureView('craft-bloodforged-target');
     (deepBlood.craft.planning!.choices.bloodforged!.choices[0] as unknown as Record<string, unknown>).best_tier = 1;

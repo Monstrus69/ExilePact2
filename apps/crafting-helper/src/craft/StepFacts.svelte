@@ -29,7 +29,10 @@
   // as the risks) and what each may become. Since 1.0.5 a step that leaves
   // one carries the same Final line, and a last-resort one before it the
   // forge's chance of its target, the detail on demand, and what a miss
-  // leaves.
+  // leaves. After 1.0.7 (§ "Mode planning", the two-sided line): on the
+  // two-sided slam, right under the odds, the chance of each target, of at
+  // least one and of one on each side, then that this is inferred, not
+  // measured in game, drawn always and never only in the disclosure.
   import type { StepLineView } from '../ipc';
 
   let { step }: { step: StepLineView } = $props();
@@ -54,6 +57,9 @@
       <p class="detail">{step.odds_detail}</p>
     </details>
   {/if}
+{/if}
+{#if step.two_sided !== undefined}
+  <p class="two-sided"><span class="label caps">Chances</span> <span class="chances">{step.two_sided.chances}</span> <span class="line">{step.two_sided.inferred}</span></p>
 {/if}
 {#if step.tries !== null}
   <p class="tries">{step.tries}</p>
@@ -140,6 +146,14 @@
     font-weight: 500;
   }
 
+  /* What the two-sided slam may land: figures the player compares, in the
+     primary ink; the plain weight keeps the step's odds above them the
+     number the eye lands on. What they rest on follows in the grey. */
+  .two-sided .chances {
+    color: var(--color-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
   /* The number a last resort is taken for, as the step's own odds. */
   .last-chance .line {
     color: var(--color-text-primary);
@@ -173,6 +187,7 @@
   .survival .label,
   .blocker .label,
   .risk .label,
+  .two-sided .label,
   .last-chance .label,
   .final .label,
   .forge-outcomes .label,
