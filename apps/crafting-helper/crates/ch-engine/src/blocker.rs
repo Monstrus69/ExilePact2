@@ -2,13 +2,14 @@
 //! target is not offered (docs/models/crafting-slots-spec.md, "A wrong
 //! reveal waits for the same-side exalt").
 //!
-//! The app never sees the modifiers the Well of Souls offers, so the advice
-//! is given at the reveal step, for every candidate it might be offered: on
-//! a state-ordered route whose reveal is followed later in the projection
-//! by an add on the same side with an Exalted Orb of any grade, each of the
-//! class variant's desecrated modifiers on that side that the item level
-//! reaches and that is not a target is scored by that exalt's chance of a
-//! target with the modifier on the item. The add odds drop every family of
+//! The advice is given at the reveal step before the Well of Souls shows
+//! what it offers, so it covers every candidate that might be offered; which
+//! of the modifiers it then shows to take is [`Engine::reveal_pick`]'s. On a
+//! state-ordered route whose reveal is followed later in the projection by an
+//! add on the same side with an Exalted Orb of any grade, each of the class
+//! variant's desecrated modifiers on that side that the item level reaches and
+//! that is not a target is scored by that exalt's chance of a target with the
+//! modifier on the item. The add odds drop every family of
 //! every revealed modifier on the item from the pool (desecrated ones
 //! included, the reading the blocker blueprints rely on), so a modifier
 //! that shares a family with a competitor keeps that competitor out. The

@@ -104,6 +104,12 @@
 //!   if the target is not offered, each with the exalt's chance of a target
 //!   before and after ([`BlockerAdvice`]); the route keeps that modifier
 //!   through the exalt (Omen of Light waits for it).
+//! - [`Engine::reveal_pick`] (docs/models/crafting-slots-spec.md, "Reveal
+//!   pick"): of the modifiers a reveal offers ([`RevealSet`]), the one that is
+//!   best for the craft, a tie, the advice to reroll first or why none is
+//!   named ([`RevealPick`]): a missing target first, then the lower cost or
+//!   the higher chance of what [`Engine::remainder`] leaves. The guide is not
+//!   moved.
 //! - State order's essence or alloy swap: a [`StepView`] whose action is a
 //!   Perfect or special essence, or an alloy, carries its removal
 //!   ([`EssenceSwap`]): what it may take
@@ -219,6 +225,7 @@ mod odds;
 mod planned_item;
 mod relax;
 mod reroll;
+mod reveal_pick;
 mod route;
 mod slots;
 mod state_order;
@@ -254,6 +261,10 @@ pub use planned_item::{
     default_item_level, planned_item, CarriedMod, StartKinds, StartRoutes, WeakMagicPick,
 };
 pub use relax::Relaxation;
+pub use reveal_pick::{
+    NoPick, OfferStanding, OfferWorth, OptionWorth, RevealAnswer, RevealOption, RevealPick,
+    RevealRank, RevealSet,
+};
 pub use route::{
     BenchMark, ChosenAction, Leaves, MarkLoss, Placed, Plan, Rejected, Rejection, Route, RouteChance, Skipped,
     SplitOutcome, Stall, StepHit, StepMiss, StepRisk, StepView, UnknownStep, WaitingLordOmen,

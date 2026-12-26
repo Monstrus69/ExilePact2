@@ -1271,8 +1271,8 @@ in a state-ordered route, not only one the player chose on purpose
 (the owner's default, reversible). The existing `rare-wrong-reveal` case
 (its side full) keeps Light first.
 
-**The blocker advice** (engine only). Because the reveal's three offers
-are never read (`desecrate-adds-unrevealed`), the engine names, for a
+**The blocker advice** (engine only). Before the reveal nobody knows its
+three offers (`desecrate-adds-unrevealed`), so the engine names, for a
 reveal step whose desecration is followed later in the projection by an
 add on the same side with an Exalted Orb of any grade, which desecrated
 modifiers to take if no target is offered: the class variant's
@@ -1282,7 +1282,8 @@ candidate on the item (its families out of the pool), against the same
 exalt with the slot taken by a modifier that excludes nothing. Only those
 that raise the chance are named, at most three, best first. Ordinary
 modifiers a reveal may offer (`reveal-offers-base`) are left out: which
-ones is not known. The model has no pools and does not compute it.
+ones is not known. The model has no pools and does not compute it. Once
+the offers are on the screen, which of them to take is § "Reveal pick".
 
 ### Marks as recovery
 
@@ -2083,6 +2084,118 @@ The model has no spawn weights, so no case records a chance at level 40:
 that number would be copied from the engine. The engine's
 `reveal_draw_level` reads the level from the bone's catalogue entry, and
 its test fails when a catalogued bone has no entry here.
+
+## Reveal pick
+
+Added 2026-12-26. When the reveal window at the Well of Souls is open on a
+guided craft's reveal step, the app reads the offered modifiers and says
+which one is best for this craft. This section is that rule: a choice of
+ours over what the guide and the route chain already say, not a mechanism of
+the game. It adds no row to § "Facts" and relabels none, and the Python
+model is not extended for it: the model has no pools, and the rule's numbers
+are the engine's chain's. The engine's `Engine::reveal_pick`
+(`src/reveal_pick.rs`) is its one home; reading the window is `ch-watch`'s,
+prices and words are the app's.
+
+**What it rests on in the game:**
+
+- A reveal offers several modifiers to choose one from
+  (`desecrate-adds-unrevealed`, documented: three). The rule works for any
+  number.
+- An ordinary modifier can be among them (`reveal-offers-base`,
+  documented), and the item's copy then marks it desecrated, as it marks an
+  exclusive one (measured: [`RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md)
+  § "Item text (Ctrl+Alt+C and Ctrl+C)").
+- Omen of Abyssal Echoes rerolls the offer once (`abyssal-echoes`,
+  documented). That it has to be active before the reveal is
+  `omens-active-before-use`, not established.
+- Whether opening the window again shows the same offer is not established.
+- Which omens are active, and which option the player takes, the app cannot
+  see. The grab after the reveal says what was taken, as after every step.
+
+**In.** The guide, at a reveal step; the item that waits for the reveal;
+the options in the reader's order; whether the window shows that every
+option was found; whether a different set was read before while the window
+stayed open; and, for each option, a cost per finished item or none. An
+option is one of:
+
+- read: the item that revealing it would leave, the unrevealed modifier
+  replaced by the one offered, marked desecrated. One such item when the tier
+  is settled; one for each tier when the values fit several (a **span**);
+- unread: its text cannot be trusted;
+- no fit: clear text of no modifier this item's reveal can offer.
+
+**What an option is worth.** Two readings the guide already has, of the item
+it would leave:
+
+1. *Is it a target?* The outcome the guide would give the grab after the
+   reveal, asked of a copy of the guide. It is a target when it gains a
+   missing target, at its floor in force or better, and loses none, whether
+   or not the step was aiming at that one. A target's modifier below its
+   floor is not a target, and is told apart from a modifier no target names.
+   An outcome that is unexpected makes the option a no fit.
+2. *What is left?* The remainder from that item (§ "A better route while
+   guiding"): its chance to finish and, with prices on, its cost per finished
+   item. It plans with the guide's own targets, blocked list and switches, so
+   a craft that may take the two-sided slam counts it here; and its add odds
+   already leave out every family the revealed modifier keeps away
+   (§ "A wrong reveal waits for the same-side exalt"). A route that cannot go
+   on to the end from the item has chance 0. A listed route's chance is
+   unknown whatever is left, so its remainder is not asked for. Both numbers
+   are no better known than the remainder's own (§ "Route chance and expected
+   uses").
+
+**The order.** Targets come before the rest: with one on offer, only the
+targets are compared, and a lone one is the pick whatever its numbers. Within
+the group, by the rule of the fractured-base note's headline and of a better
+route's alternatives:
+
+- an option the route cannot finish from never leads one it may finish from;
+- of the others, the lowest cost per finished item, when every one of them
+  has a full cost;
+- otherwise the highest known chance to finish; an unknown chance never leads
+  a known one.
+
+Options within the tolerance of the best (1e-9, of the larger for a cost) are
+equal: a **tie**, given as one and never broken by order, tier or count of
+currencies. With no number known, several targets are a tie; and with no
+target there is **no difference** to name: any option will do as far as the
+route can say.
+
+A state-ordered route that can take a miss off and try again always
+finishes. There every chance is 1, so with prices off the options that are no
+target are a tie, and only with prices on does the cost tell them apart.
+
+**No target on offer.** When the step uses Omen of Abyssal Echoes the advice
+has two parts: reroll if the omen is active, otherwise take the best of these
+(or any of a tie, or any at all). That is § "Reveal odds"'s own assumption,
+that the player rerolls exactly when the set holds no target. A different set
+read while the window stayed open means the one reroll is spent, and the
+first part is dropped; a window that closed and came back starts over. A
+target on offer is never advised away.
+
+**No pick.** What was read is still judged, and no best is named and no
+reroll advised, when:
+
+- an option is a no fit: the window may be another item's;
+- an option is unread: it may be the target;
+- the set may be incomplete, or holds nothing: the target may be the one
+  missed;
+- an option is a span and which tier it is changes the answer. The order is
+  taken once for every way the spans' tiers can fall, and an answer is given
+  only when all of them name the same option or tie and agree on the reroll.
+  Otherwise the spans that decide it are named. Where only the reason differs
+  the pick stands: as a target, when it is one in at least one of the ways
+  (its tiers say in which); a pick that is the cheapest in one way and the
+  likeliest in another has no one true reason, so none is given.
+
+With several of these at once the first in this list is the reason.
+
+**Not moved.** Ranking the options leaves the guide as it was, and the grab
+after the reveal is judged as if none had been read
+(`reveal_pick_never_moves_the_guide_baseline`). Held by the engine's
+`tests/reveal_pick.rs`, over the constructed belts of
+`tests/items/last-desecration/`.
 
 ## Swap currency and modifier conflicts
 

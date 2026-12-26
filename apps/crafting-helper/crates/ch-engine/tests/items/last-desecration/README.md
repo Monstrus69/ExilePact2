@@ -5,7 +5,9 @@ docs/models/crafting-slots-spec.md, "The last-target desecration"). **Every
 item text here is constructed**, not copied from the game, in the measured
 advanced layout (docs/RUNTIME_DATA_MODELS.md § "Item text"), with affix
 names, tiers and value ranges taken from `apps/crafting-helper/data/` so
-each modifier joins its data modifier.
+each modifier joins its data modifier. `tests/reveal_pick.rs` weighs a
+reveal's options over `belt-unrevealed.txt`, and over `belt-2p1s.txt` with an
+unrevealed suffix.
 
 The targets are the owner's belt's: maximum Life T2, maximum Mana T2,
 Armour T2 (prefixes) and Fire Resistance T3 (suffix).

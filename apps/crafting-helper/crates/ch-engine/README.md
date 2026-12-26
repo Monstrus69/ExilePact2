@@ -187,6 +187,10 @@ the data, the join and the add and removal odds are `ch-data`'s
   Neither moves the guide: what to propose, and whether to change route,
   is the app's and the player's (docs/models/crafting-slots-spec.md § "A
   better route while guiding"). See `src/better_route.rs`.
+- **`Engine::reveal_pick(guide, item, set, cost) -> Result<RevealPick,
+  GuideError>`** (after 1.0.7): which of the modifiers a reveal offers is best
+  for the craft; see "The reveal pick in brief" below and
+  `src/reveal_pick.rs`.
 - **`cost::route_cost`, `cost::compare` and `cost::three_units`**: the
   average cost of `docs/models/crafting-cost-spec.md`. `three_units`
   (1.0.2) is the headline per finished item when the chance is known and
@@ -825,9 +829,10 @@ when a route exists.
 
 ## Blocker advice in brief
 
-Since 0.2.0. The app never reads the Well of Souls' offers
-(`desecrate-adds-unrevealed`), so a reveal step says up front which
-desecrated modifier to take if no target is offered. `Engine::blocker_advice`
+Since 0.2.0. Before the reveal nobody knows what the Well of Souls will
+offer (`desecrate-adds-unrevealed`), so a reveal step says up front which
+desecrated modifier to take if no target is offered. Of the modifiers read
+off the open window, `Engine::reveal_pick` names the best (next section). `Engine::blocker_advice`
 projects the route (state order only; `None` for a listed route, an
 unknown blueprint or a rejected one) and finds its first reveal; the
 desecration's side is the side of the modifier it reveals. The advice
@@ -846,6 +851,37 @@ On the relaxed magic belt (Fire Resistance T3, Cold and Lightning T2) the
 double slam's reveal names `desecrated-suffix-to-strength-and-dexterity`
 and `desecrated-suffix-to-strength-and-intelligence`, keeping
 `suffix-to-strength` out of the suffix exalt's pool.
+
+## The reveal pick in brief
+
+After 1.0.7 (`src/reveal_pick.rs`; the slots spec's § "Reveal pick").
+`Engine::reveal_pick(guide, item, set, cost) -> Result<RevealPick,
+GuideError>` says which of the modifiers the reveal window offers is best for
+the craft, on the guide's reveal step.
+
+- **In.** A `RevealSet`: each option as the items revealing it may leave
+  (`RevealOption::Offers`; several when its values fit several tiers),
+  `Unread` or `NoFit`; whether the set is `complete`; whether an
+  `earlier_set` was seen while the window stayed open. `cost` maps what is
+  left of the route after an option to its cost per finished item, `None`
+  with prices off. `ch-watch`'s `RevealPool::revealed` builds the items.
+- **Out, per option** (`OptionWorth`, whatever the answer): for each tier it
+  may be, whether it is a target, a target's modifier below its floor or
+  neither (`OfferStanding`, by `observe` on a clone of the guide), and the
+  chance and cost of `remainder` from there. An option the guide would call an
+  unexpected change is a no fit.
+- **The answer** (`RevealAnswer`): `Best`, by being a target, by chance or by
+  cost; `Tie`; or `NoPick` with its reason. Targets come before the rest, then
+  the lower cost where each has one, else the higher chance. `reroll` goes
+  with it when the step uses Omen of Abyssal Echoes, no target is on offer and
+  no earlier set was seen: reroll if the omen is active, otherwise the answer.
+- **No pick** with a no fit, an unread option, a set that may be incomplete,
+  a tier not settled that would change the answer, or nothing to tell the
+  options apart by (no target on a listed route, whose chance is unknown).
+
+The guide is not moved: it goes on from the player's next grab. On a route
+that always finishes every chance is 1, so with prices off the options that
+are no target usually tie.
 
 ## The essence swap's survival in brief
 
@@ -915,6 +951,7 @@ cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test seeds_guides
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test relax
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test blocker
+cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test reveal_pick
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test essence_swap
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test lord_omen
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test seeds_codex
@@ -1015,7 +1052,14 @@ relaxed magic belt in `tests/items/blocker/`: the double slam's reveal
 names both Strength-sharing desecrated suffixes, after above before
 (`blocker_advice_ranks_the_strength_blockers`), and
 `magic-augment-essence`, whose desecration is its last add, gets none
-(`no_blocker_advice_for_a_last_desecration`). `tests/essence_swap.rs`
+(`no_blocker_advice_for_a_last_desecration`). `tests/reveal_pick.rs` (after
+1.0.7) covers the reveal pick over the shipped blueprints and the belts in
+`tests/items/last-desecration/`: the guide and the next grab's outcome are as
+without it (`reveal_pick_never_moves_the_guide_baseline`), a target at its
+floor leads, two targets go to the better finish, a cost ranks only when each
+has one, a blocker leads where no target is offered, and each case with a tie,
+a reroll or no pick; unit tests in `src/reveal_pick.rs` hold the spans' and the
+dead ends' cases by their numbers. `tests/essence_swap.rs`
 (0.2.0) covers the essence swap's survival over the shipped
 `fractured-essence-swap` and the constructed items in
 `tests/items/essence-swap/` (its README lists them): the issue #28 ring
