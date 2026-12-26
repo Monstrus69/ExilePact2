@@ -17,6 +17,10 @@
 //!   ([`StepChange`]).
 //! - [`item_key`]: an item's rarity and explicit modifiers as (data id,
 //!   tier), what "the same item" means for the guide.
+//! - [`RevealPool`]: the modifiers the reveal of a grabbed item may offer.
+//!   An option of the reveal window (an [`OptionBox`] of a [`RevealRead`])
+//!   in, what it offers out ([`OptionRead`]), and the item revealing it
+//!   would leave.
 //!
 //! **Measured on the owner's screenshots** (2026-10-29, 2560 x 1440 and
 //! 1920 x 1080; `docs/crafting-helper/crafting-helper-research.md` §
@@ -39,6 +43,7 @@
 mod locator;
 mod matcher;
 mod reader;
+mod reveal;
 mod text;
 
 use ch_engine::ch_item::Rarity;
@@ -50,6 +55,7 @@ pub use matcher::{
     INTERFACE_STRINGS, LINE_THRESHOLD,
 };
 pub use reader::{ReadCalls, ReadCounts, Reader};
+pub use reveal::{Offer, OptionRead, RevealPool};
 
 /// One read of the game's client.
 #[derive(Clone, Debug, PartialEq)]
@@ -90,6 +96,56 @@ impl TooltipBox {
             lines: lines.iter().map(line).collect(),
             rarity,
             touches_edge: false,
+        }
+    }
+}
+
+/// One look for the reveal window (the Well of Souls) in a copy of the
+/// game's client.
+#[derive(Clone, Debug, PartialEq)]
+pub enum RevealRead {
+    /// No reveal window in the copy.
+    NoWindow,
+    /// An option lies under the overlay's window: nothing was read.
+    Covered,
+    /// The copy came back black.
+    Black,
+    /// The window's options.
+    Options(OptionSet),
+}
+
+/// The options one read found in the reveal window.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OptionSet {
+    /// Top to bottom, then left to right.
+    pub options: Vec<OptionBox>,
+    /// The window's own geometry shows that every option was found. Never
+    /// taken from their number.
+    pub complete: bool,
+}
+
+/// One option of the reveal window and what OCR read of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OptionBox {
+    /// The option, in client pixels.
+    pub rect: PixelRect,
+    /// All of its text's lines, in reading order; boxes in client pixels. A
+    /// line missed here is not noticed later: one line of a two-line modifier
+    /// may be another modifier's whole text.
+    pub lines: Vec<PixelLine>,
+}
+
+impl OptionBox {
+    /// An option with these lines and no geometry, for a caller that has the
+    /// text alone (tests, a replay).
+    pub fn from_text<S: AsRef<str>>(lines: &[S]) -> Self {
+        let nowhere = PixelRect::new(0, 0, 0, 0);
+        OptionBox {
+            rect: nowhere,
+            lines: lines
+                .iter()
+                .map(|l| PixelLine::new(l.as_ref(), nowhere))
+                .collect(),
         }
     }
 }

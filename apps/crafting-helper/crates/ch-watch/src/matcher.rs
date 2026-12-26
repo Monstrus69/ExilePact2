@@ -471,7 +471,7 @@ fn line_values<'a, T>(lines: &[String], values: &'a [T], k: usize) -> &'a [T] {
 }
 
 /// Every value lies within its range (either bound order).
-fn ranges_hold(ranges: &[[f64; 2]], values: &[f64]) -> bool {
+pub(crate) fn ranges_hold(ranges: &[[f64; 2]], values: &[f64]) -> bool {
     const EPSILON: f64 = 1e-6;
     ranges.len() == values.len()
         && ranges.iter().zip(values).all(|([a, b], v)| {
@@ -1201,52 +1201,12 @@ fn read_item(item: &Item, rarity: Rarity, reads: &[ReadMod]) -> Item {
         .iter()
         .map(|r| {
             let before = same_id(&r.data.id);
-            let mut values = r.values.iter();
-            let lines = r
-                .data
-                .lines
-                .iter()
-                .map(|template| {
-                    let mut text = String::new();
-                    let mut line_values = Vec::new();
-                    for (n, part) in template.split('#').enumerate() {
-                        if n > 0 {
-                            let v = values.next().copied().unwrap_or_default();
-                            text.push_str(&format_value(v));
-                            line_values.push(Value {
-                                value: v,
-                                range: None,
-                            });
-                        }
-                        text.push_str(part);
-                    }
-                    ModLine {
-                        index: 0,
-                        text,
-                        template: template.clone(),
-                        values: line_values,
-                        unscalable: false,
-                        markers: Vec::new(),
-                    }
-                })
-                .collect();
             Modifier {
-                kind: match r.data.kind {
-                    Kind::Prefix => ModKind::Prefix,
-                    Kind::Suffix => ModKind::Suffix,
-                },
-                affix_name: Some(r.tier.name.clone()),
-                tier: Some(r.tier.tier),
                 tags: before.map(|m| m.tags.clone()).unwrap_or_default(),
                 fractured: before.is_some_and(|m| m.fractured),
                 desecrated: before.map_or(r.desecrated, |m| m.desecrated),
-                unrevealed: false,
                 crafted: before.is_some_and(|m| m.crafted),
-                bloodmark: None,
-                forgemark: None,
-                unknown_mark: None,
-                header_line: None,
-                lines,
+                ..built_modifier(r.data, r.tier, &r.values)
             }
         })
         .collect();
@@ -1264,6 +1224,57 @@ fn read_item(item: &Item, rarity: Rarity, reads: &[ReadMod]) -> Item {
         out.modifiers.insert(at + n, m);
     }
     out
+}
+
+/// A modifier built from its data template, its tier's name and number and
+/// `values`, with no tags and no mark.
+pub(crate) fn built_modifier(data: &DataMod, tier: &Tier, values: &[f64]) -> Modifier {
+    let mut values = values.iter();
+    let lines = data
+        .lines
+        .iter()
+        .map(|template| {
+            let mut text = String::new();
+            let mut line_values = Vec::new();
+            for (n, part) in template.split('#').enumerate() {
+                if n > 0 {
+                    let v = values.next().copied().unwrap_or_default();
+                    text.push_str(&format_value(v));
+                    line_values.push(Value {
+                        value: v,
+                        range: None,
+                    });
+                }
+                text.push_str(part);
+            }
+            ModLine {
+                index: 0,
+                text,
+                template: template.clone(),
+                values: line_values,
+                unscalable: false,
+                markers: Vec::new(),
+            }
+        })
+        .collect();
+    Modifier {
+        kind: match data.kind {
+            Kind::Prefix => ModKind::Prefix,
+            Kind::Suffix => ModKind::Suffix,
+        },
+        affix_name: Some(tier.name.clone()),
+        tier: Some(tier.tier),
+        tags: Vec::new(),
+        fractured: false,
+        desecrated: false,
+        unrevealed: false,
+        crafted: false,
+        bloodmark: None,
+        forgemark: None,
+        unknown_mark: None,
+        header_line: None,
+        lines,
+    }
 }
 
 fn format_value(v: f64) -> String {
