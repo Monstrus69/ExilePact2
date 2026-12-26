@@ -54,18 +54,22 @@ grabbed, keeps the planned targets.
 
 ## Operating Context
 
-- **Three windows.** The main window, the craft window, titled "Crafting
+- **Four windows.** The main window, the craft window, titled "Crafting
   Helper", resizable and in the taskbar: 960 × 680 by default, usable from
   600 × 480. Two columns from 880 px wide, one column below; the window
   itself never scrolls, only its panes do. A Settings window. A
   click-through overlay, 480 × 168, transparent and always on top, that
   never takes focus and shows the current step only while a craft is
-  guided and the game's window is in front.
+  guided and the game's window is in front. Since 1.0.8 the reveal labels,
+  a second click-through window that never takes focus: a small label on or
+  beside each modifier the game's reveal window offers, only while a guided
+  craft is on its reveal step.
 - **Beside the game.** The game runs in a window or borderless; the player
   reads the app between attempts, not mid-action. While guiding, the
   screen watch can read the hovered item from the game's window (Windows'
   English OCR) and advance the guide; a grab stays the fallback in every
-  state.
+  state. At a guided reveal step it also reads the options in the Well of
+  Souls' reveal window, for the labels' tiers and the best pick.
 - **Browser preview.** Outside Tauri (`npm run dev`, port 1422) each page
   renders a view fixture chosen by the query's `state`, and
   `theme=exile|claude` picks the theme; commands are logged, not acted on.

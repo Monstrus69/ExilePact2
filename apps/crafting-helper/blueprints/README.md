@@ -68,10 +68,19 @@ safe removal is left for becomes a Forgemark, for the forge to turn into a
 missing target or not (§ "The last-resort mark"); `fill-to-mark` gives a
 Bloodvial a suffix to replace, for a Bloodforged target only, which
 `mark-last-resort` then marks for with a Bloodvial (§ "A Bloodforged
-target"). The two that
+target"). Since 1.0.8 eight carry a `two-sided-slam` step directly before
+their `side-slam` (`close-a-side`, `essence-desecrate-double-slam`,
+`magic-augment-essence`, `rare-clean-then-slam`, `weapons-physical-generic`,
+`body-armours-single-prefix`, `chaos-reroll` and
+`chaos-reroll-fracture-first`): with exactly one prefix and one suffix free and a target
+missing on each side, one Perfect Exalted Orb with Omen of Greater
+Exaltation may fill both. The engine takes it only where that plan beats
+one side at a time (`docs/crafting-helper/blueprints.md` § "The seed
+blueprints"). That one modifier lands on each side is inferred, not
+measured in game. The two that
 need a fractured modifier, `fractured-essence-swap` and
-`chaos-reroll-fracture-first`, carry none of these: nothing beside a
-fractured modifier can be marked. Each
+`chaos-reroll-fracture-first`, carry none of the mark and forge steps:
+nothing beside a fractured modifier can be marked. Each
 names in `relies_on` the facts its route leans on
 that no official source states. The other ten are listed:
 seven from the owner's Discord paste of 2026-10-28, `fracture-first`

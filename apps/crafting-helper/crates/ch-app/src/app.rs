@@ -295,7 +295,8 @@ pub trait Shell: Send + Sync {
     /// The error tone. Returns each sound tried, in order (a fallback
     /// follows a failed call); empty where the platform has none.
     fn beep(&self) -> Vec<BeepAttempt>;
-    /// Sends the view to the main and overlay windows (`ch:view`).
+    /// Sends the view (`ch:view`), theme included, to the main window, the
+    /// overlay and the reveal labels' window.
     fn emit_view(&self, view: &View);
     /// Sends the Settings window's view to it (`ch:app-settings`), from
     /// whichever thread made the change, with no lock of the app held.

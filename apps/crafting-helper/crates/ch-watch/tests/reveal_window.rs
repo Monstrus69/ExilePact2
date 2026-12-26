@@ -82,7 +82,8 @@ impl Drawn {
     }
 
     /// The box of row `n`'s line `k`: 18 pixels high at 1440, 29 from line to
-    /// line, centred both ways.
+    /// line, centred both ways. The 29 is the measured 22 at 1080 scaled up:
+    /// no option of two lines was seen at 1440.
     fn line(&self, n: usize, k: usize) -> PixelRect {
         let row = self.row_rect(n);
         let width = self.px(f64::from(self.rows[n][k]));
