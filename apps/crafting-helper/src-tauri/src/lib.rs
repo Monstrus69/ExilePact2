@@ -6,18 +6,20 @@
 //!   `RegisterHotKey`, system-wide and exclusive, not a keyboard hook; a
 //!   combination another program holds is refused and the old one stays
 //!   registered), the clipboard read once per press through Win32, the
-//!   error beep, the `ch:view` event to the main and overlay windows and
-//!   `ch:app-settings` to the Settings window, the overlay's show, hide,
-//!   size and placement, opening the Settings window, opening Craft of
-//!   Exile in the default browser, and the restart an installed update asks
-//!   for (an exit through the quit path below). The shortcut's handler runs
-//!   `App::hotkey_pressed` on a blocking task, so the clipboard's retries
-//!   and the beep never block the main thread.
+//!   error beep, the `ch:view` event to the main, overlay and reveal windows
+//!   and `ch:app-settings` to the Settings window, the overlay's show, hide,
+//!   size and placement, the reveal labels' show, hide and placement and the
+//!   scale of the display they are for (`displays.rs`), opening the Settings
+//!   window, opening Craft of Exile in the default browser, and the restart
+//!   an installed update asks for (an exit through the quit path below). The
+//!   shortcut's handler runs `App::hotkey_pressed` on a blocking task, so the
+//!   clipboard's retries and the beep never block the main thread.
 //! - **Screen**: `screen.rs` implements `ch_app::ScreenBackend` over the
 //!   quest tracker's Windows capture (`qt-capture`) and `ch-watch`'s reader:
 //!   the game's window when it is in front (`game_window.rs`, by its title,
 //!   the one file that reads the window in front) and its client area, the
-//!   OCR's readiness and the hovered item's tooltips. `ch-app` runs it on
+//!   OCR's readiness, the hovered item's tooltips and, at a guided craft's
+//!   reveal step, the options of the game's reveal window. `ch-app` runs it on
 //!   its own watch thread while a craft is guiding.
 //! - **Browser**: `tauri-plugin-opener`, from Rust alone, opens the two
 //!   addresses `ch-app` passes: `ch_app::CRAFT_OF_EXILE_URL`, from
@@ -69,7 +71,12 @@
 //!   focus, and moves it with Tauri's `set_position`, each posted to the
 //!   main thread and never waited on. Its handle is read once at setup, on
 //!   the main thread; its size is read from that handle with Win32, so no
-//!   call from the watch thread waits on a Tauri window getter.
+//!   call from the watch thread waits on a Tauri window getter. `reveal`, the
+//!   page `reveal.html`: the labels on the game's reveal window
+//!   (`ui-design.md` § "Reveal badges"), declared and made click-through as
+//!   the overlay is, shown, hidden and moved in the same way, and only as
+//!   large as the labels: `ch-app` gives its place and its size, in physical
+//!   pixels, with each set of them.
 //! - **Restart**: the exe's path is captured at start, before any swap
 //!   could rename it. On `RunEvent::Exit` (plugins have run their own exit
 //!   first, so the single-instance mutex is released) the app shuts down,
@@ -83,7 +90,8 @@
 //! reads the clipboard once per press of its own hotkey and at no other
 //! time (no watching, no polling, no read at start). While a craft is
 //! guiding it looks at which window is in front and, when it is the game's,
-//! copies the game's client area and reads its item tooltips with Windows'
+//! copies the game's client area and reads its item tooltips, and at the
+//! craft's reveal step the reveal window's options, with Windows'
 //! OCR, in memory: no copy, crop or OCR line is written or logged. Its
 //! other effects outside its windows are the beep, the update check's
 //! requests to GitHub, one hour of GGG's exchange data at each start with
@@ -92,6 +100,7 @@
 //! search link in the default browser when the user presses its button and,
 //! when the user presses the install button, replacing its own exe.
 
+mod displays;
 mod game_window;
 mod screen;
 
@@ -103,8 +112,8 @@ use std::sync::{Arc, Mutex};
 use ch_app::ch_engine::Target;
 use ch_app::ep_update::spawn_cleanup;
 use ch_app::{
-    Answer, App, AppConfig, AssetKind, BeepAttempt, CatalogueGroup, DownloadError, HotkeyError,
-    SettingsView, Store, TradeSelection, TransportError, UpdateConfig, UpdateSetup,
+    Answer, App, AppConfig, AssetKind, BeepAttempt, CatalogueGroup, ClientRect, DownloadError,
+    HotkeyError, SettingsView, Store, TradeSelection, TransportError, UpdateConfig, UpdateSetup,
     UpdateTransport, Version, View,
 };
 use serde_json::Value;
@@ -115,11 +124,17 @@ use tauri::{
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_opener::{Builder as OpenerPlugin, OpenerExt};
 
+use displays::Displays;
+
 /// The main window's label (`tauri.conf.json`).
 const MAIN: &str = "main";
 /// The overlay window's label (`tauri.conf.json`).
 const OVERLAY: &str = "overlay";
-/// The event that carries a fresh view to the main window and the overlay.
+/// The label of the window with the labels on the game's reveal window
+/// (`tauri.conf.json`).
+const REVEAL: &str = "reveal";
+/// The event that carries a fresh view to the main window, the overlay and
+/// the reveal labels.
 const VIEW_EVENT: &str = "ch:view";
 
 /// The Settings window: its label, page, title and size at scale 1. The
@@ -147,19 +162,31 @@ struct TauriShell {
     /// The overlay window's handle (an `HWND` as an integer), read once at
     /// setup on the main thread; `None` when it could not be.
     overlay: Option<isize>,
+    /// The reveal labels' window's, read as the overlay's is.
+    reveal: Option<isize>,
+    /// The displays' scales, for the reveal labels.
+    displays: Displays,
 }
 
 impl TauriShell {
-    /// Logs a failed call on the overlay window.
-    fn overlay_error(&self, e: &str) {
+    /// Logs a failed call on the window `label`, one of the two over the game.
+    fn window_error(&self, label: &str, e: &str) {
         if let Some(shell) = self.app.try_state::<Arc<App>>() {
-            shell.diag(&format!("error: overlay window: {e}"));
+            shell.diag(&format!("error: {label} window: {e}"));
         }
     }
 }
 
-/// What the overlay's calls say when its handle is not known.
-const NO_OVERLAY: &str = "the overlay window is gone";
+/// What a call on a window over the game says when its handle, or the window
+/// itself, is not there.
+fn gone(label: &str) -> String {
+    format!("the {label} window is gone")
+}
+
+/// Where the reveal labels' window was last put, its corner and its size, for
+/// [`place_labels_again`].
+#[derive(Default)]
+struct LabelsPlace(Mutex<Option<((i32, i32), (u32, u32))>>);
 
 impl ch_app::Shell for TauriShell {
     fn register_hotkey(&self, hotkey: &str) -> Result<(), HotkeyError> {
@@ -212,6 +239,7 @@ impl ch_app::Shell for TauriShell {
     fn emit_view(&self, view: &View) {
         let _ = self.app.emit_to(MAIN, VIEW_EVENT, view);
         let _ = self.app.emit_to(OVERLAY, VIEW_EVENT, view);
+        let _ = self.app.emit_to(REVEAL, VIEW_EVENT, view);
     }
 
     /// To the Settings window only; nothing when it is not open.
@@ -222,22 +250,53 @@ impl ch_app::Shell for TauriShell {
     /// Called from the watch thread and the commands: posted to the main
     /// thread, never waited on.
     fn set_overlay_visible(&self, visible: bool) {
-        if let Err(e) = overlay::show_without_activating(&self.app, self.overlay, visible) {
-            self.overlay_error(&e);
+        let shown = over_game::show_without_activating(&self.app, OVERLAY, self.overlay, visible);
+        if let Err(e) = shown {
+            self.window_error(OVERLAY, &e);
         }
     }
 
     /// Read from the overlay's handle on the calling thread (Win32), never
     /// through Tauri's getter, which waits on the main thread.
     fn overlay_size(&self) -> Result<(u32, u32), String> {
-        overlay::size(self.overlay)
+        over_game::size(OVERLAY, self.overlay)
     }
 
     /// Posted to the main thread, never waited on; `ch-app` computed the
-    /// place (`ch_app::overlay_origin`).
+    /// place (`ch_app::overlay_origin`). It is placed again when the game's
+    /// client moved, so the displays are read again too.
     fn place_overlay(&self, x: i32, y: i32) {
-        if let Err(e) = overlay::place(&self.app, x, y) {
-            self.overlay_error(&e);
+        if let Err(e) = over_game::place(&self.app, OVERLAY, (x, y), None) {
+            self.window_error(OVERLAY, &e);
+        }
+        self.displays.refresh(&self.app);
+    }
+
+    /// Of the displays as last read; they are read again for the next call,
+    /// on the main thread and not waited on.
+    fn reveal_scale(&self, client: ClientRect) -> Result<f64, String> {
+        self.displays.refresh(&self.app);
+        self.displays.scale_at(client)
+    }
+
+    /// Posted to the main thread, never waited on; `ch-app` computed the
+    /// place and the size (`ch_app::place_badges`).
+    fn place_reveal(&self, x: i32, y: i32, width: u32, height: u32) {
+        let (at, size) = ((x, y), (width, height));
+        if let Some(last) = self.app.try_state::<LabelsPlace>() {
+            *last.0.lock().unwrap_or_else(|p| p.into_inner()) = Some((at, size));
+        }
+        if let Err(e) = over_game::place(&self.app, REVEAL, at, Some(size)) {
+            self.window_error(REVEAL, &e);
+        }
+    }
+
+    /// Posted to the main thread after [`TauriShell::place_reveal`]'s call,
+    /// never waited on.
+    fn set_reveal_visible(&self, visible: bool) {
+        let shown = over_game::show_without_activating(&self.app, REVEAL, self.reveal, visible);
+        if let Err(e) = shown {
+            self.window_error(REVEAL, &e);
         }
     }
 
@@ -540,20 +599,21 @@ mod clipboard {
     }
 }
 
-/// The overlay's show, hide, size and placement without taking focus from
-/// the game, as the quest tracker's overlay does. Every call that changes
-/// the window is posted to the main thread, which owns it, so the caller
+/// The show, hide, size and placement of the two windows over the game, the
+/// overlay and the reveal labels (each named by its label), without taking
+/// focus from the game, as the quest tracker's overlay does. Every call that
+/// changes a window is posted to the main thread, which owns it, so the caller
 /// (the watch thread or a command) never waits for it.
-mod overlay {
+mod over_game {
     use std::sync::Arc;
 
     use ch_app::App;
-    use tauri::{AppHandle, Manager, PhysicalPosition};
+    use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize};
 
-    use super::{NO_OVERLAY, OVERLAY};
+    use super::gone;
 
-    /// The overlay window's handle as an integer, read on the main thread
-    /// (at setup): Tauri's `hwnd` waits on the main thread.
+    /// A window's handle as an integer, read on the main thread (at setup):
+    /// Tauri's `hwnd` waits on the main thread.
     #[cfg(windows)]
     pub fn handle(window: &tauri::WebviewWindow) -> Result<isize, String> {
         // A raw handle is not `Send`; its value is carried instead.
@@ -562,22 +622,23 @@ mod overlay {
 
     #[cfg(not(windows))]
     pub fn handle(_window: &tauri::WebviewWindow) -> Result<isize, String> {
-        Err("the overlay's handle is read only on Windows".to_string())
+        Err("a window's handle is read only on Windows".to_string())
     }
 
-    /// Shows the overlay with `SW_SHOWNOACTIVATE`, so showing never takes
+    /// Shows the window with `SW_SHOWNOACTIVATE`, so showing never takes
     /// focus from the game, or hides it with `SW_HIDE`.
     #[cfg(windows)]
     pub fn show_without_activating(
         app: &AppHandle,
+        label: &'static str,
         handle: Option<isize>,
         shown: bool,
     ) -> Result<(), String> {
         use windows_sys::Win32::Foundation::HWND;
         use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE};
-        let handle = handle.ok_or_else(|| NO_OVERLAY.to_string())?;
+        let handle = handle.ok_or_else(|| gone(label))?;
         app.run_on_main_thread(move || {
-            // SAFETY: the overlay's own window, shown or hidden on the main
+            // SAFETY: the app's own window, shown or hidden on the main
             // thread that owns it.
             unsafe {
                 ShowWindow(handle as HWND, if shown { SW_SHOWNOACTIVATE } else { SW_HIDE });
@@ -589,33 +650,34 @@ mod overlay {
     #[cfg(not(windows))]
     pub fn show_without_activating(
         app: &AppHandle,
+        label: &'static str,
         _handle: Option<isize>,
         shown: bool,
     ) -> Result<(), String> {
         let app2 = app.clone();
         app.run_on_main_thread(move || {
-            if let Some(w) = app2.get_webview_window(OVERLAY) {
+            if let Some(w) = app2.get_webview_window(label) {
                 let _ = if shown { w.show() } else { w.hide() };
             }
         })
         .map_err(|e| e.to_string())
     }
 
-    /// The overlay window's size in physical pixels, from its handle on the
+    /// A window's size in physical pixels, from its handle on the
     /// calling thread (`GetWindowRect`, in the process's DPI awareness:
     /// Tauri makes it per-monitor aware, so physical pixels).
     #[cfg(windows)]
-    pub fn size(handle: Option<isize>) -> Result<(u32, u32), String> {
+    pub fn size(label: &str, handle: Option<isize>) -> Result<(u32, u32), String> {
         use windows_sys::Win32::Foundation::{HWND, RECT};
         use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
-        let handle = handle.ok_or_else(|| NO_OVERLAY.to_string())?;
+        let handle = handle.ok_or_else(|| gone(label))?;
         let mut r = RECT {
             left: 0,
             top: 0,
             right: 0,
             bottom: 0,
         };
-        // SAFETY: the overlay's own window (stale at worst, when the call
+        // SAFETY: the app's own window (stale at worst, when the call
         // fails); `r` is a local the call writes.
         if unsafe { GetWindowRect(handle as HWND, &mut r) } == 0 {
             return Err(format!("GetWindowRect failed: {}", std::io::Error::last_os_error()));
@@ -625,24 +687,38 @@ mod overlay {
     }
 
     #[cfg(not(windows))]
-    pub fn size(_handle: Option<isize>) -> Result<(u32, u32), String> {
-        Err("the overlay's size is read only on Windows".to_string())
+    pub fn size(_label: &str, _handle: Option<isize>) -> Result<(u32, u32), String> {
+        Err("a window's size is read only on Windows".to_string())
     }
 
-    /// Moves the overlay's top-left corner to `(x, y)`, physical screen
-    /// pixels, with Tauri's own `set_position` (which neither activates it
-    /// nor changes its size or order) on the main thread. A failure there is
+    /// Moves the window's top-left corner to `at` and, with a `size`, makes
+    /// it that wide and high, all physical screen pixels, with Tauri's own
+    /// `set_position` and `set_size` (which neither activate it nor change its
+    /// order) on the main thread. The size comes last: Tauri resizes a window
+    /// that a move takes to a display of another scale. A failure there is
     /// logged.
-    pub fn place(app: &AppHandle, x: i32, y: i32) -> Result<(), String> {
+    pub fn place(
+        app: &AppHandle,
+        label: &'static str,
+        at: (i32, i32),
+        size: Option<(u32, u32)>,
+    ) -> Result<(), String> {
         let app2 = app.clone();
         app.run_on_main_thread(move || {
+            let placed = |w: tauri::WebviewWindow| {
+                w.set_position(PhysicalPosition::new(at.0, at.1))?;
+                match size {
+                    Some((width, height)) => w.set_size(PhysicalSize::new(width, height)),
+                    None => Ok(()),
+                }
+            };
             let result = app2
-                .get_webview_window(OVERLAY)
-                .ok_or_else(|| NO_OVERLAY.to_string())
-                .and_then(|w| w.set_position(PhysicalPosition::new(x, y)).map_err(|e| e.to_string()));
+                .get_webview_window(label)
+                .ok_or_else(|| gone(label))
+                .and_then(|w| placed(w).map_err(|e| e.to_string()));
             if let Err(e) = result {
                 if let Some(shell) = app2.try_state::<Arc<App>>() {
-                    shell.diag(&format!("error: overlay window: place: {e}"));
+                    shell.diag(&format!("error: {label} window: place: {e}"));
                 }
             }
         })
@@ -650,13 +726,38 @@ mod overlay {
     }
 }
 
-/// Makes the overlay click-through: every mouse event passes to the window
-/// below (the game). A failure is logged; the overlay still shows only
-/// while a craft is guiding and the game is in front.
+/// Puts the reveal labels' window back at the place and size `ch-app` gave
+/// it last. Tauri keeps a window's size at scale 1, so it resizes one that
+/// came to a display of another scale, or whose display's scale changed, once
+/// it has said so (`WindowEvent::ScaleFactorChanged`); this window's size is
+/// already in that display's own pixels. Called from that event, on the main
+/// thread, where a posted call would run at once: the task posts it for after
+/// the event.
+fn place_labels_again(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let last = app
+            .try_state::<LabelsPlace>()
+            .and_then(|last| *last.0.lock().unwrap_or_else(|p| p.into_inner()));
+        let Some((at, size)) = last else {
+            return;
+        };
+        if let Err(e) = over_game::place(&app, REVEAL, at, Some(size)) {
+            if let Some(shell) = app.try_state::<Arc<App>>() {
+                shell.diag(&format!("error: {REVEAL} window: {e}"));
+            }
+        }
+    });
+}
+
+/// Makes a window over the game click-through: every mouse event passes to
+/// the window below (the game). A failure is logged; the window still shows
+/// only while a craft is guiding and the game is in front.
 fn click_through(window: &WebviewWindow, shell: &App) {
+    let label = window.label();
     match window.set_ignore_cursor_events(true) {
-        Ok(()) => shell.diag("overlay: click-through"),
-        Err(e) => shell.diag(&format!("error: overlay window: click-through: {e}")),
+        Ok(()) => shell.diag(&format!("{label}: click-through")),
+        Err(e) => shell.diag(&format!("error: {label} window: click-through: {e}")),
     }
 }
 
@@ -858,20 +959,28 @@ pub fn run() {
                 Ok(p) => (Some(p), None),
                 Err(e) => (None, Some(e)),
             };
-            // Setup runs on the main thread: the overlay's handle is read
-            // here once, for the shell and the screen backend.
-            let overlay_window = app.get_webview_window(OVERLAY);
-            let overlay_handle = overlay_window.as_ref().map(overlay::handle);
-            let handle = overlay_handle.as_ref().and_then(|h| h.as_ref().ok().copied());
+            // Setup runs on the main thread: the handles of the two windows
+            // over the game are read here once, for the shell and the screen
+            // backend, and the displays a first time.
+            let over = [OVERLAY, REVEAL].map(|label| {
+                let window = app.get_webview_window(label);
+                let handle = window.as_ref().map(over_game::handle);
+                (label, window, handle)
+            });
+            let [overlay, reveal] = [&over[0], &over[1]]
+                .map(|(_, _, handle)| handle.as_ref().and_then(|h| h.as_ref().ok().copied()));
+            app.manage(LabelsPlace::default());
             let shell = App::with_updates(
                 AppConfig {
                     store,
                     shell: Box::new(TauriShell {
                         app: app.handle().clone(),
                         hotkey: Mutex::new(None),
-                        overlay: handle,
+                        overlay,
+                        reveal,
+                        displays: Displays::new(app.handle()),
                     }),
-                    screen: screen::setup(handle),
+                    screen: screen::setup(overlay, reveal),
                 },
                 UpdateSetup {
                     config: UpdateConfig {
@@ -887,19 +996,21 @@ pub fn run() {
             // they send before this line rejects with "state not managed"
             // (the pages ask again for their first view; `bridge.ts`'s
             // `untilManaged`). Nothing before it can wait: the screen
-            // backend only stores the overlay's handle and makes its OCR
+            // backend only stores the windows' handles and makes its OCR
             // engine on first use, and the rest builds the App itself.
             app.manage(Arc::clone(&shell));
             app.manage(Relaunch {
                 exe: exe.clone(),
                 args: std::env::args_os().skip(1).collect(),
             });
-            match &overlay_window {
-                Some(w) => click_through(w, &shell),
-                None => shell.diag("error: overlay window: not created"),
-            }
-            if let Some(Err(e)) = &overlay_handle {
-                shell.diag(&format!("error: overlay window: handle: {e}"));
+            for (label, window, handle) in &over {
+                match window {
+                    Some(w) => click_through(w, &shell),
+                    None => shell.diag(&format!("error: {label} window: not created")),
+                }
+                if let Some(Err(e)) = handle {
+                    shell.diag(&format!("error: {label} window: handle: {e}"));
+                }
             }
             shell.start();
             match exe {
@@ -921,15 +1032,17 @@ pub fn run() {
             }
             Ok(())
         })
-        .on_window_event(|window, event| {
+        .on_window_event(|window, event| match event {
             // Closing the main window quits the app, even with the Settings
-            // window or the overlay still open.
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == MAIN {
-                    api.prevent_close();
-                    window.app_handle().exit(0);
-                }
+            // window or a window over the game still open.
+            WindowEvent::CloseRequested { api, .. } if window.label() == MAIN => {
+                api.prevent_close();
+                window.app_handle().exit(0);
             }
+            WindowEvent::ScaleFactorChanged { .. } if window.label() == REVEAL => {
+                place_labels_again(window.app_handle());
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             get_view,

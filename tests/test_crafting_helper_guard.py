@@ -26,12 +26,13 @@ copied, with these differences:
   file, and so is the bare `"pathofexile"` a Rust test checks stays out of
   the log, in a test under `tests/` alone; `PathOfExile.exe` stays an
   offence everywhere, tests included;
-- the one exception is the overlay's show and hide: `src-tauri/src/lib.rs`
+- the one exception is the show and hide of the app's two windows over the
+  game, the overlay and the reveal labels: `src-tauri/src/lib.rs`
   alone may name `ShowWindow`, and every `SW_` name it holds is
   `SW_SHOWNOACTIVATE` or `SW_HIDE`, so the game keeps the focus;
-  `ShowWindowAsync` stays an offence everywhere; the overlay is moved with
-  Tauri's own `set_position`, and `SetWindowPos` and `MoveWindow` stay
-  offences everywhere;
+  `ShowWindowAsync` stays an offence everywhere; both are moved, and the
+  labels' window sized, with Tauri's own `set_position` and `set_size`, and
+  `SetWindowPos` and `MoveWindow` stay offences everywhere;
 - the other exception (M6) is the window in front:
   `src-tauri/src/game_window.rs` alone may name `GetForegroundWindow` and
   `GetWindowText` / `GetWindowTextLength`, to tell whether the game is in
@@ -46,8 +47,9 @@ copied, with these differences:
   `src-tauri` and a Windows-target dev-dependency of `ch-watch` (its
   screenshot tests), by path, and of no other manifest;
 - `ch-watch`'s library (outside `tests/`, `examples/` and `#[cfg(test)]`
-  items, comments blanked) names no `std::fs`, `File` or `OpenOptions`: no
-  copy, crop or OCR line is written anywhere;
+  items, `#[cfg(all(test, ...))]` ones among them, comments blanked) names no
+  `std::fs`, `File` or `OpenOptions`: no copy, crop or OCR line is written
+  anywhere;
 - no Rust source watches the clipboard or polls the keys:
   `AddClipboardFormatListener`, `SetClipboardViewer`,
   `GetClipboardSequenceNumber`, `GetAsyncKeyState`, `GetKeyState` and
@@ -96,15 +98,16 @@ copied, with these differences:
   `open_craft_of_exile`, `open_trade_search` and `refresh_trade_leagues`
   once each, taking `Record<string, never>`, and `open_trade_base` once,
   taking `{ base: string }`;
-- the windows' CSP is the pinned string; the capabilities are three, the
-  `main` window's (`core:event:default`, `core:window:default`), the
-  `settings` window's and the `overlay` window's (`core:event:default`
+- the windows' CSP is the pinned string; the capabilities are four, the
+  `main` window's (`core:event:default`, `core:window:default`), and the
+  `settings`, the `overlay` and the `reveal` window's (`core:event:default`
   each), and none grants an `http:`, `shell:`, `fs:`, `opener:`,
   `process:`, `websocket:`, `upload:` or `updater:` permission or a
   `remote` URL;
-- `tauri.conf.json` declares the `main` and `overlay` windows, and the
-  overlay is pinned: `overlay.html`, transparent, undecorated, always on
-  top, off the taskbar, unfocused and unfocusable, shadowless and hidden.
+- `tauri.conf.json` declares the `main`, `overlay` and `reveal` windows, and
+  the two over the game are pinned: `overlay.html` and `reveal.html`,
+  transparent, undecorated, always on top, off the taskbar, unfocused and
+  unfocusable, shadowless and hidden.
 
 `Versions`: the workspace, `tauri.conf.json`, `package.json`, `ch-item`'s
 literal `version` key and every workspace member's entry in `Cargo.lock`
@@ -181,8 +184,12 @@ CAPABILITIES = {
     "default.json": (["main"], ["core:event:default", "core:window:default"]),
     "settings.json": (["settings"], ["core:event:default"]),
     "overlay.json": (["overlay"], ["core:event:default"]),
+    "reveal.json": (["reveal"], ["core:event:default"]),
 }
-CONF_WINDOWS = ["main", "overlay"]
+CONF_WINDOWS = ["main", "overlay", "reveal"]
+# Every root page: the main window's, the overlay's, the reveal labels' and
+# the Settings window's.
+PAGES = ["index.html", "overlay.html", "reveal.html", "settings.html"]
 # The overlay as `tauri.conf.json` declares it: click-through is set at run
 # time (`set_ignore_cursor_events`); here it never takes the focus and
 # starts hidden.
@@ -197,6 +204,8 @@ OVERLAY_PINS = {
     "shadow": False,
     "visible": False,
 }
+# The reveal labels' window: the overlay's pins on its own page.
+REVEAL_PINS = dict(OVERLAY_PINS, url="reveal.html")
 
 # No paste: what the waystone roller allows in `paste.rs` is an offence in
 # every Rust source here. `GetAsyncKeyState` is listed with the watching
@@ -210,7 +219,7 @@ SHOW_WINDOW_NAMES = [(SHOW_WINDOW, re.compile(r"\bShowWindow\b"))]
 WINDOW_IN_FRONT_LABELS = {"GetForegroundWindow", "GetWindowText"}
 WINDOW_IN_FRONT_NAMES = [m for m in NO_INPUT_NAMES if m[0] in WINDOW_IN_FRONT_LABELS]
 SHOW_WINDOW_ASYNC = [("ShowWindowAsync", re.compile(r"\bShowWindowAsync\b"))]
-# In the glue, every show command is one of the overlay's two. No word
+# In the glue, every show command is one of the two that take no focus. No word
 # character before it, so `WS_EX_...` or `MSW_X` is not one.
 SW_NAME = re.compile(r"(?<!\w)SW_\w+")
 OVERLAY_SHOW_COMMANDS = {"SW_SHOWNOACTIVATE", "SW_HIDE"}
@@ -312,7 +321,11 @@ FILE_WRITE_NAMES = [
     ("File", re.compile(r"\bFile\b")),
     ("OpenOptions", re.compile(r"\bOpenOptions\b")),
 ]
-CFG_TEST = re.compile(r"#\[\s*cfg\s*\(\s*test\s*\)\s*\]")
+# `#[cfg(test)]`, or `#[cfg(all(test, ...))]` over plain conditions: what only
+# a test build holds. `any(test, ...)` and `not(test)` ship.
+CFG_TEST = re.compile(r"#\[\s*cfg\s*\(\s*(?:test|all\s*\(\s*test\s*(?:,[^()\[\]]*)?\))\s*\)\s*\]")
+# A character literal, whose brace or quote opens nothing (`'{'`, `'\\''`).
+CHAR_LITERAL = re.compile(r"'(?:\\.|[^\\'\n])'")
 
 
 def blank_trade_site(code: str, rust_test: bool) -> str:
@@ -333,8 +346,8 @@ def input_offences(
 ) -> list[str]:
     """The input, watching, window, process and game names one Rust source
     may not name. `glue` says whether it is `src-tauri/src/lib.rs`: there
-    `ShowWindow` is allowed and every `SW_` name is one of the overlay's two
-    show commands; anywhere else `ShowWindow` is an offence. `game_window`
+    `ShowWindow` is allowed and every `SW_` name is one of the two show
+    commands that take no focus; anywhere else `ShowWindow` is an offence. `game_window`
     says whether it is `GAME_WINDOW_FILE`: there, and nowhere else,
     `GetForegroundWindow` and `GetWindowText(Length)` are allowed. The trade
     site's domain is no game file (`blank_trade_site`; `rust_test` says
@@ -351,16 +364,29 @@ def input_offences(
     return offences
 
 
-def overlay_offences(conf: dict) -> list[str]:
-    """Where `tauri.conf.json`'s `overlay` window differs from its pins."""
-    windows = [w for w in conf.get("app", {}).get("windows", []) if w.get("label") == "overlay"]
+def window_offences(conf: dict, label: str, pins: dict) -> list[str]:
+    """Where `tauri.conf.json`'s window labelled `label` differs from `pins`."""
+    windows = [w for w in conf.get("app", {}).get("windows", []) if w.get("label") == label]
     if len(windows) != 1:
-        return [f"overlay: {len(windows)} windows labelled overlay"]
+        return [f"{label}: {len(windows)} windows labelled {label}"]
     window = windows[0]
     return [
-        f"overlay: {key} {window.get(key)!r}, not {want!r}"
-        for key, want in OVERLAY_PINS.items()
+        f"{label}: {key} {window.get(key)!r}, not {want!r}"
+        for key, want in pins.items()
         if window.get(key) != want
+    ]
+
+
+def capability_pin_offences(name: str, capability: dict) -> list[str]:
+    """Where a capability file differs from its entry in `CAPABILITIES`: the
+    windows it is for and the permissions it grants them."""
+    if name not in CAPABILITIES:
+        return [f"{name}: not a capability of this app"]
+    windows, permissions = CAPABILITIES[name]
+    return [
+        f"{name}: {key} {capability.get(key)!r}, not {want!r}"
+        for key, want in (("windows", windows), ("permissions", permissions))
+        if capability.get(key) != want
     ]
 
 
@@ -444,16 +470,19 @@ def capture_crate_uses(path: Path, manifest: dict) -> set[tuple[Path, str]]:
 
 
 def blank_cfg_test(code: str) -> str:
-    """`code` (comments already blanked) with each `#[cfg(test)]` item turned
+    """`code` (comments already blanked) with each `CFG_TEST` item turned
     to spaces: the attribute and the item after it, to its `;` or its
-    matching `}`, whichever ends it first. Strings are skipped over when
-    counting braces. Newlines are kept."""
+    matching `}`, whichever ends it first. Strings and character literals are
+    skipped over when counting braces. Newlines are kept."""
     out = list(code)
     for m in CFG_TEST.finditer(code):
         i, depth, n = m.end(), 0, len(code)
         while i < n:
             c = code[i]
-            if c == '"':
+            char = CHAR_LITERAL.match(code, i) if c == "'" else None
+            if char:
+                i = char.end() - 1
+            elif c == '"':
                 i += 1
                 while i < n and code[i] != '"':
                     i += 2 if code[i] == "\\" else 1
@@ -474,7 +503,7 @@ def blank_cfg_test(code: str) -> str:
 
 def file_write_offences(name: str, text: str) -> list[str]:
     """The file names (`std::fs`, `File`, `OpenOptions`) one library source
-    names outside comments and `#[cfg(test)]` items."""
+    names outside comments and test-only items (`CFG_TEST`)."""
     return wr.text_offences(name, blank_cfg_test(wr.blank_rust_comments(text)), FILE_WRITE_NAMES)
 
 
@@ -812,6 +841,21 @@ class NoInputNoWatchingNoNetworkNoGame(unittest.TestCase):
             ["o.rs:2: std::fs", "o.rs:3: std::fs", "o.rs:3: File", "o.rs:4: OpenOptions"],
         )
         self.assertEqual(file_write_offences("c.rs", "#[cfg(test)]\nmod t { use std::fs::File; }\n"), [])
+        # Test-only too with another condition beside it, and what follows the
+        # item is read again, whatever brace a character in it names.
+        self.assertEqual(
+            file_write_offences(
+                "a.rs",
+                "#[cfg(all(test, windows))]\nmod t { fn f(c: char) -> bool { c == '{' || c == '\\'' } use std::fs; }\n"
+                "use std::fs::File;\n",
+            ),
+            ["a.rs:3: std::fs", "a.rs:3: File"],
+        )
+        # Not test-only: a build without tests holds these.
+        for cfg in ("any(test, windows)", "not(test)", "all(windows, not(test))", "windows"):
+            self.assertEqual(
+                file_write_offences("n.rs", f"#[cfg({cfg})]\nmod t {{ use std::fs; }}\n"), ["n.rs:2: std::fs"], cfg
+            )
 
         files = [
             p
@@ -952,10 +996,8 @@ class NoInputNoWatchingNoNetworkNoGame(unittest.TestCase):
         )
         self.assertEqual(wr.text_offences("c.ts", "const c = event.clipboardData;\n", names), [])
         files = [p for p in wr.walk(APP / "src", wr.UI_SUFFIXES) if not wr.is_ui_test(p)]
-        # Every root page: the main window's, the Settings window's and the
-        # overlay's.
         pages = sorted(APP.glob("*.html"))
-        self.assertEqual([p.name for p in pages], ["index.html", "overlay.html", "settings.html"])
+        self.assertEqual([p.name for p in pages], PAGES)
         files += pages
         self.assertGreater(len(files), 5, "the walk found no UI sources")
         offences = []
@@ -1038,7 +1080,7 @@ class NoInputNoWatchingNoNetworkNoGame(unittest.TestCase):
 
         files = [p for p in wr.walk(APP / "src", UI_COMMENT_SUFFIXES) if not wr.is_ui_test(p)]
         pages = sorted(APP.glob("*.html"))
-        self.assertEqual([p.name for p in pages], ["index.html", "overlay.html", "settings.html"])
+        self.assertEqual([p.name for p in pages], PAGES)
         files += pages
         self.assertIn(BRIDGE, files)
         self.assertIn(APP / "src" / "App.svelte", files)
@@ -1331,6 +1373,21 @@ class NoInputNoWatchingNoNetworkNoGame(unittest.TestCase):
             wr.capability_offences("o", {"permissions": [{"identifier": "clipboard-manager:default"}, "fs:default"]}),
             ["o: permission 'fs:default'"],
         )
+        # The reveal labels' window listens and nothing else; a grant to
+        # another window, or a file nobody pinned, is one too.
+        good = {"windows": ["reveal"], "permissions": ["core:event:default"]}
+        self.assertEqual(capability_pin_offences("reveal.json", good), [])
+        self.assertEqual(
+            capability_pin_offences(
+                "reveal.json",
+                {"windows": ["reveal", "main"], "permissions": ["core:event:default", "core:window:default"]},
+            ),
+            [
+                "reveal.json: windows ['reveal', 'main'], not ['reveal']",
+                "reveal.json: permissions ['core:event:default', 'core:window:default'], not ['core:event:default']",
+            ],
+        )
+        self.assertEqual(capability_pin_offences("other.json", good), ["other.json: not a capability of this app"])
         conf = json.loads(wr.read(TAURI / "tauri.conf.json"))
         self.assertEqual(conf["app"]["security"]["csp"], wr.PINNED_CSP)
         self.assertFalse(conf["app"].get("withGlobalTauri"), "withGlobalTauri must stay off")
@@ -1339,28 +1396,30 @@ class NoInputNoWatchingNoNetworkNoGame(unittest.TestCase):
         self.assertEqual([c.name for c in capabilities], sorted(CAPABILITIES))
         for c in capabilities:
             capability = json.loads(wr.read(c))
-            windows, permissions = CAPABILITIES[c.name]
-            self.assertEqual(capability["windows"], windows, c.name)
-            self.assertEqual(capability["permissions"], permissions, c.name)
+            self.assertEqual(capability_pin_offences(c.name, capability), [])
             self.assertEqual(wr.capability_offences(c.name, capability), [])
 
-    def test_overlay_window_is_pinned(self):
-        good = {"app": {"windows": [{"label": "main"}, dict(OVERLAY_PINS, label="overlay", width=420)]}}
-        self.assertEqual(overlay_offences(good), [])
-        bad = json.loads(json.dumps(good))
-        bad["app"]["windows"][1].update(focusable=True, visible=True)
-        del bad["app"]["windows"][1]["transparent"]
-        self.assertEqual(
-            overlay_offences(bad),
-            [
-                "overlay: transparent None, not True",
-                "overlay: focusable True, not False",
-                "overlay: visible True, not False",
-            ],
-        )
-        self.assertEqual(overlay_offences({"app": {"windows": [{"label": "main"}]}}), ["overlay: 0 windows labelled overlay"])
-        conf = json.loads(wr.read(TAURI / "tauri.conf.json"))
-        self.assertEqual(overlay_offences(conf), [])
+    def test_the_windows_over_the_game_are_pinned(self):
+        real = json.loads(wr.read(TAURI / "tauri.conf.json"))
+        for label, pins in (("overlay", OVERLAY_PINS), ("reveal", REVEAL_PINS)):
+            with self.subTest(label):
+                good = {"app": {"windows": [{"label": "main"}, dict(pins, label=label, width=420)]}}
+                self.assertEqual(window_offences(good, label, pins), [])
+                bad = json.loads(json.dumps(good))
+                bad["app"]["windows"][1].update(url="index.html", focusable=True, visible=True)
+                del bad["app"]["windows"][1]["transparent"]
+                self.assertEqual(
+                    window_offences(bad, label, pins),
+                    [
+                        f"{label}: url 'index.html', not '{label}.html'",
+                        f"{label}: transparent None, not True",
+                        f"{label}: focusable True, not False",
+                        f"{label}: visible True, not False",
+                    ],
+                )
+                none = {"app": {"windows": [{"label": "main"}]}}
+                self.assertEqual(window_offences(none, label, pins), [f"{label}: 0 windows labelled {label}"])
+                self.assertEqual(window_offences(real, label, pins), [])
 
 
 class Versions(unittest.TestCase):

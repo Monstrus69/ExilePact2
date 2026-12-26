@@ -37,6 +37,22 @@
         "focusable": false,
         "shadow": false,
         "visible": false
+      },
+      {
+        "label": "reveal",
+        "title": "Crafting Helper Reveal Labels",
+        "url": "reveal.html",
+        "width": 98,
+        "height": 64,
+        "resizable": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "focusable": false,
+        "shadow": false,
+        "visible": false
       }
     ],
     "security": {
