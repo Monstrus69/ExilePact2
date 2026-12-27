@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use ch_engine::ch_data::Kind as Side;
 use ch_engine::ch_item::{Item, ModKind};
 use ch_watch::{
-    classify, classify_step, item_key, locate, ReadCalls, ReadKind, Reader, StepChange,
+    classify, classify_step, item_key, locate, ReadCalls, ReadKind, Reader, StepChange, TooltipBox,
     TooltipRead, Unreadable, UnrevealedChange,
 };
 use qt_capture::WindowsBackend;
@@ -177,7 +177,10 @@ impl ReadCalls for ShotCalls {
 
 /// One shot read as the watch reads the game.
 fn read(shot: &Shot) -> TooltipRead {
-    let image = client_image(shot);
+    read_image(client_image(shot), &shot.file)
+}
+
+fn read_image(image: Image, file: &str) -> TooltipRead {
     let client = PixelRect::new(0, 0, image.width as i32, image.height as i32);
     let mut calls = ShotCalls {
         image,
@@ -185,7 +188,7 @@ fn read(shot: &Shot) -> TooltipRead {
     };
     Reader::new()
         .read(&mut calls, WindowHandle(0), client)
-        .unwrap_or_else(|e| panic!("{}: {}", shot.file, e.message))
+        .unwrap_or_else(|e| panic!("{file}: {}", e.message))
 }
 
 /// A line's words with its numbers, signs and ranges taken out.
@@ -220,7 +223,7 @@ fn shots_folder_holds_the_set() {
         "missing from {}: {missing:?}",
         dir.display()
     );
-    assert_eq!(shots().len(), 16);
+    assert_eq!(shots().len(), 20);
 }
 
 /// The positive control: OCR of each whole equipment shot, no locator,
@@ -286,10 +289,36 @@ fn shot_tooltip_boxes_match_the_measured_ones() {
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
+/// The equipment shots that do not read as their copy with nothing told of the
+/// step, and why: an Alt form with values lost, a modifier the data lacks, and
+/// the items whose modifier is unrevealed.
+const REFUSED: [(&str, Unreadable); 5] = [
+    (
+        "04-rare-gloves-rune-stash-alt.png",
+        Unreadable::UnaccountedLine,
+    ),
+    (
+        "07-rare-quarterstaff-plain.png",
+        Unreadable::UnknownModifier,
+    ),
+    (
+        "09-rare-gloves-desecrated-plain.png",
+        Unreadable::NotEstablished,
+    ),
+    (
+        "09-rare-gloves-desecrated-alt.png",
+        Unreadable::NotEstablished,
+    ),
+    (
+        "30-rare-helmet-unrevealed-plain.png",
+        Unreadable::NotEstablished,
+    ),
+];
+
 /// The target: every shot's read equals its copy (rarity, base, and the
 /// explicit ids and tiers `ch_data::join` gives the copy) or is unreadable,
 /// never a different item; and at least three quarters of the plain-form
-/// equipment shots equal it.
+/// equipment shots equal it. Which ones do not, and why, is [`REFUSED`].
 #[test]
 #[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
 fn shots_read_the_copied_mods_or_say_unreadable() {
@@ -298,6 +327,11 @@ fn shots_read_the_copied_mods_or_say_unreadable() {
     for shot in shots().iter().filter(|s| s.is_equipment()) {
         let kind = classify(&read(shot), &copy_item(shot));
         println!("{}: {}", shot.file, describe(&kind));
+        let refused = REFUSED.iter().find(|(file, _)| *file == shot.file);
+        let want = refused.map_or(ReadKind::Unchanged, |(_, why)| ReadKind::Unreadable(*why));
+        if kind != want {
+            wrong.push(format!("{}: not {}", shot.file, describe(&want)));
+        }
         match kind {
             ReadKind::Unchanged => {
                 if shot.kind == Kind::Plain {
@@ -312,7 +346,7 @@ fn shots_read_the_copied_mods_or_say_unreadable() {
         }
     }
     println!("plain-form equipment shots equal to their copy: {plain_equal} of {plain}");
-    assert!(wrong.is_empty(), "read as a different item: {wrong:?}");
+    assert!(wrong.is_empty(), "not read as expected: {wrong:?}");
     assert!(
         plain_equal * 4 >= plain * 3,
         "only {plain_equal} of {plain} plain-form equipment shots read as their copy"
@@ -450,6 +484,214 @@ fn the_unrevealed_gloves_shot_reads_after_the_bone() {
         "both, omen",
     );
     assert_kind(&bone(&read, &before, None), &refused, "both, no omen");
+}
+
+/// The copies of Live 3's helmet (2026-12-27; the watch refused its hovers now
+/// and then): `before` of shot 29, `waiting` of 30, `after` of 31 and 32.
+struct Helmet {
+    before: Item,
+    waiting: Item,
+    after: Item,
+}
+
+impl Helmet {
+    fn new() -> Helmet {
+        let all = shots();
+        let copy = |number: &str| {
+            let shot = all.iter().find(|s| s.file.starts_with(number));
+            copy_item(shot.unwrap_or_else(|| panic!("tests/shots.txt lists no shot {number}")))
+        };
+        let helmet = Helmet {
+            before: copy("29"),
+            waiting: copy("30"),
+            after: copy("32"),
+        };
+        assert_eq!(item_key(&copy("31")), item_key(&helmet.after));
+        assert_eq!(
+            helmet.before.modifiers.len() + 1,
+            helmet.waiting.modifiers.len()
+        );
+        helmet
+    }
+
+    /// What is wrong with this read of the helmet shot `number` at the step it
+    /// was hovered at, if anything.
+    fn wrong(&self, number: &str, read: &TooltipRead) -> Option<String> {
+        let bone = UnrevealedChange::Leaves(Some(Side::Prefix));
+        let reveals = UnrevealedChange::Reveals;
+        // The item before the step, the step, and the copy the read changes
+        // it to; none when it is unchanged.
+        let nothing = UnrevealedChange::Nothing;
+        let (before, waiting, after) = (&self.before, &self.waiting, &self.after);
+        let steps = match number {
+            "29" => [(before, nothing, None), (before, bone, None)],
+            "30" => [(before, bone, Some(waiting)), (waiting, reveals, None)],
+            _ => [(waiting, reveals, Some(after)), (after, nothing, None)],
+        };
+        steps.into_iter().find_map(|(item, step, to)| {
+            let kind = at_step(read, item, step);
+            let right = match (&kind, to) {
+                (ReadKind::Changed(read), Some(copy)) => item_key(read) == item_key(copy),
+                (ReadKind::Unchanged, None) => true,
+                _ => false,
+            };
+            (!right).then(|| format!("{number}, {step:?}: {}", describe(&kind)))
+        })
+    }
+}
+
+#[test]
+#[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
+fn the_live_3_helmet_shots_read_at_their_steps() {
+    let helmet = Helmet::new();
+    for number in ["29", "30", "31", "32"] {
+        let all = shots();
+        let shot = all.iter().find(|s| s.file.starts_with(number)).unwrap();
+        assert_eq!(helmet.wrong(number, &read(shot)), None);
+    }
+}
+
+/// The line under an unrevealed modifier.
+const NOTE: &str = "Take this item to the Well of Souls to reveal the Desecrated Modifier";
+
+/// How many of a box's lines are the tooltip's own: up to the last one that is
+/// alike a line of the item's copy or a longer piece of one (a description is
+/// wrapped), or the note under an unrevealed modifier.
+fn own_lines(tip: &TooltipBox, shot: &Shot) -> usize {
+    let copy = std::fs::read_to_string(folder().join(shot.copy_file())).expect("the copy");
+    let own: Vec<String> = copy.lines().chain([NOTE]).map(words).collect();
+    let last = tip.lines.iter().rposition(|l| {
+        let line = words(&l.text);
+        let piece = |o: &String| line.len() >= 8 && fuzzy_score(&line, o) >= 0.85;
+        own.iter().any(|o| alike(o, &line) || piece(o))
+    });
+    last.expect("a line of the item") + 1
+}
+
+/// The box of a read that shows the shot's item.
+fn own_box<'r>(read: &'r TooltipRead, shot: &Shot) -> &'r TooltipBox {
+    let TooltipRead::Boxes(boxes) = read else {
+        panic!("{}: no tooltip", shot.file);
+    };
+    let name = words(&copy_item(shot).name_lines[0].text);
+    let named = |b: &&TooltipBox| b.name_lines.iter().any(|l| alike(&name, &words(&l.text)));
+    let own = boxes.iter().find(named);
+    own.unwrap_or_else(|| panic!("{}: no box of the item", shot.file))
+}
+
+/// What the matcher tells the scene's text by, on every shot, in pixels at
+/// 1440: two lines of one tooltip are at most 24 apart, but for where OCR reads
+/// nothing of a line between them, and the scene's text begins far below.
+#[test]
+#[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
+fn a_tooltips_lines_stand_as_close_as_measured() {
+    // The glyphs of an unrevealed modifier over the note, and a value line of
+    // an Alt form.
+    let unread = [
+        ("09-rare-gloves-desecrated-plain.png", 66),
+        ("09-rare-gloves-desecrated-alt.png", 52),
+        ("30-rare-helmet-unrevealed-plain.png", 66),
+    ];
+    let mut wrong = Vec::new();
+    for shot in shots().iter().filter(|s| s.is_equipment()) {
+        let read = read(shot);
+        let tip = own_box(&read, shot);
+        let gaps: Vec<i32> = (1..tip.lines.len())
+            .map(|n| tip.gap_above(n).round() as i32)
+            .collect();
+        let (inside, below) = gaps.split_at(own_lines(tip, shot) - 1);
+        println!("{}: {inside:?}, then {below:?}", shot.file);
+        let mut inside = inside.to_vec();
+        if let Some((_, gap)) = unread.iter().find(|(file, _)| *file == shot.file) {
+            let at = inside.iter().position(|g| (g - gap).abs() <= 1);
+            inside.remove(at.unwrap_or_else(|| panic!("{}: no gap of {gap}", shot.file)));
+        }
+        if inside.iter().any(|g| *g > 24) || below.first().is_some_and(|g| *g < 90) {
+            wrong.push(format!("{}: {inside:?}, then {below:?}", shot.file));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// `image` with everything from row `top` down made brighter and darker in
+/// slow waves, as a panel's animated ground may: at most by six tenths, one
+/// wave 60 to 460 pixels long. `seed` picks the wave.
+fn waves_below(image: &Image, top: i32, seed: u64) -> Image {
+    let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let mut next = |below: u64| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % below) as f64
+    };
+    let length = 60.0 + next(400);
+    let start = next(628) / 100.0;
+    let depth = next(61) / 100.0;
+    let mut out = image.clone();
+    let width = image.width as usize;
+    for y in top as usize..image.height as usize {
+        for x in 0..width {
+            let turn = (x + 2 * y) as f64 / length * std::f64::consts::TAU + start;
+            let light = 1.0 + depth * turn.sin();
+            let at = (y * width + x) * 4;
+            for c in &mut out.bgra[at..at + 3] {
+                *c = (f64::from(*c) * light).clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    out
+}
+
+/// Live 3's flicker (2026-12-27): the same hover read and refused in turn while
+/// the ground below the tooltip moved. Each helmet shot whose box runs on over
+/// the inventory reads the same however the scene below its last line shines.
+#[test]
+#[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
+fn the_live_3_helmet_reads_whatever_shines_below_it() {
+    // Among these waves are ones that make OCR read the inventory's gold count
+    // and ones that make it read a word in the helmet's icon.
+    const SEEDS: std::ops::RangeInclusive<u64> = 41..=60;
+    let (helmet, all) = (&Helmet::new(), &shots());
+    // How many frames showed the scene's text far below the tooltip, and near.
+    let shining = |number: &str| {
+        let shot = all.iter().find(|s| s.file.starts_with(number)).unwrap();
+        // The columns around the tooltip alone, at the client's full height:
+        // the same tooltip in a smaller copy.
+        let tip = shot.measured()[0];
+        let client = client_image(shot);
+        let columns = PixelRect::new(tip.left - 100, 0, tip.right + 100, client.height as i32);
+        let image = crop(&client, columns);
+        let still = read_image(image.clone(), &shot.file);
+        assert_eq!(helmet.wrong(number, &still), None, "untouched");
+        let still = own_box(&still, shot);
+        let own = own_lines(still, shot);
+        let last = still.lines[..own].iter().map(|l| l.bbox.bottom).max();
+        let (mut far, mut near) = (0, 0);
+        for seed in SEEDS {
+            let read = read_image(waves_below(&image, last.unwrap() + 1, seed), &shot.file);
+            assert_eq!(helmet.wrong(number, &read), None, "seed {seed}");
+            // The control: the same lines, with nothing said of where they
+            // stand, are refused when the scene's text is among them.
+            let mut flat = own_box(&read, shot).clone();
+            let gap = (own < flat.lines.len()).then(|| flat.gap_above(own));
+            flat.copy_height = 0;
+            let refused = helmet.wrong(number, &TooltipRead::Boxes(vec![flat]));
+            match gap.filter(|_| refused.is_some()) {
+                Some(gap) if gap > 120.0 => far += 1,
+                Some(_) => near += 1,
+                None => {}
+            }
+        }
+        (far, near)
+    };
+    let counts = std::thread::scope(|threads| {
+        ["29", "30", "32"]
+            .map(|number| threads.spawn(move || shining(number)))
+            .map(|run| run.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+    });
+    println!("frames with the scene's text, far and near, of 29, 30, 32: {counts:?}");
+    assert!(counts.iter().all(|(far, _)| *far > 0), "{counts:?}");
+    assert!(counts.iter().any(|(_, near)| *near > 0), "{counts:?}");
 }
 
 /// The shot with no tooltip finds none; the currency shot is another item

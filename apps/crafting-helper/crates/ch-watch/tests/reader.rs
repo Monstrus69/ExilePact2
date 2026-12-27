@@ -58,9 +58,8 @@ fn locator_finds_a_synthetic_tooltip() {
     assert_box_near(found[1].rect, normal);
     assert_eq!(found[1].rarity, Some(Rarity::Normal));
 
-    // The game keeps a tooltip inside the window: one flush against the
-    // copy's top and left edges is whole. One whose body runs off the bottom
-    // is found and marked cut.
+    // One flush against the copy's top and left edges, as in the shots, is
+    // whole. One whose body runs off the bottom is found and marked cut.
     let mut image = noisy_scene(1280, 720, 13);
     let flush = PixelRect::new(0, 0, 330, 260);
     let cut = PixelRect::new(700, 450, 1000, 760);
@@ -116,33 +115,53 @@ fn is_cut(image: &qt_screen::Image, above: &[i32]) -> bool {
     }
 }
 
+/// Where a tooltip's lines end above the copy's bottom, down to its last one at
+/// `last`: 12 pixels apart in a copy 720 high, the widest gap the owner's shots
+/// have between two read lines (24 at 1440).
+fn lines_to(last: i32) -> Vec<i32> {
+    let mut above: Vec<i32> = (last..=480).step_by(22).collect();
+    above.reverse();
+    above
+}
+
 #[test]
 fn a_tooltip_over_a_dark_scene_is_not_cut() {
     // The dark inventory below it runs the box to the bottom (the owner's
     // helmet, 2026-12-27), but its last line ends far above.
     let image = over_a_dark_scene(1280, 720, PixelRect::new(420, 140, 780, 430));
-    assert!(!is_cut(&image, &[430, 390, 300]));
+    assert!(!is_cut(&image, &lines_to(300)));
     // The distance scales with the copy: more than 60 of 720, 70 of 840.
-    assert!(!is_cut(&image, &[430, 61]));
-    assert!(is_cut(&image, &[430, 60]));
+    assert!(!is_cut(&image, &lines_to(61)));
+    assert!(is_cut(&image, &lines_to(60)));
     let higher = over_a_dark_scene(1280, 840, PixelRect::new(420, 140, 780, 430));
-    assert!(!is_cut(&higher, &[430, 71]));
-    assert!(is_cut(&higher, &[430, 70]));
+    assert!(!is_cut(&higher, &lines_to(71)));
+    assert!(is_cut(&higher, &lines_to(70)));
+    // The scene's own text below it, the gold count 160 further down (320 at
+    // 1440) or something right at the edge, says nothing against that.
+    for scene in [130, 20, 4] {
+        let with_scene = [lines_to(300), vec![scene]].concat();
+        assert!(!is_cut(&image, &with_scene), "{scene}");
+    }
+    // Nor when the tooltip's last line is near the edge, by the same distance.
+    assert!(!is_cut(&image, &[lines_to(75), vec![4]].concat()));
+    assert!(is_cut(&image, &[lines_to(74), vec![4]].concat()));
 }
 
 #[test]
 fn a_tooltip_whose_lines_reach_the_bottom_edge_stays_cut() {
     // One that does run off the bottom: its lines go on to the edge, or end
-    // at a gap as wide as a tooltip has (69 of 1440).
+    // at a gap as wide as a tooltip has (66 of 1440).
     let mut image = noisy_scene(1280, 720, 13);
-    let rect = PixelRect::new(700, 450, 1000, 760);
-    draw_tooltip(&mut image, rect, &Rarity::Rare, 20, 0);
-    assert!(is_cut(&image, &[180, 100, 4]));
-    assert!(is_cut(&image, &[180, 100, 35]));
+    let rect = PixelRect::new(700, 150, 1000, 760);
+    draw_tooltip(&mut image, rect, &Rarity::Rare, 40, 0);
+    assert!(is_cut(&image, &lines_to(4)));
+    assert!(is_cut(&image, &lines_to(33)));
+    // With such a gap inside it, where a row was not read.
+    assert!(is_cut(&image, &[lines_to(80), vec![37, 15]].concat()));
     // Whole over a dark scene, with text of the scene below it near the
-    // bottom: not told apart, so still cut.
+    // bottom and no far gap: not told apart, so still cut.
     let dark = over_a_dark_scene(1280, 720, PixelRect::new(420, 140, 780, 430));
-    assert!(is_cut(&dark, &[430, 390, 300, 20]));
+    assert!(is_cut(&dark, &[lines_to(90), vec![54, 20]].concat()));
     // Nothing read below the name lines says nothing of where it ends.
     assert!(is_cut(&dark, &[]));
 }
@@ -220,6 +239,7 @@ fn reader_reports_a_box_under_the_overlay_as_covered() {
     let names: Vec<&str> = tip.name_lines.iter().map(|l| l.text.as_str()).collect();
     assert_eq!(names, ["Doom Loop", "Amethyst Ring"]);
     assert_eq!(tip.lines.len(), 1);
+    assert_eq!(tip.copy_height, 720);
     // Boxes are in client pixels.
     assert_eq!(tip.lines[0].bbox.left, tip.rect.left + 80);
     assert_eq!(tip.lines[0].bbox.top, tip.rect.top + 80);

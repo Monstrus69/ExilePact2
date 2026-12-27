@@ -7,10 +7,12 @@ mod common;
 use ch_engine::ch_data::{self, Kind};
 use ch_engine::ch_item::{Item, ItemClass, ModKind, Rarity};
 use ch_watch::{
-    classify, classify_step, item_key, ItemKey, MostChange, OptionBox, OptionRead, ReadKind,
-    RevealPool, StepChange, TooltipBox, TooltipRead, Unreadable, UnrevealedChange,
+    classify, classify_step, classify_step_detailed, item_key, ItemKey, MostChange, OptionBox,
+    OptionRead, ReadKind, RefusalDetail, RevealPool, StepChange, TooltipBox, TooltipRead,
+    Unreadable, UnrevealedChange,
 };
 use common::{as_read, parse, ring, ring_text, tooltip, Tip};
+use qt_screen::{PixelLine, PixelRect};
 
 fn read_of(tips: &[&Tip]) -> TooltipRead {
     TooltipRead::Boxes(tips.iter().map(|t| t.boxed()).collect())
@@ -993,18 +995,17 @@ fn a_bound_both_readings_fit_stays_ambiguous() {
 #[test]
 fn a_bound_does_not_lift_the_summed_line_refusals() {
     // The bound leaves one reading, the plain Life prefix beside the held
-    // plain Evasion, but two modifiers carrying the hybrid's two lines are
-    // still not trusted.
+    // plain Evasion. Two modifiers that carry a hybrid's two lines are trusted
+    // when nothing can be removed and the held one is as it was, as here.
     let armour = evasion_life_armour_text();
     let before = parse(&armour.replace(STAGS, PLAIN_EVASION));
-    assert_eq!(
-        classify_step(
-            &read_of(&[&tooltip(&armour, false)]),
-            &before,
-            at_most(1, 0)
-        ),
-        ReadKind::Unreadable(Unreadable::Ambiguous)
-    );
+    let read = changed(classify_step(
+        &read_of(&[&tooltip(&armour, false)]),
+        &before,
+        at_most(1, 0),
+    ));
+    assert!(has(&key(&read), "prefix-increased-evasion-rating", 7));
+    assert_eq!(read.prefix_count(), 2);
 
     // The crossbow's plain and hybrid Physical Damage shown as one sum, read
     // against the item that holds both and the item before the hybrid.
@@ -1599,16 +1600,15 @@ fn a_reveal_keeps_the_refusals_of_shared_lines_and_open_tiers() {
         classed(&tooltip(&after, false), &waiting, REVEALS),
         ReadKind::Unreadable(Unreadable::Ambiguous)
     );
-    // A held Armour prefix that a revealed Life line may be a hybrid with.
+    // A held Armour prefix whose value a hybrid with the revealed Life line
+    // could have reads: it is still there, so the line is its own.
     let after = revealed_armour_text().replace(
         "{ Prefix Modifier \"Impenetrable\" (Tier: 1) — Armour }\n105(101-110)% increased Armour",
         "{ Prefix Modifier \"Layered\" (Tier: 7) — Armour }\n40(27-42)% increased Armour",
     );
     let waiting = parse(&unrevealed(&after.replace(ATHLETES, ""), Kind::Prefix));
-    assert_eq!(
-        classed(&tooltip(&after, false), &waiting, REVEALS),
-        ReadKind::Unreadable(Unreadable::Ambiguous)
-    );
+    let read = changed(classed(&tooltip(&after, false), &waiting, REVEALS));
+    assert_eq!(key(&read), key(&parse(&after)));
 
     // Values of two tiers.
     let text = ring_text("03-whittle-cold");
@@ -1827,6 +1827,511 @@ fn a_bone_that_took_a_modifier_is_refused() {
         );
     }
     changed(classed(&noted(&text), &item, leaves(Some(Kind::Prefix))));
+}
+
+/// A helmet as Live 3's (2026-12-27; constructed, with a made-up name): its one
+/// prefix is the hybrid of Armour and Evasion with Life, on a base that rolls
+/// the hybrid with Mana too.
+const HELMET: &str = "Item Class: Helmets\nRarity: Rare\nGrim Visor\nCryptic Helm\n--------\n\
+    Armour: 267 (augmented)\nEvasion Rating: 243 (augmented)\n--------\n\
+    Requires: Level 70, 50 (augmented) Str, 50 (augmented) Dex\n--------\n\
+    Item Level: 82\n--------\n\
+    { Prefix Modifier \"Predator's\" (Tier: 1) — Life, Armour, Evasion }\n\
+    42(39-42)% increased Armour and Evasion\n+42(42-49) to maximum Life\n\
+    { Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n\
+    +39(36-40)% to Cold Resistance\n\
+    { Crafted Suffix Modifier \"of the Leopard\" (Tier: 3) — Attribute }\n\
+    +25(25-27) to Dexterity\n";
+const DEXTERITY: &str =
+    "{ Crafted Suffix Modifier \"of the Leopard\" (Tier: 3) — Attribute }\n+25(25-27) to Dexterity\n";
+const LOW_MANA: &str =
+    "{ Desecrated Prefix Modifier \"Beryl\" (Tier: 10) — Mana }\n+10(10-14) to maximum Mana\n";
+
+const HYBRID: &str = "prefix-increased-armour-and-evasion-2";
+const HYBRID_WITH_MANA: &str = "prefix-increased-armour-and-evasion-3";
+const PLAIN_MANA: &str = "prefix-to-maximum-mana";
+
+#[test]
+fn a_reveal_beside_a_held_hybrid_reads_when_nothing_was_removed() {
+    let after = format!("{HELMET}{LOW_MANA}");
+    let waiting = parse(&unrevealed(HELMET, Kind::Prefix));
+    let read = changed(classed(&tooltip(&after, false), &waiting, REVEALS));
+    assert!(has(&key(&read), HYBRID, 1) && has(&key(&read), PLAIN_MANA, 10));
+    assert_as_grabbed(read, &after);
+
+    // A held line with another value is one the hybrid with Mana may be summed
+    // into, or that hybrid's own.
+    for (from, to) in [
+        ("42% increased", "41% increased"),
+        ("42% increased", "48% increased"),
+        ("+42 to maximum Life", "+43 to maximum Life"),
+    ] {
+        let mut tip = tooltip(&after, false);
+        let line = tip.lines.iter_mut().find(|l| l.contains(from)).unwrap();
+        *line = line.replace(from, to);
+        assert!(
+            matches!(classed(&tip, &waiting, REVEALS), ReadKind::Unreadable(_)),
+            "{to}"
+        );
+    }
+}
+
+#[test]
+fn an_exalt_beside_a_held_hybrid_reads_when_nothing_can_be_removed() {
+    let refused = ReadKind::Unreadable(Unreadable::Ambiguous);
+    let before = parse(HELMET);
+    let after = format!("{HELMET}{LOW_MANA}");
+    let tip = tooltip(&after, false);
+    for adds in [1, 2] {
+        let read = changed(classed(&tip, &before, at_most(adds, 0)));
+        assert_eq!(key(&read), key(&parse(&after)));
+    }
+    // A step that can remove one may have taken the held hybrid and landed the
+    // one with Mana on its Armour and Evasion line, and so may one nothing is
+    // known of.
+    for step in [at_most(1, 1), at_most(0, 1), StepChange::default()] {
+        assert_eq!(classed(&tip, &before, step), refused, "{step:?}");
+    }
+    // The held one with another value was not left alone, whatever the step.
+    let other_value = parse(&HELMET.replace("+42(42-49)", "+44(42-49)"));
+    assert_eq!(classed(&tip, &other_value, at_most(1, 0)), refused);
+    // Nor was the item, when another held modifier is gone or has another
+    // value: the bound says that cannot be, so the read is not trusted.
+    let dexterity = after.replace(DEXTERITY, "");
+    let cold = after.replace("+39(36-40)%", "+37(36-40)%");
+    for other in [dexterity, cold] {
+        assert_eq!(
+            classed(&tooltip(&other, false), &before, at_most(1, 0)),
+            refused
+        );
+    }
+    // Neither carrier was there before: two new plain ones, or the hybrid
+    // beside one of them.
+    let plain = "{ Prefix Modifier \"Layered\" (Tier: 6) — Armour, Evasion }\n\
+        36(27-42)% increased Armour and Evasion\n";
+    let bare = HELMET.replace(
+        "{ Prefix Modifier \"Predator's\" (Tier: 1) — Life, Armour, Evasion }\n\
+         42(39-42)% increased Armour and Evasion\n+42(42-49) to maximum Life\n",
+        "",
+    );
+    let both = format!("{bare}{plain}{FIRE_SUFFIX}{LOW_MANA}");
+    assert_eq!(
+        classed(&tooltip(&both, false), &parse(&bare), at_most(3, 0)),
+        refused
+    );
+    let held = parse(&format!("{bare}{plain}"));
+    changed(classed(&tooltip(&both, false), &held, at_most(2, 0)));
+}
+
+/// A suffix to stand between two prefixes' lines.
+const FIRE_SUFFIX: &str =
+    "{ Suffix Modifier \"of the Kiln\" (Tier: 5) — Elemental, Fire, Resistance }\n+25(21-25)% to Fire Resistance\n";
+
+/// The plain tooltip `tip` as the reader reports it in a copy `height` high, its
+/// lines standing as the owner's shots have them (pixels at 1440: at most 24
+/// apart, 66 over the unrevealed note), then `scene`: each line's text and its
+/// gap to the one above. Lines OCR lost leave their gap to the one after them.
+fn over_a_scene(tip: &Tip, height: i32, scene: &[(i32, &str)]) -> TooltipBox {
+    let own = tip.lines.iter().map(|l| {
+        let gap = if l == NOTE { 66 } else { 24 };
+        (gap, l.as_str())
+    });
+    laid_out(tip, height, own.chain(scene.iter().copied()))
+}
+
+/// `tip`'s name lines above `lines`, each with its gap to the one above.
+fn laid_out<'t>(tip: &Tip, height: i32, lines: impl Iterator<Item = (i32, &'t str)>) -> TooltipBox {
+    let mut at = 100.0;
+    let scale = f64::from(height) / 1440.0;
+    let px = |v: f64| (v * scale).round() as i32;
+    let lines = lines
+        .map(|(gap, text)| {
+            let top = at + f64::from(gap);
+            at = top + 19.0;
+            PixelLine::new(text, PixelRect::new(300, px(top), 700, px(at)))
+        })
+        .collect();
+    TooltipBox {
+        lines,
+        copy_height: height,
+        ..tip.boxed()
+    }
+}
+
+fn one(tip: TooltipBox) -> TooltipRead {
+    TooltipRead::Boxes(vec![tip])
+}
+
+/// The inventory's gold count and a word OCR makes of the helmet's icon, both
+/// made up, as far below the last line as in Live 3's shots.
+const GOLD: (i32, &str) = (320, "1,234,567");
+const ICON: (i32, &str) = (52, "wug");
+
+const UNACCOUNTED: ReadKind = ReadKind::Unreadable(Unreadable::UnaccountedLine);
+
+#[test]
+fn scene_text_far_below_a_tooltip_is_not_its_line() {
+    let veiled = unrevealed(HELMET, Kind::Prefix);
+    let (item, waiting) = (parse(HELMET), parse(&veiled));
+    let revealed = format!("{HELMET}{LOW_MANA}");
+    let less = HELMET.replace(DEXTERITY, "");
+    let bone = leaves(Some(Kind::Prefix));
+    // Each step of Live 3, and one that takes a modifier.
+    type Case<'c> = (&'c str, Tip, &'c Item, StepChange, Option<&'c String>);
+    let cases: [Case; 6] = [
+        (
+            "none",
+            tooltip(HELMET, false),
+            &item,
+            StepChange::default(),
+            None,
+        ),
+        ("before the bone", tooltip(HELMET, false), &item, bone, None),
+        ("after the bone", noted(HELMET), &item, bone, Some(&veiled)),
+        ("before the reveal", noted(HELMET), &waiting, REVEALS, None),
+        (
+            "after the reveal",
+            tooltip(&revealed, false),
+            &waiting,
+            REVEALS,
+            Some(&revealed),
+        ),
+        (
+            "a removal",
+            tooltip(&less, false),
+            &item,
+            at_most(0, 1),
+            Some(&less),
+        ),
+    ];
+    for (what, tip, item, step, to) in cases {
+        let gold = &[GOLD][..];
+        let mixed = &[GOLD, (24, "zorb"), (300, "88")][..];
+        // Every size at one step, the other steps at one size.
+        type Scenes<'s> = &'s [&'s [(i32, &'s str)]];
+        let sizes: &[(i32, Scenes)] = match what {
+            "after the bone" => &[
+                (1440, &[&[], gold, mixed]),
+                (1417, &[gold]),
+                (1080, &[gold]),
+                (720, &[gold]),
+            ],
+            _ => &[(1440, &[&[], gold, mixed])],
+        };
+        for &(height, scenes) in sizes {
+            let read = |scene: &[(i32, &str)]| {
+                classify_step(&one(over_a_scene(&tip, height, scene)), item, step)
+            };
+            let right = |kind: &ReadKind| match (kind, to) {
+                (ReadKind::Changed(read), Some(text)) => key(read) == key(&parse(text)),
+                (ReadKind::Unchanged, None) => true,
+                _ => false,
+            };
+            for &scene in scenes {
+                let kind = read(scene);
+                assert!(right(&kind), "{what}, {height}, {scene:?}: {kind:?}");
+            }
+            // The same text as near as a line of the tooltip is one of its
+            // lines, which nobody knows.
+            assert_eq!(read(&[(24, GOLD.1)]), UNACCOUNTED, "{what}, {height}");
+        }
+    }
+    // The widest gap a tooltip may have inside it ends at 120.
+    let read = |gap: i32| {
+        let less = tooltip(&less, false);
+        let tip = over_a_scene(&less, 1440, &[(gap, GOLD.1)]);
+        classify_step(&one(tip), &item, at_most(0, 1))
+    };
+    assert_eq!(read(120), UNACCOUNTED);
+    changed(read(121));
+    // With no line of its own read, the scene's text is not left out: there
+    // is no tooltip read to say anything.
+    let empty = Tip {
+        lines: Vec::new(),
+        ..tooltip(HELMET, false)
+    };
+    let read = classify(&one(over_a_scene(&empty, 1440, &[GOLD])), &item);
+    assert_eq!(read, UNACCOUNTED);
+}
+
+#[test]
+fn scene_text_just_below_is_dropped_only_beside_every_held_modifier() {
+    let item = parse(HELMET);
+    let read = |text: &str, scene: &[(i32, &str)], step: StepChange| {
+        let tip = over_a_scene(&tooltip(text, false), 1440, scene);
+        classify_step(&one(tip), &item, step)
+    };
+    let any = StepChange::default();
+    assert_eq!(read(HELMET, &[ICON], any), ReadKind::Unchanged);
+    assert_eq!(read(HELMET, &[ICON, GOLD], any), ReadKind::Unchanged);
+    assert_eq!(read(HELMET, &[(41, ICON.1)], any), ReadKind::Unchanged);
+    assert_eq!(read(HELMET, &[(40, ICON.1)], any), UNACCOUNTED);
+    // A modifier more beside the held ones: an exalt's change.
+    let more = format!("{HELMET}{FIRE_SUFFIX}");
+    let grown = changed(read(&more, &[ICON], at_most(1, 0)));
+    assert_eq!(key(&grown), key(&parse(&more)));
+
+    // One held modifier gone: the text may be what is left of its line, so
+    // the read stays refused, although the same step reads it without the
+    // text, and far text would be left out.
+    let less = HELMET.replace(DEXTERITY, "");
+    for step in [any, at_most(0, 1), at_most(1, 1)] {
+        assert_eq!(read(&less, &[ICON], step), UNACCOUNTED, "{step:?}");
+        changed(read(&less, &[], step));
+        changed(read(&less, &[GOLD], step));
+    }
+    // Nor beside a held one with another value of its tier, which alone is
+    // the item to the guide.
+    let other = HELMET.replace("+39(36-40)%", "+37(36-40)%");
+    assert_eq!(read(&other, &[ICON], any), UNACCOUNTED);
+    assert_eq!(read(&other, &[], any), ReadKind::Unchanged);
+
+    // At the bone and the reveal.
+    let bone = leaves(Some(Kind::Prefix));
+    let waiting = parse(&unrevealed(HELMET, Kind::Prefix));
+    let noted_tip = one(over_a_scene(&noted(HELMET), 1440, &[ICON, GOLD]));
+    let after_bone = changed(classify_step(&noted_tip, &item, bone));
+    assert_eq!(key(&after_bone), key(&waiting));
+    let still = classify_step(&noted_tip, &waiting, REVEALS);
+    assert_eq!(still, ReadKind::Unchanged);
+    let revealed = format!("{HELMET}{LOW_MANA}");
+    let tip = one(over_a_scene(&tooltip(&revealed, false), 1440, &[ICON]));
+    let after_reveal = changed(classify_step(&tip, &waiting, REVEALS));
+    assert_eq!(key(&after_reveal), key(&parse(&revealed)));
+    let gone = one(over_a_scene(&noted(&less), 1440, &[ICON]));
+    assert_eq!(classify_step(&gone, &item, bone), UNACCOUNTED);
+}
+
+#[test]
+fn a_tail_with_one_explained_line_is_kept_whole() {
+    let item = parse(HELMET);
+    let tip = tooltip(HELMET, false);
+    // OCR lost the line before the last: 52 below the one above it, as in the
+    // Alt form of the gloves, or further. The last is still the tooltip's, so
+    // the lost one is missed, not both.
+    let without_cold = HELMET.replace(
+        "{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n\
+         +39(36-40)% to Cold Resistance\n",
+        "",
+    );
+    let lost = |gap: i32, scene: &[(i32, &str)]| {
+        let mut left = tooltip(&without_cold, false);
+        let last = left.lines.pop().unwrap();
+        assert!(last.contains("Dexterity"));
+        let tail = [&[(gap, last.as_str())], scene].concat();
+        classify(&one(over_a_scene(&left, 1440, &tail)), &item)
+    };
+    for gap in [52, 130] {
+        let read = changed(lost(gap, &[]));
+        assert_eq!(key(&read), key(&parse(&without_cold)), "{gap}");
+        // What stands far below that last line is still the scene's.
+        assert_eq!(changed(lost(gap, &[GOLD])), read, "{gap}");
+        // Text near it, or right under it, is not told from its own.
+        assert_eq!(lost(gap, &[ICON]), UNACCOUNTED, "{gap}");
+        assert_eq!(lost(gap, &[(24, GOLD.1)]), UNACCOUNTED, "{gap}");
+    }
+
+    // A line that may be a new modifier's, at any gap, keeps the unknown one
+    // above it or below it: the whole tail is refused, not left out.
+    let read = |tail: &[(i32, &str)]| classify(&one(over_a_scene(&tip, 1440, tail)), &item);
+    let fire = "+25% to Fire Resistance";
+    for gap in [52, 320] {
+        assert_eq!(read(&[(gap, "zorb"), (24, fire)]), UNACCOUNTED, "{gap}");
+        assert_eq!(read(&[(gap, fire), (24, "zorb")]), UNACCOUNTED, "{gap}");
+        // The controls: neither of the two alone is refused.
+        assert_eq!(read(&[(gap, "zorb")]), ReadKind::Unchanged, "{gap}");
+        changed(read(&[(gap, fire)]));
+        // One whose number OCR lost, a line of the item's own and the note
+        // are the tooltip's too.
+        for own in [
+            "to Fire Resistance",
+            "Evasion Rating: 243",
+            "Grim Visor",
+            NOTE,
+        ] {
+            let kind = read(&[(gap, "zorb"), (24, own)]);
+            assert!(matches!(kind, ReadKind::Unreadable(_)), "{gap} {own}");
+        }
+    }
+    // The interface strings keep nothing: they are ignored wherever they are.
+    for hint in ["Alt Inspect", "Shift Compare"] {
+        let kind = read(&[(92, hint), (24, "zorb")]);
+        assert_eq!(kind, ReadKind::Unchanged, "{hint}");
+        assert_eq!(read(&[(92, hint)]), ReadKind::Unchanged, "{hint}");
+        assert_eq!(read(&[(24, hint)]), ReadKind::Unchanged, "{hint}");
+    }
+}
+
+#[test]
+fn an_unknown_line_among_the_modifiers_is_still_refused() {
+    let item = parse(HELMET);
+    let tip = tooltip(HELMET, false);
+    let first = tip.lines.iter().position(|l| l.contains("42%")).unwrap();
+    for at in first..=tip.lines.len() {
+        for gap in [10, 24, 66, 130] {
+            let mut lines: Vec<(i32, &str)> = tip.lines.iter().map(|l| (24, l.as_str())).collect();
+            lines.insert(at, (gap, "zorb"));
+            let read = classify(&one(laid_out(&tip, 1440, lines.into_iter())), &item);
+            // Only below every line of the tooltip, and clear of them, is it
+            // the scene's.
+            let scene = at == tip.lines.len() && gap > 40;
+            let want = if scene {
+                ReadKind::Unchanged
+            } else {
+                UNACCOUNTED
+            };
+            assert_eq!(read, want, "at {at}, gap {gap}");
+        }
+    }
+    // The same line with no place told.
+    let mut tip = tip;
+    tip.lines.push("zorb".to_string());
+    assert_eq!(classify(&read_of(&[&tip]), &item), UNACCOUNTED);
+}
+
+/// The detail of a read, which must be refused with `why`.
+fn refusal(
+    read: TooltipBox,
+    item: &Item,
+    step: StepChange,
+    why: Unreadable,
+) -> Option<RefusalDetail> {
+    let read = one(read);
+    let (kind, detail) = classify_step_detailed(&read, item, step);
+    assert_eq!(kind, ReadKind::Unreadable(why));
+    assert_eq!(kind, classify_step(&read, item, step));
+    detail
+}
+
+#[test]
+fn a_refusal_names_its_line_or_readings_and_no_text() {
+    let (item, waiting) = (parse(HELMET), parse(&unrevealed(HELMET, Kind::Prefix)));
+    let any = StepChange::default();
+    let tip = tooltip(HELMET, false);
+    let count = tip.lines.len();
+
+    // A line nobody knows: its place, its gap at 1440, what it holds and the
+    // nearest modifier, never the line. One word OCR misread, two numbers.
+    let near = "+7731 to maxinun Mona 8842";
+    let read = over_a_scene(&tip, 1080, &[(20, near)]);
+    let detail = refusal(read, &item, any, Unreadable::UnaccountedLine).unwrap();
+    let RefusalDetail::Line { nearest, .. } = &detail else {
+        panic!("{detail:?}");
+    };
+    let (id, score) = nearest.clone().expect("a modifier like it");
+    assert_eq!(id, PLAIN_MANA);
+    assert!((50..100).contains(&score), "{score}");
+    let n = count + 1;
+    assert_eq!(
+        detail.to_string(),
+        format!(
+            "line {n} of {n}, 20 px below the one above, words 3, numbers 2, \
+             nearest {PLAIN_MANA} at {score} of 100"
+        )
+    );
+    // One like no modifier, with the scene's text left out below it.
+    let read = over_a_scene(&tip, 1440, &[(24, "Zqxj 7731"), GOLD]);
+    let detail = refusal(read, &item, any, Unreadable::UnaccountedLine).unwrap();
+    assert_eq!(
+        detail.to_string(),
+        format!(
+            "line {n} of {}, 24 px below the one above, words 1, numbers 1",
+            n + 1
+        )
+    );
+    // The first line, with nothing above it.
+    let lone = Tip {
+        lines: vec!["Zqxj".into()],
+        ..tip.clone()
+    };
+    let read = over_a_scene(&lone, 1440, &[]);
+    let detail = refusal(read, &item, any, Unreadable::UnaccountedLine).unwrap();
+    assert!(
+        detail.to_string().starts_with("line 1 of 1, 0 px"),
+        "{detail}"
+    );
+    // A line that reads as a modifier the reveal cannot have left.
+    let mut other_side = tip.clone();
+    other_side.lines.push("+25% to Fire Resistance".into());
+    let read = over_a_scene(&other_side, 1440, &[]);
+    let detail = refusal(read, &waiting, REVEALS, Unreadable::UnaccountedLine).unwrap();
+    let RefusalDetail::Line { line, nearest, .. } = detail else {
+        panic!("{detail:?}");
+    };
+    assert_eq!(line, n);
+    assert_eq!(
+        nearest,
+        Some(("suffix-to-fire-resistance".to_string(), 100))
+    );
+
+    // More than one way: the readings.
+    let text = evasion_life_armour_text();
+    let bare = parse(&text.replace(STAGS, ""));
+    let read = tooltip(&text, false).boxed();
+    let detail = refusal(read, &bare, any, Unreadable::Ambiguous).unwrap();
+    let RefusalDetail::Readings { named, of } = &detail else {
+        panic!("{detail:?}");
+    };
+    assert_eq!((named.len(), *of), (2, 2));
+    let plain = ("prefix-increased-evasion-rating".to_string(), Some(7));
+    assert!(named.iter().any(|mods| mods.contains(&plain)), "{detail}");
+    let said = detail.to_string();
+    assert!(
+        said.starts_with("2 readings: ") && said.contains(" | "),
+        "{said}"
+    );
+    assert!(
+        said.contains("prefix-increased-evasion-rating T7"),
+        "{said}"
+    );
+
+    // The hybrid that may hide, and its two carriers.
+    let read = tooltip(&format!("{HELMET}{LOW_MANA}"), false).boxed();
+    let detail = refusal(read, &item, at_most(1, 1), Unreadable::Ambiguous).unwrap();
+    assert_eq!(
+        detail,
+        RefusalDetail::Hybrid {
+            hybrid: HYBRID_WITH_MANA.to_string(),
+            carriers: [HYBRID.to_string(), PLAIN_MANA.to_string()],
+        }
+    );
+    assert_eq!(
+        detail.to_string(),
+        format!("{HYBRID_WITH_MANA} may hide under {HYBRID} and {PLAIN_MANA}")
+    );
+
+    // A held modifier that is missing, at the reveal and after a bone (which
+    // may have taken it), or that has another value.
+    let held = Some(RefusalDetail::Held("suffix-to-dexterity".to_string()));
+    let less = noted(&HELMET.replace(DEXTERITY, ""));
+    let bone = leaves(Some(Kind::Prefix));
+    let missing = refusal(less.boxed(), &waiting, REVEALS, Unreadable::MissingLine);
+    assert_eq!(missing, held);
+    let taken = refusal(less.boxed(), &item, bone, Unreadable::NotEstablished);
+    assert_eq!(taken, held);
+    assert_eq!(taken.unwrap().to_string(), "held suffix-to-dexterity");
+    let other = noted(HELMET).replace("+25 to Dexterity", "+26 to Dexterity");
+    let differs = refusal(
+        other.boxed(),
+        &waiting,
+        REVEALS,
+        Unreadable::UnaccountedLine,
+    );
+    assert_eq!(differs, held);
+
+    // Any other reason says it all, and no read that is not refused has one.
+    let mut colourless = tip.boxed();
+    colourless.rarity = None;
+    assert_eq!(refusal(colourless, &item, any, Unreadable::Rarity), None);
+    let mut cut = tip.boxed();
+    cut.touches_edge = true;
+    assert_eq!(refusal(cut, &item, any, Unreadable::Cut), None);
+    let read = over_a_scene(&tip, 1440, &[(24, "Zqxj")]);
+    let forged = refusal(read, &item, MARKS_OR_FORGES, Unreadable::NotEstablished);
+    assert_eq!(forged, None);
+    let read = one(tip.boxed());
+    let unchanged = classify_step_detailed(&read, &item, any);
+    assert_eq!(unchanged, (ReadKind::Unchanged, None));
 }
 
 // ---------------------------------------------------------------------------

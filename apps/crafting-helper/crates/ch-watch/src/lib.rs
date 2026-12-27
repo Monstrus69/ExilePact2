@@ -20,6 +20,8 @@
 //!   told. [`classify_step`] is the same, told what the current step can do
 //!   ([`StepChange`]): only so is an item with an unrevealed modifier read,
 //!   at the step that leaves it and at the reveal ([`UnrevealedChange`]).
+//!   [`classify_step_detailed`] adds what a log line can say of a refusal
+//!   ([`RefusalDetail`]): ids, counts and places, never what OCR read.
 //! - [`item_key`]: an item's rarity and explicit modifiers as (data id,
 //!   tier), and the side of an unrevealed one: what "the same item" means for
 //!   the guide.
@@ -36,8 +38,10 @@
 //! it to about a fifth, down to where the scene shows again; the reader
 //! joins the pieces OCR splits one line into and keeps the lines that cross
 //! the box's middle (every tooltip line is centred); the matcher accounts
-//! for the class line and the key hints ([`INTERFACE_STRINGS`]). The plain
-//! form is the one to read: held Alt adds ranges but loses values to OCR.
+//! for the class line and the key hints ([`INTERFACE_STRINGS`]), and leaves
+//! out text of the scene below the tooltip by how far it stands from it. The
+//! plain form is the one to read: held Alt adds ranges but loses values to
+//! OCR.
 //! The reveal window is found by the frame around its options and its rows
 //! by the frame's height and the dark lines between them (2026-12-26, the
 //! same document, § "Reveal window (Well of Souls)"). `tests/shots.rs` and
@@ -61,8 +65,8 @@ use qt_screen::{PixelLine, PixelRect};
 
 pub use locator::{locate, Located};
 pub use matcher::{
-    classify, classify_step, item_key, ItemKey, MostChange, ReadKind, StepChange, Unreadable,
-    UnrevealedChange, INTERFACE_STRINGS, LINE_THRESHOLD,
+    classify, classify_step, classify_step_detailed, item_key, ItemKey, MostChange, ReadKind,
+    RefusalDetail, StepChange, Unreadable, UnrevealedChange, INTERFACE_STRINGS, LINE_THRESHOLD,
 };
 pub use reader::{ReadCalls, ReadCounts, Reader};
 pub use reveal::{Offer, OptionRead, RevealPool, UnreadOption};
@@ -94,6 +98,9 @@ pub struct TooltipBox {
     /// The box runs to the copy's bottom and its lines do not show that the
     /// tooltip ends above it: it may be cut.
     pub touches_edge: bool,
+    /// The height of the copy the box was found in, which scales every length
+    /// on it; 0 for a box with no geometry.
+    pub copy_height: i32,
 }
 
 impl TooltipBox {
@@ -107,6 +114,21 @@ impl TooltipBox {
             lines: lines.iter().map(line).collect(),
             rarity,
             touches_edge: false,
+            copy_height: 0,
+        }
+    }
+
+    /// How far line `n` of [`TooltipBox::lines`] starts below the lowest line
+    /// before it, in pixels at 1440. 0 for the first one and for one that
+    /// starts higher, and in a box with no geometry.
+    pub fn gap_above(&self, n: usize) -> f64 {
+        let above = self.lines[..n].iter().map(|l| l.bbox.bottom).max();
+        match above {
+            Some(bottom) if self.copy_height > 0 => {
+                let gap = f64::from((self.lines[n].bbox.top - bottom).max(0));
+                gap * locator::BASE_HEIGHT / f64::from(self.copy_height)
+            }
+            _ => 0.0,
         }
     }
 }
@@ -123,8 +145,8 @@ pub enum RevealRead {
         /// The item tooltips of the same copy instead.
         tooltips: TooltipRead,
     },
-    /// The window is there, and its options' text was not asked for, or none
-    /// of them shows any.
+    /// The window is there, and either its options' text was not asked for,
+    /// or it was and no row of the panel showed any.
     There,
     /// An option lies under the overlay's window: nothing was read.
     Covered,

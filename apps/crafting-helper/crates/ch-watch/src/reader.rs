@@ -24,8 +24,11 @@
 //! Over a dark scene the locator finds no end of the tooltip, and its box
 //! runs to the bottom of the copy as a cut one's does. The lines tell the two
 //! apart: a cut tooltip has text up to the edge, with no gap wider than a
-//! tooltip has between two lines, so one whose last line ends more than
-//! [`CUT_MARGIN`] above the bottom is whole ([`shows_its_end`]).
+//! tooltip has between two lines, so one with nothing for more than
+//! [`CUT_MARGIN`] below one of its lines is whole ([`shows_its_end`]). What
+//! the scene shows further down in such a box is handed over with the
+//! tooltip's lines: which are whose is the matcher's to say, which knows the
+//! item (`matcher.rs`).
 
 use std::fmt;
 
@@ -342,25 +345,29 @@ fn tooltip_lines(lines: &[PixelLine], width: i32) -> Vec<PixelLine> {
     rows
 }
 
-/// How far (pixels at 1440, scaled by the copy's height) above the copy's
-/// bottom the last line of a box that runs to it must end for the tooltip to
-/// be whole. From the bottom of one line to the top of the next a tooltip of
-/// the owner's shots has at most 24 pixels, and 66 where the unread row of an
-/// unrevealed modifier lies (measured on OCR's boxes, 2026-12-27), so text
-/// that goes on below the edge has a line nearer to it than this.
+/// A gap below a line wider than this (pixels at 1440, scaled by the copy's
+/// height) is none a tooltip has inside. From the bottom of one line to the
+/// top of the next a tooltip of the owner's shots has at most 24 pixels, and
+/// 66 where the unread row of an unrevealed modifier lies (measured on OCR's
+/// boxes, 2026-12-27; `tests/shots.rs` holds both), so text that goes on
+/// below the edge has a line nearer to it than this. OCR would have to lose at
+/// least three lines in a row for such a gap.
 pub const CUT_MARGIN: f64 = 120.0;
 
-/// Whether the lines below the header show that the tooltip ends inside a
-/// copy `copy_height` high. Not when there is none, nor when the last one is
-/// near the bottom, be it the scene's own text below the tooltip: such a box
+/// Whether the lines below the header show that the tooltip ends inside the
+/// copy: one of them, not the last, has a gap wider than [`CUT_MARGIN`] below
+/// it, whatever the scene shows after that, or the last one stands further
+/// than that above the copy's bottom. Not when there is no line: such a box
 /// stays cut, which only asks for another look.
-fn shows_its_end(lines: &[PixelLine], copy_height: i32) -> bool {
-    let margin = CUT_MARGIN * copy_height as f64 / BASE_HEIGHT;
-    lines
-        .iter()
-        .map(|l| l.bbox.bottom)
-        .max()
-        .is_some_and(|last| (copy_height - last) as f64 > margin)
+fn shows_its_end(tip: &TooltipBox) -> bool {
+    let margin = CUT_MARGIN * f64::from(tip.copy_height) / BASE_HEIGHT;
+    (1..tip.lines.len()).any(|n| tip.gap_above(n) > CUT_MARGIN)
+        || tip
+            .lines
+            .iter()
+            .map(|l| l.bbox.bottom)
+            .max()
+            .is_some_and(|last| f64::from(tip.copy_height - last) > margin)
 }
 
 /// A located box and its crop's lines: the lines laid out
@@ -379,11 +386,14 @@ fn tooltip_box(found: &Located, lines: &[PixelLine], copy_height: i32) -> Toolti
             rest.push(moved);
         }
     }
-    TooltipBox {
+    let mut tip = TooltipBox {
         rect: found.rect,
         name_lines,
-        touches_edge: found.touches_edge && !shows_its_end(&rest, copy_height),
         lines: rest,
         rarity: found.rarity.clone(),
-    }
+        touches_edge: found.touches_edge,
+        copy_height,
+    };
+    tip.touches_edge = tip.touches_edge && !shows_its_end(&tip);
+    tip
 }

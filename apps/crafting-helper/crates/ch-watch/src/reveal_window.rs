@@ -2,12 +2,14 @@
 //! panel, the panel's rows, and which of OCR's lines belong to which option.
 //!
 //! Measured on the owner's screenshots of 2026-12-26 (three reveals, 2560 x
-//! 1440 and 1920 x 1080; the research note's `## Reveal window (Well of
-//! Souls)`). Lengths are given for a 1440-pixel client and scaled by the
-//! client's height. That it is the height is an assumption: both sizes
-//! measured are 16:9, so the width would give the same lengths there. At any
-//! other size or shape they are not established, and a window they do not fit
-//! is not found.
+//! 1440 and 1920 x 1080) and 2026-12-27 (one, 3440 x 1417; the research
+//! note's `## Reveal window (Well of Souls)`). Lengths are given for a
+//! 1440-pixel client and scaled by the client's height. That it is the height
+//! and not the width is measured on the last one, whose shape differs: its
+//! frame is 687 pixels wide, where its height makes it 688 and its width would
+//! make it 939. A client narrower than 16:9 was not seen, so what scales the
+//! window there is not established; a window the lengths do not fit is not
+//! found.
 //!
 //! - **The panel** the options stand in has a frame on all four sides: a band
 //!   [`BAND`] pixels thick, brighter than the dark lines along both its

@@ -31,11 +31,13 @@
 //!   ornaments reach a little further, a quarter of the header's height.
 //! - **The rarity** is the colour of the name lines: the one of
 //!   [`RARITY_COLOURS`] most of the header band's bright pixels lie near.
-//! - **The window's edge.** The game keeps a tooltip inside the window: in
-//!   the shots it lies flush against the client's top or left edge, whole.
-//!   A box whose body runs to the bottom of the copy may be cut, or lie
-//!   whole over a dark scene (the 2026-12-27 shot): the pixels do not tell
-//!   the two apart, the reader's lines do (`reader.rs`).
+//! - **The window's edge.** In every shot the tooltip lies whole inside the
+//!   window, flush against the client's top or left edge in some. That the
+//!   game always keeps it so is not established. A box whose body runs to the
+//!   bottom of the copy may be cut, or lie whole over a dark scene (the shots
+//!   of 2026-12-27): the pixels do not tell the two apart, the reader's lines
+//!   do (`reader.rs`), and text of the scene in it is told from the
+//!   tooltip's own by the matcher (`matcher.rs`).
 
 use ch_engine::ch_item::Rarity;
 use qt_screen::{Image, PixelRect};
