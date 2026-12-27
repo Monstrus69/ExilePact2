@@ -999,7 +999,8 @@ The questions:
    reads nothing of, then the line `Take this item to the Well of Souls to
    reveal the Desecrated Modifier`; the copy writes `{ Prefix Modifier
    "Veiled" }` then `Desecrated Prefix`. The matcher calls an item with one,
-   or a tooltip with that line, unreadable. A fractured modifier is in no
+   or a tooltip with that line, unreadable, since 1.0.8 but at the reveal and
+   after the bone ("Shot 28" below). A fractured modifier is in no
    shot: not established, and unreadable likewise.
 
 **The reads** (`shots_read_the_copied_mods_or_say_unreadable`): 7 of the 9
@@ -1081,6 +1082,62 @@ because its critical hit suffix, a flat bonus in the copy, is not in the
 data in that form. Whether the 1.0 game shows an item from before it with
 its old rolls and tiers is not established: these copies were all taken
 before 1.0.
+
+**Shot 28: a revealed modifier, in a wide window** (measured on the owner's
+screenshot `28-rare-helmet-revealed-plain.png` and the item's copy,
+2026-12-27). It is the helmet of Live 2 after its reveal (§ "Live 2: the
+reveal labels in the game" below), hovered without Alt over the inventory: the
+first shot of a 1.0 tooltip, and the first of a revealed desecrated modifier.
+The client is 3440 x 1417. The tooltip is 714 x 381, its corner at 2420, 600,
+and whole, 306 pixels or more from every edge.
+
+- **The revealed desecrated modifier** has its line among the others, in their
+  blue (135, 135, 254). What marks it is a dark green bar behind it across the
+  tooltip's whole width, 29 pixels high (y 915 to 943), clearest at the two
+  ends and almost black behind the text. No other line has one. The line says
+  neither prefix nor suffix, nor a tier, which the copy does (`{ Desecrated
+  Prefix Modifier "…" (Tier: 3) }`). OCR read it right, bar and all.
+- **The crafted suffix** beside it has no bar and a paler blue (184, 218, 241).
+- **An unrevealed one**, for comparison, on the gloves of
+  `09-rare-gloves-desecrated-plain.png` (2026-10-29, the only item seen with
+  one, a prefix): the row of green glyphs stands last among the modifiers, 27
+  pixels high, without a bar, and the line that names the Well of Souls comes
+  last of all, under a divider, in the gray of the class line (127, 127, 127).
+  OCR returns nothing for the glyphs and reads that line whole. It says that
+  there is an unrevealed modifier, never on which side. An unrevealed suffix's
+  tooltip is in no shot.
+- **The gaps between lines** below the header. From the bottom of one line to
+  the top of the next, on the boxes OCR gives them, the shots' tooltips have
+  at most 24 pixels at 1440, and 66 where the unread glyphs lie. On the pixels
+  of these two shots the widest are 22 and 67.
+
+Live 2 could not read this tooltip. The reader and the matcher, run on the
+shot, gave three causes, one behind the other:
+
+1. **The box ran on to the copy's bottom.** The locator ends a box where the
+   scene turns bright; under this tooltip lies the dark inventory, so the box
+   went from row 600 to 1417 and was called cut, though the last line ends at
+   about 970. The lines tell the two apart: a tooltip that goes on below the
+   edge has a line close to it. So a box that reaches the bottom is cut only when its
+   last line ends within 120 pixels of it at 1440 high (`CUT_MARGIN`), well
+   over the widest gap above. That the game always keeps a tooltip inside the
+   window is not established, so the check stays.
+2. **OCR read the class line short**, `HELM` for `HELMET`, also with the box
+   ended in the right place. With the header left out of the crop it reads the
+   line whole; why is not established. The line right under the name lines now
+   also counts as the class line when it is a beginning of the class's name of
+   four letters or more, without a number.
+3. **The matcher refused every item with an unrevealed modifier**, by design,
+   and that was the gloves' message in Live 2 too.
+
+With all three changed the shot reads as its copy, and against the item before
+the reveal as exactly the change the copy shows
+(`the_revealed_helmet_shot_reads_as_its_copy`). The gloves of shot 09 read, in
+the plain form, against the item before the bone as the change to their copy
+(`the_unrevealed_gloves_shot_reads_after_the_bone`); with Alt held OCR loses a
+value and they stay refused. With shot 28, 9 of the 11 plain-form equipment
+shots read as their copy, and the control, OCR of the whole image, found 4 of 4
+modifier lines on it. Neither read has been tried in the game.
 
 Not observed in the shots: a black copy, a tooltip cut by the window's
 edge, a tooltip over a bright scene (every body ended over the dark stash
@@ -1400,7 +1457,9 @@ and OCR loses a word of the same line: only then do the counts agree.
 
 **The reads** (`tests/reveal_shots.rs`): all 18 options of the six shots
 settle on one modifier at one tier. The fifteen tooltip shots and 20 read as
-no reveal window, and their tooltips read as before. With the app's badges
+no reveal window, and their tooltips read as before. The two shots of Live 2
+have joined the lists since, with the same result: the three options of
+`27-reveal-wide-options.png` settle, and shot 28 shows no reveal window. With the app's badges
 drawn in the rows and beside the panel, nothing read changes.
 
 **Time**, release build, on the owner's machine, which was not idle, one read
@@ -1469,6 +1528,13 @@ The checks, each against the capture's `## Checks`:
   its option's text, none over a text or the Confirm button. On the helmet
   they stood inside the panel, at the right end of the rows, 33 pixels clear
   of the longest text and level within 3. The owner liked the first better.
+  The wide window was not the cause (measured with the app's own locator on the
+  session's screenshots): the app tried the rows first, and the
+  gloves' longest option reached 9 pixels into the room a label needs there,
+  while the helmet's options were shorter. Beside the panel comes first since
+  (`labels_stand_beside_the_panel_when_there_is_room`, on the places measured
+  in the wide window and the panel's at 2560 x 1440); it has not been seen in
+  the game at 3440 x 1417.
 - **hides-after**: pass. `reveal: badges hidden (window gone)` after the
   Confirm, and the owner saw them go.
 - **tier-matches-grab**: pass. The option taken on the gloves was labelled `T3
@@ -1512,6 +1578,13 @@ pixels left of the middle of the wide client, and 0.984 of the 444 measured
 above is 437. Not tried: a client of 3440 x 1440, a 16:10 one, and one
 narrower than 16:9.
 
+The rest of the wide window agrees, measured on the same screenshot in client
+pixels: the rows run from x 947 to 1620 with their edges at y 645, 751, 858 and
+964, so 673 x 106 or 107; the title's plate is 273 x 46 at 1147, 269, the close
+button stands right of it to x 1460, and the Confirm button is 224 x 52 at 1172,
+974. 0.984 of the lengths at 1440 (685 x 108, 278 x 47, 227 x 53) is each of
+these to a pixel. The options' texts lie between x 1078 and 1490.
+
 **What the game showed besides**, measured:
 
 - **Lines.** The gloves' first option has two lines, 29 pixels apart at 1440.
@@ -1535,7 +1608,9 @@ narrower than 16:9.
   `Can't read the item (it may be cut off at the window's edge)`, though its
   tooltip stood whole on the screen, well clear of every edge
   (`28-rare-helmet-revealed-plain.png`). The log does not say what the reader
-  saw. A grab of the helmet was taken, and the guide went on: `craft: miss at
+  saw; run on that screenshot the same day it gave the three causes of § "Item
+  tooltip on screen", "Shot 28", since changed. A grab of the helmet was taken, and the guide went
+  on: `craft: miss at
   reveal`, since the option taken was a target, but not the one the step had
   aimed at.
 - **The window was lost for a moment** twice, and found again within a second

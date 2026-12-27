@@ -298,7 +298,7 @@ Five views since 1.0.5, the first three on another constructed ring of
   mark in a wording the item reader does not know (`Grand Forgemark`, a made-up
   one): refused, the line quoted and where to report it.
 
-One view of the two-sided slam (after 1.0.7), a Perfect Exalted Orb with Omen
+One view of the two-sided slam (since 1.0.8), a Perfect Exalted Orb with Omen
 of Greater Exaltation for a target on each side:
 
 - `craft-two-sided.json`: the owner's Vaal Mitts
@@ -393,15 +393,17 @@ the watch line says the result:
 - `reveal-best`: the belt that waits for a prefix, Armour at T2 or better
   its one missing target: option 2 is it, `Best` with `target`; the third
   option's roll fits two tiers (`T1 or T2 of 2`), which decides nothing.
-  The badges at the rows' right ends (`row-right`).
+  The options stand close to the client's left edge and the overlay is on
+  their right, so there is no room beside them: the badges are at the rows'
+  right ends (`row-right`), in this view alone.
 - `reveal-tie`: the belt that waits for a suffix, Cold Resistance missing,
   with the Orb of Annulment, the Chaos Orb and Omen of Abyssal Echoes
   blocked: options 1 and 3 keep out as much and are `Equal best`, and there
-  is no reroll. The texts fill the rows, so the badges stand to the right of
-  the window (`panel-right`, with the notch on their left).
+  is no reroll. The badges stand to the right of the options' panel, the first
+  place there is (`panel-right`, with the notch on their left).
 - `reveal-reroll`: the same belt with the omen, none of the two options a
   target: `Reroll if Abyssal Echoes is active, else take option 2: …`, the
-  badge `Best if no reroll`, wider than the others.
+  badge `Best if no reroll`, on the wide box; `panel-right` too.
 - `reveal-unread`: the first belt, its second option not to be read: no
   best on any badge, the target on offer still told, the line a warning.
   The overlay at `top-right` takes the window's right, so the badges stand

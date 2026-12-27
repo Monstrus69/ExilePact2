@@ -406,7 +406,8 @@ second announcement from a window the player cannot focus would repeat it.
 
 `reveal.html`, window label `reveal`: while a guided craft is on its reveal
 step and the game's reveal window ("The Well of Souls") is open, one small
-badge per offered modifier, on or beside its row. Its one question is
+badge per offered modifier, beside its row, or on it where there is no room
+beside the options' panel. Its one question is
 *"which one do I take, and how good is each?"*. Why the pick is the pick is
 one sentence in the watch line (§ "The screen watch's line"), on the
 overlay and in the craft window. To the player these are "labels" (the
@@ -414,14 +415,16 @@ Settings switch, the watch line); this document calls them badges. This
 direction was critiqued before the page was built:
 [`design/review-reveal-badges.md`](design/review-reveal-badges.md).
 
-**What it is drawn over.** Measured in the owner's screenshots (2026-12-26:
-three reveals, at 2560 x 1440 and in a 1920 x 1080 window): the options are
+**What it is drawn over.** Measured in the owner's screenshots (2026-12-26
+and 2026-12-27: five reveals, at 2560 x 1440, in a 1920 x 1080 window and in
+a wide one of 3440 x 1417): the options are
 rows of equal height in one panel, with nothing between them and a Confirm
-button under the panel; three rows each time, 685 x 108 pixels at 1440 high
-and 514 x 81 at 1080; each option's text centred in its row, on one line or
-two, grey on near-black; the row the player clicked green, its text too.
-**Not established:** whether there are always three, the rows' size at any
-other resolution, and what an option too long for its row looks like. The
+button under the panel; three rows each time, 685 x 108 pixels at 1440 high,
+514 x 81 at 1080 and 673 x 106 in the wide window, so the client's height
+sets the scale and not its width; each option's text centred in its row, on
+one line or two, grey on near-black; the row the player clicked green, its text too.
+**Not established:** whether there are always three, the rows' size in a
+client of another shape, and what an option too long for its row looks like. The
 rest, with how each was read:
 [`RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal window
 (Well of Souls)". This section gives the badge its own sizes and the rules
@@ -491,16 +494,24 @@ Sans, never Cinzel. The page takes `View.theme` as the overlay does.
 screen; the page only draws. One kind of place for the whole set, the first
 that holds every badge:
 
-1. **In the option's row**, past the end of the text: at the right end of
-   the rows, else at the left end. Only when the reader measured the row's
-   own bounds, and the badge fits between them with 8 px to any option's
-   text and 4 px to the row's edges.
-2. **Beside the panel**, level with the row: on its right, else on its
+1. **Beside the panel**, level with the row: on its right, else on its
    left, 8 px clear of it. Here the badge carries a **notch**, a triangle
    6 px deep on the edge facing the panel, at the height of the option's
    middle, drawn as one shape with the badge (same ground, same edge), so it
    points at its row.
+2. **In the option's row**, past the end of the text: at the right end of
+   the rows, else at the left end. Only when neither side of the panel has
+   room, the reader measured the row's
+   own bounds, and the badge fits between them with 8 px to any option's
+   text and 4 px to the row's edges.
 3. Neither: **no badges**, and the watch line says the result in words.
+
+Beside the panel comes first because the owner prefers it (2026-12-27, after
+the first session in the game: the labels looked better next to the panel).
+Until then the rows came first, and the place hung on how long the options'
+texts were: the gloves' left no room in their rows and were labelled beside
+the panel, the helmet's shorter ones on it. Now it hangs on the room beside
+the panel alone, so with the window in one place the badges are too.
 
 In every place:
 
@@ -516,10 +527,15 @@ In every place:
 - it is all of the set or none of it: a badge missing from one option would
   read as "nothing to say about this one";
 - a set that may be incomplete is only ever labelled beside the panel, so
-  no badge can lie on an option the app did not see.
+  no badge can lie on an option the app did not see; with no room there it
+  gets none.
 
-The distances are at scale 1 and follow the display's scale. How often the
-first place is free is not established: it depends on the row's free space.
+The distances are at scale 1 and follow the display's scale. By the places
+measured in the screenshots, the panel's right side has room for the badges
+at all three sizes, with the overlay at its default place. Neither side has
+it when the window stands at the client's edge and the overlay is level with
+the options on the other side; how often that happens in play is not
+established.
 
 **When they show.** All of these hold: a craft is guided and active, its
 current step is the reveal, *Read the item from the screen* and *Label the
@@ -558,7 +574,8 @@ no badge moves onto text that is still on the screen.
 | The reveal window closed, the step done, the game not in front, a switch off | none | the line the watch has without the reveal |
 
 The app cannot know which option the player took or which omens are active:
-after the reveal the player grabs the item, as after every step.
+after the reveal the player hovers the item, or grabs it, as after every
+step (what the hover can then tell: § "The screen watch's line").
 
 The page is not a live region, takes no focus and has no role beyond its
 text, as the overlay's. The pick and its reason, or why there is none, are
@@ -883,7 +900,7 @@ then:
   step's target modifiers, § "Rust-produced copy"), a "Targets" line with
   the target modifiers a hit of the step may place (left out for a step
   that places none, such as a quality or removal step; on a slam or a
-  desecration tied to one side, that side's targets alone, after 1.0.7), a
+  desecration tied to one side, that side's targets alone, since 1.0.8), a
   "Uses" line with
   the currency and omen names, its odds as sent (`~14% (9000 of 63700
   weight, pre-1.0 weights from poe2db fetched 2026-12-24)`, a reveal's
@@ -1726,6 +1743,7 @@ Rust to take the warning colour. Rust's words; the
 | Unreadable | `Can't read the item (<reason>): hover it without Alt, or grab it.` | yes |
 | Unreadable because of the item itself | `Can't read the item (<reason>): grab the item after each step.` | yes |
 | The item holds a Forgemark or Bloodmark, or the step leaves or finishes one (since 1.0.4): before any tooltip, and for one it cannot read | `Can't read the item (a Forgemark or Bloodmark): grab the item after each step.` | yes |
+| A bone whose work no hover can tell (since 1.0.8): at its step before any tooltip, when neither the step's omen nor the item's room says on which side the new modifier will be; and after it, then or when a modifier the item held is not in the tooltip, also once the tooltip is gone | `Can't tell what the bone did: grab the item after this step.` | yes |
 | Under the overlay | `The overlay covers the item: move it in Settings, or grab the item.` | yes |
 | An unexpected change | `The item changed in a way the guide did not expect: grab it to check.` | yes |
 | 10 black copies in a row | `Can't copy the game's window: grab the item after each step.` | yes |
@@ -1740,12 +1758,15 @@ Rust to take the warning colour. Rust's words; the
 | Replan or done | none: the row and the line are left out | |
 
 `<reason>` is the matcher's reason in words: `a line it does not know`,
-`two tiers fit`, `the rarity is unclear`, `the item has no base type`,
-`it may be cut off at the window's edge`, `a modifier it does not know`.
+`a line is missing`, `two tiers fit`, `the lines read more than one way`,
+`the rarity is unclear`, `the item has no base type`, `the item has no item
+level`, `it may be cut off at the window's edge`, `two tooltips show the
+item`, `an unrevealed or fractured modifier`, `a modifier it does not know`.
 The reason comes from the item itself, so hovering differently cannot
-help, when it is `a modifier it does not know`, or when the tier cannot be
-told and the crafted item's own copy has an unrevealed or a fractured
-modifier; then the line says to grab the item instead. Rust decides which
+help, when it is `a modifier it does not know`, or when it is `an unrevealed
+or fractured modifier` and the crafted item's own copy has a fractured one,
+or an unrevealed one at any step but its reveal; then the line says to grab
+the item instead. Rust decides which
 from the item it is guiding; a reason the read itself brought keeps the
 first form. Since 1.0.4 a Forgemark or Bloodmark on the item (since 1.0.5 one
 in an unknown wording too), or a step
@@ -1756,6 +1777,17 @@ Since 1.0.4 a line that fits more than one modifier is settled, where it
 can be, by what the step shown can add and remove. A hover settled that
 way assumes the player took that step and no other; a grab reads the
 item itself and assumes nothing.
+
+Since 1.0.8 an item with an unrevealed modifier is read by hovering at two
+steps, and at every other one the line asks for the grab as before. **After
+the bone** the tooltip shows that there is one and never on which side: the
+side is the one the step's Omen of Sinistral or Dextral Necromancy names, or
+without it the only one with room. That the omen was active is assumed, as
+the step itself is. **After the reveal** the item must hold everything it
+held and one modifier more, on the side that waited. The lines are the ones of
+any step (`Checking the change: …`, then the next step's); what the hover
+cannot tell after the bone has the line of its own above.
+
 `<call>` is the system call that failed, as the one-time `error: watch:
 <call> failed: <error>` line names it; the line stays until a call
 succeeds or the craft stops guiding. A failed window call never reads as

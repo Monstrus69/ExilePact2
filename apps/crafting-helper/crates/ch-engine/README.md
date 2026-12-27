@@ -82,7 +82,7 @@ the data, the join and the add and removal odds are `ch-data`'s
   `Switches::marks` is the one above; `Switches::last_resort` lets the route
   mark a modifier no safe way is left to remove; `Switches::catalysing`
   (1.0.7) names the orb grade the slams may use with catalysts, or none;
-  `Switches::two_sided` (after 1.0.7) lets the route take the two-sided slam.
+  `Switches::two_sided` (since 1.0.8) lets the route take the two-sided slam.
   Each
   is off by default and changes nothing about the others; `Guide::switches`
   gives all four, and a guide saved without one loads with it off. See "The
@@ -188,7 +188,7 @@ the data, the join and the add and removal odds are `ch-data`'s
   is the app's and the player's (docs/models/crafting-slots-spec.md § "A
   better route while guiding"). See `src/better_route.rs`.
 - **`Engine::reveal_pick(guide, item, set, cost) -> Result<RevealPick,
-  GuideError>`** (after 1.0.7): which of the modifiers a reveal offers is best
+  GuideError>`** (since 1.0.8): which of the modifiers a reveal offers is best
   for the craft; see "The reveal pick in brief" below and
   `src/reveal_pick.rs`.
 - **`cost::route_cost`, `cost::compare` and `cost::three_units`**: the
@@ -738,7 +738,7 @@ draw the route chance follows read one pool.
 
 The engine does not read the quality an item already has.
 
-After 1.0.7 (`src/two_sided.rs`; the slots spec's § "The two-sided slam"): on a
+Since 1.0.8 (`src/two_sided.rs`; the slots spec's § "The two-sided slam"): on a
 rare with one free prefix and one free suffix, a target missing for each, a
 Perfect Exalted Orb with Omen of Greater Exaltation and no side omen may take
 both. An `add-wanted` step guarded by `one_free_each_side = true` is read as
@@ -854,7 +854,7 @@ and `desecrated-suffix-to-strength-and-intelligence`, keeping
 
 ## The reveal pick in brief
 
-After 1.0.7 (`src/reveal_pick.rs`; the slots spec's § "Reveal pick").
+Since 1.0.8 (`src/reveal_pick.rs`; the slots spec's § "Reveal pick").
 `Engine::reveal_pick(guide, item, set, cost) -> Result<RevealPick,
 GuideError>` says which of the modifiers the reveal window offers is best for
 the craft, on the guide's reveal step.
@@ -1052,8 +1052,8 @@ relaxed magic belt in `tests/items/blocker/`: the double slam's reveal
 names both Strength-sharing desecrated suffixes, after above before
 (`blocker_advice_ranks_the_strength_blockers`), and
 `magic-augment-essence`, whose desecration is its last add, gets none
-(`no_blocker_advice_for_a_last_desecration`). `tests/reveal_pick.rs` (after
-1.0.7) covers the reveal pick over the shipped blueprints and the belts in
+(`no_blocker_advice_for_a_last_desecration`). `tests/reveal_pick.rs` (since
+1.0.8) covers the reveal pick over the shipped blueprints and the belts in
 `tests/items/last-desecration/`: the guide and the next grab's outcome are as
 without it (`reveal_pick_never_moves_the_guide_baseline`), a target at its
 floor leads, two targets go to the better finish, a cost ranks only when each
@@ -1123,7 +1123,7 @@ the shipped blueprints with copies without the three alternatives
 item level, the catalysts of every try, the choice by price, a jewel and a
 blocked omen, catalyst or orb. `tests/slots.rs` holds the picks to the slot
 model over `tests/items/slots/catalysing-cases.json`.
-`tests/two_sided.rs` (after 1.0.7) holds the two-sided slam to the slot model
+`tests/two_sided.rs` (since 1.0.8) holds the two-sided slam to the slot model
 over `tests/items/slots/two-sided-cases.json` (when it is on offer, the figures
 and the choice), compares the shipped blueprints, the switch off, with copies
 without the step (`two_sided_off_plans_as_before_baseline`), gives the figures

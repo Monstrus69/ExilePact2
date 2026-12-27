@@ -986,12 +986,17 @@ machine; the method, the numbers per shot and the tests are in
 § "Item tooltip on screen". Every fact below is measured from those
 screenshots and copies (2026-10-29) unless it says otherwise; the last
 bullet but one was measured in the game, in the crafting helper's Live 1.
+"Shot 28" is a sixteenth screenshot, `28-rare-helmet-revealed-plain.png`
+(2026-12-27, the 1.0 game, a client of 3440 x 1417), of a rare helmet after its
+reveal at the Well of Souls, also with its copy.
 Nothing here was read from the game's code.
 
 - **Placement**: the tooltip draws beside the hovered item. In ten of the
   15 measured tooltips it lay flush against the client's left edge and in
   five within ten pixels of its top, whole each time; a tooltip at the
   right or bottom edge, or one cut by the window's edge, was not observed.
+  That the game always keeps it inside the window is not established. Shot
+  28's stood over the inventory, 714 x 381 at 2420, 600, clear of every edge.
   Hovering a weapon once drew the
   equipped weapon's tooltip beside it as a second box; when the game does
   that is not established.
@@ -1010,6 +1015,13 @@ Nothing here was read from the game's code.
 - **Body**: no border; it darkens the scene behind it to about a fifth
   (median 0.19 against the same scene with no tooltip) and draws every line
   centred.
+- **Gaps** (measured on the boxes Windows' OCR gives the lines, all shots, 28
+  included): from the bottom of a line below the header to the top of the next
+  at most 24 pixels at 1440, and 66 where the row of glyphs of an unrevealed
+  modifier lies, which OCR does not read. So a tooltip whose last line ends
+  well above the edge of a copy is whole. Its body has no border and may lie on
+  a scene as dark as itself (the inventory in shot 28), where the pixels alone
+  do not show its end.
 - **Plain lines**: the name lines; the item class in the singular
   (`Amulet`, `Quarterstaff`, `Two Hand Mace`); the properties; the
   requirements without `(unmet)`; a rune's line; the implicit; each
@@ -1025,8 +1037,21 @@ Nothing here was read from the game's code.
   then the line `Take this item to the Well of Souls to reveal the
   Desecrated Modifier`; its copy writes `{ Prefix Modifier "Veiled" }` then
   `Desecrated Prefix` (no tier, no values), a suffix `{ Suffix Modifier "of
-  the Veil" }` then `Desecrated Suffix`. A fractured modifier: not
+  the Veil" }` then `Desecrated Suffix`. On the tooltip (one item, a prefix)
+  the glyphs stand last among the modifiers and the line comes last of all,
+  under a divider and in gray; it does not say prefix or suffix. An unrevealed
+  suffix's tooltip is not seen. A fractured modifier: not
   established.
+- **A revealed desecrated modifier** (measured, shot 28, one item, a prefix)
+  has its line among the others, in the same blue (135, 135, 254), over a dark
+  green bar 29 pixels high across the tooltip's whole width, clearest at its
+  two ends; no other line has a bar. The plain tooltip gives it neither side
+  nor tier; the copy has `{ Desecrated Prefix Modifier "…" (Tier: 3) }`. The
+  crafted suffix beside it is a paler blue (184, 218, 241), without a bar.
+- **What OCR loses** (measured, shot 28): it read the class line `HELMET` as
+  `HELM`, and whole when the header was left out of the crop; the cause is not
+  established. It read every other line right, the one over the green bar
+  included. So a reader cannot rely on the class line's end.
 - **A reducing modifier's range runs high to low** in the copy, best to
   worst: `12(15-10)% reduced Charm Charges used`. A suffix may copy with no
   `(Tier: n)`: `{ Suffix Modifier "of the Parasite" — Life, Physical, Attack
@@ -1083,16 +1108,18 @@ game".
   x 340 outside and 7 thick, its top at 647; at 1920 x 1080 it is 523 x 255,
   its top at 485. The window is centred, or further left with the inventory
   open (the frame's left edge at 931 or 487 at 1440). At 3440 x 1417, with the
-  inventory open, the frame is 687 x 335 with its corner at 940, 637 (measured,
-  Live 2).
+  inventory open, the frame is 687 x 335 with its corner at 940, 637, the
+  title's plate 273 x 46 at 1147, 269 and the Confirm button 224 x 52 at 1172,
+  974 (measured, Live 2, `27-reveal-wide-options.png`).
 - **Scale**: the client's height sets it. The lengths at 1080 are three
   quarters of those at 1440 (measured; both sizes are 16:9), and at 3440 x
   1417 the frame is 1417/1440 of its size at 1440, where the width would make
   it 939 x 457 (measured, Live 2, one wide window). How far left it stands of
   the client's middle with the inventory open follows the height too: 444 at
   1440, 437 at 1417. Not measured at 16:10 or on a client narrower than 16:9.
-- **Options** (measured): rows of equal height, 685 x 108 at 1440 and 514 x
-  81 at 1080, that fill the panel with nothing between them; three in each of
+- **Options** (measured): rows of equal height, 685 x 108 at 1440, 514 x
+  81 at 1080 and 673 x 106 or 107 at 3440 x 1417 (Live 2), that fill the panel
+  with nothing between them; three in each of
   five reveals, two of them in Live 2. The older exe makes one for each entry
   of a list, with no number written in (static reading), and three are
   documented
