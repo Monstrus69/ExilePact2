@@ -72,8 +72,9 @@
 //! (`watch: unexpected change at <step id> not applied`). Every grab and
 //! every command moves the generation on, so a read in flight is dropped:
 //! a grab wins. A grab after a screen read whose rarity and explicit
-//! modifiers (ids and tiers) are the read item's is not an outcome: it
-//! replaces the read item (`craft: grab matches the screen`). No English
+//! modifiers (ids and tiers, an unrevealed one's side) are the read item's is
+//! not an outcome: it replaces the read item (`craft: grab matches the
+//! screen`). No English
 //! OCR (`watch: refused: no English OCR`), `screen_watch` off or no backend
 //! reads nothing, and grabs drive the guide as in M5. The guiding view and
 //! the overlay carry the same watch line ([`WatchLineView`]): what the
@@ -97,8 +98,10 @@
 //! a set and a reason). `diag.log` gets
 //! `reveal: looking` or `reveal: not looking (<why>)`, `reveal: window
 //! found` and `reveal: window gone`, `reveal: not settled (<what differs>)`
-//! once while a window's options keep reading differently, `reveal: options
-//! <tiers>`, `reveal: pick option <k> (<why>)` and the like, `reveal: badges
+//! once while a window's options keep reading differently, `reveal: option <k>
+//! under the labels` where the badges' own window hid an option from a look,
+//! `reveal: options <tiers>` (an option without a tier is `unread`, or `under
+//! the labels`), `reveal: pick option <k> (<why>)` and the like, `reveal: badges
 //! shown` and `reveal: badges hidden (<why>)`, each when it changes: numbers
 //! and kinds, never a modifier. While the window is not looked for, the
 //! watch line says that no labels will come. Outside a reveal step, or with
@@ -191,15 +194,16 @@ use crate::hotkey::{is_game_item_copy, DEFAULT_HOTKEY};
 use crate::league::{self, load_league, ENDED_LEAGUE_NOTE, TRADE_LEAGUE_KEY};
 use crate::overlay::{overlay_guide, overlay_origin};
 use crate::reveal::{
-    options_diag, placed_badges, reveal_words, Confirmed, LookCounts, PlacedBadges, RevealRect,
-    RevealWords, REVEAL_COVERED_LINE, REVEAL_NOT_RANKED_LINE, REVEAL_NO_ROOM, REVEAL_READING_LINE,
+    options_diag, placed_badges, reveal_words, under_labels_diag, Confirmed, LookCounts,
+    PlacedBadges, RevealRect, RevealWords, REVEAL_COVERED_LINE, REVEAL_NOT_RANKED_LINE,
+    REVEAL_NO_ROOM, REVEAL_READING_LINE,
 };
 use crate::screen::{
     self, item_unreadable_line, unreadable_line, ClientRect, Demand, GameWindow, Looks,
     OcrReadiness, Report, RevealReport, ScreenSetup, Seen, Watch, WatchFailure, WatchMsg,
-    ANOTHER_ITEM_LINE, BLACK_LINE, CHECKING_LINE, COVERED_LINE, MARK_LINE, MINIMIZED_LINE,
-    NOT_IN_FRONT_LINE, NO_BACKEND_LINE, NO_LABELS_LINE, NO_OCR_LINE, STUCK_LINE, UNCHANGED_LINE,
-    UNEXPECTED_LINE, WATCHING_LINE, WATCH_OFF_LINE, WATCH_STOP_DEADLINE,
+    ANOTHER_ITEM_LINE, BLACK_LINE, BONE_LINE, CHECKING_LINE, COVERED_LINE, MARK_LINE,
+    MINIMIZED_LINE, NOT_IN_FRONT_LINE, NO_BACKEND_LINE, NO_LABELS_LINE, NO_OCR_LINE, STUCK_LINE,
+    UNCHANGED_LINE, UNEXPECTED_LINE, WATCHING_LINE, WATCH_OFF_LINE, WATCH_STOP_DEADLINE,
 };
 use crate::prices::{hour_to_ask, read_prices, PriceState, CLOCK_REASON};
 use crate::settings::{
@@ -467,6 +471,9 @@ struct RevealNow {
     /// and `reveal: not settled (…)` was.
     found: bool,
     unsettled: bool,
+    /// The options `reveal: option … under the labels` was written of since the
+    /// window opened.
+    under_labels: Vec<usize>,
     /// The set the last `reveal: options …` line was of (whether it was
     /// complete with it), the last answer's line, and why the engine would not
     /// rank the set, each reason as it was written once; all forgotten when
@@ -498,6 +505,7 @@ impl Default for RevealNow {
             looks: None,
             found: false,
             unsettled: false,
+            under_labels: Vec::new(),
             said: None,
             pick_line: None,
             refusals: Vec::new(),
@@ -526,6 +534,7 @@ impl RevealNow {
         self.refusals.clear();
         self.found = false;
         self.unsettled = false;
+        self.under_labels.clear();
     }
 
     /// The options shown are to be read again.
@@ -1230,7 +1239,11 @@ impl App {
                 lines.push(line.clone());
                 st.screen.tooltip_line = Some(line);
             }
-            st.screen.seen = Some(seen);
+            // The tooltip gone tells no more of the bone's work: the grab is
+            // still what the line asks for.
+            if seen != Seen::NoTooltip || st.screen.seen != Some(Seen::BoneUnclear) {
+                st.screen.seen = Some(seen);
+            }
             let mut kept = None;
             if let Some((item, key)) = confirmed {
                 if st.screen.unexpected.as_ref() != Some(&key) {
@@ -1315,7 +1328,10 @@ impl App {
             }
             let there = matches!(
                 report,
-                RevealReport::Reading | RevealReport::Covered | RevealReport::Set(..)
+                RevealReport::Reading
+                    | RevealReport::Covered
+                    | RevealReport::UnderLabels(_)
+                    | RevealReport::Set(..)
             );
             if there && !std::mem::replace(&mut reveal.found, true) {
                 lines.push("reveal: window found".to_string());
@@ -1339,12 +1355,18 @@ impl App {
                     reveal.read_again();
                     reveal.seen = RevealSeen::Covered;
                 }
-                RevealReport::Set(set, offered) => {
+                RevealReport::UnderLabels(options) => {
+                    if options.iter().any(|k| !reveal.under_labels.contains(k)) {
+                        lines.push(under_labels_diag(&options));
+                        reveal.under_labels.extend(options);
+                    }
+                }
+                RevealReport::Set(set, offered, under_labels) => {
                     // Another set is said, and its answer with it, though its
                     // tiers may be the last one's.
                     let read = (set.reads.clone(), set.complete);
                     if reveal.said.as_ref() != Some(&read) {
-                        lines.push(options_diag(&set));
+                        lines.push(options_diag(&set, &under_labels));
                         reveal.said = Some(read);
                         reveal.pick_line = None;
                         reveal.refusals.clear();
@@ -3066,6 +3088,10 @@ fn watch_line_view(st: &State) -> Option<WatchLineView> {
         None | Some(Seen::NoTooltip | Seen::Unreadable { .. }) if st.craft.grab_only() => {
             line(MARK_LINE, true)
         }
+        None | Some(Seen::NoTooltip | Seen::Unreadable { .. }) if st.craft.bone_unclear() => {
+            line(BONE_LINE, true)
+        }
+        Some(Seen::BoneUnclear) => line(BONE_LINE, true),
         // The options' labels are wanted, and none will come.
         None | Some(Seen::NoTooltip)
             if st.reveal_wanted()

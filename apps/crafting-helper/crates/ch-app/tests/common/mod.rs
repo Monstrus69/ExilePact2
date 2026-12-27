@@ -536,6 +536,9 @@ pub fn start_watching_over(
 /// lines under them without the `Item Class:` and `Rarity:` lines, the
 /// separators, the `{ … }` headers, every `(min-max)` range and the advanced
 /// copy's ` — Unscalable Value` marker (a belt's charm slot line). An
+/// unrevealed modifier, in the game's copy or as `ch-engine`'s constructed
+/// items write it, is the note under it: its own row is glyphs OCR returns
+/// nothing for (measured on a prefix, `ch-watch`'s `UNREVEALED_NOTE`). An
 /// assumption until the `locator` item reads the owner's screenshots (as
 /// `ch-watch`'s own tests say).
 pub fn tooltip_of(text: &str) -> TooltipRead {
@@ -545,7 +548,16 @@ pub fn tooltip_of(text: &str) -> TooltipRead {
     let mut in_names = false;
     for raw in text.lines() {
         let line = raw.trim();
-        if line.is_empty() || line.starts_with("Item Class:") || line.starts_with('{') {
+        let copied = ["Desecrated Prefix", "Desecrated Suffix"].contains(&line);
+        if copied || line.starts_with("{ Unrevealed") {
+            rest.push(UNREVEALED_NOTE.to_string());
+            continue;
+        }
+        if line.is_empty()
+            || line.starts_with("Item Class:")
+            || line.starts_with('{')
+            || line == "Unrevealed Desecrated Modifier"
+        {
             continue;
         }
         if let Some(r) = line.strip_prefix("Rarity:") {
@@ -566,6 +578,10 @@ pub fn tooltip_of(text: &str) -> TooltipRead {
     }
     TooltipRead::Boxes(vec![TooltipBox::from_text(&names, &rest, rarity)])
 }
+
+/// The line the game's tooltip shows under an unrevealed modifier.
+const UNREVEALED_NOTE: &str =
+    "Take this item to the Well of Souls to reveal the Desecrated Modifier";
 
 /// The line with every `(min-max)` range removed.
 fn strip_ranges(line: &str) -> String {
@@ -652,6 +668,10 @@ pub struct ScreenRec {
     pub no_reader: bool,
     /// How far the reader says it got when it finds no window.
     pub reveal_miss: Option<&'static str>,
+    /// Where the copies hold the labels' own window though the app does not
+    /// say so (client pixels): the options whose text it reaches have no lines,
+    /// and the look names them ([`RevealOptions::under_labels`]).
+    pub astray: Option<RevealRect>,
     /// The shell whose badges are in the copies ([`FakeScreen::sees`]).
     pub shell: Option<FakeShell>,
 }
@@ -810,6 +830,7 @@ impl FakeReveal {
                 .map(|k| self.rows_measured.then(|| self.row_rect(k)))
                 .collect(),
             panel: self.panel_measured.then(|| self.panel()),
+            under_labels: Vec::new(),
         }
     }
 }
@@ -838,6 +859,7 @@ impl Default for ScreenRec {
             reveal_fails: None,
             no_reader: false,
             reveal_miss: None,
+            astray: None,
             shell: None,
         }
     }
@@ -1001,7 +1023,20 @@ impl ScreenBackend for FakeBackend {
                 )
             })
             .collect();
-        Ok(RevealLook::Options(window.read(&badges, &ask.badges)))
+        let mut options = window.read(&badges, &ask.badges);
+        if let Some(window) = r.astray {
+            for (k, option) in options.set.options.iter_mut().enumerate() {
+                let reached = option.lines.iter().any(|l| {
+                    let b = &l.bbox;
+                    window.intersects(&RevealRect::new(b.left, b.top, b.right, b.bottom))
+                });
+                if reached {
+                    option.lines.clear();
+                    options.under_labels.push(k);
+                }
+            }
+        }
+        Ok(RevealLook::Options(options))
     }
 
     fn take_counts(&mut self) -> ReadCounts {

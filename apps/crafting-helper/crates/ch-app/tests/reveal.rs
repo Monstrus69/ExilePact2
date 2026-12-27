@@ -377,7 +377,9 @@ fn no_reveal_read_outside_a_reveal_step_baseline() {
 
 /// Baseline (1.0.7): with *Label the reveal options* off, a reveal step is
 /// watched as every other step is, and the views, the log and the shell know
-/// nothing of the window.
+/// nothing of the window. A hover before the reveal shows the item unchanged,
+/// as at every other step; until 1.0.8 its unrevealed modifier made it
+/// unreadable.
 #[test]
 fn reveal_overlay_off_reads_as_before_baseline() {
     let off = Some(json!({ "schema": 1, "reveal_overlay": false }));
@@ -387,10 +389,7 @@ fn reveal_overlay_off_reads_as_before_baseline() {
     c.screen.show(tooltip_of(&reveal_belt("belt-unrevealed")));
     c.ticks(4);
     assert_eq!((c.screen.looks().len(), c.screen.reads()), (0, 4));
-    // The item's own unrevealed modifier: only a grab can tell.
-    c.warns(
-        "Can't read the item (an unrevealed or fractured modifier): grab the item after each step.",
-    );
+    c.says("Watching: the item has not changed yet.");
     let sent = serde_json::to_value(c.view()).unwrap();
     assert!(sent.get("reveal").is_none(), "absent, not null");
     assert_eq!(c.log(), Vec::<String>::new());
@@ -2226,6 +2225,64 @@ fn no_room_says_the_result_in_words() {
     );
 }
 
+// -- under the app's own labels ----------------------------------------------
+
+/// A look whose copy holds the labels' own window where the app does not know
+/// it leaves the options under it unread. The player is told what an option
+/// OCR cannot read is told; the log tells the two apart.
+#[test]
+fn an_option_under_the_apps_own_labels_is_logged_apart() {
+    let said = |c: &Craft| (c.words(), c.line());
+
+    // The control: the OCR's doing.
+    let c = Craft::prefix();
+    c.offer(&[ARMOUR_T2, GARBLED, CHARMS]);
+    let by_ocr = said(&c);
+    /// The whole log, `own` between the lines both cases have.
+    fn log<'a>(own: &[&'a str]) -> Vec<&'a str> {
+        let mut log = vec!["reveal: looking", "reveal: window found"];
+        log.extend(own);
+        log.extend(["reveal: no pick (option unread)", "reveal: badges shown"]);
+        log
+    }
+    assert_eq!(c.log(), log(&["reveal: options T2/10, unread, T1/1"]));
+    drop(c);
+
+    // The labels' doing: the text is one the app reads.
+    let c = Craft::prefix();
+    let window = FakeReveal::of(&[ARMOUR_T2, FLASKS, CHARMS]);
+    let over = |k: usize| window.line_rect(k, 0);
+    c.screen.rec().astray = Some(over(1));
+    c.screen.open(Some(window.clone()));
+    c.ticks(2);
+    assert_eq!(said(&c), by_ocr);
+    let own = [
+        "reveal: option 2 under the labels",
+        "reveal: options T2/10, under the labels, T1/1",
+    ];
+    assert_eq!(c.log(), log(&own));
+    // Said once while the window stays open, however many looks it takes.
+    c.ticks(6);
+    assert_eq!(c.log(), log(&own));
+
+    // Clear of it, the option is read and the pick comes.
+    c.screen.rec().astray = None;
+    c.ticks(4);
+    assert_eq!(
+        c.words(),
+        ["Best | T2 of 10 | target", "T1 or T2 of 2", "T1 of 1"]
+    );
+    // Opened again, it is said again.
+    c.screen.open(None);
+    c.ticks(2);
+    c.screen.rec().astray = Some(over(2));
+    c.screen.open(Some(window.clone()));
+    c.ticks(2);
+    let lines = c.log();
+    let again = "reveal: option 3 under the labels".to_string();
+    assert_eq!(lines.iter().filter(|l| **l == again).count(), 1, "{lines:?}");
+}
+
 // -- the log and the setting -------------------------------------------------
 
 /// Whatever the window offered, the log has numbers and kinds: no text read,
@@ -2255,6 +2312,12 @@ fn reveal_diag_lines_name_no_modifier() {
         c.tick();
         c.take_turns(6, &[&[IGNITE, STRENGTH_DEXTERITY], other]);
     }
+    let window = FakeReveal::of(&[IGNITE, STRENGTH_DEXTERITY]);
+    c.screen.rec().astray = Some(window.line_rect(0, 0));
+    c.screen.open(None);
+    c.tick();
+    c.screen.open(Some(window));
+    c.ticks(2);
     c.screen.rec().no_reader = true;
     c.tick();
     log.extend(diag_lines(c.tmp.path()));
@@ -2271,6 +2334,7 @@ fn reveal_diag_lines_name_no_modifier() {
         "reveal: options T1/1, T2/10, T1-2/2",
         "reveal: options T2/10, unread",
         "reveal: options no fit, T2/10",
+        "reveal: option 1 under the labels",
         "reveal: no pick (not the grabbed item)",
         "reveal: no target, options 1, 3 unless rerolled",
     ] {
@@ -2282,7 +2346,7 @@ fn reveal_diag_lines_name_no_modifier() {
         "reveal", "looking", "options", "option", "unread", "no", "fit", "window", "gone", "pick",
         "target", "more", "likely", "tie", "unless", "rerolled", "not", "the", "grabbed", "item",
         "badges", "shown", "hidden", "reading", "again", "found", "settled", "count", "reader",
-        "does", "say", "what", "it", "can",
+        "does", "say", "what", "it", "can", "under", "labels",
     ];
     for line in &log {
         for word in line.split(|c: char| !c.is_ascii_alphanumeric()) {

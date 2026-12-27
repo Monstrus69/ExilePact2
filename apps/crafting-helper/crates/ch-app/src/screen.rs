@@ -33,9 +33,14 @@
 //! assumes the player took the step shown, while a grab reads the item
 //! itself. After a step that leaves or finishes a Forgemark or Bloodmark,
 //! and on an item that holds one, no read is a change: the watch line asks
-//! for a grab ([`MARK_LINE`]). A change is confirmed when a later read, at least
+//! for a grab ([`MARK_LINE`]). An item with an unrevealed modifier is read at
+//! two steps alone: at its reveal, and after the bone that leaves one, when the
+//! step's omen or the item's room says on which side. Where nothing says it,
+//! or a modifier the item held is not in the tooltip, the line asks for a grab
+//! too ([`BONE_LINE`]). A change is confirmed when a later read, at least
 //! [`CONFIRM_AFTER`] after the first, gives the same read item (rarity,
-//! explicit modifier ids and tiers); it is reported once per generation.
+//! explicit modifier ids and tiers, an unrevealed one's side); it is reported
+//! once per generation.
 //! Once a minute while guiding it reports its counts and its busy time, and
 //! for a minute in which the reveal window was wanted (below) how many looks
 //! a reader answered, how many found it and how far the others got. A minute
@@ -57,8 +62,8 @@
 //! (not when the item's text does not say what it can reveal, nor over a
 //! backend with no reader for it, which only a look that did not fail
 //! shows), that the options are being read, what they differ in when they do
-//! not settle, an option under the guide overlay, a set that counts, a set
-//! that stands elsewhere, and that the window is gone.
+//! not settle, an option under the guide overlay or the badges' own window, a
+//! set that counts, a set that stands elsewhere, and that the window is gone.
 //! Once a set is confirmed its text is read at most every
 //! [`crate::reveal::REVEAL_TEXT_EVERY`]. Another item, step or craft, the
 //! game leaving the front and a client of another size start it over.
@@ -82,7 +87,7 @@ use ch_engine::ch_item::Item;
 use ch_engine::{RevealOption, RevealSet};
 use ch_watch::{
     classify_step, item_key, ItemKey, OptionRead, ReadCounts, ReadKind, RevealPool, StepChange,
-    TooltipRead, Unreadable,
+    TooltipRead, Unreadable, UnrevealedChange,
 };
 
 use crate::app::App;
@@ -310,9 +315,14 @@ pub(crate) enum RevealReport {
     Unsettled(Unsettled),
     /// An option lies under the guide overlay.
     Covered,
-    /// A set was confirmed: what was read, and the items it offers for the
-    /// engine.
-    Set(Box<Confirmed>, RevealSet),
+    /// These options, counted from 0, were left unread by one look because
+    /// the badges' own window lay over them
+    /// ([`crate::RevealOptions::under_labels`]).
+    UnderLabels(Vec<usize>),
+    /// A set was confirmed: what was read, the items it offers for the
+    /// engine, and the options its last read left as
+    /// [`RevealReport::UnderLabels`] says.
+    Set(Box<Confirmed>, RevealSet, Vec<usize>),
     /// The confirmed set stands elsewhere.
     Moved(RevealLayout),
     /// The window is not there.
@@ -334,6 +344,9 @@ pub(crate) enum Seen {
         why: Unreadable,
         from_item: bool,
     },
+    /// The bone was used, and no hover can tell what it did
+    /// ([`bone_unclear`]).
+    BoneUnclear,
     Unchanged,
     /// The item, changed: the read item's key.
     Changed(ItemKey),
@@ -349,7 +362,7 @@ impl Seen {
             Seen::NoTooltip => "none",
             Seen::Covered => "covered by the overlay",
             Seen::AnotherItem => "another item",
-            Seen::Unreadable { .. } => "unreadable",
+            Seen::Unreadable { .. } | Seen::BoneUnclear => "unreadable",
             Seen::Unchanged => "unchanged",
             Seen::Changed(_) => "changed",
         };
@@ -740,13 +753,15 @@ impl Watcher {
             return Looked::AppGone;
         }
         let started = Instant::now();
+        let mut under_labels = Vec::new();
         let tracked = match look {
             RevealLook::NoReader(read) | RevealLook::NoWindow(read, _) => {
                 return Looked::Tooltips(Ok(read));
             }
             RevealLook::There => None,
             RevealLook::Covered => Some(self.tracker.covered()),
-            RevealLook::Options(options) => {
+            RevealLook::Options(mut options) => {
+                under_labels = std::mem::take(&mut options.under_labels);
                 let pool = self.pool.as_ref().and_then(Option::as_ref);
                 let reads: Vec<OptionRead> = options
                     .set
@@ -760,13 +775,15 @@ impl Watcher {
                 self.tracker.text(now, reads, complete, layout, &ask.badges)
             }
         };
+        let under = (!under_labels.is_empty())
+            .then(|| RevealReport::UnderLabels(under_labels.clone()));
         let unsettled = self.tracker.take_unsettled().map(RevealReport::Unsettled);
         let changed = tracked.map(|t| match t {
             Tracked::Reading => RevealReport::Reading,
             Tracked::Covered => RevealReport::Covered,
             Tracked::Set(set) => {
                 let offered = self.offered(&set);
-                RevealReport::Set(set, offered)
+                RevealReport::Set(set, offered, under_labels)
             }
             Tracked::Moved(layout) => RevealReport::Moved(layout),
             Tracked::Gone => RevealReport::Gone,
@@ -776,7 +793,7 @@ impl Watcher {
         // was not black.
         self.blacks = 0;
         self.pending = None;
-        let mut reports = unsettled.into_iter().chain(changed);
+        let mut reports = under.into_iter().chain(unsettled).chain(changed);
         if reports.all(|r| self.report(Report::Reveal(r))) {
             Looked::Window
         } else {
@@ -829,10 +846,15 @@ impl Watcher {
                     ReadKind::NoTooltip => Seen::NoTooltip,
                     ReadKind::Covered => Seen::Covered,
                     ReadKind::AnotherItem => Seen::AnotherItem,
-                    ReadKind::Unreadable(why) => Seen::Unreadable {
-                        why,
-                        from_item: from_the_item(why, self.demand.item.as_deref(), self.demand.step),
-                    },
+                    ReadKind::Unreadable(why) => {
+                        let step = self.demand.step;
+                        let from_item = from_the_item(why, self.demand.item.as_deref(), step);
+                        if !from_item && bone_unclear(why, step) {
+                            Seen::BoneUnclear
+                        } else {
+                            Seen::Unreadable { why, from_item }
+                        }
+                    }
                     _ => Seen::Unchanged,
                 };
                 return (seen, None);
@@ -918,6 +940,10 @@ pub const NO_BACKEND_LINE: &str = "Screen reading is not available: grab the ite
 /// finishes one, before any hover too: in [`item_unreadable_line`]'s form.
 pub const MARK_LINE: &str =
     "Can't read the item (a Forgemark or Bloodmark): grab the item after each step.";
+/// After a bone whose work no hover can tell, and at its step before any
+/// hover when neither the item nor an omen says on which side the bone leaves
+/// its modifier.
+pub const BONE_LINE: &str = "Can't tell what the bone did: grab the item after this step.";
 pub const NOT_IN_FRONT_LINE: &str = "Paused: the game is not in front.";
 pub const MINIMIZED_LINE: &str = "Paused: the game is minimized.";
 pub const STUCK_LINE: &str = "Paused: the guide is stuck.";
@@ -944,19 +970,39 @@ pub fn item_unreadable_line(why: Unreadable) -> String {
 
 /// Whether `why` comes from the item the step was shown on (`item`, the
 /// demand's), not from the read: a modifier of it the data does not hold,
-/// an unrevealed or fractured modifier it has itself, a Forgemark, a
-/// Bloodmark or an unknown mark it holds, or a `step` that leaves or finishes
-/// one. A
-/// `NotEstablished` the read brought, on a plain item, does not.
+/// a fractured modifier it has itself, an unrevealed one that `step` does not
+/// reveal or whose side its text does not say, a Forgemark, a Bloodmark or an
+/// unknown mark it holds, or a `step` that leaves or finishes one. A
+/// `NotEstablished` the read brought, on a plain item or at the reveal, does
+/// not.
 pub(crate) fn from_the_item(why: Unreadable, item: Option<&Item>, step: StepChange) -> bool {
+    // The side an unrevealed modifier's reveal is read by, as the matcher
+    // asks for it.
+    let revealed_here = |i: &Item| {
+        step.unrevealed == UnrevealedChange::Reveals
+            && item_key(i).is_some_and(|key| key.unrevealed.is_some())
+    };
     match why {
         Unreadable::UnknownModifier => true,
         Unreadable::NotEstablished => {
             step.marks_or_forges
-                || item.is_some_and(|i| i.has_unrevealed() || i.has_fractured() || i.has_bench_mark())
+                || item.is_some_and(|i| {
+                    i.has_fractured()
+                        || i.has_bench_mark()
+                        || (i.has_unrevealed() && !revealed_here(i))
+                })
         }
         _ => false,
     }
+}
+
+/// Whether `why`, which does not come from the item itself
+/// ([`from_the_item`]), says that the bone of this `step` was used and no other
+/// hover can tell what it did: the side of the modifier it left cannot be
+/// told, or one the item held is not in the tooltip, taken by the bone or
+/// lost by the OCR.
+fn bone_unclear(why: Unreadable, step: StepChange) -> bool {
+    why == Unreadable::NotEstablished && matches!(step.unrevealed, UnrevealedChange::Leaves(_))
 }
 
 /// The matcher's reason in the watch line's words.

@@ -36,7 +36,9 @@
 //! the options, so each look is given their places ([`RevealAsk::badges`]),
 //! and the backend ignores those pixels. Text that runs under one is read up
 //! to its edge alone: the badges then go, and the options are read again
-//! without them.
+//! without them. Where the backend finds the badges' window elsewhere, the
+//! options under it are unread, and `diag.log` says that the labels, not the
+//! OCR, are why ([`RevealOptions::under_labels`]).
 //!
 //! Every rectangle here is in the game's client, in physical pixels from its
 //! top-left corner ([`RevealRect`]); `App` adds the client's place on the
@@ -266,6 +268,11 @@ pub struct RevealOptions {
     /// The panel with what to keep clear around it; `None` when it was not
     /// measured.
     pub panel: Option<RevealPanel>,
+    /// The options, counted from 0, whose lines were left out because the
+    /// app's own labels' window lay over them where [`RevealAsk::badges`] did
+    /// not say so. They read as unread; this tells them, for `diag.log` alone,
+    /// from ones the OCR could not read.
+    pub under_labels: Vec<usize>,
 }
 
 impl RevealOptions {
@@ -1225,13 +1232,24 @@ fn could_be(offers: &[Offer]) -> String {
     }
 }
 
+/// The `diag.log` line of a look that left `options` unread because the app's
+/// own labels lay over them.
+pub(crate) fn under_labels_diag(options: &[usize]) -> String {
+    format!("reveal: {} {UNDER_LABELS}", numbered(options))
+}
+
+const UNDER_LABELS: &str = "under the labels";
+
 /// The `diag.log` line of a confirmed set: `reveal: options T2/8, T2-3/9,
-/// unread, no fit (may be incomplete)`.
-pub(crate) fn options_diag(set: &Confirmed) -> String {
+/// unread, no fit (may be incomplete)`. An unread option of `under_labels` is
+/// `under the labels` instead.
+pub(crate) fn options_diag(set: &Confirmed, under_labels: &[usize]) -> String {
     let each: Vec<String> = set
         .reads
         .iter()
-        .map(|r| match r {
+        .enumerate()
+        .map(|(k, r)| match r {
+            OptionRead::Unread if under_labels.contains(&k) => UNDER_LABELS.to_string(),
             OptionRead::Unread => "unread".to_string(),
             OptionRead::NoFit => "no fit".to_string(),
             read => {
@@ -1901,9 +1919,15 @@ mod tests {
             layout: layout(5),
         };
         assert_eq!(
-            options_diag(&set),
+            options_diag(&set, &[]),
             "reveal: options T2/9, T2-3/9, T3/9 or T1/1, unread, no fit (may be incomplete)"
         );
+        // Only an unread option is ever said to lie under the labels.
+        assert_eq!(
+            options_diag(&set, &[0, 3]),
+            "reveal: options T2/9, T2-3/9, T3/9 or T1/1, under the labels, no fit (may be incomplete)"
+        );
+        assert_eq!(under_labels_diag(&[3]), "reveal: option 4 under the labels");
     }
 
     // -- the words of an answer ---------------------------------------------

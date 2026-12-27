@@ -35,10 +35,10 @@
 //!   active guide: classified the same way; a hit or a miss is kept with
 //!   the screen as its source and the read item (which has no copied text)
 //!   as the item now; an unexpected change keeps nothing. A grab after it
-//!   whose rarity and explicit modifiers (ids and tiers) are the read
-//!   item's is not an outcome and replaces it. When either item came from
-//!   the screen, both are compared with their explicit lines written from
-//!   template and values, since only a grab's lines carry ranges.
+//!   whose rarity and explicit modifiers (ids and tiers, an unrevealed one's
+//!   side) are the read item's is not an outcome and replaces it. When either
+//!   item came from the screen, both are compared with their explicit lines
+//!   written from template and values, since only a grab's lines carry ranges.
 //! - **The targets** (`set_targets`): the whole list, each a modifier the
 //!   base can roll at the item level with no floor ("as high as possible")
 //!   or one of the tiers it reaches; anything else refuses the list whole.
@@ -241,7 +241,7 @@ use ch_engine::{
     EssenceSwap, FractureGamble, GambleTarget, Guide, Next, Outcome, OutcomeKind, Placed, Plan, Recommendation, Refusal, Route,
     Started, Status, StepMiss, StepView, SwapMod, SwapRefusal, Switches, Target, WantedMod, Windfall, WindfallWhy,
 };
-use ch_watch::StepChange;
+use ch_watch::{StepChange, UnrevealedChange};
 
 use crate::marks::{self, Offered};
 use crate::prices::{NoPrice, Prices};
@@ -1419,6 +1419,37 @@ impl Craft {
         step || g.item.item.has_bench_mark()
     }
 
+    /// While guiding a bone's step, no hover can tell its result: the game's
+    /// tooltip never says on which side an unrevealed modifier is, and neither
+    /// the step's omen nor the item's room does. The rule is the one the
+    /// matcher reads a bone's result by (`ch_watch::UnrevealedChange::Leaves`).
+    pub(crate) fn bone_unclear(&self) -> bool {
+        let Mode::Guiding(g) = &self.mode else {
+            return false;
+        };
+        let Next::Step { step } = &g.next else {
+            return false;
+        };
+        let UnrevealedChange::Leaves(omen) = marks::step_change(step).unrevealed else {
+            return false;
+        };
+        let item = &g.item.item;
+        let Some(limits) = ch_data::item_affix_limits(item, &item.rarity) else {
+            return false;
+        };
+        let held = |side: Kind| {
+            let on_side = |m: &&ch_item::Modifier| Kind::from_item(m.kind) == Some(side);
+            item.modifiers.iter().filter(on_side).count()
+        };
+        let prefix = held(Kind::Prefix) < limits.prefixes;
+        let suffix = held(Kind::Suffix) < limits.suffixes;
+        match omen {
+            Some(Kind::Prefix) => !prefix,
+            Some(Kind::Suffix) => !suffix,
+            None => prefix == suffix,
+        }
+    }
+
     /// `switch_route`: only while a proposal is shown, to one of its
     /// alternatives; starts that route on the item now with the guide's
     /// targets, blocked list and switches (the base price is the craft's,
@@ -1734,9 +1765,9 @@ fn bloodforged_group(
 /// While guiding, a grab is the result of the current step. A grab whose
 /// text equals the grabbed item's the step was shown on is not an outcome;
 /// nor is one of the item the screen watch read (no text to compare), when
-/// its rarity and explicit modifiers (ids and tiers) are the read item's:
-/// the grab then replaces the read item. While the step is a slam with
-/// catalysts, an item with the same modifiers is one before the slam: the
+/// its rarity and explicit modifiers (ids and tiers, an unrevealed one's side)
+/// are the read item's: the grab then replaces the read item. While the step is
+/// a slam with catalysts, an item with the same modifiers is one before the slam: the
 /// catalysts are on it, or some of them are, and the exalt is still to come.
 /// The item the step was shown on is then kept as it was, since the omen
 /// spends the quality and the slam's result has none.

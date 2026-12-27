@@ -5,7 +5,9 @@
 //! alike, at least `CONFIRM_AFTER` apart, is a hit or a miss kept as a
 //! grab's would be, an unexpected one is not applied, anything else changes
 //! nothing; a grab wins over a read; no backend call holds the app's lock;
-//! no English OCR stops the reads with a reason.
+//! no English OCR stops the reads with a reason. An item with an unrevealed
+//! modifier is read after the bone that left it and after its reveal, on
+//! `ch-engine`'s whittled ring and its caster wand, and at no other step.
 
 mod common;
 
@@ -14,8 +16,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use ch_app::{
-    App, GameWindow, GuideStatusView, OcrReadiness, OutcomeSource, OutcomeWord, ReadCounts,
-    StatusKind, TooltipRead, View, WatchFailure, WatchLineView,
+    App, CraftMode, GameWindow, GuideStatusView, OcrReadiness, OutcomeSource, OutcomeWord,
+    ReadCounts, StatusKind, TooltipRead, View, WatchFailure, WatchLineView,
 };
 use common::*;
 use serde_json::json;
@@ -838,15 +840,6 @@ fn a_failure_is_forgotten_when_guiding_ends() {
 
 #[test]
 fn an_unreadable_item_says_to_grab_after_each_step() {
-    let hover_or_grab = |why: &str| WatchLineView {
-        text: format!("Can't read the item ({why}): hover it without Alt, or grab it."),
-        warning: true,
-    };
-    let grab_each_step = |why: &str| WatchLineView {
-        text: format!("Can't read the item ({why}): grab the item after each step."),
-        warning: true,
-    };
-
     // Negative controls, on the plain start ring: a reason the read
     // brought keeps the line that says to hover again, both a line the
     // matcher does not know and the note under an unrevealed modifier.
@@ -869,19 +862,6 @@ fn an_unreadable_item_says_to_grab_after_each_step() {
         hover_or_grab("an unrevealed or fractured modifier")
     );
 
-    // Target: the step's item has an unrevealed modifier itself (the ring
-    // after the desecrate step), so no hover can read it.
-    for file in ["02-chaos-fire", "03-whittle-cold", "04-desecrated"] {
-        app.grab_text(Some(&ring(file)));
-    }
-    assert_eq!(guide(&app.get_view()).history.len(), 3);
-    screen.show(tooltip_of(&ring("04-desecrated")));
-    read_twice(&app, &ms);
-    assert_eq!(
-        watch(&app),
-        grab_each_step("an unrevealed or fractured modifier")
-    );
-    assert_eq!(guide(&app.get_view()).history.len(), 3, "nothing applied");
     app.shutdown();
 
     // Target: one of the step item's modifiers is not in the data.
@@ -911,4 +891,458 @@ fn an_unreadable_item_says_to_grab_after_each_step() {
     app.shutdown();
     let log = watch_log(tmp.path());
     assert_eq!(count(&log, "watch: tooltip unreadable"), 1, "{log:?}");
+}
+
+// -- an unrevealed modifier ---------------------------------------------------
+
+const WATCHING: &str = "Watching: after the step, hover the item in the game.";
+const UNCHANGED: &str = "Watching: the item has not changed yet.";
+const BONE: &str = "Can't tell what the bone did: grab the item after this step.";
+const UNREVEALED: &str = "an unrevealed or fractured modifier";
+
+fn says(text: &str) -> WatchLineView {
+    WatchLineView {
+        text: text.to_string(),
+        warning: false,
+    }
+}
+
+fn warns(text: &str) -> WatchLineView {
+    WatchLineView {
+        text: text.to_string(),
+        warning: true,
+    }
+}
+
+/// Unreadable for a reason the read brought: another hover may do.
+fn hover_or_grab(why: &str) -> WatchLineView {
+    warns(&format!(
+        "Can't read the item ({why}): hover it without Alt, or grab it."
+    ))
+}
+
+/// Unreadable because of the item itself.
+fn grab_each_step(why: &str) -> WatchLineView {
+    warns(&format!(
+        "Can't read the item ({why}): grab the item after each step."
+    ))
+}
+
+/// One state of the wand of `ch-engine`'s `caster-cast-speed` walk
+/// (`crates/ch-engine/tests/items/jewels-weapons/caster-cast-speed/`): a bone
+/// with no omen holds a slot, unrevealed, while an exalt adds two modifiers.
+fn wand(name: &str) -> String {
+    let path = app_root()
+        .join("crates/ch-engine/tests/items/jewels-weapons/caster-cast-speed")
+        .join(format!("{name}.txt"));
+    std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+        .replace("\r\n", "\n")
+}
+
+/// `text` with a modifier more, last in its copy.
+fn with_mod(text: &str, header: &str, line: &str) -> String {
+    format!("{}\n{header}\n{line}\n", text.trim_end())
+}
+
+/// `text` after a bone, as the game copies the unrevealed modifier it leaves.
+fn boned(text: &str, side: &str) -> String {
+    let name = match side {
+        "Prefix" => "Veiled",
+        _ => "of the Veil",
+    };
+    let header = format!("{{ {side} Modifier \"{name}\" }}");
+    with_mod(text, &header, &format!("Desecrated {side}"))
+}
+
+/// A started, watched app guiding the wand `start`, then `grabs` grabbed, each
+/// a step's result.
+fn guiding_wand(
+    dir: &Path,
+    shell: &FakeShell,
+    screen: &FakeScreen,
+    start: &str,
+    grabs: &[&str],
+) -> (Arc<App>, Arc<AtomicU64>) {
+    let (app, ms) = start_watching(dir, shell, screen);
+    app.grab_text(Some(start));
+    let target = |id: &str, floor| ch_app::ch_engine::Target::new(id, floor);
+    app.set_targets(&[
+        target("prefix-more-spell-damage", Some(4)),
+        target("suffix-increased-critical-hit-chance-for-spells", Some(4)),
+        target("desecrated-prefix-increased-elemental-damage", None),
+    ]);
+    app.choose_route("caster-cast-speed");
+    let view = app.accept_craft();
+    assert_eq!(view.craft.mode, CraftMode::Guiding, "{:?}", view.status);
+    for grab in grabs {
+        app.grab_text(Some(grab));
+    }
+    assert_eq!(guide(&app.get_view()).history.len(), grabs.len());
+    (app, ms)
+}
+
+/// The ring's craft up to its bone, by grabs: the step uses Omen of Dextral
+/// Necromancy, and both sides have room.
+fn at_the_bone(dir: &Path, shell: &FakeShell, screen: &FakeScreen) -> (Arc<App>, Arc<AtomicU64>) {
+    let (app, ms) = guiding(dir, shell, screen);
+    for file in ["02-chaos-fire", "03-whittle-cold"] {
+        app.grab_text(Some(&ring(file)));
+    }
+    assert_eq!(step(&app), ("desecrate".to_string(), 1));
+    (app, ms)
+}
+
+/// The kept outcomes: the step, its result and where it was read.
+fn outcomes(app: &App) -> Vec<(String, OutcomeWord, OutcomeSource)> {
+    let view = app.get_view();
+    let history = guide(&view).history.iter();
+    history
+        .map(|h| (h.step.clone(), h.result, h.source))
+        .collect()
+}
+
+/// Baseline (1.0.7): with *Read the item from the screen* off nothing is read
+/// at the bone's step nor at the reveal, and grabs drive the guide.
+#[test]
+fn a_bone_and_a_reveal_are_grabs_with_the_watch_off_baseline() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = at_the_bone(tmp.path(), &shell, &screen);
+    app.update_settings(&json!({ "screen_watch": false }))
+        .unwrap();
+    for (file, last) in [("04-desecrated", "desecrate"), ("05-revealed-lightning", "reveal")] {
+        screen.show(tooltip_of(&ring(file)));
+        read_twice(&app, &ms);
+        assert_eq!((screen.reads(), screen.looks().len()), (0, 0), "{file}");
+        assert_eq!(
+            watch(&app),
+            says("Screen reading is off: grab the item after each step.")
+        );
+        assert_eq!(step(&app).0, last);
+        app.grab_text(Some(&ring(file)));
+        assert_eq!(
+            outcomes(&app).last().unwrap(),
+            &(last.to_string(), OutcomeWord::Hit, OutcomeSource::Grab)
+        );
+    }
+    assert_eq!(guide(&app.get_view()).status, GuideStatusView::Done);
+    app.shutdown();
+}
+
+/// Baseline (1.0.7): at a step that is neither a bone's nor a reveal no hover
+/// reads an item that has an unrevealed modifier, and the line says so.
+#[test]
+fn an_unrevealed_modifier_at_any_other_step_is_a_grab_baseline() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let [start, filler, alloy, blocked] =
+        ["0-start", "1-filler", "2-cast-speed", "3-blocked"].map(wand);
+    let grabs = [filler.as_str(), alloy.as_str(), blocked.as_str()];
+    let (app, ms) = guiding_wand(tmp.path(), &shell, &screen, &start, &grabs);
+    assert_eq!(step(&app).0, "double-slam");
+    assert_eq!(watch(&app), says(WATCHING));
+    for file in ["3-blocked", "4-double-slam", "5-unblocked"] {
+        screen.show(tooltip_of(&wand(file)));
+        read_twice(&app, &ms);
+        assert_eq!(watch(&app), grab_each_step(UNREVEALED), "{file}");
+        assert_eq!(outcomes(&app).len(), 3, "{file}: nothing applied");
+    }
+    screen.show(TooltipRead::NoTooltip);
+    app.tick_watch();
+    assert_eq!(watch(&app), says(WATCHING));
+    app.shutdown();
+}
+
+/// The bone's result is read as any step's is, on the side its omen names, and
+/// the next step looks for the reveal window and labels its options: no grab.
+#[test]
+fn a_hover_after_the_bone_advances_the_guide() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = at_the_bone(tmp.path(), &shell, &screen);
+    assert_eq!(watch(&app), says(WATCHING));
+
+    // Before the bone.
+    screen.show(tooltip_of(&ring("03-whittle-cold")));
+    read_twice(&app, &ms);
+    assert_eq!(watch(&app), says(UNCHANGED));
+    assert_eq!(outcomes(&app).len(), 2);
+
+    // Read once it is no result yet; read twice it is.
+    screen.show(tooltip_of(&ring("04-desecrated")));
+    app.tick_watch();
+    assert_eq!(
+        watch(&app),
+        says("Checking the change: keep hovering the item.")
+    );
+    assert_eq!(outcomes(&app).len(), 2);
+    later(&ms, 400);
+    app.tick_watch();
+    assert_eq!(
+        outcomes(&app).last().unwrap(),
+        &("desecrate".to_string(), OutcomeWord::Hit, OutcomeSource::Screen)
+    );
+    assert_eq!(step(&app), ("reveal".to_string(), 1));
+    let view = app.get_view();
+    let status = view.status.as_ref().unwrap();
+    assert!(status.text.ends_with(". Read from the screen."), "{status:?}");
+    let unrevealed = guide(&view).item.modifiers.iter().filter(|m| m.unrevealed);
+    assert_eq!(unrevealed.count(), 1);
+
+    // Still hovered, it is the item the reveal waits for.
+    read_twice(&app, &ms);
+    assert_eq!(watch(&app), says(UNCHANGED));
+    assert_eq!(outcomes(&app).len(), 3);
+
+    // Its reveal window is found, and its options read against that item.
+    screen.open(Some(FakeReveal::of(&[
+        "+33% to Lightning Resistance",
+        "+12 to Dexterity",
+    ])));
+    read_twice(&app, &ms);
+    let badges = app.get_view().reveal.expect("the options labelled").badges;
+    assert_eq!(badges.len(), 2);
+    assert_eq!(badges[0].fact.as_deref(), Some("target"), "{badges:?}");
+    app.shutdown();
+    let log = diag_lines(tmp.path());
+    assert_eq!(
+        count(&log, "craft: hit at desecrate (from the screen)"),
+        1,
+        "{log:?}"
+    );
+    assert_eq!(count(&log, "reveal: looking"), 1, "{log:?}");
+}
+
+/// The reveal's result is read as any step's is: from the item grabbed after
+/// the bone and from the one read after it, a hit and a miss.
+#[test]
+fn a_hover_after_the_reveal_advances_the_guide() {
+    for (bone_read, file, result, next) in [
+        (false, "05-revealed-lightning", OutcomeWord::Hit, None),
+        (true, "05-revealed-lightning", OutcomeWord::Hit, None),
+        (false, "07-revealed-wrong", OutcomeWord::Miss, Some("whittle")),
+        (true, "07-revealed-wrong", OutcomeWord::Miss, Some("whittle")),
+    ] {
+        let what = format!("{file}, the bone read: {bone_read}");
+        let tmp = tempfile::tempdir().unwrap();
+        let shell = FakeShell::default();
+        let screen = FakeScreen::in_front();
+        let (app, ms) = at_the_bone(tmp.path(), &shell, &screen);
+        screen.show(tooltip_of(&ring("04-desecrated")));
+        if bone_read {
+            read_twice(&app, &ms);
+        } else {
+            app.grab_text(Some(&ring("04-desecrated")));
+        }
+        assert_eq!(step(&app).0, "reveal", "{what}");
+
+        // The window is looked for first: with it open no hover is judged.
+        screen.show(tooltip_of(&ring(file)));
+        screen.open(Some(FakeReveal::of(&["+33% to Lightning Resistance"])));
+        read_twice(&app, &ms);
+        assert_eq!(outcomes(&app).len(), 3, "{what}");
+        screen.open(None);
+
+        // A hover before the reveal, and one in which OCR lost the note: the
+        // latter may be read on another hover.
+        screen.show(tooltip_of(&ring("04-desecrated")));
+        read_twice(&app, &ms);
+        assert_eq!(watch(&app), says(UNCHANGED), "{what}");
+        screen.show(tooltip_of(&ring("03-whittle-cold")));
+        read_twice(&app, &ms);
+        assert_eq!(watch(&app), hover_or_grab(UNREVEALED), "{what}");
+        assert_eq!(outcomes(&app).len(), 3, "{what}");
+
+        screen.show(tooltip_of(&ring(file)));
+        read_twice(&app, &ms);
+        assert_eq!(
+            outcomes(&app).last().unwrap(),
+            &("reveal".to_string(), result, OutcomeSource::Screen),
+            "{what}"
+        );
+        let view = app.get_view();
+        let now = guide(&view).step.as_ref().map(|s| s.step.id.as_str());
+        assert_eq!(now, next, "{what}");
+
+        // A grab of it replaces it and is no second outcome.
+        let view = app.grab_text(Some(&ring(file)));
+        assert_eq!(guide(&view).history.len(), 4, "{what}");
+        let status = view.status.unwrap().text;
+        assert!(status.contains("the screen read"), "{what}: {status}");
+        app.shutdown();
+        let log = watch_log(tmp.path());
+        let word = if next.is_none() { "hit" } else { "miss" };
+        let line = format!("craft: {word} at reveal (from the screen)");
+        assert_eq!(count(&log, &line), 1, "{what}: {log:?}");
+    }
+}
+
+/// Where nothing says on which side the bone left its modifier the line asks
+/// for a grab, before any hover and after one; so it does where the bone took a
+/// modifier of a full item, and where one is gone from the tooltip. Told by the
+/// item's room, the side needs no omen and the hover is read.
+#[test]
+fn a_bone_on_an_unknown_side_asks_for_a_grab() {
+    const INTELLIGENCE: (&str, &str) = (
+        "{ Suffix Modifier \"of the Savant\" (Tier: 2) — Attribute }",
+        "+29(28-30) to Intelligence",
+    );
+    const MANA: (&str, &str) = (
+        "{ Suffix Modifier \"of Euphoria\" (Tier: 2) — Mana }",
+        "55(50-59)% increased Mana Regeneration Rate",
+    );
+    const CRITICAL: (&str, &str) = (
+        "{ Suffix Modifier \"of Ruin\" (Tier: 2) — Caster, Critical }",
+        "56(54-59)% increased Critical Hit Chance for Spells",
+    );
+    const FIRE: (&str, &str) = (
+        "{ Prefix Modifier \"Zealot's\" (Tier: 3) — Damage, Elemental, Fire }",
+        "Gain 23(22-24)% of Damage as Extra Fire Damage",
+    );
+    const COLD: (&str, &str) = (
+        "{ Prefix Modifier \"Malicious\" (Tier: 3) — Damage, Elemental, Cold }",
+        "Gain 23(22-24)% of Damage as Extra Cold Damage",
+    );
+    const LIGHTNING: (&str, &str) = (
+        "{ Prefix Modifier \"Vorpal\" (Tier: 3) — Damage, Elemental, Lightning }",
+        "Gain 23(22-24)% of Damage as Extra Lightning Damage",
+    );
+    let add = |text: String, m: (&str, &str)| with_mod(&text, m.0, m.1);
+    // What the wand holds more than the walk's, and the modifier that stands in
+    // for the alloy's own, which no hover reads. The filler is taken for it.
+    for (what, more, alloy, told) in [
+        ("both sides free", vec![], INTELLIGENCE, false),
+        ("full", vec![COLD, MANA, CRITICAL, INTELLIGENCE], LIGHTNING, false),
+        ("the prefix side alone free", vec![MANA, CRITICAL], INTELLIGENCE, true),
+    ] {
+        let is_full = more.contains(&COLD);
+        let start = more.into_iter().fold(wand("0-start"), add);
+        let filler = add(start.clone(), FIRE);
+        let before = add(start.clone(), alloy);
+        let tmp = tempfile::tempdir().unwrap();
+        let shell = FakeShell::default();
+        let screen = FakeScreen::in_front();
+        let (app, ms) = guiding_wand(tmp.path(), &shell, &screen, &start, &[&filler, &before]);
+        assert_eq!(step(&app).0, "block", "{what}");
+        let uses = guide(&app.get_view()).step.clone().unwrap().step.uses;
+        assert!(!uses.iter().any(|u| u.contains("Omen")), "{what}: {uses:?}");
+        let waiting = if told { says(WATCHING) } else { warns(BONE) };
+        assert_eq!(watch(&app), waiting, "{what}");
+        app.tick_watch();
+        assert_eq!(watch(&app), waiting, "{what}");
+        screen.show(tooltip_of(&before));
+        read_twice(&app, &ms);
+        assert_eq!(watch(&app), says(UNCHANGED), "{what}");
+
+        // On a full item the bone's modifier takes another's place.
+        let kept = if is_full { without_mod(&before, "Extra Cold Damage") } else { before };
+        let after = boned(&kept, "Prefix");
+        screen.show(tooltip_of(&after));
+        read_twice(&app, &ms);
+        assert_eq!(outcomes(&app).len(), if told { 3 } else { 2 }, "{what}");
+        if !told {
+            assert_eq!(watch(&app), warns(BONE), "{what}");
+            screen.show(TooltipRead::NoTooltip);
+            app.tick_watch();
+            assert_eq!(watch(&app), warns(BONE), "{what}");
+            app.grab_text(Some(&after));
+        }
+        let (at, result, source) = outcomes(&app).pop().unwrap();
+        assert_eq!((at.as_str(), result), ("block", OutcomeWord::Hit), "{what}");
+        assert_eq!(source == OutcomeSource::Screen, told, "{what}");
+        app.shutdown();
+    }
+
+    // The side is told by the omen, and a modifier is gone from the tooltip:
+    // the bone took it, or OCR lost its line.
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = at_the_bone(tmp.path(), &shell, &screen);
+    assert_eq!(watch(&app), says(WATCHING));
+    let after = ring("04-desecrated");
+    screen.show(tooltip_of(&without_mod(&after, "to Cold Resistance")));
+    read_twice(&app, &ms);
+    assert_eq!(watch(&app), warns(BONE));
+    screen.show(TooltipRead::NoTooltip);
+    app.tick_watch();
+    assert_eq!(watch(&app), warns(BONE), "still, with the tooltip gone");
+    assert_eq!(outcomes(&app).len(), 2);
+    // It was OCR: the whole tooltip is the result all the same.
+    screen.show(tooltip_of(&after));
+    read_twice(&app, &ms);
+    assert_eq!(outcomes(&app).len(), 3);
+    assert_eq!(watch(&app), says(WATCHING), "of the next step");
+    app.shutdown();
+}
+
+/// The item grabbed after its bone was read is the item read, however its copy
+/// words the unrevealed modifier; the craft goes on from the grabbed one.
+#[test]
+fn a_grab_after_a_read_bone_is_not_a_second_outcome() {
+    let before = ring("03-whittle-cold");
+    for grab in [ring("04-desecrated"), boned(&before, "Suffix")] {
+        let tmp = tempfile::tempdir().unwrap();
+        let shell = FakeShell::default();
+        let screen = FakeScreen::in_front();
+        let (app, ms) = at_the_bone(tmp.path(), &shell, &screen);
+        screen.show(tooltip_of(&grab));
+        read_twice(&app, &ms);
+        let read = outcomes(&app);
+        assert_eq!(read.len(), 3);
+
+        let view = app.grab_text(Some(&grab));
+        assert_eq!(outcomes(&app), read);
+        assert_eq!(step(&app), ("reveal".to_string(), 1));
+        let status = view.status.unwrap();
+        assert_eq!(status.kind, StatusKind::Info);
+        assert!(status.text.contains("the screen read"), "{}", status.text);
+        // It took the read item's place: grabbed again it is unchanged.
+        let view = app.grab_text(Some(&grab));
+        assert_eq!(outcomes(&app), read);
+        let status = view.status.unwrap().text;
+        assert!(status.starts_with("This is the item the step was shown on"), "{status}");
+
+        // The control: the item revealed is the next step's result.
+        app.grab_text(Some(&ring("05-revealed-lightning")));
+        assert_eq!(outcomes(&app).len(), 4);
+        app.shutdown();
+        let log = watch_log(tmp.path());
+        assert_eq!(count(&log, "craft: grab matches the screen"), 1, "{log:?}");
+    }
+}
+
+/// The omen was not active after all, and the bone's modifier is on the other
+/// side, which the tooltip does not say: a grab does, also after the read, and
+/// the craft is to be planned again from the grabbed item, as when it was
+/// grabbed at once.
+#[test]
+fn a_grab_that_shows_the_other_side_corrects_a_read_bone() {
+    let grab = boned(&ring("03-whittle-cold"), "Prefix");
+    for read in [false, true] {
+        let tmp = tempfile::tempdir().unwrap();
+        let shell = FakeShell::default();
+        let screen = FakeScreen::in_front();
+        let (app, ms) = at_the_bone(tmp.path(), &shell, &screen);
+        if read {
+            screen.show(tooltip_of(&grab));
+            read_twice(&app, &ms);
+            assert_eq!(outcomes(&app).last().unwrap().2, OutcomeSource::Screen);
+        }
+        let view = app.grab_text(Some(&grab));
+        let g = guide(&view);
+        assert_eq!(g.status, GuideStatusView::Replan, "{read}");
+        let last = g.history.last().unwrap();
+        assert_eq!(
+            (last.result, last.source),
+            (OutcomeWord::Unexpected, OutcomeSource::Grab)
+        );
+        let unrevealed = g.item.modifiers.iter().find(|m| m.unrevealed).unwrap();
+        assert_eq!(unrevealed.side, ch_app::ModSide::Prefix, "{read}");
+        app.shutdown();
+    }
 }

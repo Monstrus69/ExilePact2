@@ -20,8 +20,9 @@
 //! window's moves to the main thread, which may not have made one yet. So
 //! while that window is shown anywhere else its whole place is ignored as
 //! well, and an option whose text reaches it is unread for that look: the
-//! text may go on underneath. A tooltip under it is covered, as one under the
-//! overlay is.
+//! text may go on underneath. `ch-app` is told which options those are, so
+//! that its log does not blame the OCR. A tooltip under it is covered, as one
+//! under the overlay is.
 //!
 //! `ch-app` moves the backend to its watch thread and calls it there alone,
 //! never with the app's lock held: `qt-capture` reads both windows' rects with
@@ -111,8 +112,11 @@ mod win {
     }
 
     /// The labels' window when it is shown where `badges`, the labels' places
-    /// as `ch-app` knows them, do not account for it: their window is the box
-    /// around them, and no larger.
+    /// as `ch-app` knows them, do not account for it. That it is no larger than
+    /// the box around them is an assumption: `ch-app` asks for that place and
+    /// size, and what Windows made of it was not measured. A larger one would
+    /// be astray at every look while the labels are shown, and the options it
+    /// reaches unread, which [`RevealOptions::under_labels`] then says.
     fn astray(labels: Option<PixelRect>, badges: &[PixelRect]) -> Option<PixelRect> {
         let around = badges.iter().copied().reduce(|a, b| {
             PixelRect::new(
@@ -160,15 +164,24 @@ mod win {
     /// The window's options. One with a line that reaches `astray`, whose
     /// pixels the reader ignored, has no lines: the reader ends such a line at
     /// its edge and leaves it to who asked to know that it does, and a line cut
-    /// short may be another modifier's whole text.
+    /// short may be another modifier's whole text. It is one of the
+    /// `under_labels`, as is one without a line whose row `astray` lies in: all
+    /// of its text may be underneath.
     fn options(window: RevealWindow, astray: Option<PixelRect>) -> RevealOptions {
         let mut set = window.set;
+        let mut under_labels = Vec::new();
         if let Some(a) = astray {
             // A line cut by it touches its edge.
             let near = PixelRect::new(a.left - 1, a.top, a.right + 1, a.bottom);
-            for option in &mut set.options {
-                if option.lines.iter().any(|l| l.bbox.intersects(&near)) {
+            for (k, option) in set.options.iter_mut().enumerate() {
+                let under = if option.lines.is_empty() {
+                    option.rect.intersects(&a)
+                } else {
+                    option.lines.iter().any(|l| l.bbox.intersects(&near))
+                };
+                if under {
                     option.lines.clear();
+                    under_labels.push(k);
                 }
             }
         }
@@ -183,6 +196,7 @@ mod win {
                 rect: reveal_rect(&window.panel),
                 keep_clear: window.keep_clear.iter().map(reveal_rect).collect(),
             }),
+            under_labels,
         }
     }
 
@@ -303,9 +317,13 @@ mod win {
             }
         }
 
-        fn lines(look: RevealLook) -> Vec<usize> {
+        /// How many lines each option has, and which are under the labels.
+        fn lines(look: RevealLook) -> (Vec<usize>, Vec<usize>) {
             match look {
-                RevealLook::Options(o) => o.set.options.iter().map(|o| o.lines.len()).collect(),
+                RevealLook::Options(o) => {
+                    let lines = o.set.options.iter().map(|o| o.lines.len()).collect();
+                    (lines, o.under_labels)
+                }
                 other => panic!("not the options: {other:?}"),
             }
         }
@@ -355,15 +373,29 @@ mod win {
         #[test]
         fn an_option_that_reaches_the_astray_window_is_unread() {
             let look = |astray| lines(answer(RevealRead::Options(read()), astray, astray));
-            assert_eq!(look(None), [1, 1]);
+            let none = vec![];
+            assert_eq!(look(None), (vec![1, 1], none.clone()));
             // The first option's text ends at its left edge, where the reader
             // cuts it; the second's is clear of it.
             let over_the_first = PixelRect::new(1460, 400, 1552, 470);
-            assert_eq!(look(Some(over_the_first)), [0, 1]);
+            assert_eq!(look(Some(over_the_first)), (vec![0, 1], vec![0]));
             // On its other side.
-            assert_eq!(look(Some(PixelRect::new(1000, 400, 1100, 470))), [0, 1]);
+            let before_it = PixelRect::new(1000, 400, 1100, 470);
+            assert_eq!(look(Some(before_it)), (vec![0, 1], vec![0]));
             // Beside both texts.
-            assert_eq!(look(Some(PixelRect::new(1550, 400, 1642, 560))), [1, 1]);
+            let beside = PixelRect::new(1550, 400, 1642, 560);
+            assert_eq!(look(Some(beside)), (vec![1, 1], none.clone()));
+
+            // An option the reader found no line of: all of its text may be
+            // under the window that lies in its row, and is not where none does.
+            let lost = |astray| {
+                let mut window = read();
+                window.set.options[1].lines.clear();
+                lines(answer(RevealRead::Options(window), astray, astray))
+            };
+            assert_eq!(lost(Some(beside)), (vec![1, 0], vec![1]));
+            assert_eq!(lost(Some(over_the_first)), (vec![0, 0], vec![0]));
+            assert_eq!(lost(None), (vec![1, 0], none));
         }
 
         #[test]
