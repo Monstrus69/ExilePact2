@@ -20,6 +20,12 @@
 //! tooltip's: the key hints drawn over or beside it (`Alt Inspect`), the
 //! Alt form's `Prefix` and `Suffix` labels at its left edge, and whatever
 //! of the scene lies in the box below a tooltip over a dark scene.
+//!
+//! Over a dark scene the locator finds no end of the tooltip, and its box
+//! runs to the bottom of the copy as a cut one's does. The lines tell the two
+//! apart: a cut tooltip has text up to the edge, with no gap wider than a
+//! tooltip has between two lines, so one whose last line ends more than
+//! [`CUT_MARGIN`] above the bottom is whole ([`shows_its_end`]).
 
 use std::fmt;
 
@@ -27,7 +33,7 @@ use qt_screen::{
     BackendError, Image, OverlayState, PixelLine, PixelRect, ScreenBackend, WindowHandle,
 };
 
-use crate::locator::{locate, Located};
+use crate::locator::{locate, Located, BASE_HEIGHT};
 use crate::reveal_window::{is_button, is_title, painted, Plane, NO_WORDS};
 use crate::{RevealRead, TooltipBox, TooltipRead};
 
@@ -259,7 +265,7 @@ impl Reader {
                     lines
                 }
             };
-            boxes.push(tooltip_box(&f, &lines));
+            boxes.push(tooltip_box(&f, &lines, image.height as i32));
             kept.push((crop, lines));
         }
         self.last = kept;
@@ -336,10 +342,32 @@ fn tooltip_lines(lines: &[PixelLine], width: i32) -> Vec<PixelLine> {
     rows
 }
 
+/// How far (pixels at 1440, scaled by the copy's height) above the copy's
+/// bottom the last line of a box that runs to it must end for the tooltip to
+/// be whole. From the bottom of one line to the top of the next a tooltip of
+/// the owner's shots has at most 24 pixels, and 66 where the unread row of an
+/// unrevealed modifier lies (measured on OCR's boxes, 2026-12-27), so text
+/// that goes on below the edge has a line nearer to it than this.
+pub const CUT_MARGIN: f64 = 120.0;
+
+/// Whether the lines below the header show that the tooltip ends inside a
+/// copy `copy_height` high. Not when there is none, nor when the last one is
+/// near the bottom, be it the scene's own text below the tooltip: such a box
+/// stays cut, which only asks for another look.
+fn shows_its_end(lines: &[PixelLine], copy_height: i32) -> bool {
+    let margin = CUT_MARGIN * copy_height as f64 / BASE_HEIGHT;
+    lines
+        .iter()
+        .map(|l| l.bbox.bottom)
+        .max()
+        .is_some_and(|last| (copy_height - last) as f64 > margin)
+}
+
 /// A located box and its crop's lines: the lines laid out
 /// ([`tooltip_lines`]), moved to client pixels and split at the header
-/// band's bottom into name lines and the rest.
-fn tooltip_box(found: &Located, lines: &[PixelLine]) -> TooltipBox {
+/// band's bottom into name lines and the rest. A box that runs to the bottom
+/// of the copy, `copy_height` high, is cut unless [`shows_its_end`].
+fn tooltip_box(found: &Located, lines: &[PixelLine], copy_height: i32) -> TooltipBox {
     let header = found.header_bottom - found.rect.top;
     let mut name_lines = Vec::new();
     let mut rest = Vec::new();
@@ -354,8 +382,8 @@ fn tooltip_box(found: &Located, lines: &[PixelLine]) -> TooltipBox {
     TooltipBox {
         rect: found.rect,
         name_lines,
+        touches_edge: found.touches_edge && !shows_its_end(&rest, copy_height),
         lines: rest,
         rarity: found.rarity.clone(),
-        touches_edge: found.touches_edge,
     }
 }

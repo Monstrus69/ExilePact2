@@ -18,9 +18,11 @@
 //!   unchanged, or changed with the read item). The matcher prefers
 //!   unreadable to a guess: every line must be accounted for, every tier
 //!   told. [`classify_step`] is the same, told what the current step can do
-//!   ([`StepChange`]).
+//!   ([`StepChange`]): only so is an item with an unrevealed modifier read,
+//!   at the step that leaves it and at the reveal ([`UnrevealedChange`]).
 //! - [`item_key`]: an item's rarity and explicit modifiers as (data id,
-//!   tier), what "the same item" means for the guide.
+//!   tier), and the side of an unrevealed one: what "the same item" means for
+//!   the guide.
 //! - [`RevealPool`]: the modifiers the reveal of a grabbed item may offer.
 //!   An option of the reveal window (an [`OptionBox`] of a [`RevealRead`])
 //!   in, what it offers out ([`OptionRead`]), and the item revealing it
@@ -60,7 +62,7 @@ use qt_screen::{PixelLine, PixelRect};
 pub use locator::{locate, Located};
 pub use matcher::{
     classify, classify_step, item_key, ItemKey, MostChange, ReadKind, StepChange, Unreadable,
-    INTERFACE_STRINGS, LINE_THRESHOLD,
+    UnrevealedChange, INTERFACE_STRINGS, LINE_THRESHOLD,
 };
 pub use reader::{ReadCalls, ReadCounts, Reader};
 pub use reveal::{Offer, OptionRead, RevealPool, UnreadOption};
@@ -89,7 +91,8 @@ pub struct TooltipBox {
     pub lines: Vec<PixelLine>,
     /// The rarity the name lines' colour says, when it is near one.
     pub rarity: Option<Rarity>,
-    /// The tooltip touches the copy's edge and may be cut.
+    /// The box runs to the copy's bottom and its lines do not show that the
+    /// tooltip ends above it: it may be cut.
     pub touches_edge: bool,
 }
 

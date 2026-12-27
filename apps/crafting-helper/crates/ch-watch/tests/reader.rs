@@ -74,6 +74,79 @@ fn locator_finds_a_synthetic_tooltip() {
     assert!(found[1].touches_edge);
 }
 
+/// A copy `w` x `h` with a rare tooltip at `rect` and, below it, a scene as
+/// dark as the tooltip's own body down to the copy's bottom.
+fn over_a_dark_scene(w: u32, h: u32, rect: PixelRect) -> qt_screen::Image {
+    let mut image = noisy_scene(w, h, 17);
+    draw_tooltip(&mut image, rect, &Rarity::Rare, 8, 0);
+    let below = PixelRect::new(rect.left, rect.bottom, rect.right, h as i32);
+    fill(&mut image, below, PANEL);
+    image
+}
+
+/// Whether the reader calls the one tooltip of `image` cut, when OCR reads
+/// two name lines and body lines whose bottoms end `above` the copy's bottom.
+fn is_cut(image: &qt_screen::Image, above: &[i32]) -> bool {
+    let found = locate(image);
+    assert_eq!(found.len(), 1, "{found:?}");
+    let tip = found[0].rect;
+    // To the locator it always looks cut.
+    assert!(found[0].touches_edge && tip.bottom == image.height as i32);
+    let middle = tip.width() / 2;
+    let line = |text: &str, top: i32| {
+        PixelLine::new(
+            text,
+            PixelRect::new(middle - 60, top, middle + 60, top + 10),
+        )
+    };
+    let mut calls = FakeCalls::new(image.clone());
+    calls.ocr_lines = vec![line("Doom Loop", 8), line("Amethyst Ring", 21)];
+    calls.ocr_lines.extend(
+        above
+            .iter()
+            .map(|a| line("+95 to maximum Mana", tip.height() - a - 10)),
+    );
+    let client = PixelRect::new(0, 0, image.width as i32, image.height as i32);
+    match Reader::new().read(&mut calls, GAME, client).unwrap() {
+        TooltipRead::Boxes(boxes) => {
+            assert_eq!(boxes[0].lines.len(), above.len());
+            boxes[0].touches_edge
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_tooltip_over_a_dark_scene_is_not_cut() {
+    // The dark inventory below it runs the box to the bottom (the owner's
+    // helmet, 2026-12-27), but its last line ends far above.
+    let image = over_a_dark_scene(1280, 720, PixelRect::new(420, 140, 780, 430));
+    assert!(!is_cut(&image, &[430, 390, 300]));
+    // The distance scales with the copy: more than 60 of 720, 70 of 840.
+    assert!(!is_cut(&image, &[430, 61]));
+    assert!(is_cut(&image, &[430, 60]));
+    let higher = over_a_dark_scene(1280, 840, PixelRect::new(420, 140, 780, 430));
+    assert!(!is_cut(&higher, &[430, 71]));
+    assert!(is_cut(&higher, &[430, 70]));
+}
+
+#[test]
+fn a_tooltip_whose_lines_reach_the_bottom_edge_stays_cut() {
+    // One that does run off the bottom: its lines go on to the edge, or end
+    // at a gap as wide as a tooltip has (69 of 1440).
+    let mut image = noisy_scene(1280, 720, 13);
+    let rect = PixelRect::new(700, 450, 1000, 760);
+    draw_tooltip(&mut image, rect, &Rarity::Rare, 20, 0);
+    assert!(is_cut(&image, &[180, 100, 4]));
+    assert!(is_cut(&image, &[180, 100, 35]));
+    // Whole over a dark scene, with text of the scene below it near the
+    // bottom: not told apart, so still cut.
+    let dark = over_a_dark_scene(1280, 720, PixelRect::new(420, 140, 780, 430));
+    assert!(is_cut(&dark, &[430, 390, 300, 20]));
+    // Nothing read below the name lines says nothing of where it ends.
+    assert!(is_cut(&dark, &[]));
+}
+
 #[test]
 fn locator_finds_nothing_on_a_plain_scene() {
     assert!(locate(&noisy_scene(1280, 720, 3)).is_empty());

@@ -12,7 +12,7 @@ use ch_engine::ch_item::{Item, ItemClass, ModKind};
 use ch_watch::{
     Offer, OptionBox, OptionRead, OptionSet, RevealPool, RevealRead, RevealWindow, UnreadOption,
 };
-use common::{parse, ring, ring_text, strip_ranges};
+use common::{as_read, parse, ring, ring_text};
 use qt_screen::PixelRect;
 
 // ---------------------------------------------------------------------------
@@ -647,24 +647,6 @@ fn a_text_in_both_sections_reads_as_the_grab_joins_it() {
 
 // ---------------------------------------------------------------------------
 // The item a reveal would leave.
-
-/// The item without what only the copied text shows and neither the join nor
-/// the engine reads of a revealed modifier: its tags, its roll ranges (in
-/// the values and in the line's text) and the text's line numbers.
-fn as_read(mut item: Item) -> Item {
-    for m in &mut item.modifiers {
-        m.tags.clear();
-        m.header_line = None;
-        for l in &mut m.lines {
-            l.index = 0;
-            l.text = strip_ranges(&l.text);
-            for v in &mut l.values {
-                v.range = None;
-            }
-        }
-    }
-    item
-}
 
 fn assert_built_as_grabbed(pool: &RevealPool, offer: &Offer, grabbed: &Item) {
     let built = pool.revealed(offer).expect("an offer of this pool");

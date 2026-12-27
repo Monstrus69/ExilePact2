@@ -33,7 +33,9 @@
 //!   [`RARITY_COLOURS`] most of the header band's bright pixels lie near.
 //! - **The window's edge.** The game keeps a tooltip inside the window: in
 //!   the shots it lies flush against the client's top or left edge, whole.
-//!   A box whose body runs to the bottom of the copy may be cut.
+//!   A box whose body runs to the bottom of the copy may be cut, or lie
+//!   whole over a dark scene (the 2026-12-27 shot): the pixels do not tell
+//!   the two apart, the reader's lines do (`reader.rs`).
 
 use ch_engine::ch_item::Rarity;
 use qt_screen::{Image, PixelRect};
@@ -46,7 +48,7 @@ pub struct Located {
     pub header_bottom: i32,
     /// The rarity the name lines' colour says, when it is near one.
     pub rarity: Option<Rarity>,
-    /// The box touches the copy's edge where the tooltip may be cut.
+    /// The box runs to the copy's bottom, where the tooltip may be cut.
     pub touches_edge: bool,
 }
 

@@ -35,10 +35,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
-use ch_engine::ch_data::{self, DataMod, Kind, Section, Tier};
+use ch_engine::ch_data::{self, DataMod, Section, Tier};
 use ch_engine::ch_item::{Item, ItemClass};
 
-use crate::matcher::{built_modifier, ranges_hold, BEST_MARGIN, LINE_THRESHOLD};
+use crate::matcher::{ranges_hold, unrevealed_one, with_revealed, BEST_MARGIN, LINE_THRESHOLD};
 use crate::text::{prepare, prepare_template, similarity, Prepared};
 use crate::OptionBox;
 
@@ -141,16 +141,7 @@ impl RevealPool {
     /// wait for exactly one, when its text does not say on which side, or
     /// when the data does not hold its base.
     pub fn of(item: &Item) -> Option<RevealPool> {
-        let mut unrevealed = item
-            .modifiers
-            .iter()
-            .enumerate()
-            .filter(|(_, m)| m.unrevealed);
-        let (at, waiting) = unrevealed.next()?;
-        if unrevealed.next().is_some() {
-            return None;
-        }
-        let side = Kind::from_item(waiting.kind)?;
+        let (at, side) = unrevealed_one(item)?;
         let (data, variant) = ch_data::variant_of(item).ok()?;
         let of_section = |section: Section| {
             data.mods
@@ -295,12 +286,13 @@ impl RevealPool {
         if !ranges_hold(&tier.values, &offer.values) {
             return None;
         }
-        let mut item = self.item.clone();
-        item.modifiers[self.at] = ch_engine::ch_item::Modifier {
-            desecrated: true,
-            ..built_modifier(c.data, tier, &offer.values)
-        };
-        Some(item)
+        Some(with_revealed(
+            &self.item,
+            self.at,
+            c.data,
+            tier,
+            &offer.values,
+        ))
     }
 }
 

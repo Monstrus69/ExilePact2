@@ -6,10 +6,11 @@
 //! accounted for when it is
 //!
 //! - one of the item's own non-explicit lines: the item class as the
-//!   tooltip names it (`Amulet`; `Amulet: Item Level 12` with Alt held), a
-//!   property, the requirements, the item level, quality or sockets by the
-//!   name before the colon (their values may change, and quality and sockets
-//!   may be new since the grab); the requirement line
+//!   tooltip names it (`Amulet`; `Amulet: Item Level 12` with Alt held) or a
+//!   beginning of it (below), a property, the requirements, the item level,
+//!   quality or sockets by the name before the colon (their values may
+//!   change, and quality and sockets may be new since the grab); the
+//!   requirement line
 //!   also by what follows its colon, `Level` and attributes with their
 //!   values, whatever OCR made of the word before it; an implicit, rune,
 //!   enchant or corruption line by its template, a piece of a description
@@ -25,6 +26,13 @@
 //! - one of the fixed interface strings ([`INTERFACE_STRINGS`]), after its
 //!   key caps.
 //!
+//! The class line may be read short: OCR read `HELM` of the owner's `Helmet`
+//! (2026-12-27). So the line directly under the name lines, without a number,
+//! is that line too when it is a beginning of the class's name of at least
+//! [`MIN_CLASS_LETTERS`] letters. The other way, reading the body apart from
+//! the header, reads that line whole, but it changes what OCR is given of
+//! every tooltip; this one leaves every other shot's read as it is.
+//!
 //! When more than one reading of the lines accounts for all of them and the
 //! readings differ, the read is unreadable, except that a hybrid the item
 //! already holds with the read values is that hybrid and not the plain
@@ -35,11 +43,30 @@
 //! the step by more, and one left alone is the read. That assumes the player
 //! took the step shown, and it lifts none of the refusals below.
 //!
-//! An item with an unrevealed or a fractured modifier, or a tooltip showing
-//! the line under an unrevealed one ([`UNREVEALED_NOTE`]), is unreadable
-//! too: the tooltip draws an unrevealed modifier as glyphs OCR does not
-//! read, and what it draws of a fractured one is not established. Nor is how
-//! it draws a Forgemark or a Bloodmark not yet forged: an item that holds one,
+//! An item with an unrevealed modifier, or a tooltip showing the line under
+//! one ([`UNREVEALED_NOTE`]), is unreadable too, at every step but the two
+//! that reveal or leave one ([`StepChange::unrevealed`]): the tooltip draws
+//! an unrevealed modifier as glyphs OCR does not read, so the note says that
+//! there is one, never which side it is on. At those two steps every modifier
+//! the item holds must be read as it is held, with its id, tier and values,
+//! and what is left is the step's work:
+//!
+//! - at a reveal, on an item with one unrevealed modifier of a known side:
+//!   the note and nothing else new is the item unchanged; no note and one
+//!   modifier more, on that side, is the item revealed;
+//! - at a desecration, on an item with no desecrated modifier: the note and
+//!   nothing else new is the item with an unrevealed modifier, on the only
+//!   side with room or on the one the step's omen names ([`bone_side`]);
+//!   without the note only the item unchanged is read.
+//!
+//! Anything else there is refused, a modifier missing among it: a bone that
+//! replaced one looks like a line OCR lost. That the player used the omen
+//! shown is assumed, as [`StepChange::most`] assumes the step; a wrong side
+//! shows at the reveal, whose options do not fit it.
+//!
+//! What the tooltip draws of a fractured modifier is not established, so an
+//! item that has one is unreadable. Nor is how it draws a Forgemark or a
+//! Bloodmark not yet forged: an item that holds one,
 //! or a mark in a wording the item reader does not know
 //! ([`Item::has_bench_mark`]), is unreadable, and after a
 //! step that leaves or forges one ([`StepChange::marks_or_forges`]) a read
@@ -93,7 +120,8 @@ pub const INTERFACE_STRINGS: &[&str] = &["Inspect", "Compare", "Quick Move", "Pr
 pub const KEY_CAPS: &[&str] = &["Alt", "Shift", "Ctrl"];
 
 /// The line the tooltip shows below an unrevealed desecrated modifier, whose
-/// own line is a row of glyphs OCR does not read (measured, 2026-10-29).
+/// own line is a row of glyphs OCR does not read (measured on a prefix,
+/// 2026-10-29; a suffix's tooltip was not seen).
 pub const UNREVEALED_NOTE: &str =
     "Take this item to the Well of Souls to reveal the Desecrated Modifier";
 
@@ -101,6 +129,10 @@ pub const UNREVEALED_NOTE: &str =
 /// long (masked): the tooltip wraps a long description over several lines,
 /// each a piece of it, and a short piece is alike too many texts.
 const MIN_DESCRIPTION_PIECE: usize = 8;
+
+/// The fewest letters of the item class's name that stand for it when OCR
+/// drops the rest.
+const MIN_CLASS_LETTERS: usize = 4;
 
 /// Readings of one tooltip past which the matcher stops looking: the lines
 /// are too ambiguous to be worth reading.
@@ -144,7 +176,9 @@ impl ReadKind {
 pub enum Unreadable {
     /// A line is not accounted for.
     UnaccountedLine,
-    /// One of the item's implicit lines was not read.
+    /// One of the item's implicit lines was not read; at a reveal or a
+    /// desecration, one of the modifiers it holds, or the
+    /// [`UNREVEALED_NOTE`] a desecration leaves.
     MissingLine,
     /// A modifier's values fit more than one tier.
     AmbiguousTier,
@@ -165,6 +199,12 @@ pub enum Unreadable {
     /// item or left or forged by the step, or a mark on the item in a wording
     /// the item reader does not know: what the tooltip shows of one is not
     /// established.
+    ///
+    /// On an item a reveal or a desecration can be read of
+    /// ([`StepChange::unrevealed`]) it says instead: at the reveal, that the
+    /// tooltip shows neither the note nor a new modifier; at the
+    /// desecration, that no other hover can tell what the bone did, because
+    /// the new modifier's side cannot be told or one the item held is gone.
     NotEstablished,
     /// One of the item's explicit modifiers is not in the data, so whether
     /// the read is the item unchanged or changed cannot be told.
@@ -176,7 +216,7 @@ impl Unreadable {
     pub fn as_str(self) -> &'static str {
         match self {
             Unreadable::UnaccountedLine => "a line is not accounted for",
-            Unreadable::MissingLine => "an implicit line is missing",
+            Unreadable::MissingLine => "a line is missing",
             Unreadable::AmbiguousTier => "a tier is ambiguous",
             Unreadable::Ambiguous => "the lines read more than one way",
             Unreadable::Rarity => "the rarity cannot be told",
@@ -192,28 +232,55 @@ impl Unreadable {
     }
 }
 
-/// An item's rarity and its explicit modifiers as (data id, tier), sorted:
-/// what decides whether two items are the same for the guide.
+/// An item's rarity, its explicit modifiers as (data id, tier), sorted, and
+/// the side of the one it has yet to reveal: what decides whether two items
+/// are the same for the guide.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ItemKey {
     pub rarity: Rarity,
     pub mods: Vec<(String, u32)>,
+    /// The unrevealed modifier's side; it has no id and is not in `mods`.
+    pub unrevealed: Option<Kind>,
 }
 
 /// The item's key, from `ch_data::join`; `None` when an explicit modifier
-/// does not join (an unrevealed one, or a base the data does not hold).
+/// does not join (one of a base the data does not hold, say), when the item
+/// has several unrevealed ones, or one whose side its text does not give.
 pub fn item_key(item: &Item) -> Option<ItemKey> {
     let joined = ch_data::join(item);
+    let unrevealed = match unrevealed_one(item) {
+        Some(one) if joined.variant.is_ok() => Some(one),
+        _ if item.has_unrevealed() => return None,
+        _ => None,
+    };
     let mut mods = joined
         .mods
         .iter()
+        .filter(|m| !m.unrevealed)
         .map(|m| m.matched().map(|found| (found.mod_id.clone(), found.tier)))
         .collect::<Option<Vec<_>>>()?;
     mods.sort();
     Some(ItemKey {
         rarity: item.rarity.clone(),
         mods,
+        unrevealed: unrevealed.map(|(_, side)| side),
     })
+}
+
+/// The one modifier the item has yet to reveal: its place in
+/// [`Item::modifiers`] and its side. `None` when there is none or several,
+/// or when the text does not say on which side.
+pub(crate) fn unrevealed_one(item: &Item) -> Option<(usize, Kind)> {
+    let mut unrevealed = item
+        .modifiers
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.unrevealed);
+    let (at, waiting) = unrevealed.next()?;
+    if unrevealed.next().is_some() {
+        return None;
+    }
+    Some((at, Kind::from_item(waiting.kind)?))
 }
 
 /// What the current craft step can do to the item it was shown on, as far as
@@ -227,6 +294,22 @@ pub struct StepChange {
     /// The step leaves a Forgemark or a Bloodmark on the item, or forges
     /// one.
     pub marks_or_forges: bool,
+    /// What the step does with an unrevealed modifier.
+    pub unrevealed: UnrevealedChange,
+}
+
+/// What a step does with an unrevealed desecrated modifier.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UnrevealedChange {
+    /// Nothing, as far as the caller knows: an item that has one, and a
+    /// tooltip that shows one, are not read.
+    #[default]
+    Nothing,
+    /// It reveals the one the item has.
+    Reveals,
+    /// It leaves one on the item, on the side a Necromancy omen of the step
+    /// names, if one does.
+    Leaves(Option<Kind>),
 }
 
 /// The most explicit modifiers a step can add to an item and remove from it.
@@ -254,11 +337,15 @@ pub fn classify(read: &TooltipRead, item: &Item) -> ReadKind {
 /// ([`StepChange::marks_or_forges`]) the item reads as unchanged or as
 /// [`Unreadable::NotEstablished`], never as a change: the tooltip may draw
 /// the mark in a way OCR reads as the modifier simply gone.
+///
+/// At a step that reveals an unrevealed modifier or leaves one
+/// ([`StepChange::unrevealed`]) the item reads as unchanged, as exactly that
+/// step's change, or as unreadable (the module's comment gives the rule).
 pub fn classify_step(read: &TooltipRead, item: &Item, step: StepChange) -> ReadKind {
     let kind = match read {
         TooltipRead::NoTooltip | TooltipRead::Black => ReadKind::NoTooltip,
         TooltipRead::Covered => ReadKind::Covered,
-        TooltipRead::Boxes(boxes) => match classify_boxes(boxes, item, step.most) {
+        TooltipRead::Boxes(boxes) => match classify_boxes(boxes, item, step) {
             Ok(kind) => kind,
             Err(why) => ReadKind::Unreadable(why),
         },
@@ -274,7 +361,7 @@ pub fn classify_step(read: &TooltipRead, item: &Item, step: StepChange) -> ReadK
 fn classify_boxes(
     boxes: &[TooltipBox],
     item: &Item,
-    most: Option<MostChange>,
+    step: StepChange,
 ) -> Result<ReadKind, Unreadable> {
     let base = item.base_type.as_deref().ok_or(Unreadable::NoBaseType)?;
     let base = prepare(base).masked;
@@ -297,40 +384,63 @@ fn classify_boxes(
 
     let lines: Vec<Prepared> = tip.lines.iter().map(|l| prepare(&l.text)).collect();
     let headers: Vec<Option<Header>> = lines.iter().map(header_of).collect();
-    // The requirement line is told from its raw text, by its colon.
-    let requirement: Vec<bool> = tip
+    let note = prepare(UNREVEALED_NOTE).masked;
+    let is_note = |l: &Prepared| similarity(&l.masked, &note) >= LINE_THRESHOLD;
+    let noted = lines.iter().any(is_note);
+    // The requirement line is told from its raw text, by its colon; the note
+    // under an unrevealed modifier says nothing of the others.
+    let accounted: Vec<bool> = tip
         .lines
         .iter()
-        .map(|l| item.requirements.is_some() && is_requirement_line(&l.text))
+        .zip(&lines)
+        .map(|(raw, l)| {
+            is_note(l) || (item.requirements.is_some() && is_requirement_line(&raw.text))
+        })
         .collect();
-    // An unrevealed modifier shows as glyphs OCR does not read, so neither
-    // an item that has one nor a tooltip that shows one can be read; what a
-    // fractured modifier, a Forgemark, a Bloodmark or an unknown mark looks
-    // like is not established.
-    let note = prepare(UNREVEALED_NOTE).masked;
+    // What a fractured modifier, a Forgemark, a Bloodmark or an unknown mark
+    // looks like is not established. An unrevealed modifier shows as glyphs
+    // OCR does not read, so an item that has one, or a tooltip that shows
+    // one, is read only against what the step does with it.
+    let expected = expected(item, step.unrevealed, noted);
     if headers.iter().flatten().any(|h| h.not_established)
-        || item.has_unrevealed()
         || item.has_fractured()
         || item.has_bench_mark()
-        || lines
-            .iter()
-            .any(|l| similarity(&l.masked, &note) >= LINE_THRESHOLD)
+        || expected.is_none()
     {
         return Err(Unreadable::NotEstablished);
     }
     // With no key of its own the item is neither unchanged nor changed: a
     // read of it is never an outcome.
     let own = item_key(item).ok_or(Unreadable::UnknownModifier)?;
+    let known = known_mods(item);
     let readings = read_mods(
-        &lines,
-        &headers,
-        &requirement,
-        item,
-        data,
-        variant,
-        item_level,
+        &lines, &headers, &accounted, item, data, variant, item_level,
     )?;
-    let reads = one_reading(readings, &known_mods(item), most)?;
+    let reads = match expected {
+        Some(Expected::Waiting) => {
+            all_as_held(&readings, &known, rarity == item.rarity)?;
+            return Ok(ReadKind::Unchanged);
+        }
+        Some(Expected::Desecrated(omen)) => {
+            // The bone replaced a modifier, or OCR lost its line: the same
+            // tooltip either way.
+            all_as_held(&readings, &known, rarity == item.rarity).map_err(|why| match why {
+                Unreadable::MissingLine => Unreadable::NotEstablished,
+                why => why,
+            })?;
+            let side = bone_side(item, omen).ok_or(Unreadable::NotEstablished)?;
+            return Ok(ReadKind::Changed(Box::new(with_unrevealed(item, side))));
+        }
+        Some(Expected::Revealed(at, side)) => {
+            let (reads, new) = one_more(&readings, &known, side, rarity == item.rarity)?;
+            if shares_a_line(item) || splits_a_hybrid(&reads, &known, data, variant, item_level) {
+                return Err(Unreadable::Ambiguous);
+            }
+            let item = with_revealed(item, at, new.data, new.tier, &new.values);
+            return Ok(ReadKind::Changed(Box::new(item)));
+        }
+        _ => one_reading(readings, &known, step.most)?,
+    };
 
     let prefixes = reads.iter().filter(|r| r.data.kind == Kind::Prefix).count();
     let suffixes = reads.len() - prefixes;
@@ -351,9 +461,15 @@ fn classify_boxes(
     let key = ItemKey {
         rarity: rarity.clone(),
         mods: read_key,
+        unrevealed: None,
     };
     if own == key {
         return Ok(ReadKind::Unchanged);
+    }
+    // A bone leaves the note: without it the read is no bone's work, or OCR
+    // lost the note.
+    if matches!(step.unrevealed, UnrevealedChange::Leaves(_)) {
+        return Err(Unreadable::MissingLine);
     }
     // Two of the item's modifiers with the same line (a hybrid beside the
     // plain modifier it shares a line with): a tooltip that shows them as
@@ -371,10 +487,139 @@ fn classify_boxes(
     // (a hybrid adds a value to each of its lines; the crossbow's least is
     // 15% and +16), so a pair the item already held, at the same tiers and
     // with the same values, is read as it is.
-    if splits_a_hybrid(&reads, &known_mods(item), data, variant, item_level) {
+    if splits_a_hybrid(&reads, &known, data, variant, item_level) {
         return Err(Unreadable::Ambiguous);
     }
     Ok(ReadKind::Changed(Box::new(read_item(item, rarity, &reads))))
+}
+
+/// What the tooltip can be of, by what the step does with an unrevealed
+/// modifier and by whether the tooltip shows the [`UNREVEALED_NOTE`].
+#[derive(Clone, Copy)]
+enum Expected {
+    /// The item without an unrevealed modifier: any the lines read as.
+    Plain,
+    /// The item as it is, its unrevealed modifier waiting.
+    Waiting,
+    /// The item with its unrevealed modifier, at this place and on this
+    /// side, revealed.
+    Revealed(usize, Kind),
+    /// The item with an unrevealed modifier more; with the side the step's
+    /// omen names.
+    Desecrated(Option<Kind>),
+}
+
+/// `None` when the item, or the tooltip, shows an unrevealed modifier the
+/// step does not account for.
+fn expected(item: &Item, step: UnrevealedChange, noted: bool) -> Option<Expected> {
+    match step {
+        UnrevealedChange::Reveals if item.has_unrevealed() => {
+            let (at, side) = unrevealed_one(item)?;
+            Some(if noted {
+                Expected::Waiting
+            } else {
+                Expected::Revealed(at, side)
+            })
+        }
+        UnrevealedChange::Leaves(omen) if noted && !item.has_desecrated() => {
+            Some(Expected::Desecrated(omen))
+        }
+        _ => (!noted && !item.has_unrevealed()).then_some(Expected::Plain),
+    }
+}
+
+/// Some reading has every modifier the item holds, as it holds it, and no
+/// other, on an item of the read rarity.
+fn all_as_held(readings: &[Reading], known: &[Known], same_rarity: bool) -> Result<(), Unreadable> {
+    if !same_rarity {
+        return Err(Unreadable::Rarity);
+    }
+    let compared: Vec<(usize, usize)> = readings
+        .iter()
+        .map(|r| {
+            let (new, gone) = differences(r, known);
+            (new.len(), gone)
+        })
+        .collect();
+    if compared.contains(&(0, 0)) {
+        Ok(())
+    } else if compared.iter().any(|(new, gone)| *new == 0 && *gone > 0) {
+        Err(Unreadable::MissingLine)
+    } else {
+        Err(Unreadable::UnaccountedLine)
+    }
+}
+
+/// The one reading with every modifier the item holds, as it holds it, and
+/// exactly one more, on `side`, on an item of the read rarity; and that one.
+fn one_more(
+    readings: &[Reading],
+    known: &[Known],
+    side: Kind,
+    same_rarity: bool,
+) -> Result<(Vec<ReadMod>, ReadMod), Unreadable> {
+    if !same_rarity {
+        return Err(Unreadable::Rarity);
+    }
+    // For each reading in which no held modifier is missing, the new ones.
+    let kept: Vec<(&Reading, Vec<&(ReadMod, bool)>)> = readings
+        .iter()
+        .filter_map(|r| match differences(r, known) {
+            (new, 0) => Some((r, new)),
+            _ => None,
+        })
+        .collect();
+    let mut fitting = kept.iter().filter_map(|(reading, new)| match new[..] {
+        [one] if one.0.data.kind == side => Some((*reading, one)),
+        _ => None,
+    });
+    let Some((reading, (new, ambiguous))) = fitting.next() else {
+        return Err(if kept.is_empty() {
+            Unreadable::MissingLine
+        } else if kept.iter().any(|(_, new)| new.is_empty()) {
+            Unreadable::NotEstablished
+        } else {
+            Unreadable::UnaccountedLine
+        });
+    };
+    if fitting.next().is_some() {
+        return Err(Unreadable::Ambiguous);
+    }
+    if *ambiguous {
+        return Err(Unreadable::AmbiguousTier);
+    }
+    let reads = reading.iter().map(|(r, _)| r.clone()).collect();
+    Ok((reads, new.clone()))
+}
+
+/// The side of the unrevealed modifier a bone left on `item`, which it took
+/// nothing from: the one the step's omen names, or without an omen the only
+/// side with room. `None` when that does not tell it: both sides have room
+/// and no omen names one, or the one named, or either, has none, so that the
+/// bone must have replaced a modifier.
+fn bone_side(item: &Item, omen: Option<Kind>) -> Option<Kind> {
+    let limits = ch_data::item_affix_limits(item, &item.rarity)?;
+    let held = |side: Kind| {
+        item.modifiers
+            .iter()
+            .filter(|m| Kind::from_item(m.kind) == Some(side))
+            .count()
+    };
+    let room = |side: Kind| {
+        let most = match side {
+            Kind::Prefix => limits.prefixes,
+            Kind::Suffix => limits.suffixes,
+        };
+        held(side) < most
+    };
+    match omen {
+        Some(side) => room(side).then_some(side),
+        None => match (room(Kind::Prefix), room(Kind::Suffix)) {
+            (true, false) => Some(Kind::Prefix),
+            (false, true) => Some(Kind::Suffix),
+            _ => None,
+        },
+    }
 }
 
 /// Whether the base can roll, at this variant and item level (normal and
@@ -601,6 +846,8 @@ fn header_of(line: &Prepared) -> Option<Header> {
 /// Level`, a property, the item class), a whole template line, or a piece
 /// of the description.
 struct Own {
+    /// The item class as the tooltip names it, masked.
+    class: String,
     keys: Vec<String>,
     /// Masked templates, with whether each must be found (implicit lines).
     templates: Vec<(String, bool)>,
@@ -666,9 +913,9 @@ fn is_interface(line: &str) -> bool {
 const INTERFACE_THRESHOLD: f64 = 0.8;
 
 fn own_lines(item: &Item) -> Own {
-    let mut keys: Vec<String> = Vec::new();
+    let class = prepare(&class_name(&item.class)).masked;
+    let mut keys = vec![class.clone()];
     let mut key = |k: &str| keys.push(prepare(k).masked);
-    key(&class_name(&item.class));
     if item.requirements.is_some() {
         for k in ["Requires", "Requirements", "Level", "Str", "Dex", "Int"] {
             key(k);
@@ -710,6 +957,7 @@ fn own_lines(item: &Item) -> Own {
         }
     }
     Own {
+        class,
         keys,
         templates,
         description,
@@ -743,6 +991,15 @@ fn is_requirement_line(text: &str) -> bool {
             .iter()
             .all(|w| ["str", "dex", "int"].iter().any(|a| word_is(w, a)))
         && after.values.len() == words.len()
+}
+
+/// Whether the line, the first under the name lines, is the class line
+/// `class` with its end lost: a beginning of it of [`MIN_CLASS_LETTERS`]
+/// letters or more, and no number.
+fn is_short_class_line(line: &Prepared, class: &str) -> bool {
+    line.values.is_empty()
+        && line.masked.chars().filter(|c| c.is_alphabetic()).count() >= MIN_CLASS_LETTERS
+        && class.starts_with(&line.masked)
 }
 
 /// Whether the line's first words are `key`.
@@ -876,9 +1133,10 @@ struct Walk {
 struct Search<'a> {
     lines: &'a [Prepared],
     headers: &'a [Option<Header>],
-    /// For each line, whether it is the item's requirement line
-    /// ([`is_requirement_line`]).
-    requirement: &'a [bool],
+    /// For each line, whether it is accounted for before the walk: the
+    /// item's requirement line ([`is_requirement_line`]) and the
+    /// [`UNREVEALED_NOTE`].
+    accounted: &'a [bool],
     own: Own,
     /// For each line, the modifiers that may start there.
     spans: Vec<Vec<Span>>,
@@ -894,7 +1152,7 @@ struct Search<'a> {
 fn read_mods(
     lines: &[Prepared],
     headers: &[Option<Header>],
-    requirement: &[bool],
+    accounted: &[bool],
     item: &Item,
     data: &'static ClassData,
     variant: &str,
@@ -965,7 +1223,7 @@ fn read_mods(
     let mut search = Search {
         lines,
         headers,
-        requirement,
+        accounted,
         own,
         spans,
         known,
@@ -1035,20 +1293,29 @@ fn one_reading(
 /// Whether `reading` differs from `known`, the item before the step, by no
 /// more modifiers (id, tier and values) than the step can add and remove.
 fn within(reading: &Reading, known: &[Known], most: MostChange) -> bool {
-    let mut removed: Vec<&Known> = known.iter().collect();
-    let mut adds = 0;
-    for (r, _) in reading {
-        let held = removed.iter().position(|(id, tier, values)| {
+    let (new, gone) = differences(reading, known);
+    new.len() <= most.adds && gone <= most.removes
+}
+
+/// How `reading` differs from `known`, the item before the step, a modifier
+/// being the same with its id, tier and values: the ones only the reading
+/// has, and how many only the item has.
+fn differences<'r>(reading: &'r Reading, known: &[Known]) -> (Vec<&'r (ReadMod, bool)>, usize) {
+    let mut gone: Vec<&Known> = known.iter().collect();
+    let mut new = Vec::new();
+    for read in reading {
+        let r = &read.0;
+        let held = gone.iter().position(|(id, tier, values)| {
             *id == r.data.id && *tier == r.tier.tier && same_values(values, &r.values)
         });
         match held {
             Some(at) => {
-                removed.remove(at);
+                gone.remove(at);
             }
-            None => adds += 1,
+            None => new.push(read),
         }
     }
-    adds <= most.adds && removed.len() <= most.removes
+    (new, gone.len())
 }
 
 /// Whether `reading` is `other` with one modifier of several lines that the
@@ -1143,7 +1410,8 @@ impl Search<'_> {
                 .keys
                 .iter()
                 .any(|k| starts_with_key(&line.masked, k))
-                || self.requirement[i]
+                || self.accounted[i]
+                || (i == 0 && is_short_class_line(line, &self.own.class))
                 || in_description(&line.masked, &self.own.description)
                 || is_interface(&line.masked)
             {
@@ -1223,6 +1491,66 @@ fn read_item(item: &Item, rarity: Rarity, reads: &[ReadMod]) -> Item {
     for (n, m) in built.into_iter().enumerate() {
         out.modifiers.insert(at + n, m);
     }
+    out
+}
+
+/// `item` with the unrevealed modifier at `at` revealed as `data` at `tier`
+/// with `values`, as a grab after the reveal would parse it as far as the
+/// join and the engine read it: marked desecrated whichever section it is
+/// from, because the game's copy marks an ordinary one too.
+pub(crate) fn with_revealed(
+    item: &Item,
+    at: usize,
+    data: &DataMod,
+    tier: &Tier,
+    values: &[f64],
+) -> Item {
+    let mut out = item.clone();
+    out.modifiers[at] = Modifier {
+        desecrated: true,
+        ..built_modifier(data, tier, values)
+    };
+    out
+}
+
+/// `item` with an unrevealed modifier on `side` more, as a grab after the
+/// bone would parse it but for its line numbers: last among the prefixes and
+/// suffixes and with these words, as in the owner's copies (a prefix
+/// 2026-10-29, a suffix 2026-12-26).
+fn with_unrevealed(item: &Item, side: Kind) -> Item {
+    let (kind, name, line) = match side {
+        Kind::Prefix => (ModKind::Prefix, "Veiled", "Desecrated Prefix"),
+        Kind::Suffix => (ModKind::Suffix, "of the Veil", "Desecrated Suffix"),
+    };
+    let mut out = item.clone();
+    let at = out
+        .modifiers
+        .iter()
+        .rposition(|m| Kind::from_item(m.kind).is_some())
+        .map_or(out.modifiers.len(), |last| last + 1);
+    let unrevealed = Modifier {
+        kind,
+        affix_name: Some(name.to_string()),
+        tier: None,
+        tags: Vec::new(),
+        fractured: false,
+        desecrated: true,
+        unrevealed: true,
+        crafted: false,
+        bloodmark: None,
+        forgemark: None,
+        unknown_mark: None,
+        header_line: None,
+        lines: vec![ModLine {
+            index: 0,
+            text: line.to_string(),
+            template: line.to_string(),
+            values: Vec::new(),
+            unscalable: false,
+            markers: Vec::new(),
+        }],
+    };
+    out.modifiers.insert(at, unrevealed);
     out
 }
 

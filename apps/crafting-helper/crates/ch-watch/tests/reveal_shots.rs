@@ -35,7 +35,7 @@ use qt_screen::{
 };
 
 const EXPECTED: &str = include_str!("reveal_shots.txt");
-/// The fifteen shots without a reveal window.
+/// The sixteen shots without a reveal window.
 const TOOLTIP_SHOTS: &str = include_str!("shots.txt");
 
 // ---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ fn reveals() -> Vec<Shot> {
         .into_iter()
         .filter(|s| s.state != State::Closed)
         .collect();
-    assert_eq!(shots.len(), 6);
+    assert_eq!(shots.len(), 7);
     assert!(shots.iter().all(|s| s.options.len() == 3));
     shots
 }
@@ -173,10 +173,19 @@ impl Shot {
                 .unwrap_or_else(|e| panic!("{}: the copy does not parse: {e:?}", self.item));
         }
         let parts: Vec<&str> = self.item.split('/').collect();
-        assert_eq!((parts[0], parts[2]), ("gloves", "suffix"), "{}", self.item);
+        let class = match parts[0] {
+            "gloves" => "Gloves",
+            "helmets" => "Helmets",
+            other => panic!("tests/reveal_shots.txt: no item of class {other}"),
+        };
+        let side = match parts[2] {
+            "prefix" => "Prefix",
+            "suffix" => "Suffix",
+            other => panic!("tests/reveal_shots.txt: unknown side {other}"),
+        };
         common::parse(&format!(
-            "Item Class: Gloves\nRarity: Rare\nGale Snare\n{}\n--------\nItem Level: 81\n--------\n\
-             {{ Unrevealed Desecrated Suffix Modifier }}\n",
+            "Item Class: {class}\nRarity: Rare\nGale Snare\n{}\n--------\nItem Level: 81\n--------\n\
+             {{ Unrevealed Desecrated {side} Modifier }}\n",
             parts[1].replace('_', " ")
         ))
     }
@@ -473,7 +482,7 @@ fn reveal_window_found_in_every_reveal_shot() {
     }
 }
 
-/// None of the fifteen tooltip shots reads as a reveal window, nor does the
+/// None of the sixteen tooltip shots reads as a reveal window, nor does the
 /// window before its reveal; and each such look brings the tooltips of the
 /// same copy as a read without the look does.
 #[test]
@@ -488,10 +497,10 @@ fn no_reveal_window_in_the_other_shots() {
             (words[0].to_string(), rect(&words[2..6]))
         })
         .collect();
-    assert_eq!(others.len(), 15);
+    assert_eq!(others.len(), 16);
     let closed = all_shots().into_iter().filter(|s| s.state == State::Closed);
     others.extend(closed.map(|s| (s.file, s.client)));
-    assert_eq!(others.len(), 16);
+    assert_eq!(others.len(), 17);
     let mut tooltips_seen = 0;
     for (file, client) in others {
         let mut calls = ShotCalls::new(client_image(&file, client));
@@ -511,7 +520,7 @@ fn no_reveal_window_in_the_other_shots() {
             }
         }
     }
-    assert!(tooltips_seen >= 14, "{tooltips_seen}");
+    assert!(tooltips_seen >= 15, "{tooltips_seen}");
 }
 
 #[test]

@@ -21,8 +21,12 @@ mod common;
 
 use std::path::PathBuf;
 
+use ch_engine::ch_data::Kind as Side;
 use ch_engine::ch_item::{Item, ModKind};
-use ch_watch::{classify, locate, ReadCalls, ReadKind, Reader, TooltipRead};
+use ch_watch::{
+    classify, classify_step, item_key, locate, ReadCalls, ReadKind, Reader, StepChange,
+    TooltipRead, Unreadable, UnrevealedChange,
+};
 use qt_capture::WindowsBackend;
 use qt_screen::{
     fuzzy_score, normalize, BackendError, Image, OverlayState, PixelLine, PixelRect, ScreenBackend,
@@ -216,7 +220,7 @@ fn shots_folder_holds_the_set() {
         "missing from {}: {missing:?}",
         dir.display()
     );
-    assert_eq!(shots().len(), 15);
+    assert_eq!(shots().len(), 16);
 }
 
 /// The positive control: OCR of each whole equipment shot, no locator,
@@ -335,6 +339,117 @@ fn the_belt_shot_reads_unchanged() {
         shot.file,
         describe(&kind)
     );
+}
+
+/// The listed shot of this file, its read and its copy.
+fn read_with_copy(file: &str) -> (TooltipRead, Item) {
+    let all = shots();
+    let shot = all
+        .iter()
+        .find(|s| s.file == file)
+        .unwrap_or_else(|| panic!("tests/shots.txt lists no {file}"));
+    (read(shot), copy_item(shot))
+}
+
+/// `read` against `item` at a step that does this with an unrevealed
+/// modifier.
+fn at_step(read: &TooltipRead, item: &Item, unrevealed: UnrevealedChange) -> ReadKind {
+    let step = StepChange {
+        unrevealed,
+        ..StepChange::default()
+    };
+    classify_step(read, item, step)
+}
+
+/// The kind is a change to an item with `copy`'s key. Without `assert_eq!`,
+/// whose message would print the read item's text.
+fn assert_changed_to(kind: &ReadKind, copy: &Item, what: &str) {
+    let key = item_key(copy);
+    assert!(key.is_some(), "{what}: the copy has no key");
+    let same = matches!(kind, ReadKind::Changed(item) if item_key(item) == key);
+    assert!(same, "{what}: {}", describe(kind));
+}
+
+fn assert_kind(kind: &ReadKind, want: &ReadKind, what: &str) {
+    assert!(kind == want, "{what}: {}", describe(kind));
+}
+
+/// The owner's helmet after its reveal (2026-12-27), which the watch refused
+/// as cut: its tooltip lies whole over the dark inventory, and OCR reads the
+/// class line short. It reads as its own copy, and as the reveal's change on
+/// the item that waited for it.
+#[test]
+#[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
+fn the_revealed_helmet_shot_reads_as_its_copy() {
+    let (read, copy) = read_with_copy("28-rare-helmet-revealed-plain.png");
+    assert_kind(&classify(&read, &copy), &ReadKind::Unchanged, "the copy");
+
+    let mut waiting = copy.clone();
+    let mut desecrated = waiting.modifiers.iter_mut().filter(|m| m.desecrated);
+    let revealed = desecrated.next().expect("the desecrated prefix");
+    assert!(revealed.kind == ModKind::Prefix && desecrated.next().is_none());
+    revealed.unrevealed = true;
+    revealed.affix_name = None;
+    revealed.tier = None;
+    revealed.lines.clear();
+    let after = at_step(&read, &waiting, UnrevealedChange::Reveals);
+    assert_changed_to(&after, &copy, "after the reveal");
+    // At any other step the waiting item is not read.
+    assert_kind(
+        &classify(&read, &waiting),
+        &ReadKind::Unreadable(Unreadable::NotEstablished),
+        "no reveal",
+    );
+}
+
+/// The gloves with an unrevealed prefix (2026-10-29), whose own line OCR
+/// reads nothing of: against the gloves before the bone they read as the
+/// change to their copy, and at the reveal as unchanged.
+#[test]
+#[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
+fn the_unrevealed_gloves_shot_reads_after_the_bone() {
+    let (read, copy) = read_with_copy("09-rare-gloves-desecrated-plain.png");
+    let mut before = copy.clone();
+    before.modifiers.retain(|m| !m.unrevealed);
+    assert_eq!(before.modifiers.len() + 1, copy.modifiers.len());
+    let refused = ReadKind::Unreadable(Unreadable::NotEstablished);
+    let bone =
+        |read: &TooltipRead, item: &Item, omen| at_step(read, item, UnrevealedChange::Leaves(omen));
+    assert_changed_to(&bone(&read, &before, Some(Side::Prefix)), &copy, "omen");
+    // Their three suffixes leave room on the prefixes alone: no omen is
+    // needed to tell the side, and one that names the suffixes is not
+    // believed.
+    assert_eq!(before.suffix_count(), 3);
+    assert_changed_to(&bone(&read, &before, None), &copy, "one side with room");
+    assert_kind(&bone(&read, &before, Some(Side::Suffix)), &refused, "full");
+    assert_kind(&classify(&read, &before), &refused, "no bone");
+    let reveal = at_step(&read, &copy, UnrevealedChange::Reveals);
+    assert_kind(&reveal, &ReadKind::Unchanged, "at the reveal");
+
+    // The same read and gloves without one suffix: both sides have room, so
+    // only the omen tells the side.
+    let at = before
+        .modifiers
+        .iter()
+        .rposition(|m| m.kind == ModKind::Suffix)
+        .expect("a suffix");
+    let line = words(&before.modifiers.remove(at).lines[0].text);
+    let mut copy = copy;
+    copy.modifiers.remove(at);
+    let TooltipRead::Boxes(mut boxes) = read else {
+        panic!("no tooltip");
+    };
+    assert_eq!(boxes.len(), 1);
+    let lines = boxes[0].lines.len();
+    boxes[0].lines.retain(|l| !alike(&line, &words(&l.text)));
+    assert_eq!(boxes[0].lines.len() + 1, lines);
+    let read = TooltipRead::Boxes(boxes);
+    assert_changed_to(
+        &bone(&read, &before, Some(Side::Prefix)),
+        &copy,
+        "both, omen",
+    );
+    assert_kind(&bone(&read, &before, None), &refused, "both, no omen");
 }
 
 /// The shot with no tooltip finds none; the currency shot is another item

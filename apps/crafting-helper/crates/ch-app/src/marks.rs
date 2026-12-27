@@ -29,13 +29,15 @@
 //! - **What the watch is told** ([`step_change`]): the most explicit
 //!   modifiers the step can add and remove, from its chosen action, as the
 //!   guide itself expects them (`ch-engine`'s `effect_misfit`), so a hover
-//!   whose lines read more than one way is settled by what the step can do.
+//!   whose lines read more than one way is settled by what the step can do;
+//!   and that the step reveals the item's unrevealed modifier, or leaves one,
+//!   with the side its Necromancy omen names, since the tooltip shows no side.
 //!   A hover settled so assumes the player took the step shown; a grab
 //!   always reads the item itself.
 
-use ch_engine::ch_blueprint::catalogue::{Effect, MarkKind, OmenChange};
+use ch_engine::ch_blueprint::catalogue::{Effect, MarkKind, OmenChange, OmenFits};
 use ch_engine::ch_blueprint::{Goal, Side};
-use ch_engine::ch_data::Odds;
+use ch_engine::ch_data::{Kind, Odds};
 use ch_engine::ch_item::Item;
 use ch_engine::{
     catalogue_item, unknown_grade, ChosenAction, Engine, ForgeStep, ForgedMark, FreedPlace, Guide, LastResort,
@@ -43,7 +45,7 @@ use ch_engine::{
 };
 use ch_engine::{BenchMark, MarkLoss};
 use ch_engine::ch_item::{Forgemark, Modifier};
-use ch_watch::{MostChange, StepChange};
+use ch_watch::{MostChange, StepChange, UnrevealedChange};
 
 use crate::craft::{
     currency_name, hits_in_total, mod_text, odds_detail, odds_percent, route_cost_view, side_word,
@@ -613,12 +615,36 @@ pub(crate) fn marks_or_forges(step: &StepView) -> bool {
 /// What the step can do to the item, for the watch. The most it can add and
 /// remove is `ch-engine`'s own expectation of its action; no bound for a
 /// transmutation, an alchemy, a desecration, a reveal, a fracture, a manual
-/// step, or one that leaves or finishes a Forgemark or Bloodmark.
+/// step, or one that leaves or finishes a Forgemark or Bloodmark. What it does
+/// with an unrevealed modifier is said for a desecration and a reveal alone.
 pub(crate) fn step_change(step: &StepView) -> StepChange {
+    let action = step.action.as_ref();
     StepChange {
-        most: step.action.as_ref().and_then(most_change),
+        most: action.and_then(most_change),
         marks_or_forges: marks_or_forges(step),
+        unrevealed: action.map(unrevealed_change).unwrap_or_default(),
     }
+}
+
+fn unrevealed_change(action: &ChosenAction) -> UnrevealedChange {
+    match action.effect {
+        Effect::Reveal => UnrevealedChange::Reveals,
+        Effect::Desecrate => UnrevealedChange::Leaves(necromancy_side(action)),
+        _ => UnrevealedChange::Nothing,
+    }
+}
+
+/// The side the action's Omen of Sinistral or Dextral Necromancy names; a
+/// side omen that still waits for its target names none.
+fn necromancy_side(action: &ChosenAction) -> Option<Kind> {
+    action.omens.iter().find_map(|id| {
+        let omen = catalogue_item(id)?.omen?;
+        let necromancy = omen.fits == OmenFits::Desecration && omen.change == OmenChange::Side;
+        match omen.side.filter(|_| necromancy)? {
+            Side::Prefix => Some(Kind::Prefix),
+            Side::Suffix => Some(Kind::Suffix),
+        }
+    })
 }
 
 fn most_change(action: &ChosenAction) -> Option<MostChange> {
@@ -932,6 +958,40 @@ mod tests {
         ] {
             assert_eq!(with(effect, omens), most, "{effect:?} {omens:?}");
         }
+        // An unrevealed modifier is a desecration's and a reveal's alone, and
+        // its side the Necromancy omen's, not another side omen's.
+        let unrevealed = |effect, omens: &[&str]| {
+            let mut step = step.clone();
+            let action = step.action.as_mut().unwrap();
+            action.effect = effect;
+            action.omens = omens.iter().map(|o| o.to_string()).collect();
+            step_change(&step).unrevealed
+        };
+        for (effect, omens, change) in [
+            (Effect::Reveal, &[][..], UnrevealedChange::Reveals),
+            (Effect::Reveal, &["omen-of-abyssal-echoes"], UnrevealedChange::Reveals),
+            (Effect::Desecrate, &[], UnrevealedChange::Leaves(None)),
+            (Effect::Desecrate, &["omen-of-the-liege"], UnrevealedChange::Leaves(None)),
+            (
+                Effect::Desecrate,
+                &["omen-of-the-liege", "omen-of-sinistral-necromancy"],
+                UnrevealedChange::Leaves(Some(Kind::Prefix)),
+            ),
+            (
+                Effect::Desecrate,
+                &["omen-of-dextral-necromancy"],
+                UnrevealedChange::Leaves(Some(Kind::Suffix)),
+            ),
+            (Effect::Desecrate, &["omen-of-dextral-exaltation"], UnrevealedChange::Leaves(None)),
+            (Effect::Add, &["omen-of-dextral-exaltation"], UnrevealedChange::Nothing),
+            (Effect::Remove, &["omen-of-light"], UnrevealedChange::Nothing),
+            (Effect::Manual, &[], UnrevealedChange::Nothing),
+        ] {
+            assert_eq!(unrevealed(effect, omens), change, "{effect:?} {omens:?}");
+        }
+        let mut no_action = step.clone();
+        no_action.action = None;
+        assert_eq!(step_change(&no_action), StepChange::default());
         assert!(!step_change(step).marks_or_forges);
         for goal in [Goal::Mark, Goal::LastResort, Goal::Forge] {
             let mut step = step.clone();

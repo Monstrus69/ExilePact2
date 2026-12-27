@@ -1,5 +1,6 @@
-# The owner's screenshots of the reveal window, the Well of Souls (2026-12-26),
-# read by tests/reveal_shots.rs from the folder CH_TOOLTIP_SHOTS names. The
+# The owner's screenshots of the reveal window, the Well of Souls (2026-12-26,
+# 27: 2026-12-27), read by tests/reveal_shots.rs from the folder
+# CH_TOOLTIP_SHOTS names. The
 # images, the item copies and the options' transcribed texts are never
 # committed; this file holds only file names, places measured on the pixels
 # and the crafting helper's own data ids.
@@ -13,7 +14,8 @@
 # panel:  the outer edge of the frame around the options, client pixels, read
 #         off the brightness of the pixel rows and columns.
 # item:   the file of the item's copy before the reveal, or class/base/side
-#         for the gloves of shot 19, of which there is no such copy.
+#         for the gloves of shot 19 and the helmet of shot 27, of which there
+#         is no such copy.
 # modifier, tier: the id in data/classes, and the tier whose range holds the
 #         value the window shows. The belt's last one is confirmed by the
 #         item's copy after it was taken; the others rest on the data alone.
@@ -22,7 +24,8 @@
 #
 # 19: the app's guide overlay at the top centre, clear of the window. The
 # others: the inventory open, the window further left. 23 and 26: 1920 x 1080
-# windowed, captured with the title bar.
+# windowed, captured with the title bar. 27: two monitors, the game maximised on
+# the left one, 3440 x 1417.
 shot   19-reveal-first.png       lit      0 0 2559 1439  931 647 1630 987  gloves/Vaal_Mitts/suffix
 option desecrated-suffix-to-strength-and-intelligence   1  1086 701 1476 719
 option suffix-to-dexterity                              3  1189 809 1373 828
@@ -54,3 +57,8 @@ shot   26-reveal-b-1080p.png     options  1 31 1921 1111  366 485 889 740  26-re
 option prefix-to-physical-thorns-damage                 7  493 525 762 540
 option prefix-increased-evasion-rating                  8  497 606 760 619
 option prefix-increased-evasion-rating-2                2  497 676 760 713
+
+shot   27-reveal-wide-options.png options 0 23 3440 1440  940 637 1627 971  helmets/Champion_Helm/prefix
+option prefix-increased-armour-and-evasion-3            4  1078 675 1490 722
+option prefix-increased-armour-and-evasion-2            3  1078 781 1490 829
+option prefix-increased-armour-and-evasion              3  1078 902 1490 922

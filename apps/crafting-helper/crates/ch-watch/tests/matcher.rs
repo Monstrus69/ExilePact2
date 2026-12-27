@@ -4,13 +4,13 @@
 
 mod common;
 
-use ch_engine::ch_data;
+use ch_engine::ch_data::{self, Kind};
 use ch_engine::ch_item::{Item, ItemClass, ModKind, Rarity};
 use ch_watch::{
     classify, classify_step, item_key, ItemKey, MostChange, OptionBox, OptionRead, ReadKind,
-    RevealPool, StepChange, TooltipBox, TooltipRead, Unreadable,
+    RevealPool, StepChange, TooltipBox, TooltipRead, Unreadable, UnrevealedChange,
 };
-use common::{parse, ring, ring_text, tooltip, Tip};
+use common::{as_read, parse, ring, ring_text, tooltip, Tip};
 
 fn read_of(tips: &[&Tip]) -> TooltipRead {
     TooltipRead::Boxes(tips.iter().map(|t| t.boxed()).collect())
@@ -607,6 +607,38 @@ fn measured_tooltip_lines_are_accounted_for() {
 }
 
 #[test]
+fn a_class_line_read_short_is_the_class_line() {
+    // OCR read `HELM` of the owner's `Helmet` (2026-12-27).
+    let text = "Item Class: Helmets\nRarity: Rare\nCinder Crown\nBrimmed Helm\n--------\n\
+        Item Level: 75\n--------\n\
+        { Suffix Modifier \"of the Volcano\" (Tier: 3) — Elemental, Fire, Resistance }\n+33(31-35)% to Fire Resistance\n";
+    let helmet = parse(text);
+    let tip = |class: &str| {
+        let mut tip = tooltip(text, false);
+        tip.lines.insert(0, class.to_string());
+        tip
+    };
+    let unaccounted = ReadKind::Unreadable(Unreadable::UnaccountedLine);
+    for class in ["HELMET", "HELME", "HELM"] {
+        let read = classify(&read_of(&[&tip(class)]), &helmet);
+        assert_eq!(read, ReadKind::Unchanged, "{class}");
+    }
+    // Three letters, a number, the word's end instead of its beginning, or
+    // another word say nothing of the class.
+    for odd in ["HEL", "HELM 5", "LMET", "HELMS", "HELM OF"] {
+        let read = classify(&read_of(&[&tip(odd)]), &helmet);
+        assert_eq!(read, unaccounted, "{odd}");
+    }
+    // Nor does the same beginning anywhere but under the name lines.
+    for at in [1, 2] {
+        let mut lower = tooltip(text, false);
+        lower.lines.insert(at, "HELM".to_string());
+        let read = classify(&read_of(&[&lower]), &helmet);
+        assert_eq!(read, unaccounted, "{at}");
+    }
+}
+
+#[test]
 fn a_belt_with_charm_slots_and_a_flask_implicit_reads_unchanged() {
     // A rare belt of the shape Live 1 could not read (2026-10-29): a charm
     // slot block, a requirement, a flask implicit, two prefixes and a
@@ -877,6 +909,7 @@ fn at_most(adds: usize, removes: usize) -> StepChange {
 const MARKS_OR_FORGES: StepChange = StepChange {
     most: None,
     marks_or_forges: true,
+    unrevealed: UnrevealedChange::Nothing,
 };
 
 /// A plain Evasion prefix with the value of the hybrid's Evasion line.
@@ -1269,6 +1302,531 @@ fn quality_and_a_socket_added_during_the_craft_are_accounted_for() {
         ));
         assert_eq!(key(&read), key(&parse(VAAL_MITTS)));
     }
+}
+
+// ---------------------------------------------------------------------------
+// An unrevealed modifier: the reveal and the bone before it.
+
+/// The note under an unrevealed modifier, in the tooltip's capitals; the
+/// modifier's own line is glyphs OCR returns nothing for.
+const NOTE: &str = "TAKE THIS ITEM TO THE WELL OF SOULS TO REVEAL THE DESECRATED MODIFIER";
+
+const REVEALS: StepChange = StepChange {
+    most: None,
+    marks_or_forges: false,
+    unrevealed: UnrevealedChange::Reveals,
+};
+
+/// A step that leaves an unrevealed modifier, with the omen's side.
+fn leaves(omen: Option<Kind>) -> StepChange {
+    StepChange {
+        unrevealed: UnrevealedChange::Leaves(omen),
+        ..StepChange::default()
+    }
+}
+
+/// `text` with an unrevealed modifier on `side` as the game copies one.
+fn unrevealed(text: &str, side: Kind) -> String {
+    let words = match side {
+        Kind::Prefix => "{ Prefix Modifier \"Veiled\" }\nDesecrated Prefix\n",
+        Kind::Suffix => "{ Suffix Modifier \"of the Veil\" }\nDesecrated Suffix\n",
+    };
+    format!("{}\n{words}", text.trim_end())
+}
+
+/// `item` with its unrevealed modifier on no side its text gives.
+fn side_not_given(item: &Item) -> Item {
+    let mut item = item.clone();
+    let waiting = item.modifiers.iter_mut().find(|m| m.unrevealed);
+    waiting.expect("an unrevealed modifier").kind = ModKind::Unknown;
+    item
+}
+
+/// The plain tooltip of `text` with an unrevealed modifier more: the note.
+fn noted(text: &str) -> Tip {
+    let mut tip = tooltip(text, false);
+    tip.lines.push(NOTE.to_string());
+    tip
+}
+
+fn classed(tip: &Tip, item: &Item, step: StepChange) -> ReadKind {
+    classify_step(&read_of(&[tip]), item, step)
+}
+
+const COLD: &str = "{ Suffix Modifier \"of the Polar Bear\" (Tier: 3) — Elemental, Cold, Resistance }\n+32(31-35)% to Cold Resistance\n";
+
+/// The read item is the grab as far as the join and the engine read it.
+fn assert_as_grabbed(read: Item, grab: &str) {
+    let grabbed = parse(grab);
+    assert_eq!(ch_data::join(&read), ch_data::join(&grabbed));
+    assert_eq!(key(&read), key(&grabbed));
+    assert_eq!(as_read(read), as_read(grabbed));
+}
+
+#[test]
+fn an_unrevealed_modifiers_side_is_part_of_the_key() {
+    let text = ring_text("03-whittle-cold");
+    let [prefix, suffix] = [Kind::Prefix, Kind::Suffix].map(|s| parse(&unrevealed(&text, s)));
+    let plain = parse(&text);
+    assert_eq!(key(&prefix).unrevealed, Some(Kind::Prefix));
+    assert_eq!(key(&prefix).mods, key(&plain).mods);
+    assert_ne!(key(&prefix), key(&plain));
+    assert_ne!(key(&suffix), key(&plain));
+    assert_ne!(key(&prefix), key(&suffix));
+    // The same whichever way the text names it.
+    assert_eq!(key(&suffix), key(&ring("04-desecrated")));
+
+    // None for one whose side the text does not give, for two, and on a base
+    // the data does not hold.
+    assert_eq!(item_key(&side_not_given(&prefix)), None);
+    let two = parse(&unrevealed(&unrevealed(&text, Kind::Prefix), Kind::Suffix));
+    assert_eq!(item_key(&two), None);
+    let mut no_base = suffix.clone();
+    no_base.base_type = Some("Nowhere Ring".to_string());
+    assert_eq!(item_key(&no_base), None);
+}
+
+#[test]
+fn an_unrevealed_modifier_at_any_other_step_is_refused_baseline() {
+    let text = ring_text("03-whittle-cold");
+    let before = parse(&text);
+    let refused = ReadKind::Unreadable(Unreadable::NotEstablished);
+    for side in [Kind::Prefix, Kind::Suffix] {
+        let waiting = parse(&unrevealed(&text, side));
+        // Positive controls: the reveal and the bone read the same tooltip.
+        assert_eq!(
+            classed(&noted(&text), &waiting, REVEALS),
+            ReadKind::Unchanged
+        );
+        changed(classed(&noted(&text), &before, leaves(Some(side))));
+
+        for step in [
+            StepChange::default(),
+            at_most(1, 0),
+            at_most(1, 1),
+            MARKS_OR_FORGES,
+            // It has one already, and a bone leaves none beside it.
+            leaves(None),
+            leaves(Some(side)),
+        ] {
+            for tip in [
+                noted(&text),
+                tooltip(&text, false),
+                tooltip(&ring_text("05-revealed-lightning"), false),
+            ] {
+                assert_eq!(classed(&tip, &waiting, step), refused, "{step:?}");
+            }
+        }
+    }
+    // The note on an item without one, at a step that leaves none.
+    for step in [
+        StepChange::default(),
+        at_most(1, 0),
+        MARKS_OR_FORGES,
+        REVEALS,
+    ] {
+        assert_eq!(classed(&noted(&text), &before, step), refused, "{step:?}");
+    }
+    // At the bone's step the item before it still reads unchanged.
+    assert_eq!(
+        classed(&tooltip(&text, false), &before, leaves(None)),
+        ReadKind::Unchanged
+    );
+}
+
+#[test]
+fn a_hover_after_the_reveal_is_the_change() {
+    // An ordinary modifier and an exclusive one.
+    let waiting = ring("04-desecrated");
+    for after in ["05-revealed-lightning", "07-revealed-wrong"] {
+        let read = changed(classed(
+            &tooltip(&ring_text(after), false),
+            &waiting,
+            REVEALS,
+        ));
+        assert_eq!(key(&read), key(&ring(after)), "{after}");
+        assert!(!read.has_unrevealed());
+    }
+
+    // Lines that read more than one way are settled by what a reveal can do.
+    // The rarity line is a prefix's and a suffix's alike: the one side that
+    // waits decides.
+    let text = ring_text("03-whittle-cold");
+    let mut rarity = tooltip(&text, false);
+    rarity
+        .lines
+        .push("13% increased Rarity of Items found".to_string());
+    for (side, id) in [
+        (Kind::Prefix, "prefix-increased-rarity-of-items-found"),
+        (Kind::Suffix, "suffix-increased-rarity-of-items-found"),
+    ] {
+        let read = changed(classed(&rarity, &parse(&unrevealed(&text, side)), REVEALS));
+        assert!(has(&key(&read), id, 2), "{side:?}");
+    }
+    assert_eq!(
+        classed(&rarity, &parse(&text), StepChange::default()),
+        ReadKind::Unreadable(Unreadable::Ambiguous)
+    );
+    // A hybrid's two lines are not two plain prefixes: one was revealed.
+    let hybrid = evasion_life_armour_text();
+    let waiting = parse(&unrevealed(&hybrid.replace(STAGS, ""), Kind::Prefix));
+    let read = changed(classed(&tooltip(&hybrid, false), &waiting, REVEALS));
+    assert_eq!(key(&read), key(&parse(&hybrid)));
+}
+
+#[test]
+fn the_item_read_after_a_reveal_equals_the_grab() {
+    let waiting = ring("04-desecrated");
+    for after in ["05-revealed-lightning", "07-revealed-wrong"] {
+        let text = ring_text(after);
+        let read = changed(classed(&tooltip(&text, false), &waiting, REVEALS));
+        let revealed = read.modifiers.last().unwrap();
+        assert!(revealed.desecrated && !revealed.unrevealed, "{after}");
+        // The held modifiers are the grab's own, their ranges included.
+        let others = waiting.modifiers.len() - 1;
+        assert_eq!(read.modifiers[..others], waiting.modifiers[..others]);
+        assert_as_grabbed(read, &text);
+    }
+}
+
+#[test]
+fn a_reveal_step_with_the_note_still_shown_is_unchanged() {
+    let text = ring_text("03-whittle-cold");
+    for side in [Kind::Prefix, Kind::Suffix] {
+        let waiting = parse(&unrevealed(&text, side));
+        assert_eq!(
+            classed(&noted(&text), &waiting, REVEALS),
+            ReadKind::Unchanged
+        );
+        // The note beside a modifier too few, another value or one more is
+        // no read of the item.
+        for (tip, why) in [
+            (noted(&text.replace(COLD, "")), Unreadable::MissingLine),
+            (
+                noted(&text).replace("+32% to Cold Resistance", "+33% to Cold Resistance"),
+                Unreadable::UnaccountedLine,
+            ),
+            (
+                noted(&ring_text("05-revealed-lightning")),
+                Unreadable::UnaccountedLine,
+            ),
+        ] {
+            let read = classed(&tip, &waiting, REVEALS);
+            assert_eq!(read, ReadKind::Unreadable(why), "{side:?}");
+        }
+    }
+}
+
+#[test]
+fn a_reveal_read_that_changes_a_held_modifier_is_refused() {
+    let after = ring_text("05-revealed-lightning");
+    let waiting = ring("04-desecrated");
+    let tip = || tooltip(&after, false);
+    changed(classed(&tip(), &waiting, REVEALS));
+    let without = |line: &str| {
+        let mut tip = tip();
+        tip.lines.retain(|l| l != line);
+        tip
+    };
+    let two_new = {
+        let mut tip = tip();
+        tip.lines.push("+95 to maximum Mana".to_string());
+        tip
+    };
+    for (what, tip, why) in [
+        (
+            "a held one gone",
+            without("+32% to Cold Resistance"),
+            Unreadable::MissingLine,
+        ),
+        (
+            "another value of the same tier",
+            tip().replace("+32% to Cold Resistance", "+34% to Cold Resistance"),
+            Unreadable::MissingLine,
+        ),
+        (
+            "another tier",
+            tip().replace("+32% to Cold Resistance", "+38% to Cold Resistance"),
+            Unreadable::MissingLine,
+        ),
+        ("two new ones", two_new, Unreadable::UnaccountedLine),
+    ] {
+        let read = classed(&tip, &waiting, REVEALS);
+        assert_eq!(read, ReadKind::Unreadable(why), "{what}");
+    }
+
+    // Another rarity, whatever its modifiers.
+    let mut magic = tip().boxed();
+    magic.rarity = Some(Rarity::Magic);
+    magic.name_lines.remove(0);
+    assert_eq!(
+        classify_step(&TooltipRead::Boxes(vec![magic]), &waiting, REVEALS),
+        ReadKind::Unreadable(Unreadable::Rarity)
+    );
+
+    // A revealed hybrid summed into a held line, if the tooltip does so,
+    // gives that line another value (92 + 28).
+    let reavers = "{ Prefix Modifier \"Reaver's\" (Tier: 6) — Damage, Physical, Attack }\n28(25-34)% increased Physical Damage\n+55(47-72) to Accuracy Rating\n";
+    let text = hybrid_crossbow_text();
+    let waiting = parse(&unrevealed(&text.replace(reavers, ""), Kind::Prefix));
+    changed(classed(&tooltip(&text, false), &waiting, REVEALS));
+    let summed = summed_tooltip(
+        &text,
+        "92% increased Physical Damage",
+        "28% increased Physical Damage",
+        "120% increased Physical Damage",
+    );
+    assert_eq!(
+        classed(&summed, &waiting, REVEALS),
+        ReadKind::Unreadable(Unreadable::MissingLine)
+    );
+}
+
+#[test]
+fn a_reveal_keeps_the_refusals_of_shared_lines_and_open_tiers() {
+    // Two held modifiers with one line (the crossbow's plain and hybrid
+    // Physical Damage): only the item unchanged is read.
+    let calamity = "\n{ Suffix Modifier \"of Calamity\" (Tier: 3) — Attack, Critical }\n40(37-46)% increased Critical Hit Chance";
+    let after = hybrid_crossbow_text();
+    assert!(after.contains(calamity));
+    let before = after.replace(calamity, "");
+    let waiting = parse(&unrevealed(&before, Kind::Suffix));
+    assert_eq!(
+        classed(&noted(&before), &waiting, REVEALS),
+        ReadKind::Unchanged
+    );
+    assert_eq!(
+        classed(&tooltip(&after, false), &waiting, REVEALS),
+        ReadKind::Unreadable(Unreadable::Ambiguous)
+    );
+    // A held Armour prefix that a revealed Life line may be a hybrid with.
+    let after = revealed_armour_text().replace(
+        "{ Prefix Modifier \"Impenetrable\" (Tier: 1) — Armour }\n105(101-110)% increased Armour",
+        "{ Prefix Modifier \"Layered\" (Tier: 7) — Armour }\n40(27-42)% increased Armour",
+    );
+    let waiting = parse(&unrevealed(&after.replace(ATHLETES, ""), Kind::Prefix));
+    assert_eq!(
+        classed(&tooltip(&after, false), &waiting, REVEALS),
+        ReadKind::Unreadable(Unreadable::Ambiguous)
+    );
+
+    // Values of two tiers.
+    let text = ring_text("03-whittle-cold");
+    let waiting = parse(&unrevealed(&text, Kind::Prefix));
+    let physical = |values: &str| {
+        let mut tip = tooltip(&text, false);
+        tip.lines
+            .push(format!("Adds {values} Physical Damage to Attacks"));
+        classed(&tip, &waiting, REVEALS)
+    };
+    assert_eq!(
+        physical("11 to 20"),
+        ReadKind::Unreadable(Unreadable::AmbiguousTier)
+    );
+    changed(physical("16 to 30"));
+    // Words an ordinary and an exclusive modifier share, at a value of both.
+    let jewel = "Item Class: Jewels\nRarity: Rare\nGrim Shard\nRuby\n--------\n\
+        Item Level: 80\n--------\n{ Prefix Modifier \"Veiled\" }\nDesecrated Prefix\n";
+    let minions = |life: u32| {
+        let tip = Tip {
+            rarity: Rarity::Rare,
+            name_lines: vec!["Grim Shard".into(), "Ruby".into()],
+            lines: vec![format!("Minions have {life}% increased maximum Life")],
+        };
+        classed(&tip, &parse(jewel), REVEALS)
+    };
+    assert_eq!(minions(8), ReadKind::Unreadable(Unreadable::Ambiguous));
+    for (life, id) in [
+        (10, "prefix-minions-have-increased-maximum-life"),
+        (5, "desecrated-prefix-minions-have-increased-maximum-life"),
+    ] {
+        assert!(has(&key(&changed(minions(life))), id, 1), "{life}");
+    }
+}
+
+#[test]
+fn a_revealed_modifier_on_the_other_side_is_refused() {
+    let text = ring_text("03-whittle-cold");
+    for (line, side) in [
+        ("+95 to maximum Mana", Kind::Prefix),
+        ("+33% to Lightning Resistance", Kind::Suffix),
+    ] {
+        let mut tip = tooltip(&text, false);
+        tip.lines.push(line.to_string());
+        changed(classed(&tip, &parse(&unrevealed(&text, side)), REVEALS));
+        let other = parse(&unrevealed(&text, side.other()));
+        assert_eq!(
+            classed(&tip, &other, REVEALS),
+            ReadKind::Unreadable(Unreadable::UnaccountedLine),
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn a_reveal_read_with_nothing_new_is_refused() {
+    // Neither the note nor a new line: OCR lost the one or the other.
+    let text = ring_text("03-whittle-cold");
+    for side in [Kind::Prefix, Kind::Suffix] {
+        let waiting = parse(&unrevealed(&text, side));
+        assert_eq!(
+            classed(&noted(&text), &waiting, REVEALS),
+            ReadKind::Unchanged
+        );
+        assert_eq!(
+            classed(&tooltip(&text, false), &waiting, REVEALS),
+            ReadKind::Unreadable(Unreadable::NotEstablished)
+        );
+    }
+}
+
+#[test]
+fn fractured_and_marked_items_stay_refused_at_a_reveal() {
+    let before = ring_text("03-whittle-cold");
+    let refused = ReadKind::Unreadable(Unreadable::NotEstablished);
+    let fire = "{ Suffix Modifier \"of the Volcano\"";
+    assert!(before.contains(fire));
+    let fractured = |text: &str| text.replace(fire, &fire.replace("Suffix", "Fractured Suffix"));
+    let marked = |text: &str| {
+        text.replace(
+            COLD.trim_end(),
+            "{ Suffix Modifier \"\" (Tier: 1) }\nForgemark — Unscalable Value",
+        )
+    };
+    let same = |text: &str| text.to_string();
+    let after = ring_text("05-revealed-lightning");
+    type Make<'a> = &'a dyn Fn(&str) -> String;
+    let makes: [Make; 3] = [&same, &fractured, &marked];
+    for (what, make) in ["control", "fractured", "marked"].into_iter().zip(makes) {
+        let is_refused = what != "control";
+        let item = parse(&make(&before));
+        let waiting = parse(&unrevealed(&make(&before), Kind::Suffix));
+        assert_eq!(item.has_fractured() || item.has_bench_mark(), is_refused);
+        for (tip, item, step) in [
+            (tooltip(&make(&after), false), &waiting, REVEALS),
+            (noted(&make(&before)), &waiting, REVEALS),
+            (noted(&make(&before)), &item, leaves(Some(Kind::Suffix))),
+        ] {
+            let read = classed(&tip, item, step);
+            assert_eq!(read == refused, is_refused, "{what} {step:?}: {read:?}");
+            assert_eq!(
+                matches!(read, ReadKind::Unreadable(_)),
+                is_refused,
+                "{what}"
+            );
+        }
+    }
+    // Two unrevealed modifiers, or one on a side the text does not give.
+    let waiting = unrevealed(&before, Kind::Suffix);
+    let two = parse(&unrevealed(&waiting, Kind::Prefix));
+    for item in [two, side_not_given(&parse(&waiting))] {
+        for tip in [tooltip(&after, false), noted(&before)] {
+            assert_eq!(classed(&tip, &item, REVEALS), refused);
+        }
+    }
+}
+
+const MANA: &str =
+    "{ Prefix Modifier \"Gentian\" (Tier: 5) — Mana }\n+95(90-104) to maximum Mana\n";
+const LIGHTNING: &str = "{ Suffix Modifier \"of the Maelstrom\" (Tier: 3) — Elemental, Lightning, Resistance }\n+33(31-35)% to Lightning Resistance\n";
+
+#[test]
+fn the_item_read_after_a_bone_equals_the_grab() {
+    let both_free = ring_text("03-whittle-cold");
+    let full_suffixes = format!("{}\n{MANA}{LIGHTNING}", both_free.trim_end());
+    // A jewel holds two of a side.
+    let jewel = "Item Class: Jewels\nRarity: Rare\nGrim Shard\nDiamond\n--------\n\
+        Item Level: 80\n--------\n\
+        { Prefix Modifier \"Combat\" (Tier: 1) — Damage, Attack }\n10(8-12)% increased Attack Damage\n\
+        { Prefix Modifier \"Chilling\" (Tier: 1) — Cold }\n9(8-12)% increased Cold Damage\n\
+        { Suffix Modifier \"of Frenzy\" (Tier: 1) — Life }\n10(8-12)% increased amount of Life Leeched\n";
+    for (what, text, omen, side) in [
+        ("omen", both_free.as_str(), Some(Kind::Prefix), Kind::Prefix),
+        ("omen", &both_free, Some(Kind::Suffix), Kind::Suffix),
+        ("one side free", &full_suffixes, None, Kind::Prefix),
+        (
+            "one side free, omen",
+            &full_suffixes,
+            Some(Kind::Prefix),
+            Kind::Prefix,
+        ),
+        ("jewel", jewel, None, Kind::Suffix),
+    ] {
+        let grab = unrevealed(text, side);
+        let read = changed(classed(&noted(text), &parse(text), leaves(omen)));
+        let added = read.modifiers.last().unwrap();
+        assert!(added.unrevealed && added.desecrated, "{what}");
+        // The reveal's pool takes it, and the reveal is read on it.
+        assert!(RevealPool::of(&read).is_some(), "{what}");
+        assert_eq!(
+            classed(&noted(text), &read, REVEALS),
+            ReadKind::Unchanged,
+            "{what}"
+        );
+        assert_as_grabbed(read, &grab);
+    }
+}
+
+#[test]
+fn a_bone_on_a_side_that_cannot_be_told_is_refused() {
+    let both_free = ring_text("03-whittle-cold");
+    let refused = ReadKind::Unreadable(Unreadable::NotEstablished);
+    let tip = noted(&both_free);
+    let item = parse(&both_free);
+    changed(classed(&tip, &item, leaves(Some(Kind::Suffix))));
+    assert_eq!(classed(&tip, &item, leaves(None)), refused);
+
+    // The omen names a side without room, on which the bone would have
+    // replaced a modifier, but none is gone.
+    let full_suffixes = format!("{}\n{MANA}{LIGHTNING}", both_free.trim_end());
+    let (tip, item) = (noted(&full_suffixes), parse(&full_suffixes));
+    changed(classed(&tip, &item, leaves(Some(Kind::Prefix))));
+    assert_eq!(classed(&tip, &item, leaves(Some(Kind::Suffix))), refused);
+
+    // Nor on an item that has a desecrated modifier.
+    let revealed = ring_text("05-revealed-lightning");
+    assert_eq!(
+        classed(
+            &noted(&revealed),
+            &parse(&revealed),
+            leaves(Some(Kind::Prefix))
+        ),
+        refused
+    );
+}
+
+#[test]
+fn a_bone_that_took_a_modifier_is_refused() {
+    let text = ring_text("03-whittle-cold");
+    let item = parse(&text);
+    let refused = |why| ReadKind::Unreadable(why);
+    for omen in [None, Some(Kind::Prefix), Some(Kind::Suffix)] {
+        // Replaced, or a line lost to OCR: the same tooltip.
+        assert_eq!(
+            classed(&noted(&text.replace(COLD, "")), &item, leaves(omen)),
+            refused(Unreadable::NotEstablished)
+        );
+        // Another value, and a modifier more: no bone's work.
+        let other = noted(&text).replace("+32% to Cold Resistance", "+34% to Cold Resistance");
+        assert_eq!(
+            classed(&other, &item, leaves(omen)),
+            refused(Unreadable::UnaccountedLine)
+        );
+        let more = noted(&ring_text("05-revealed-lightning"));
+        assert_eq!(
+            classed(&more, &item, leaves(omen)),
+            refused(Unreadable::UnaccountedLine)
+        );
+        // The note lost with it: not the item without that modifier, as at a
+        // step that may remove one.
+        let gone = tooltip(&text.replace(COLD, ""), false);
+        changed(classed(&gone, &item, at_most(0, 1)));
+        assert_eq!(
+            classed(&gone, &item, leaves(omen)),
+            refused(Unreadable::MissingLine)
+        );
+    }
+    changed(classed(&noted(&text), &item, leaves(Some(Kind::Prefix))));
 }
 
 // ---------------------------------------------------------------------------

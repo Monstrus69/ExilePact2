@@ -114,6 +114,24 @@ pub fn tooltip(text: &str, alt: bool) -> Tip {
     }
 }
 
+/// The item without what only the copied text shows and neither the join nor
+/// the engine reads of a revealed modifier: its tags, its roll ranges (in
+/// the values and in the line's text) and the text's line numbers.
+pub fn as_read(mut item: Item) -> Item {
+    for m in &mut item.modifiers {
+        m.tags.clear();
+        m.header_line = None;
+        for l in &mut m.lines {
+            l.index = 0;
+            l.text = strip_ranges(&l.text);
+            for v in &mut l.values {
+                v.range = None;
+            }
+        }
+    }
+    item
+}
+
 /// The line with every `(min-max)` range removed.
 pub fn strip_ranges(line: &str) -> String {
     let mut out = String::new();
