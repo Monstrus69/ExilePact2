@@ -10,20 +10,41 @@
 //! lower cost per finished item leads, or without a cost for each the higher
 //! chance to finish, and equal within the tolerance is a tie.
 //!
+//! What that leaves equal, or without a number, among options that are no
+//! target is told apart by two keys more: the remainder's next step hits more
+//! often, then the easiest to remove, the lowest modifier level where Omen of
+//! Whittling's Chaos Orb would take it ([`Whittle`]). Neither overrules a
+//! target or a number, and neither plans anything: both are read off that
+//! remainder and the item.
+//!
 //! No best is named on a guess: not with an option unread, one that does not
 //! fit the item, or a set that may be incomplete, nor where an option may be
 //! several tiers and which one it is changes the answer.
 
 use ch_blueprint::catalogue::OmenChange;
-use ch_blueprint::{Goal, Order};
+use ch_blueprint::{Goal, Order, Rarity as BpRarity};
+use ch_data::{Kind, Odds};
 use ch_item::Item;
 use serde::Serialize;
 
 use crate::chain::TOLERANCE;
+use crate::context::{Ctx, State};
+use crate::cost::CHAOS_ORB;
 use crate::engine::Engine;
 use crate::guide::{Guide, GuideError, OutcomeKind, Status};
 use crate::odds::has_omen_change;
 use crate::route::Route;
+use crate::slots::whittle_takes;
+
+const WHITTLING: &str = "omen-of-whittling";
+
+/// The omen that keeps a Chaos Orb's removal to `side`.
+fn erasure(side: Kind) -> &'static str {
+    match side {
+        Kind::Prefix => "omen-of-sinistral-erasure",
+        Kind::Suffix => "omen-of-dextral-erasure",
+    }
+}
 
 /// One option of the reveal window.
 #[derive(Debug, Clone, PartialEq)]
@@ -63,9 +84,110 @@ pub enum OfferStanding {
     Other,
 }
 
+/// The first step of what is left of the route with an offered modifier on
+/// the item.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct NextUse {
+    /// The step's id.
+    pub step: String,
+    /// The catalogue id of what it uses, and its omens' ids.
+    pub uses: String,
+    pub omens: Vec<String>,
+    /// 0 to 1: the chance the step hits; `None` when it is unknown.
+    pub chance: Option<f64>,
+}
+
+impl NextUse {
+    fn of(rest: &Route) -> Option<NextUse> {
+        let step = rest.steps.first()?;
+        let action = step.action.as_ref()?;
+        Some(NextUse {
+            step: step.id.clone(),
+            uses: action.uses.clone(),
+            omens: action.omens.clone(),
+            chance: match &step.odds {
+                Some(Odds::Known { percent, .. }) => Some(percent / 100.0),
+                _ => None,
+            },
+        })
+    }
+
+    /// The same step with the same currency and omens: the two chances are of
+    /// one thing.
+    fn same_use(&self, other: &NextUse) -> bool {
+        (&self.step, &self.uses, &self.omens) == (&other.step, &other.uses, &other.omens)
+    }
+}
+
+/// How sure Omen of Whittling's Chaos Orb is to take an offered modifier off
+/// again, by the levels on the item it would leave. The better comes first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WhittleReach {
+    /// Its level is the item's one lowest.
+    Alone,
+    /// Its side's one lowest only: the orb takes that side's Erasure omen
+    /// too, and the omen is not blocked.
+    WithErasure,
+    /// Neither, or the Erasure omen it would need is blocked.
+    NotCertain,
+}
+
+/// What the easiest to remove is judged by. That a Chaos Orb can take a
+/// desecrated modifier at all, as every revealed one is, is not established:
+/// this ranks the options and promises no removal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Whittle {
+    pub reach: WhittleReach,
+    /// The modifier level of the offered tier.
+    pub level: u32,
+}
+
+impl Whittle {
+    /// The desecrated modifier's of `st`. `None` where levels rank nothing:
+    /// with the Chaos Orb or the omen blocked, on an item that is not Rare or
+    /// holds a Forgemark or Bloodmark, with a level unknown that a whittle
+    /// would count, or with no one revealed desecrated modifier.
+    fn of(ctx: &Ctx, st: &State) -> Option<Whittle> {
+        if ctx.is_blocked(CHAOS_ORB)
+            || ctx.is_blocked(WHITTLING)
+            || st.rarity != Some(BpRarity::Rare)
+            || st.mods.iter().any(|m| m.mark.is_some())
+            || st.mods.iter().any(|m| !m.fractured && m.level.is_none())
+        {
+            return None;
+        }
+        let mut revealed = (0..st.mods.len()).filter(|&i| st.mods[i].desecrated);
+        let (at, None) = (revealed.next()?, revealed.next()) else {
+            return None;
+        };
+        let side = st.mods[at].side;
+        let reach = if whittle_takes(st, None) == Some(at) {
+            WhittleReach::Alone
+        } else if !ctx.is_blocked(erasure(side)) && whittle_takes(st, Some(side)) == Some(at) {
+            WhittleReach::WithErasure
+        } else {
+            WhittleReach::NotCertain
+        };
+        Some(Whittle {
+            reach,
+            level: st.mods[at].level?,
+        })
+    }
+
+    /// The order of the easiest to remove, the best first. Levels count only
+    /// where a whittle reaches.
+    fn order(&self) -> (WhittleReach, u32) {
+        match self.reach {
+            WhittleReach::NotCertain => (self.reach, 0),
+            _ => (self.reach, self.level),
+        }
+    }
+}
+
 /// An offered modifier at one tier: what it is, and what finishing the
 /// guide's route takes with it on the item.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct OfferWorth {
     #[serde(flatten)]
     pub standing: OfferStanding,
@@ -74,6 +196,13 @@ pub struct OfferWorth {
     pub chance: Option<f64>,
     /// The cost per finished item, as the caller's prices have it.
     pub cost: Option<f64>,
+    /// What the route does next with it on the item. `None` on a listed
+    /// route, and where the route cannot go on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next: Option<NextUse>,
+    /// How it would come off again; `None` where levels rank nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub whittle: Option<Whittle>,
 }
 
 /// One option, judged.
@@ -102,6 +231,30 @@ pub enum RevealRank {
     Chance,
     /// The lower cost per finished item.
     Cost,
+    /// No target, and equal by the numbers or without one: the route's next
+    /// step, the same after each option compared, hits more often. The chance
+    /// is the offer's [`OfferWorth::next`].
+    NextStep,
+    /// Equal by that too, or it does not compare: the easiest to remove, by
+    /// [`OfferWorth::whittle`].
+    Removal {
+        /// None on offer has a lower modifier level, those behind by another
+        /// key or number included.
+        lowest_level: bool,
+    },
+}
+
+impl RevealRank {
+    /// The reason that holds for both, when one does.
+    fn shared(self, other: RevealRank) -> Option<RevealRank> {
+        match (self, other) {
+            _ if self == other => Some(self),
+            (RevealRank::Removal { .. }, RevealRank::Removal { .. }) => Some(RevealRank::Removal {
+                lowest_level: false,
+            }),
+            _ => None,
+        }
+    }
 }
 
 /// Why no option is named best.
@@ -116,7 +269,8 @@ pub enum NoPick {
     Incomplete,
     /// These may be several tiers, and which one it is changes the answer.
     TierNotSettled { options: Vec<usize> },
-    /// None is a target and no chance is known: nothing sets them apart.
+    /// None is a target, no cost or chance is known, and neither the next step
+    /// nor the way each would come off again sets them apart.
     NoDifference,
 }
 
@@ -128,9 +282,11 @@ pub enum RevealAnswer {
         option: usize,
         by: RevealRank,
     },
-    /// Equal within the tolerance, and no other option better.
+    /// Equal by everything compared, and no other option better.
     Tie {
         options: Vec<usize>,
+        /// What put the others behind them, or called them all equal.
+        by: RevealRank,
     },
     NoPick(NoPick),
 }
@@ -241,19 +397,24 @@ impl Engine {
         let listed = self
             .blueprint(&guide.blueprint)
             .is_some_and(|b| b.blueprint().order() == Order::Listed);
-        let (chance, cost) = if listed {
-            (None, None)
+        let (chance, cost, next) = if listed {
+            (None, None, None)
         } else {
             match self.remainder(guide, after) {
-                Ok(rest) => (rest.chance.chance, cost(&rest)),
-                Err(GuideError::Rejected { .. }) => (Some(0.0), None),
+                Ok(rest) => (rest.chance.chance, cost(&rest), NextUse::of(&rest)),
+                Err(GuideError::Rejected { .. }) => (Some(0.0), None, None),
                 Err(refused) => return Err(refused),
             }
         };
+        let ctx = self
+            .context(after, &guide.targets, &guide.blocked, guide.switches())
+            .map_err(|refusal| GuideError::Refused { refusal })?;
         Ok(Some(OfferWorth {
             standing,
             chance,
             cost,
+            next,
+            whittle: Whittle::of(&ctx, &State::new(after, &ctx.targets)),
         }))
     }
 }
@@ -300,8 +461,9 @@ fn settle(offers: &[&[OfferWorth]], may_reroll: bool) -> (RevealAnswer, bool) {
     let tier = |way: usize, k: usize| way / strides[k] % offers[k].len();
     let rankings: Vec<Ranking> = (0..ways)
         .map(|way| {
-            let fallen: Vec<OfferWorth> =
-                (0..offers.len()).map(|k| offers[k][tier(way, k)]).collect();
+            let fallen: Vec<&OfferWorth> = (0..offers.len())
+                .map(|k| &offers[k][tier(way, k)])
+                .collect();
             rank(&fallen, may_reroll)
         })
         .collect();
@@ -311,16 +473,15 @@ fn settle(offers: &[&[OfferWorth]], may_reroll: bool) -> (RevealAnswer, bool) {
     let agree = rankings.iter().all(|r| same_answer(r, first));
     // Where only the reason differs, being a target is the one that holds
     // beside another.
-    let by = if rankings.iter().all(|r| r.by == first.by) {
-        Some(first.by)
-    } else {
+    let shared = rankings.iter().try_fold(first.by, |by, r| by.shared(r.by));
+    let by = shared.or_else(|| {
         let target = rankings.iter().any(|r| r.by == RevealRank::Target);
         target.then_some(RevealRank::Target)
-    };
+    });
     let Some(by) = by.filter(|_| agree) else {
         let differ = |a: &Ranking, b: &Ranking| {
             if agree {
-                a.by != b.by
+                a.by.shared(b.by).is_none()
             } else {
                 !same_answer(a, b)
             }
@@ -343,6 +504,7 @@ fn settle(offers: &[&[OfferWorth]], may_reroll: bool) -> (RevealAnswer, bool) {
         [option] => RevealAnswer::Best { option, by },
         _ => RevealAnswer::Tie {
             options: first.leaders.clone(),
+            by,
         },
     };
     (answer, first.reroll)
@@ -350,13 +512,14 @@ fn settle(offers: &[&[OfferWorth]], may_reroll: bool) -> (RevealAnswer, bool) {
 
 /// The order of one set of settled offers.
 struct Ranking {
-    /// The best option, or each of a tie; none when nothing sets them apart.
+    /// The best option, or each of a tie; none when nothing sets them apart
+    /// and no number called them equal.
     leaders: Vec<usize>,
     by: RevealRank,
     reroll: bool,
 }
 
-fn rank(offers: &[OfferWorth], may_reroll: bool) -> Ranking {
+fn rank(offers: &[&OfferWorth], may_reroll: bool) -> Ranking {
     let all = 0..offers.len();
     let targets: Vec<usize> = all
         .clone()
@@ -389,29 +552,90 @@ fn rank(offers: &[OfferWorth], may_reroll: bool) -> Ranking {
             offers[k].chance.map(|c| -c)
         }
     };
-    let Some(best) = able.iter().filter_map(|&k| score(k)).min_by(f64::total_cmp) else {
-        return if !no_target {
-            ranking(able, RevealRank::Target)
-        } else if able.len() < offers.len() {
-            ranking(able, RevealRank::Chance)
-        } else {
-            ranking(Vec::new(), RevealRank::Chance)
-        };
+    let best = able.iter().filter_map(|&k| score(k)).min_by(f64::total_cmp);
+    let (leaders, by) = match best {
+        Some(best) => {
+            let least = best + TOLERANCE * best.abs().max(1.0);
+            let leaders = able
+                .iter()
+                .copied()
+                .filter(|&k| score(k).is_some_and(|s| s <= least))
+                .collect();
+            let by = if by_cost {
+                RevealRank::Cost
+            } else {
+                RevealRank::Chance
+            };
+            (leaders, by)
+        }
+        None if no_target => (able, RevealRank::Chance),
+        None => (able, RevealRank::Target),
     };
-    let least = best + TOLERANCE * best.abs().max(1.0);
-    let leaders = able
-        .iter()
-        .copied()
-        .filter(|&k| score(k).is_some_and(|s| s <= least))
-        .collect();
-    ranking(
-        leaders,
-        if by_cost {
-            RevealRank::Cost
-        } else {
-            RevealRank::Chance
-        },
+    if !no_target {
+        return ranking(leaders, by);
+    }
+    let (leaders, by) = without_a_target(offers, leaders, by);
+    if best.is_none() && leaders.len() == offers.len() {
+        return ranking(Vec::new(), by);
+    }
+    ranking(leaders, by)
+}
+
+/// Options that are no target and that the numbers leave equal, `equal`, by
+/// the two keys that come after those: the ones still equal, and the last key
+/// that put one behind, or `by` when neither did.
+fn without_a_target(
+    offers: &[&OfferWorth],
+    equal: Vec<usize>,
+    by: RevealRank,
+) -> (Vec<usize>, RevealRank) {
+    let (mut leaders, mut by) = (equal, by);
+    if let Some(ahead) = hits_more_often(offers, &leaders) {
+        if ahead.len() < leaders.len() {
+            (leaders, by) = (ahead, RevealRank::NextStep);
+        }
+    }
+    if let Some(ahead) = easiest_to_remove(offers, &leaders) {
+        if ahead.len() < leaders.len() {
+            let mine = offers[ahead[0]].whittle.map(|w| w.level);
+            let lowest_level = offers
+                .iter()
+                .all(|o| o.whittle.is_some_and(|w| Some(w.level) >= mine));
+            (leaders, by) = (ahead, RevealRank::Removal { lowest_level });
+        }
+    }
+    (leaders, by)
+}
+
+/// Those of `among` after which the route's next step hits most often. `None`
+/// unless it is the same step after each and its chance is known.
+fn hits_more_often(offers: &[&OfferWorth], among: &[usize]) -> Option<Vec<usize>> {
+    let first = offers[*among.first()?].next.as_ref()?;
+    let chance = |k: usize| {
+        let next = offers[k].next.as_ref().filter(|n| n.same_use(first))?;
+        next.chance
+    };
+    let chances: Vec<f64> = among.iter().map(|&k| chance(k)).collect::<Option<_>>()?;
+    let most = chances.iter().copied().max_by(f64::total_cmp)?;
+    let ahead = among.iter().zip(chances);
+    Some(
+        ahead
+            .filter(|(_, c)| *c >= most - TOLERANCE)
+            .map(|(k, _)| *k)
+            .collect(),
     )
+}
+
+/// Those of `among` that come off again most easily ([`Whittle::order`]).
+/// `None` unless each has the reading.
+fn easiest_to_remove(offers: &[&OfferWorth], among: &[usize]) -> Option<Vec<usize>> {
+    let orders: Vec<(WhittleReach, u32)> = among
+        .iter()
+        .map(|&k| offers[k].whittle.map(|w| w.order()))
+        .collect::<Option<_>>()?;
+    let best = *orders.iter().min()?;
+    let ahead = among.iter().zip(orders);
+    Some(ahead.filter(|(_, o)| *o == best).map(|(k, _)| *k).collect())
 }
 
 #[cfg(test)]
@@ -427,6 +651,26 @@ mod tests {
             standing,
             chance,
             cost,
+            next: None,
+            whittle: None,
+        }
+    }
+
+    /// No target, its finish unknown: the next step's chance (`None` with
+    /// another step), and the level a whittle takes it by alone.
+    fn plain(next: Option<f64>, level: u32) -> OfferWorth {
+        OfferWorth {
+            next: Some(NextUse {
+                step: if next.is_some() { "slam" } else { "remove" }.to_string(),
+                uses: "perfect-exalted-orb".to_string(),
+                omens: vec!["omen-of-sinistral-exaltation".to_string()],
+                chance: Some(next.unwrap_or(0.9)),
+            }),
+            whittle: Some(Whittle {
+                reach: WhittleReach::Alone,
+                level,
+            }),
+            ..offer(OTHER, None, None)
         }
     }
 
@@ -443,6 +687,17 @@ mod tests {
         RevealAnswer::Best { option, by }
     }
 
+    fn tie(options: &[usize], by: RevealRank) -> RevealAnswer {
+        RevealAnswer::Tie {
+            options: options.to_vec(),
+            by,
+        }
+    }
+
+    fn easiest(lowest_level: bool) -> RevealRank {
+        RevealRank::Removal { lowest_level }
+    }
+
     fn undecided(options: &[usize]) -> RevealAnswer {
         RevealAnswer::NoPick(NoPick::TierNotSettled {
             options: options.to_vec(),
@@ -455,24 +710,85 @@ mod tests {
         let dear = offer(OTHER, Some(0.9), Some(9.0));
         let cheap = offer(OTHER, Some(0.5), Some(3.0));
         // It has no cost, and the others are still ranked by theirs.
-        let by_cost = read(&[&[dead], &[dear], &[cheap]], false);
+        let by_cost = read(&[&[dead.clone()], &[dear], &[cheap.clone()]], false);
         assert_eq!(by_cost.0, best(2, RevealRank::Cost));
         // Beside one whose chance is unknown it is still the worse.
         let unknown = offer(OTHER, None, None);
-        let left = read(&[&[dead], &[unknown]], false);
+        let left = read(&[&[dead.clone()], &[unknown]], false);
         assert_eq!(left.0, best(1, RevealRank::Chance));
         // A target leads all the same.
         let target = offer(TARGET, Some(0.0), None);
         let kept = read(&[&[cheap], &[target]], true);
         assert_eq!(kept, (best(1, RevealRank::Target), false));
         // With nothing else on offer they are equal.
-        let all = read(&[&[dead], &[dead]], false);
-        assert_eq!(
-            all.0,
-            RevealAnswer::Tie {
-                options: vec![0, 1]
-            }
-        );
+        let all = read(&[&[dead.clone()], &[dead]], false);
+        assert_eq!(all.0, tie(&[0, 1], RevealRank::Chance));
+    }
+
+    /// The two keys come after a target and after a number that names one
+    /// option, and rank only what those leave equal.
+    #[test]
+    fn the_two_keys_rank_only_what_is_still_equal() {
+        let numbered = |chance, cost, next, level| OfferWorth {
+            chance,
+            cost,
+            ..plain(Some(next), level)
+        };
+        // Worse by both keys, and still the pick by its number.
+        let likely = numbered(Some(0.6), None, 0.1, 60);
+        let easy = numbered(Some(0.5), None, 0.9, 1);
+        let by_chance = read(&[&[easy], &[likely]], false).0;
+        assert_eq!(by_chance, best(1, RevealRank::Chance));
+        // Equal chances, equal costs: the keys, and never the dearer one.
+        let dear = numbered(Some(1.0), Some(9.0), 0.9, 1);
+        let slow = numbered(Some(1.0), Some(4.0), 0.2, 5);
+        let quick = numbered(Some(1.0), Some(4.0), 0.3, 60);
+        let by_step = read(&[&[dear.clone()], &[slow.clone()], &[quick]], false).0;
+        assert_eq!(by_step, best(2, RevealRank::NextStep));
+        let late = numbered(Some(1.0), Some(4.0), 0.2, 60);
+        let by_level = read(&[&[dear], &[slow], &[late]], false).0;
+        assert_eq!(by_level, best(1, easiest(false)));
+        // Two targets that no number tells apart stay a tie.
+        let target = |level| OfferWorth {
+            standing: TARGET,
+            ..plain(Some(0.5), level)
+        };
+        let both = read(&[&[target(60)], &[target(1)]], false).0;
+        assert_eq!(both, tie(&[0, 1], RevealRank::Target));
+    }
+
+    /// Chances of different steps are not of one thing, nor is an unknown one
+    /// the worse: the first key is then passed over.
+    #[test]
+    fn a_next_step_that_differs_or_is_unknown_ranks_nothing() {
+        let (slam, removal) = (plain(Some(0.1), 1), plain(None, 60));
+        let other_step = read(&[&[removal.clone()], &[slam.clone()]], false).0;
+        assert_eq!(other_step, best(1, easiest(true)));
+        let mut unknown = plain(Some(0.0), 60);
+        unknown.next.as_mut().unwrap().chance = None;
+        let not_known = read(&[&[unknown], &[slam]], false).0;
+        assert_eq!(not_known, best(1, easiest(true)));
+        // One without the reading, and levels rank nothing either.
+        let unread = OfferWorth {
+            whittle: None,
+            ..plain(Some(0.1), 1)
+        };
+        let nothing = read(&[&[removal], &[unread]], false).0;
+        assert_eq!(nothing, RevealAnswer::NoPick(NoPick::NoDifference));
+    }
+
+    #[test]
+    fn a_span_goes_through_the_two_keys_tier_by_tier() {
+        // Either tier hits as often; which is the easier to remove depends.
+        let (low, high) = (plain(Some(0.3), 10), plain(Some(0.3), 40));
+        let between = plain(Some(0.3), 33);
+        let answer = read(&[&[low, high.clone()], &[between.clone()]], true);
+        assert_eq!(answer, (undecided(&[0]), false));
+        // Behind at either tier, one of them the lower level: the pick holds,
+        // and claims the lowest level no more.
+        let behind = [plain(Some(0.2), 10), plain(Some(0.2), 40)];
+        let answer = read(&[&behind, &[between], &[high]], true);
+        assert_eq!(answer, (best(1, easiest(false)), true));
     }
 
     #[test]
@@ -504,7 +820,7 @@ mod tests {
             offer(BELOW, Some(0.8), None),
         ];
         let other = offer(OTHER, Some(0.5), None);
-        let first_set = read(&[&[other], &span], true);
+        let first_set = read(&[&[other.clone()], &span], true);
         assert_eq!(first_set, (undecided(&[1]), false));
         // With no reroll left it is taken whichever tier it is.
         let second_set = read(&[&[other], &span], false);
@@ -552,7 +868,7 @@ mod tests {
             options: vec![
                 OptionWorth::Unread,
                 OptionWorth::Offers {
-                    offers: vec![offer(BELOW, Some(0.5), None)],
+                    offers: vec![offer(BELOW, Some(0.5), None), plain(Some(0.25), 7)],
                 },
             ],
             answer: RevealAnswer::NoPick(NoPick::Unread { options: vec![0] }),
@@ -565,6 +881,14 @@ mod tests {
                     { "read": "unread" },
                     { "read": "offers", "offers": [
                         { "standing": "below-floor", "floor": 2, "chance": 0.5, "cost": null },
+                        { "standing": "other", "chance": null, "cost": null,
+                          "next": {
+                              "step": "slam",
+                              "uses": "perfect-exalted-orb",
+                              "omens": ["omen-of-sinistral-exaltation"],
+                              "chance": 0.25,
+                          },
+                          "whittle": { "reach": "alone", "level": 7 } },
                     ]},
                 ],
                 "answer": { "answer": "no-pick", "why": "unread", "options": [0] },

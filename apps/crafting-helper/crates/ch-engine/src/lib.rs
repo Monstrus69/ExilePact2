@@ -108,8 +108,9 @@
 //!   pick"): of the modifiers a reveal offers ([`RevealSet`]), the one that is
 //!   best for the craft, a tie, the advice to reroll first or why none is
 //!   named ([`RevealPick`]): a missing target first, then the lower cost or
-//!   the higher chance of what [`Engine::remainder`] leaves. The guide is not
-//!   moved.
+//!   the higher chance of what [`Engine::remainder`] leaves, and where none is
+//!   a target and those are equal or unknown, the better next step, then the
+//!   easiest to remove. The guide is not moved.
 //! - State order's essence or alloy swap: a [`StepView`] whose action is a
 //!   Perfect or special essence, or an alloy, carries its removal
 //!   ([`EssenceSwap`]): what it may take
@@ -262,8 +263,8 @@ pub use planned_item::{
 };
 pub use relax::Relaxation;
 pub use reveal_pick::{
-    NoPick, OfferStanding, OfferWorth, OptionWorth, RevealAnswer, RevealOption, RevealPick,
-    RevealRank, RevealSet,
+    NextUse, NoPick, OfferStanding, OfferWorth, OptionWorth, RevealAnswer, RevealOption,
+    RevealPick, RevealRank, RevealSet, Whittle, WhittleReach,
 };
 pub use route::{
     BenchMark, ChosenAction, Leaves, MarkLoss, Placed, Plan, Rejected, Rejection, Route, RouteChance, Skipped,

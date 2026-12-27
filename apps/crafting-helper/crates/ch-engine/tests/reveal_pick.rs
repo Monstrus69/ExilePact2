@@ -1,17 +1,19 @@
 //! Which modifier of a reveal's offer is best for the craft
 //! ([`ch_engine::Engine::reveal_pick`]; docs/models/crafting-slots-spec.md,
 //! "Reveal pick"), over the shipped blueprints and the constructed belts in
-//! `tests/items/last-desecration/` (see its README): a belt that waits for
-//! its reveal, and that belt with each offered modifier in the unrevealed
-//! one's place, as the grab after the reveal would show it.
+//! `tests/items/last-desecration/` (see its README): a belt, or the helmet
+//! of Live 3, that waits for its reveal, and that item with each offered
+//! modifier in the unrevealed one's place, as the item read after the reveal
+//! would show it.
 
 mod common;
 
 use ch_engine::ch_blueprint::catalogue::CATALOGUE;
 use ch_engine::cost::{route_cost, PriceBook};
 use ch_engine::{
-    Engine, Guide, GuideError, NoPick, OfferStanding, OfferWorth, OptionWorth, OutcomeKind,
+    Engine, Guide, GuideError, NoPick, Odds, OfferStanding, OfferWorth, OptionWorth, OutcomeKind,
     RevealAnswer, RevealOption, RevealPick, RevealRank, RevealSet, Route, Status, Switches, Target,
+    WhittleReach,
 };
 use ch_item::Item;
 use common::{blocked, engine, item, item_text, next_step, observe, parse, shipped, targets};
@@ -60,6 +62,31 @@ const STRENGTH_INTELLIGENCE: &str =
 /// Keeps nothing out: no ordinary belt suffix shares its family.
 const IGNITE: &str = "{ Desecrated Suffix Modifier \"of Amanamu\" (Tier: 1) — Ailment }
 25(20-30)% reduced Ignite Duration on you";
+
+/// Level 2, and of the slams' tiers it keeps a lighter family out than
+/// Strength: the easier to take off again, and the worse for the next exalt.
+const CHARGES_T6: &str = "{ Desecrated Suffix Modifier \"of Plenty\" (Tier: 6) — Charm }
+8(5-10)% increased Charm Charges gained";
+
+// A Cryptic Helm's prefixes. The first three are what the owner's helmet was
+// offered on 2026-12-27, the last the target its reveal was for.
+const RARITY_T3: &str = "{ Desecrated Prefix Modifier \"Magpie's\" (Tier: 3) }
+10(8-11)% increased Rarity of Items found";
+const DEFENCES_T5: &str =
+    "{ Desecrated Prefix Modifier \"Fencer's\" (Tier: 5) — Defences, Armour, Evasion }
+47(43-55)% increased Armour and Evasion";
+const MANA_T10: &str = "{ Desecrated Prefix Modifier \"Beryl\" (Tier: 10) — Mana }
++10(10-14) to maximum Mana";
+/// Level 54, one under the helmet's lowest, and as heavy in the next slam as
+/// [`MANA_T10`]; of the same level as [`DEFENCES_T5`], [`MANA_T6`].
+const MANA_T3: &str = "{ Desecrated Prefix Modifier \"Gentian\" (Tier: 3) — Mana }
++95(90-104) to maximum Mana";
+const MANA_T6: &str = "{ Desecrated Prefix Modifier \"Cerulean\" (Tier: 6) — Mana }
++60(55-64) to maximum Mana";
+const FLAT_DEFENCES_T1: &str =
+    "{ Desecrated Prefix Modifier \"Sturdy\" (Tier: 1) — Defences, Armour, Evasion }
++90(86-102) to Armour
++85(79-94) to Evasion Rating";
 
 /// A ring's, and no target of any craft here.
 const REMNANTS: &str = "{ Desecrated Prefix Modifier \"Amanamu's\" (Tier: 1) — Remnant }
@@ -160,6 +187,24 @@ fn suffix_reveal(blueprint: &str, missing: &[(&str, Option<u32>)], block: &[&str
     Waiting::at(shipped(), blueprint, text, &targets(&list), block)
 }
 
+/// The owner's helmet as it waited for its reveal in Live 3, with the five
+/// targets and the route of that session, `text` in its place.
+fn helmet_as(text: String, block: &[&str]) -> Waiting {
+    let mut list = targets(&[
+        ("prefix-increased-armour-and-evasion-2", Some(1)),
+        (COLD, Some(2)),
+        ("suffix-to-dexterity", Some(3)),
+    ]);
+    // "As high as possible", as the app sends them.
+    list.push(Target::flexible(LIFE));
+    list.push(Target::flexible("prefix-to-armour-2"));
+    Waiting::at(shipped(), DOUBLE_SLAM, text, &list, block)
+}
+
+fn helmet(block: &[&str]) -> Waiting {
+    helmet_as(item_text("last-desecration/helmet-unrevealed.txt"), block)
+}
+
 /// Every price 1, constructed, no market's.
 fn one_each() -> PriceBook {
     PriceBook::new(CATALOGUE.iter().map(|e| (e.id.to_string(), 1.0)).collect()).unwrap()
@@ -177,11 +222,20 @@ fn best(option: usize, by: RevealRank) -> RevealAnswer {
     RevealAnswer::Best { option, by }
 }
 
-fn tie(options: &[usize]) -> RevealAnswer {
+fn tie(options: &[usize], by: RevealRank) -> RevealAnswer {
     RevealAnswer::Tie {
         options: options.to_vec(),
+        by,
     }
 }
+
+const NO_DIFFERENCE: RevealAnswer = RevealAnswer::NoPick(NoPick::NoDifference);
+/// The easiest to remove, and of the lowest level on offer.
+const EASIEST: RevealRank = RevealRank::Removal { lowest_level: true };
+/// The easiest to remove of those a better next step left.
+const EASIEST_LEFT: RevealRank = RevealRank::Removal {
+    lowest_level: false,
+};
 
 /// Option `k`'s offers; panics on one that was not read.
 fn offers(pick: &RevealPick, k: usize) -> &[OfferWorth] {
@@ -197,6 +251,18 @@ fn standing(pick: &RevealPick, k: usize) -> OfferStanding {
         panic!("option {k} is a span");
     };
     only.standing
+}
+
+/// The chance of the route's next step after option `k`.
+fn next_chance(pick: &RevealPick, k: usize) -> f64 {
+    let next = offers(pick, k)[0].next.as_ref().expect("a next step");
+    next.chance.expect("a known chance")
+}
+
+/// How sure a whittle takes option `k` off again, and its level.
+fn whittle(pick: &RevealPick, k: usize) -> (WhittleReach, u32) {
+    let whittle = offers(pick, k)[0].whittle.expect("levels that rank");
+    (whittle.reach, whittle.level)
 }
 
 // --- The baseline -----------------------------------------------------------
@@ -227,6 +293,34 @@ fn reveal_pick_never_moves_the_guide_baseline() {
     let hit = observe(&belt.engine, &mut moved, &belt.item, &belt.after(ARMOUR_T2));
     assert_eq!(hit.result, OutcomeKind::Hit);
     assert_ne!(moved, untouched);
+}
+
+/// Baseline: where a target is on offer, or a known chance or cost names one
+/// option, that one is the pick, though another is easier to take off again
+/// and hits as often or more on the next step.
+#[test]
+fn a_target_or_a_known_number_is_never_overruled_baseline() {
+    let easiest = helmet(&[]);
+    let set = easiest.settled(&[MANA_T10, FLAT_DEFENCES_T1, RARITY_T3]);
+    assert_eq!(easiest.pick(&set).answer, best(1, RevealRank::Target));
+
+    // The chance: with no Orb of Annulment some misses cannot be taken off.
+    let missing = [(COLD, Some(2))];
+    let belt = suffix_reveal(SLAM, &missing, &["orb-of-annulment"]);
+    let set = belt.settled(&[CHARGES_T6, STRENGTH_DEXTERITY]);
+    let pick = belt.pick(&set);
+    let chance = |k: usize| offers(&pick, k)[0].chance.expect("a known chance");
+    assert!(chance(0) < chance(1) && chance(1) < 1.0, "{pick:?}");
+    assert_eq!(pick.answer, best(1, RevealRank::Chance));
+
+    // The cost, on a craft that always finishes.
+    let belt = suffix_reveal(SLAM, &missing, &[]);
+    let prices = one_each();
+    let pick = belt.pick_with(
+        &belt.settled(&[CHARGES_T6, STRENGTH_DEXTERITY]),
+        per_item(&prices),
+    );
+    assert_eq!(pick.answer, best(1, RevealRank::Cost));
 }
 
 // --- Targets ----------------------------------------------------------------
@@ -332,21 +426,183 @@ fn no_target_takes_the_option_that_helps_the_next_exalt() {
     assert!(cost(1) < cost(0));
 }
 
-/// Equal options are a tie, the worse one left out of it; and with prices off
-/// two that both always finish are equal.
+/// Equal options are a tie, the worse one left out of it; with prices off two
+/// that both always finish are equal by that chance, and by the two keys after
+/// it when they keep the same out of the next exalt and are of one level.
 #[test]
 fn equal_options_are_a_tie() {
     let missing = [(COLD, Some(2))];
     let belt = suffix_reveal(SLAM, &missing, &NO_REMOVAL);
     let set = belt.settled(&[STRENGTH_DEXTERITY, IGNITE, STRENGTH_INTELLIGENCE]);
-    assert_eq!(belt.pick(&set).answer, tie(&[0, 2]));
+    assert_eq!(belt.pick(&set).answer, tie(&[0, 2], RevealRank::Chance));
 
     let belt = suffix_reveal(SLAM, &missing, &[]);
-    let set = belt.settled(&[STRENGTH_DEXTERITY, IGNITE]);
-    assert_eq!(belt.pick(&set).answer, tie(&[0, 1]));
-    let prices = one_each();
-    let priced = belt.pick_with(&set, per_item(&prices));
-    assert_eq!(priced.answer, best(0, RevealRank::Cost), "the control");
+    let set = belt.settled(&[STRENGTH_DEXTERITY, STRENGTH_INTELLIGENCE]);
+    let pick = belt.pick(&set);
+    assert_eq!(offers(&pick, 0)[0].chance, Some(1.0));
+    assert_eq!(pick.answer, tie(&[0, 1], RevealRank::Chance));
+}
+
+/// Equal by the numbers, the better next step is the pick, though another is
+/// easier to remove; unknown numbers, the same.
+#[test]
+fn with_no_target_the_better_next_step_is_the_pick() {
+    // Both always finish.
+    let belt = suffix_reveal(SLAM, &[(COLD, Some(2))], &[]);
+    let set = belt.settled(&[CHARGES_T6, STRENGTH_DEXTERITY]);
+    let pick = belt.pick(&set);
+    let chance = |k: usize| offers(&pick, k)[0].chance;
+    assert_eq!((chance(0), chance(1)), (Some(1.0), Some(1.0)));
+    assert_eq!(pick.answer, best(1, RevealRank::NextStep));
+    assert!(pick.reroll);
+    assert!(next_chance(&pick, 1) > next_chance(&pick, 0));
+    assert_eq!(whittle(&pick, 0), (WhittleReach::Alone, 2));
+    assert_eq!(whittle(&pick, 1), (WhittleReach::NotCertain, 65));
+    // The chance is that of the step the guide would show next.
+    let rest = belt
+        .engine
+        .remainder(&belt.guide, &belt.after(STRENGTH_DEXTERITY));
+    let Some(Odds::Known { percent, .. }) = &rest.unwrap().steps[0].odds else {
+        panic!("no odds");
+    };
+    assert_eq!(next_chance(&pick, 1), percent / 100.0);
+
+    // Neither has a known chance to finish.
+    let helmet = helmet(&[]);
+    let pick = helmet.pick(&helmet.settled(&[RARITY_T3, DEFENCES_T5]));
+    assert_eq!(offers(&pick, 1)[0].chance, None);
+    assert_eq!(pick.answer, best(1, RevealRank::NextStep));
+    assert_eq!(whittle(&pick, 0), (WhittleReach::Alone, 10));
+    assert_eq!(whittle(&pick, 1), (WhittleReach::Alone, 33));
+}
+
+/// Where the next step hits as often, the lowest modifier level a whittle
+/// takes; it is called the lowest on offer only when it is.
+#[test]
+fn with_no_target_the_easiest_to_remove_is_the_pick() {
+    let helmet = helmet(&[]);
+    let pick = helmet.pick(&helmet.settled(&[DEFENCES_T5, MANA_T10]));
+    assert_eq!(next_chance(&pick, 0), next_chance(&pick, 1));
+    assert_eq!(pick.answer, best(1, EASIEST));
+    let turned = helmet.pick(&helmet.settled(&[MANA_T10, DEFENCES_T5]));
+    assert_eq!(turned.answer, best(0, EASIEST));
+
+    // Rarity, of a lower level, was behind by the next step.
+    let pick = helmet.pick(&helmet.settled(&[RARITY_T3, MANA_T3, DEFENCES_T5]));
+    assert_eq!(whittle(&pick, 0), (WhittleReach::Alone, 10));
+    assert_eq!(whittle(&pick, 1), (WhittleReach::Alone, 54));
+    assert_eq!(pick.answer, best(2, EASIEST_LEFT));
+}
+
+/// With a suffix of level 12 beside it an option over that level is the lowest
+/// prefix alone: a whittle takes it only with Omen of Sinistral Erasure, and
+/// with that omen blocked its level counts no more.
+#[test]
+fn a_whittle_that_needs_an_erasure_omen_comes_second() {
+    let low = "{ Suffix Modifier \"of the Salamander\" (Tier: 7) — Elemental, Fire, Resistance }
++12(11-15)% to Fire Resistance";
+    let text = item_text("last-desecration/helmet-unrevealed.txt");
+    let text = format!("{}\n{low}\n", text.trim_end());
+    let offered = [MANA_T3, DEFENCES_T5, MANA_T10];
+
+    let with = helmet_as(text.clone(), &[]);
+    let pick = with.pick(&with.settled(&offered));
+    assert_eq!(whittle(&pick, 0), (WhittleReach::WithErasure, 54));
+    assert_eq!(whittle(&pick, 1), (WhittleReach::WithErasure, 33));
+    assert_eq!(whittle(&pick, 2), (WhittleReach::Alone, 1));
+    assert_eq!(pick.answer, best(2, EASIEST));
+    // Of two that need it, the lower level.
+    let pick = with.pick(&with.settled(&offered[..2]));
+    assert_eq!(pick.answer, best(1, EASIEST));
+
+    let without = helmet_as(text.clone(), &["omen-of-sinistral-erasure"]);
+    let pick = without.pick(&without.settled(&offered));
+    assert_eq!(whittle(&pick, 1), (WhittleReach::NotCertain, 33));
+    assert_eq!(pick.answer, best(2, EASIEST));
+    let pick = without.pick(&without.settled(&offered[..2]));
+    assert_eq!(pick.answer, NO_DIFFERENCE);
+    // The other side's omen is no matter.
+    let other = helmet_as(text, &["omen-of-dextral-erasure"]);
+    let pick = other.pick(&other.settled(&offered[..2]));
+    assert_eq!(pick.answer, best(1, EASIEST));
+}
+
+/// Levels rank nothing where no whittle would be used, or where what it takes
+/// is not known: with the orb or the omen blocked, beside a mark, or beside a
+/// modifier whose level is not known.
+#[test]
+fn a_mark_or_a_blocked_whittle_ranks_nothing_by_level() {
+    let text = item_text("last-desecration/helmet-unrevealed.txt");
+    let beside = |suffix: &str| helmet_as(format!("{}\n{suffix}\n", text.trim_end()), &[]);
+    let judged = |helmet: Waiting| {
+        let pick = helmet.pick(&helmet.settled(&[DEFENCES_T5, MANA_T10]));
+        let next = |k: usize| offers(&pick, k)[0].next.clone();
+        assert_eq!(next(0), next(1), "the first key sets nothing apart");
+        let read = [0, 1].map(|k| offers(&pick, k)[0].whittle.is_some());
+        assert_eq!(read[0], read[1]);
+        (pick.answer, read[0])
+    };
+    let nothing = (NO_DIFFERENCE, false);
+    assert_eq!(judged(helmet(&["chaos-orb"])), nothing);
+    assert_eq!(judged(helmet(&["omen-of-whittling"])), nothing);
+    let mark = "{ Suffix Modifier \"\" (Tier: 1) }\nForgemark — Unscalable Value";
+    assert_eq!(judged(beside(mark)), nothing);
+    let stranger = "{ Suffix Modifier \"of Nowhere\" (Tier: 1) }\n+3 to Constructed Words";
+    assert_eq!(judged(beside(stranger)), nothing);
+    // The control: an ordinary third suffix.
+    let ordinary = "{ Suffix Modifier \"of the Volcano\" (Tier: 3) — Elemental, Fire, Resistance }
++33(31-35)% to Fire Resistance";
+    assert_eq!(judged(beside(ordinary)), (best(1, EASIEST), true));
+}
+
+/// No known number, the same next chance and one level: any will do. With one
+/// behind them the equal ones are a tie, by what put it there.
+#[test]
+fn equal_in_everything_compared_is_no_difference() {
+    let helmet = helmet(&[]);
+    let pick = helmet.pick(&helmet.settled(&[DEFENCES_T5, MANA_T6]));
+    assert_eq!(next_chance(&pick, 0), next_chance(&pick, 1));
+    assert_eq!(whittle(&pick, 0), whittle(&pick, 1));
+    assert_eq!(pick.answer, NO_DIFFERENCE);
+    assert!(pick.reroll);
+
+    let pick = helmet.pick(&helmet.settled(&[DEFENCES_T5, RARITY_T3, MANA_T6]));
+    assert_eq!(pick.answer, tie(&[0, 2], RevealRank::NextStep));
+    let pick = helmet.pick(&helmet.settled(&[DEFENCES_T5, MANA_T3, MANA_T6]));
+    assert_eq!(pick.answer, tie(&[0, 2], EASIEST));
+}
+
+/// Live 3's helmet, targets, route and options: the owner took the Mana, the
+/// app named none. One remainder for each option, as before the two keys, and
+/// the answer in time to choose by.
+#[test]
+fn the_live_3_helmet_takes_the_mana() {
+    let helmet = helmet(&[]);
+    let set = helmet.settled(&[RARITY_T3, DEFENCES_T5, MANA_T10]);
+    let planned = std::cell::Cell::new(0);
+    let begun = std::time::Instant::now();
+    let pick = helmet.pick_with(&set, |_| {
+        planned.set(planned.get() + 1);
+        None
+    });
+    let took = begun.elapsed();
+    assert!(took < std::time::Duration::from_secs(2), "{took:?}");
+    assert_eq!(planned.get(), 3);
+
+    assert_eq!(pick.answer, best(2, EASIEST));
+    assert!(pick.reroll, "the step uses Omen of Abyssal Echoes");
+    for k in 0..3 {
+        assert_eq!(standing(&pick, k), OfferStanding::Other);
+        assert_eq!(offers(&pick, k)[0].chance, None);
+        let next = offers(&pick, k)[0].next.as_ref().unwrap();
+        assert_eq!(next.uses, "perfect-exalted-orb");
+        assert_eq!(next.omens, ["omen-of-sinistral-exaltation"]);
+    }
+    // The next slam puts the Rarity behind, then the level decides.
+    let percent = |k: usize| (next_chance(&pick, k) * 10_000.0).round() / 100.0;
+    assert_eq!([0, 1, 2].map(percent), [29.85, 35.09, 35.09]);
+    let whittles = [0, 1, 2].map(|k| whittle(&pick, k));
+    assert_eq!(whittles, [10, 33, 1].map(|l| (WhittleReach::Alone, l)));
 }
 
 /// Reroll or take: only on a step with the omen, and beside the best of these
@@ -471,8 +727,9 @@ fn a_tier_span_that_changes_the_winner_gives_no_pick() {
 
 // --- Listed routes, and the guide's own state -------------------------------
 
-/// A listed route's chance is unknown: a lone target is still the pick,
-/// several tie, and with none nothing sets the options apart. A cost is never
+/// A listed route's chance is unknown: a lone target is still the pick and
+/// several tie. With none its next step is not known either, and of two that no
+/// whittle takes nothing sets one apart; a lower level does. A cost is never
 /// asked for.
 #[test]
 fn a_listed_route_ranks_by_targets_alone() {
@@ -496,15 +753,20 @@ fn a_listed_route_ranks_by_targets_alone() {
     assert_eq!(lone.answer, best(1, RevealRank::Target));
     assert_eq!(offers(&lone, 1)[0].chance, None);
     let several = priced(&belt, &[FLASKS_T1, CHARMS, ARMOUR_T2]);
-    assert_eq!(several.answer, tie(&[0, 2]));
+    assert_eq!(several.answer, tie(&[0, 2], RevealRank::Target));
     let none = priced(&belt, &[CHARMS, ARMOUR_T3]);
-    assert_eq!(none.answer, RevealAnswer::NoPick(NoPick::NoDifference));
+    assert_eq!(none.answer, NO_DIFFERENCE);
     assert!(!none.reroll);
+    let armour_t9 = "{ Desecrated Prefix Modifier \"Studded\" (Tier: 9) — Defences, Armour }
++30(23-51) to Armour";
+    let easier = priced(&belt, &[CHARMS, armour_t9]);
+    assert_eq!(easier.answer, best(1, EASIEST));
+    assert_eq!(offers(&easier, 1)[0].next, None);
 
     // With the omen, a reroll is still the better half.
     let belt = listed("test-reveal-echoes", &two);
     let none = priced(&belt, &[CHARMS, ARMOUR_T3]);
-    assert_eq!(none.answer, RevealAnswer::NoPick(NoPick::NoDifference));
+    assert_eq!(none.answer, NO_DIFFERENCE);
     assert!(none.reroll);
 }
 

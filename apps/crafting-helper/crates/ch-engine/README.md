@@ -868,20 +868,32 @@ the craft, on the guide's reveal step.
 - **Out, per option** (`OptionWorth`, whatever the answer): for each tier it
   may be, whether it is a target, a target's modifier below its floor or
   neither (`OfferStanding`, by `observe` on a clone of the guide), and the
-  chance and cost of `remainder` from there. An option the guide would call an
-  unexpected change is a no fit.
-- **The answer** (`RevealAnswer`): `Best`, by being a target, by chance or by
-  cost; `Tie`; or `NoPick` with its reason. Targets come before the rest, then
-  the lower cost where each has one, else the higher chance. `reroll` goes
+  chance and cost of `remainder` from there, with its first step and that
+  step's chance (`next`), and how a whittle would take the modifier off again
+  (`whittle`: its level, and whether it is the item's lowest or only its
+  side's). An option the guide would call an unexpected change is a no fit.
+- **The answer** (`RevealAnswer`): `Best` or `Tie`, each with what decided
+  (`RevealRank`); or `NoPick` with its reason. Targets come before the rest,
+  then the lower cost where each has one, else the higher chance. Among
+  options that are no target, what those leave equal or unknown goes by two
+  keys more: `NextStep`, the next step hits more often, when it is the same
+  step after each and its chance is known; then `Removal`, the easiest to
+  remove, the lowest modifier level where Omen of Whittling takes it, without
+  an Erasure omen before with one (`lowest_level` says whether none on offer
+  is lower). That a Chaos Orb can take a desecrated modifier is not
+  established, so nothing here promises the removal. `reroll` goes
   with it when the step uses Omen of Abyssal Echoes, no target is on offer and
   no earlier set was seen: reroll if the omen is active, otherwise the answer.
 - **No pick** with a no fit, an unread option, a set that may be incomplete,
   a tier not settled that would change the answer, or nothing to tell the
-  options apart by (no target on a listed route, whose chance is unknown).
+  options apart by: no target, no known number, and the two keys equal or not
+  to be compared.
 
-The guide is not moved: it goes on from the player's next grab. On a route
-that always finishes every chance is 1, so with prices off the options that
-are no target usually tie.
+The guide is not moved: it goes on from the item as the player hovers or grabs
+it next. On a route that always finishes every chance is 1, so with prices off
+the two keys choose among the options that are no target. They are read off the
+remainder each option already has and off the item: no route is planned for
+them.
 
 ## The essence swap's survival in brief
 
@@ -1053,13 +1065,17 @@ names both Strength-sharing desecrated suffixes, after above before
 (`blocker_advice_ranks_the_strength_blockers`), and
 `magic-augment-essence`, whose desecration is its last add, gets none
 (`no_blocker_advice_for_a_last_desecration`). `tests/reveal_pick.rs` (since
-1.0.8) covers the reveal pick over the shipped blueprints and the belts in
+1.0.8) covers the reveal pick over the shipped blueprints and the items in
 `tests/items/last-desecration/`: the guide and the next grab's outcome are as
 without it (`reveal_pick_never_moves_the_guide_baseline`), a target at its
 floor leads, two targets go to the better finish, a cost ranks only when each
 has one, a blocker leads where no target is offered, and each case with a tie,
-a reroll or no pick; unit tests in `src/reveal_pick.rs` hold the spans' and the
-dead ends' cases by their numbers. `tests/essence_swap.rs`
+a reroll or no pick; over the helmet of Live 3 beside them the two keys, what
+switches the second off, and that it takes the Mana
+(`the_live_3_helmet_takes_the_mana`), with what they must never overrule in
+`a_target_or_a_known_number_is_never_overruled_baseline`; unit tests in
+`src/reveal_pick.rs` hold the spans' and the dead ends' cases by their
+numbers. `tests/essence_swap.rs`
 (0.2.0) covers the essence swap's survival over the shipped
 `fractured-essence-swap` and the constructed items in
 `tests/items/essence-swap/` (its README lists them): the issue #28 ring

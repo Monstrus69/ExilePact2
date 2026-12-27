@@ -1065,7 +1065,7 @@ modifiers with that catalyst's tag.
 
 ### The two-sided slam
 
-Added 2026-12-26 (after 1.0.7; the owner's gloves). Our rule, on
+Added 2026-12-26 (1.0.8; the owner's gloves). Our rule, on
 `greater-exaltation-adds-two` and `rare-slots` (both documented) and on
 `greater-needs-two-free` and `greater-one-each-side` (both not established:
 that one modifier lands on each side is inferred from the slot limits and was
@@ -2087,11 +2087,12 @@ its test fails when a catalogued bone has no entry here.
 
 ## Reveal pick
 
-Added 2026-12-26. When the reveal window at the Well of Souls is open on a
-guided craft's reveal step, the app reads the offered modifiers and says
-which one is best for this craft. This section is that rule: a choice of
-ours over what the guide and the route chain already say, not a mechanism of
-the game. It adds no row to § "Facts" and relabels none, and the Python
+Added 2026-12-26 (1.0.8); the choice among options that are no target,
+2026-12-27 (1.0.8, the owner's helmet). When the reveal window at the Well of
+Souls is open on a guided craft's reveal step, the app reads the offered
+modifiers and says which one is best for this craft. This section is that
+rule: a choice of ours over what the guide, the route chain and the item
+already say, not a mechanism of the game. It adds no row to § "Facts" and relabels none, and the Python
 model is not extended for it: the model has no pools, and the rule's numbers
 are the engine's chain's. The engine's `Engine::reveal_pick`
 (`src/reveal_pick.rs`) is its one home; reading the window is `ch-watch`'s,
@@ -2111,7 +2112,24 @@ prices and words are the app's.
   `omens-active-before-use`, not established.
 - Whether opening the window again shows the same offer is not established.
 - Which omens are active, and which option the player takes, the app cannot
-  see. The grab after the reveal says what was taken, as after every step.
+  see. The item says what was taken, hovered or grabbed after the reveal, as
+  after every step.
+- What was revealed can come off again. Omen of Light's Orb of Annulment takes
+  the desecrated modifier whatever its level (`light-removes-desecrated`,
+  documented), so it tells no two options apart. The one removal here that
+  depends on a modifier's level is Omen of Whittling's: its Chaos Orb takes
+  the item's lowest (`whittling-lowest`, documented), by the modifier level,
+  not the tier (`whittling-mod-level`, simulator), a fractured one passed over
+  (`whittling-skips-fractured`, simulator), one of the tied at random
+  (`whittling-tied-level`, simulator), and with an Erasure omen beside it the
+  lowest of that omen's side (`whittling-with-erasure`, simulator). Beside a
+  Forgemark or Bloodmark what it takes is not established
+  (`whittling-beside-mark`).
+- Whether a Chaos Orb can take a *desecrated* modifier at all is not
+  established
+  ([`crafting-mechanics.md`](../crafting-helper/crafting-mechanics.md) has
+  only the owner's word for it, from play). So no route takes such a whittle,
+  and the app says "easiest to remove", never that the removal is certain.
 
 **In.** The guide, at a reveal step; the item that waits for the reveal;
 the options in the reader's order; whether the window shows that every
@@ -2128,7 +2146,7 @@ option is one of:
 **What an option is worth.** Two readings the guide already has, of the item
 it would leave:
 
-1. *Is it a target?* The outcome the guide would give the grab after the
+1. *Is it a target?* The outcome the guide would give the item read after the
    reveal, asked of a copy of the guide. It is a target when it gains a
    missing target, at its floor in force or better, and loses none, whether
    or not the step was aiming at that one. A target's modifier below its
@@ -2143,7 +2161,19 @@ it would leave:
    on to the end from the item has chance 0. A listed route's chance is
    unknown whatever is left, so its remainder is not asked for. Both numbers
    are no better known than the remainder's own (§ "Route chance and expected
-   uses").
+   uses"). The remainder's first step is kept too: which step it is, what it
+   uses with which omens, and its odds.
+3. *How would it come off again?* Read off that item alone: the option's
+   modifier level, and whether a Chaos Orb with Omen of Whittling would take
+   it by the count of § "Removals" (the lowest level of all that is not
+   fractured, held by it alone), would take it only with its side's Erasure
+   omen beside it (the same, over its side), or by neither. That count's
+   condition that the modifier be a removable one is left out, since the
+   option is desecrated (see above). With that Erasure omen on the blocked
+   list the second is as the third. There is no such reading on an item that
+   is not Rare, holds a Forgemark or Bloodmark or an unfractured modifier
+   whose level is not known, nor with the Chaos Orb or Omen of Whittling on
+   the blocked list.
 
 **The order.** Targets come before the rest: with one on offer, only the
 targets are compared, and a lone one is the pick whatever its numbers. Within
@@ -2158,21 +2188,59 @@ route's alternatives:
 
 Options within the tolerance of the best (1e-9, of the larger for a cost) are
 equal: a **tie**, given as one and never broken by order, tier or count of
-currencies. With no number known, several targets are a tie; and with no
-target there is **no difference** to name: any option will do as far as the
-route can say.
+currencies. With no number known, several targets are a tie too.
+
+**When none is a target.** What the order above leaves equal, by a number or
+because none is known, is told apart by two keys more, in this order. They
+never overrule a target, or a cost or chance that names one option: they rank
+only the options still equal, and the second only those the first leaves
+equal. Both are our choice (the owner's wish of 2026-12-27), not a mechanism.
+
+1. **The next step hits more often**: the higher chance of the remainder's
+   first step, equal within the tolerance above. Used only when that step is
+   the same after every option compared (the step, what it uses and its omens)
+   and its chance is known after each. The chance counts what the revealed
+   modifier's family keeps out of that step's pool. It is as well known as
+   every step's odds, no better.
+2. **The easiest to remove**: first an option a whittle takes, then one it
+   takes only with its side's Erasure omen, then the rest; of two in the first
+   or in the second, the lower modifier level, since that one is the likelier
+   to stay the lowest when other modifiers land. Those in the rest are equal
+   whatever their levels: the whittle is not certain to take them. Used only
+   when every option compared has the reading. All options stand on one item
+   in one place, so a lower level is never in a later class. The answer says
+   whether the pick's level is the lowest of *all* on offer: an option an
+   earlier number or key put behind may have a lower one, and the words claim
+   "the lowest level" only when none has.
+
+The answer names the last of the numbers and keys that put an option behind,
+and the first key's chance goes with it. Options equal by everything compared
+stay a tie when a number called them equal or another option is behind them;
+where no number is known and nothing is behind, there is **no difference** to
+name.
 
 A state-ordered route that can take a miss off and try again always
 finishes. There every chance is 1, so with prices off the options that are no
-target are a tie, and only with prices on does the cost tell them apart.
+target are equal until these keys, and with prices on the cost usually tells
+them apart.
+
+*Example* (the owner's helmet, 2026-12-27; no option has a known chance, since
+a second reveal that misses would leave a modifier whose family the route
+cannot know, and the slam after it depends on that). Offered: Rarity of
+Items found T3 (modifier level 10), increased Armour and Evasion T5 (33) and
+maximum Mana T10 (1), beside modifiers of levels 78, 71 and 55. The next step
+is the same Perfect Exalted Orb with Omen of Sinistral Exaltation after each:
+29.85% after Rarity, whose tiers that orb cannot add anyway, 35.09% after the
+other two. Of those a whittle takes either, and Mana's level is the lower: the
+pick is Mana, by the second key.
 
 **No target on offer.** When the step uses Omen of Abyssal Echoes the advice
 has two parts: reroll if the omen is active, otherwise take the best of these
-(or any of a tie, or any at all). That is § "Reveal odds"'s own assumption,
-that the player rerolls exactly when the set holds no target. A different set
-read while the window stayed open means the one reroll is spent, and the
-first part is dropped; a window that closed and came back starts over. A
-target on offer is never advised away.
+(or any of a tie, or any at all where nothing sets them apart). That is
+§ "Reveal odds"'s own assumption, that the player rerolls exactly when the set
+holds no target. A different set read while the window stayed open means the
+one reroll is spent, and the first part is dropped; a window that closed and
+came back starts over. A target on offer is never advised away.
 
 **No pick.** What was read is still judged, and no best is named and no
 reroll advised, when:
@@ -2186,16 +2254,19 @@ reroll advised, when:
   only when all of them name the same option or tie and agree on the reroll.
   Otherwise the spans that decide it are named. Where only the reason differs
   the pick stands: as a target, when it is one in at least one of the ways
-  (its tiers say in which); a pick that is the cheapest in one way and the
-  likeliest in another has no one true reason, so none is given.
+  (its tiers say in which), and as the easiest to remove without "the lowest
+  level", when it has that in some of the ways only; a pick that is the
+  cheapest in one way and the likeliest in another has no one true reason, so
+  none is given. The two keys go through this like the numbers.
 
 With several of these at once the first in this list is the reason.
 
-**Not moved.** Ranking the options leaves the guide as it was, and the grab
-after the reveal is judged as if none had been read
-(`reveal_pick_never_moves_the_guide_baseline`). Held by the engine's
-`tests/reveal_pick.rs`, over the constructed belts of
-`tests/items/last-desecration/`.
+**Not moved.** Ranking the options leaves the guide as it was, and the item
+read after the reveal, hovered or grabbed, is judged as if no option had been
+read (`reveal_pick_never_moves_the_guide_baseline`). No route is planned for
+the two keys: they are read off the one remainder each option already has, and
+off the item. Held by the engine's `tests/reveal_pick.rs`, over the constructed
+belts and the helmet of `tests/items/last-desecration/`.
 
 ## Swap currency and modifier conflicts
 

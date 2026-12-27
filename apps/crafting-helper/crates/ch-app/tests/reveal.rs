@@ -291,13 +291,17 @@ fn quiet(text: &str) -> WatchLineView {
 
 /// Guides `item` with `wanted` (id and floor) on [`SLAM`].
 fn guide(app: &App, item: &str, wanted: &[(&str, u32)], block: &[&str]) {
+    guide_on(SLAM, app, item, wanted, block);
+}
+
+fn guide_on(route: &str, app: &App, item: &str, wanted: &[(&str, u32)], block: &[&str]) {
     app.grab_text(Some(item));
     let targets: Vec<Target> = wanted
         .iter()
         .map(|(id, floor)| Target::new(*id, Some(*floor)))
         .collect();
     app.set_targets(&targets);
-    app.choose_route(SLAM);
+    app.choose_route(route);
     let block: Vec<String> = block.iter().map(|b| b.to_string()).collect();
     app.set_craft_blocked(&block);
     let view = app.accept_craft();
@@ -1443,6 +1447,50 @@ fn equal_options_are_shown_as_a_tie() {
     assert!(c.log().contains(&"reveal: tie options 1, 3".to_string()));
 }
 
+/// Live 3's helmet on that session's route, and what its reveal offered: no
+/// target, no known chance to finish, and still one best before the choice,
+/// with its reason on the line. The owner took the same one.
+#[test]
+fn a_best_is_marked_when_none_is_a_target() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = start_watching(tmp.path(), &shell, &screen);
+    let wanted = [
+        ("prefix-increased-armour-and-evasion-2", 1),
+        COLD,
+        ("suffix-to-dexterity", 3),
+        LIFE,
+        ("prefix-to-armour-2", 1),
+    ];
+    let helmet = reveal_belt("helmet-unrevealed");
+    guide_on("essence-desecrate-double-slam", &app, &helmet, &wanted, &[]);
+    let c = Craft {
+        tmp,
+        shell,
+        screen,
+        app,
+        ms,
+    };
+    c.offer(&[
+        "10% increased Rarity of Items found",
+        "47% increased Armour and Evasion",
+        "+10 to maximum Mana",
+    ]);
+    assert_eq!(
+        c.words(),
+        ["T3 of 3", "T5 of 7", "Best if no reroll | T10 of 10"]
+    );
+    c.says("Reroll if Abyssal Echoes is active, else take option 3: +# to maximum Mana (T10 of 10), not a target but the easiest to remove later: the lowest level.");
+    assert_eq!(
+        c.log()[2..4],
+        [
+            "reveal: options T3/3, T5/7, T10/10",
+            "reveal: no target, option 3 unless rerolled (easier to remove)"
+        ]
+    );
+}
+
 /// What the watch line says of options the engine would not rank.
 const NOT_RANKED: &str =
     "Compare them yourself: the app could not rank these options, so no best is marked.";
@@ -1641,28 +1689,25 @@ fn the_cost_ranks_again_without_another_read() {
         app.tick_watch();
     }
     let line = || app.get_view().craft.guiding.unwrap().watch.unwrap();
-    // The route takes a miss off and tries again: both always finish.
-    let tie =
-        "Reroll if Abyssal Echoes is active, else take option 1 or 2: equally good, none a target.";
-    assert_eq!(line(), quiet(tie));
+    // The route takes a miss off and tries again: both always finish, and the
+    // next exalt tells them apart.
+    let by_step = "Reroll if Abyssal Echoes is active, else take option 2: +# to Strength and Dexterity (T1 of 1), not a target but the next step hits more often (~9.9%).";
+    assert_eq!(line(), quiet(by_step));
 
     let looks = screen.looks().len();
     shell.hold_feed(false);
     let by_cost = "Reroll if Abyssal Echoes is active, else take option 2: +# to Strength and Dexterity (T1 of 1), not a target but the cheapest finish (";
     wait_until("the prices to rank the options", || {
-        shell
-            .last_view()
-            .reveal
-            .is_some_and(|r| r.badges[0].tag.is_none())
+        line().text.starts_with(by_cost)
     });
     let said = line().text;
-    assert!(said.starts_with(by_cost), "{said}");
     assert!(said.ends_with(" per finished item)."), "{said}");
 
     app.update_settings(&json!({ "show_cost": false })).unwrap();
-    assert_eq!(line(), quiet(tie));
-    let tags = shell.last_view().reveal.unwrap().badges;
-    assert!(tags.iter().all(|b| b.kind == RevealBadgeKind::Tied));
+    assert_eq!(line(), quiet(by_step));
+    let kinds = shell.last_view().reveal.unwrap().badges;
+    let kinds: Vec<_> = kinds.iter().map(|b| b.kind).collect();
+    assert_eq!(kinds, [RevealBadgeKind::Plain, RevealBadgeKind::Best]);
     assert_eq!(screen.looks().len(), looks, "no other read");
     app.shutdown();
 }
@@ -2324,6 +2369,12 @@ fn reveal_diag_lines_name_no_modifier() {
     let c = Craft::on(&unclear_belt(), &[LIFE, ARMOUR, FIRE], &[], None);
     c.tick();
     log.extend(diag_lines(c.tmp.path()));
+    // The two keys among options that are no target.
+    let c = Craft::suffix(&[]);
+    c.offer(&[IGNITE, STRENGTH_DEXTERITY]);
+    c.open(&[STRENGTH_DEXTERITY, "+6 to Strength"]);
+    c.ticks(4);
+    log.extend(diag_lines(c.tmp.path()));
     log.retain(|l| l.contains("reveal:"));
     for said in [
         "reveal: window found",
@@ -2337,6 +2388,8 @@ fn reveal_diag_lines_name_no_modifier() {
         "reveal: option 1 under the labels",
         "reveal: no pick (not the grabbed item)",
         "reveal: no target, options 1, 3 unless rerolled",
+        "reveal: no target, option 2 unless rerolled (better next step)",
+        "reveal: pick option 2 (easier to remove)",
     ] {
         assert!(log.iter().any(|l| l == said), "{said}: {log:#?}");
     }
@@ -2346,7 +2399,8 @@ fn reveal_diag_lines_name_no_modifier() {
         "reveal", "looking", "options", "option", "unread", "no", "fit", "window", "gone", "pick",
         "target", "more", "likely", "tie", "unless", "rerolled", "not", "the", "grabbed", "item",
         "badges", "shown", "hidden", "reading", "again", "found", "settled", "count", "reader",
-        "does", "say", "what", "it", "can", "under", "labels",
+        "does", "say", "what", "it", "can", "under", "labels", "better", "next", "step", "easier",
+        "to", "remove",
     ];
     for line in &log {
         for word in line.split(|c: char| !c.is_ascii_alphanumeric()) {

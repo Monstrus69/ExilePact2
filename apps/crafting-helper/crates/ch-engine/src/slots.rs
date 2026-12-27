@@ -5,8 +5,9 @@
 //! these numbers, and the stdlib model computes the same ones.
 //!
 //! Also here: which modifiers a removal may aim at ([`removable`]), which it
-//! may actually take ([`at_risk`]), and the one a whittle is certain to take
-//! ([`whittle_certain`]).
+//! may actually take ([`at_risk`]), the one a whittle takes by the modifiers'
+//! levels ([`whittle_takes`]), and that one where it is a blocker a route may
+//! whittle off ([`whittle_certain`]).
 
 use ch_blueprint::Rarity as BpRarity;
 use ch_data::Kind;
@@ -191,15 +192,26 @@ pub(crate) fn at_risk(st: &State, takes: Takes) -> Vec<usize> {
 
 /// The position in `st.mods` of the one modifier Omen of Whittling is
 /// certain to take on `side` (docs/models/crafting-slots-spec.md,
-/// "Removals"); `omen` is the side an Erasure omen beside it keeps the
+/// "Removals"): the one [`whittle_takes`], when it is a removable non-target
+/// on `side`.
+pub(crate) fn whittle_certain(st: &State, side: Option<Kind>, omen: Option<Kind>) -> Option<usize> {
+    let side = side?;
+    let only = whittle_takes(st, omen)?;
+    let m = &st.mods[only];
+    (m.side == side && removable(m)).then_some(only)
+}
+
+/// The position in `st.mods` of the modifier Omen of Whittling's Chaos Orb
+/// takes by the modifiers' levels alone, whatever that modifier is: a target
+/// or a desecrated one too, and whether a Chaos Orb can take a desecrated one
+/// is not established. `omen` is the side an Erasure omen beside it keeps the
 /// removal to (`whittling-with-erasure`, simulator), when there is one. On a
 /// Rare item, among the modifiers that are not fractured (Whittling passes
 /// over those, `whittling-skips-fractured`, simulator), on the omen's side
-/// with one: every level is known, and the lowest is held by exactly one, a
-/// removable non-target on `side`. Never beside a Forgemark or Bloodmark, on
-/// either side (`whittling-beside-mark`, not established).
-pub(crate) fn whittle_certain(st: &State, side: Option<Kind>, omen: Option<Kind>) -> Option<usize> {
-    let side = side?;
+/// with one: every level is known, and the lowest is held by exactly one.
+/// Never beside a Forgemark or Bloodmark, on either side
+/// (`whittling-beside-mark`, not established).
+pub(crate) fn whittle_takes(st: &State, omen: Option<Kind>) -> Option<usize> {
     if st.rarity != Some(BpRarity::Rare) || st.mods.iter().any(|m| m.mark.is_some()) {
         return None;
     }
@@ -214,9 +226,6 @@ pub(crate) fn whittle_certain(st: &State, side: Option<Kind>, omen: Option<Kind>
         levels.push((m.level?, i));
     }
     let &(lowest, only) = levels.iter().min()?;
-    if levels.iter().filter(|(l, _)| *l == lowest).count() > 1 {
-        return None;
-    }
-    let m = &st.mods[only];
-    (m.side == side && removable(m)).then_some(only)
+    let alone = levels.iter().filter(|(l, _)| *l == lowest).count() == 1;
+    alone.then_some(only)
 }

@@ -875,7 +875,7 @@ impl Say<'_> {
                     "Best"
                 }),
             ),
-            RevealAnswer::Tie { options } if options.contains(&k) => (
+            RevealAnswer::Tie { options, .. } if options.contains(&k) => (
                 RevealBadgeKind::Tied,
                 Some(if self.pick.reroll {
                     "Equal if no reroll"
@@ -927,7 +927,7 @@ impl Say<'_> {
     fn line(&self) -> (String, bool) {
         let (line, warning) = match &self.pick.answer {
             RevealAnswer::Best { option, by } => (self.best_line(*option, *by), false),
-            RevealAnswer::Tie { options } => (self.tie_line(options), false),
+            RevealAnswer::Tie { options, by } => (self.tie_line(options, *by), false),
             RevealAnswer::NoPick(why) => {
                 (self.no_pick_line(why), !matches!(why, NoPick::NoDifference))
             }
@@ -992,6 +992,9 @@ impl Say<'_> {
                     ),
                 }
             }
+            RevealRank::NextStep | RevealRank::Removal { .. } => {
+                format!("{what} but {}{}", self.key(k, by), self.doubt(&[k]))
+            }
         };
         format!(
             "Take option {}: {name} ({}), {why}.",
@@ -1000,13 +1003,57 @@ impl Say<'_> {
         )
     }
 
-    fn tie_line(&self, tied: &[usize]) -> String {
+    /// What put option `k` first where none is a target and the numbers leave
+    /// it equal to others: the two keys of the slots spec's "Reveal pick".
+    /// Nothing for the other reasons.
+    fn key(&self, k: usize, by: RevealRank) -> String {
+        match by {
+            RevealRank::NextStep => {
+                let p = self.range(
+                    k,
+                    |o| o.next.as_ref().and_then(|n| n.chance),
+                    |p| Some((self.percent)(p)),
+                );
+                let p = p.map(|p| format!(" ({p})")).unwrap_or_default();
+                format!("the next step hits more often{p}")
+            }
+            RevealRank::Removal { lowest_level: true } => {
+                "the easiest to remove later: the lowest level".to_string()
+            }
+            RevealRank::Removal {
+                lowest_level: false,
+            } => "the easiest to remove later".to_string(),
+            RevealRank::Target | RevealRank::Chance | RevealRank::Cost => String::new(),
+        }
+    }
+
+    /// What a key's words do not say of the chance to finish: that the route
+    /// cannot from `chosen`, or that another option's is unknown where theirs
+    /// is known. Nothing when theirs is unknown too.
+    fn doubt(&self, chosen: &[usize]) -> String {
+        let chances = self.chances(chosen);
+        let unknown = self.unknown_beside(chosen);
+        if chances.iter().all(|c| c.is_some_and(|c| c <= TOLERANCE)) {
+            let which = if chosen.len() == 1 { "it" } else { "them" };
+            format!("; this route can't finish from {which}")
+        } else if !chances.contains(&None) && !unknown.is_empty() {
+            format!("; {}", chance_unknown(&unknown))
+        } else {
+            String::new()
+        }
+    }
+
+    fn tie_line(&self, tied: &[usize], by: RevealRank) -> String {
         let lead = format!("Take option {}", numbers(tied, "or"));
         let what = match (tied.iter().any(|&k| self.target_floor(k).is_some()), tied) {
             (false, _) => "none a target",
             (true, [_, _]) => "both targets",
             (true, _) => "all targets",
         };
+        if let RevealRank::NextStep | RevealRank::Removal { .. } = by {
+            let key = self.key(tied[0], by);
+            return format!("{lead}: {what} but {key}{}.", self.doubt(tied));
+        }
         let chances: Vec<Option<f64>> = self.chances(tied);
         if chances.contains(&None) {
             // Nothing was known to call them equal by.
@@ -1062,33 +1109,48 @@ impl Say<'_> {
                 )
             }
             NoPick::NoDifference => {
-                "Take any option: none is a target, and this route's chance is unknown.".to_string()
+                "Take any option: none is a target, and nothing the app compares sets them apart."
+                    .to_string()
             }
         }
     }
 
     /// `reveal: …`, numbers and kinds only.
     fn diag(&self) -> String {
+        // The key that decided among options that are no target.
+        let key = |by: &RevealRank| match by {
+            RevealRank::NextStep => " (better next step)",
+            RevealRank::Removal { .. } => " (easier to remove)",
+            RevealRank::Target | RevealRank::Chance | RevealRank::Cost => "",
+        };
         match &self.pick.answer {
-            RevealAnswer::Best { option, .. } if self.pick.reroll => {
+            RevealAnswer::Best { option, by } if self.pick.reroll => {
                 format!(
-                    "reveal: no target, {} unless rerolled",
-                    numbered(&[*option])
+                    "reveal: no target, {} unless rerolled{}",
+                    numbered(&[*option]),
+                    key(by)
                 )
             }
-            RevealAnswer::Tie { options } if self.pick.reroll => {
-                format!("reveal: no target, {} unless rerolled", numbered(options))
+            RevealAnswer::Tie { options, by } if self.pick.reroll => {
+                format!(
+                    "reveal: no target, {} unless rerolled{}",
+                    numbered(options),
+                    key(by)
+                )
             }
             RevealAnswer::Best { option, by } => format!(
-                "reveal: pick {} ({})",
+                "reveal: pick {}{}",
                 numbered(&[*option]),
                 match by {
-                    RevealRank::Target => "target",
-                    RevealRank::Chance => "more likely",
-                    RevealRank::Cost => "cheaper",
+                    RevealRank::Target => " (target)",
+                    RevealRank::Chance => " (more likely)",
+                    RevealRank::Cost => " (cheaper)",
+                    RevealRank::NextStep | RevealRank::Removal { .. } => key(by),
                 }
             ),
-            RevealAnswer::Tie { options } => format!("reveal: tie {}", numbered(options)),
+            RevealAnswer::Tie { options, by } => {
+                format!("reveal: tie {}{}", numbered(options), key(by))
+            }
             RevealAnswer::NoPick(why) => format!(
                 "reveal: no pick ({})",
                 match why {
@@ -1516,6 +1578,7 @@ pub(crate) fn placed_badges(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ch_engine::NextUse;
 
     fn offer(id: &str, tier: u32, of: u32, value: f64) -> Offer {
         Offer {
@@ -1963,6 +2026,13 @@ mod tests {
                     standing,
                     chance,
                     cost,
+                    next: Some(NextUse {
+                        step: "slam".to_string(),
+                        uses: "perfect-exalted-orb".to_string(),
+                        omens: Vec::new(),
+                        chance: Some(0.35),
+                    }),
+                    whittle: None,
                 })
                 .collect(),
         };
@@ -1984,9 +2054,10 @@ mod tests {
         RevealAnswer::Best { option, by }
     }
 
-    fn tie(options: &[usize]) -> RevealAnswer {
+    fn tie(options: &[usize], by: RevealRank) -> RevealAnswer {
         RevealAnswer::Tie {
             options: options.to_vec(),
+            by,
         }
     }
 
@@ -2050,7 +2121,9 @@ mod tests {
             "Take option 1: mod 1 (T2 of 9), the target likeliest to finish (~50%)."
         );
 
-        let tied = |options: &[Worth], which: &[usize]| words(options, tie(which), false).line;
+        let tied = |options: &[Worth], which: &[usize]| {
+            words(options, tie(which, RevealRank::Chance), false).line
+        };
         let wanted: Worth = &[(TARGET, None, None)];
         assert_eq!(
             tied(&[wanted, wanted], &[0, 1]),
@@ -2074,17 +2147,21 @@ mod tests {
     fn a_tie_names_every_equal_option() {
         let target: Worth = &[(TARGET, Some(0.62), Some(4.0))];
         let other: Worth = &[(OTHER, Some(0.62), Some(4.0))];
-        let two = words(&[target, other, target], tie(&[0, 2]), false);
+        let two = words(
+            &[target, other, target],
+            tie(&[0, 2], RevealRank::Chance),
+            false,
+        );
         assert_eq!(two.line, "Take option 1 or 3: equally good, both targets.");
         assert_eq!(two.diag, "reveal: tie options 1, 3");
         let tags: Vec<_> = two.badges.iter().map(|b| b.tag).collect();
         assert_eq!(tags, [Some("Equal best"), None, Some("Equal best")]);
-        let all = words(&[target; 3], tie(&[0, 1, 2]), false);
+        let all = words(&[target; 3], tie(&[0, 1, 2], RevealRank::Chance), false);
         assert_eq!(
             all.line,
             "Take option 1, 2 or 3: equally good, all targets."
         );
-        let none = words(&[other; 2], tie(&[0, 1]), true);
+        let none = words(&[other; 2], tie(&[0, 1], RevealRank::Chance), true);
         assert_eq!(
             none.line,
             "Reroll if Abyssal Echoes is active, else take option 1 or 2: equally good, none a target."
@@ -2160,12 +2237,126 @@ mod tests {
             "Compare them yourself: the app may not see every option, so no best is marked."
         );
         assert!(part.warning && part.badges.iter().all(|b| b.tag.is_none()));
-        let any = said(NoPick::NoDifference);
+    }
+
+    const EASIEST: RevealRank = RevealRank::Removal { lowest_level: true };
+    const EASIEST_LEFT: RevealRank = RevealRank::Removal {
+        lowest_level: false,
+    };
+
+    /// With no target the line names the key that decided, the reroll lead and
+    /// the tags as for every other pick, and the log names it too.
+    #[test]
+    fn a_pick_without_a_target_says_why() {
+        let other: Worth = &[(OTHER, None, None)];
+        let said = |by, reroll| words(&[other; 3], best(2, by), reroll);
+        let step = said(RevealRank::NextStep, false);
+        assert_eq!(
+            step.line,
+            "Take option 3: mod 3 (T2 of 9), not a target but the next step hits more often (~35%)."
+        );
+        assert_eq!(step.diag, "reveal: pick option 3 (better next step)");
+        let level = said(EASIEST, false);
+        assert_eq!(
+            level.line,
+            "Take option 3: mod 3 (T2 of 9), not a target but the easiest to remove later: the lowest level."
+        );
+        assert_eq!(level.diag, "reveal: pick option 3 (easier to remove)");
+        assert!(!step.warning && !level.warning);
+        let tags: Vec<_> = level.badges.iter().map(|b| b.tag).collect();
+        assert_eq!(tags, [None, None, Some("Best")]);
+
+        let first = said(EASIEST, true);
+        assert_eq!(
+            first.line,
+            "Reroll if Abyssal Echoes is active, else take option 3: mod 3 (T2 of 9), not a target but the easiest to remove later: the lowest level."
+        );
+        assert_eq!(
+            first.diag,
+            "reveal: no target, option 3 unless rerolled (easier to remove)"
+        );
+        assert_eq!(first.badges[2].tag, Some("Best if no reroll"));
+        let first = said(RevealRank::NextStep, true);
+        assert_eq!(
+            first.diag,
+            "reveal: no target, option 3 unless rerolled (better next step)"
+        );
+
+        // Two that the key leaves equal, a third behind them.
+        let two = words(&[other; 3], tie(&[0, 2], RevealRank::NextStep), false);
+        assert_eq!(
+            two.line,
+            "Take option 1 or 3: none a target but the next step hits more often (~35%)."
+        );
+        assert_eq!(two.diag, "reveal: tie options 1, 3 (better next step)");
+        assert_eq!(two.badges[0].tag, Some("Equal best"));
+        let two = words(&[other; 3], tie(&[0, 2], EASIEST), true);
+        assert_eq!(
+            two.line,
+            "Reroll if Abyssal Echoes is active, else take option 1 or 3: none a target but the easiest to remove later: the lowest level."
+        );
+        assert_eq!(
+            two.diag,
+            "reveal: no target, options 1, 3 unless rerolled (easier to remove)"
+        );
+    }
+
+    /// The key's words claim nothing of the chance to finish where there is
+    /// something to say of it.
+    #[test]
+    fn a_key_says_what_is_known_of_the_finish() {
+        let known: Worth = &[(OTHER, Some(0.62), None)];
+        let unknown: Worth = &[(OTHER, None, None)];
+        let dead: Worth = &[(OTHER, Some(0.0), None)];
+        let line = |options: &[Worth], answer| words(options, answer, false).line;
+        assert_eq!(
+            line(&[known, known, unknown], best(0, RevealRank::NextStep)),
+            "Take option 1: mod 1 (T2 of 9), not a target but the next step hits more often (~35%); option 3's chance is unknown."
+        );
+        assert_eq!(
+            line(&[dead, dead], best(0, EASIEST)),
+            "Take option 1: mod 1 (T2 of 9), not a target but the easiest to remove later: the lowest level; this route can't finish from it."
+        );
+        assert_eq!(
+            line(&[dead, dead, dead], tie(&[0, 1], EASIEST)),
+            "Take option 1 or 2: none a target but the easiest to remove later: the lowest level; this route can't finish from them."
+        );
+    }
+
+    #[test]
+    fn the_lowest_level_is_claimed_only_when_it_is() {
+        let other: Worth = &[(OTHER, None, None)];
+        let left = words(&[other; 3], best(1, EASIEST_LEFT), false);
+        assert_eq!(
+            left.line,
+            "Take option 2: mod 2 (T2 of 9), not a target but the easiest to remove later."
+        );
+        assert_eq!(left.diag, "reveal: pick option 2 (easier to remove)");
+        let lowest = words(&[other; 3], best(1, EASIEST), false);
+        assert!(lowest.line.ends_with(" later: the lowest level."));
+        let tied = words(&[other; 3], tie(&[1, 2], EASIEST_LEFT), false);
+        assert_eq!(
+            tied.line,
+            "Take option 2 or 3: none a target but the easiest to remove later."
+        );
+    }
+
+    #[test]
+    fn no_difference_says_nothing_sets_them_apart() {
+        let other: Worth = &[(OTHER, None, None)];
+        let none = || RevealAnswer::NoPick(NoPick::NoDifference);
+        let any = words(&[other; 3], none(), false);
         assert_eq!(
             any.line,
-            "Take any option: none is a target, and this route's chance is unknown."
+            "Take any option: none is a target, and nothing the app compares sets them apart."
         );
         assert!(!any.warning);
         assert_eq!(any.diag, "reveal: no pick (no difference)");
+        assert!(any.badges.iter().all(|b| b.tag.is_none()));
+        let first = words(&[other; 3], none(), true);
+        assert_eq!(
+            first.line,
+            "Reroll if Abyssal Echoes is active, else take any option: none is a target, and nothing the app compares sets them apart."
+        );
     }
 }
