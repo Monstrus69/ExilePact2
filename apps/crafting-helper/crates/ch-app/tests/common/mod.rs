@@ -698,6 +698,16 @@ impl FakeReveal {
         }
     }
 
+    /// The window where no label fits beside its panel, over a client of
+    /// [`CLIENT`]'s size: the client's edge is on the panel's left, and on its
+    /// right the guide overlay of [`OVERLAY_SIZE`], at the top centre, where
+    /// it stands unless a test moves it, level with the first option.
+    pub fn no_room_beside(mut self) -> FakeReveal {
+        self.at = (40, 100);
+        self.row.0 = 1000;
+        self
+    }
+
     pub fn row_rect(&self, k: usize) -> RevealRect {
         let (left, top) = self.at;
         let top = top + k as i32 * (self.row.1 + self.gap);

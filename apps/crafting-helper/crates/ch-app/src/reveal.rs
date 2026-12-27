@@ -1330,11 +1330,12 @@ impl BadgePlaces {
 
 /// Where the badges of a set go (`ui-design.md` § "Reveal badges", "Where
 /// the badges sit"), or `None` when no kind of place holds every one of them:
-/// in the options' rows at their right end, else at their left end; else
-/// beside the panel, on its right, else on its left. Each badge's middle is
-/// its option's middle and they all start on one line. No badge covers an
-/// option's text, the guide overlay, the window's title, close button or
-/// Confirm button, or leaves the client.
+/// beside the panel, on its right, else on its left; else in the options'
+/// rows at their right end, else at their left end. So the place does not
+/// hang on how long the options' texts are while there is room beside the
+/// panel. Each badge's middle is its option's middle and they all start on
+/// one line. No badge covers an option's text, the guide overlay, the
+/// window's title, close button or Confirm button, or leaves the client.
 pub fn place_badges(ask: &BadgeAsk) -> Option<BadgePlaces> {
     let options = &ask.layout.options;
     if options.is_empty() || options.len() != ask.lines.len() {
@@ -1358,6 +1359,25 @@ pub fn place_badges(ask: &BadgeAsk) -> Option<BadgePlaces> {
             .collect()
     };
 
+    if let Some(panel) = &ask.layout.panel {
+        for (place, left) in [
+            (RevealPlace::PanelRight, panel.rect.right + px(TEXT_GAP)),
+            (
+                RevealPlace::PanelLeft,
+                panel.rect.left - px(TEXT_GAP) - width,
+            ),
+        ] {
+            let places = BadgePlaces {
+                place,
+                boxes: column(left),
+                notch: px(NOTCH),
+            };
+            if is_clear(&places, ask, 0, px(EDGE_GAP)) {
+                return Some(places);
+            }
+        }
+    }
+
     let rows: Option<Vec<RevealRect>> = options.iter().map(|o| o.row).collect();
     if let (true, Some(rows)) = (ask.complete, rows) {
         let gap = px(EDGE_GAP);
@@ -1380,24 +1400,6 @@ pub fn place_badges(ask: &BadgeAsk) -> Option<BadgePlaces> {
             if in_rows && is_clear(&places, ask, px(TEXT_GAP), gap) {
                 return Some(places);
             }
-        }
-    }
-
-    let panel = ask.layout.panel.as_ref()?;
-    for (place, left) in [
-        (RevealPlace::PanelRight, panel.rect.right + px(TEXT_GAP)),
-        (
-            RevealPlace::PanelLeft,
-            panel.rect.left - px(TEXT_GAP) - width,
-        ),
-    ] {
-        let places = BadgePlaces {
-            place,
-            boxes: column(left),
-            notch: px(NOTCH),
-        };
-        if is_clear(&places, ask, 0, px(EDGE_GAP)) {
-            return Some(places);
         }
     }
     None

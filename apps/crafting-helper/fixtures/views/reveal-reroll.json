@@ -132,7 +132,7 @@
         "fact": null,
         "height": 28,
         "kind": "plain",
-        "left": 0,
+        "left": 6,
         "tag": null,
         "target": false,
         "tier": "T1 of 1",
@@ -143,7 +143,7 @@
         "fact": null,
         "height": 46,
         "kind": "best",
-        "left": 0,
+        "left": 6,
         "tag": "Best if no reroll",
         "target": false,
         "tier": "T1 of 1",
@@ -152,10 +152,10 @@
       }
     ],
     "height": 123,
-    "notch": 0,
-    "place": "row_right",
+    "notch": 6,
+    "place": "panel_right",
     "scale_percent": 100,
-    "width": 136
+    "width": 142
   },
   "status": {
     "kind": "info",

@@ -3,7 +3,9 @@
 //! a fake screen whose reveal window the test opens, changes and closes, the
 //! watch ticked by hand on a clock the test moves. The belts are `ch-engine`'s
 //! constructed ones, and so are the options' texts: the places, sizes and
-//! timing of the game's own window are not established here.
+//! timing of the game's own window are not established here. Two tests of
+//! where the labels go take places measured on the owner's screenshots, as
+//! plain numbers ([`measured_wide`]), and say which are scaled from those.
 //!
 //! The two `_baseline` tests pin what the app does without the feature: the
 //! window is never looked for outside a guided craft's reveal step, nor with
@@ -518,22 +520,32 @@ fn a_set_needs_two_alike_reads() {
 }
 
 /// The badges stand by the options wherever the window is, in the scale of
-/// the display, and a copy that holds them reads as the same offer.
+/// the display, and a copy that holds them reads as the same offer: beside the
+/// panel, and in the rows, where a panel that was not measured puts them.
 #[test]
 fn badges_follow_the_options() {
+    badges_follow(RevealPlace::PanelRight);
+    badges_follow(RevealPlace::RowRight);
+}
+
+fn badges_follow(place: RevealPlace) {
     let c = Craft::prefix();
-    c.offer(&[CHARMS, ARMOUR_T2]);
+    let beside = place == RevealPlace::PanelRight;
+    let mut window = FakeReveal::of(&[CHARMS, ARMOUR_T2]);
+    window.panel_measured = beside;
+    // Room in the rows for the badges at 150 percent too.
+    window.row = (720, 110);
+    c.screen.open(Some(window.clone()));
+    c.ticks(2);
     let first = c.badges().unwrap();
-    assert_eq!(
-        (first.place, first.scale_percent),
-        (RevealPlace::RowRight, 100)
-    );
-    // At the right end of the 640 px rows, 4 px in; each on its row's middle.
+    assert_eq!((first.place, first.scale_percent), (place, 100));
+    // 8 px past the end of the rows, the notch reaching 6 back towards
+    // them, or in them, 4 px from their end; each on its row's middle.
+    let (left, right) = if beside { (2, 100) } else { (-96, -4) };
     let on_screen = c.shell.badges_on_screen();
-    let window = FakeReveal::of(&[CHARMS, ARMOUR_T2]);
     for (k, b) in on_screen.iter().enumerate() {
         let row = window.row_rect(k);
-        assert_eq!((b.left, b.right), (row.right - 96, row.right - 4));
+        assert_eq!((b.left, b.right), (row.right + left, row.right + right));
         assert_eq!(b.top + b.bottom, row.top + row.bottom);
     }
 
@@ -543,7 +555,8 @@ fn badges_follow_the_options() {
     assert_eq!(looks.last().unwrap().badges, on_screen);
     assert_eq!(c.shell.rec().reveal, [true], "the same offer all along");
     assert_eq!(c.badges(), Some(first.clone()));
-    // The control: a look that is not told of them reads them as text.
+    // The control: a look that is not told of them reads those in the rows as
+    // text.
     let ask = RevealAsk {
         badges: Vec::new(),
         text: true,
@@ -553,7 +566,7 @@ fn badges_follow_the_options() {
         panic!("{look:?}");
     };
     let last = polluted.set.options[1].lines.last().unwrap();
-    assert_eq!(last.text, "T2 of 8");
+    assert_eq!(last.text, if beside { ARMOUR_T2 } else { "T2 of 8" });
 
     // The window moves: the badges go with it, the words as they were.
     let mut moved = window.clone();
@@ -605,7 +618,7 @@ fn badges_follow_the_options() {
     c.shell.rec().reveal_scale = Some(Ok(1.5));
     c.tick();
     let large = c.badges().unwrap();
-    assert_eq!(large.scale_percent, 150);
+    assert_eq!((large.place, large.scale_percent), (place, 150));
     let sizes = |r: &RevealView| -> Vec<(u32, u32)> {
         r.badges.iter().map(|b| (b.width, b.height)).collect()
     };
@@ -1037,15 +1050,16 @@ fn known_rows_that_differ_never_confirm() {
 
 // -- text under a badge ------------------------------------------------------
 
-/// A longer option under a badge is read only up to the badge's edge, so its
-/// box touches the badge and never lies across it. The badges go, the options
-/// are read without them, and they are placed clear of the whole text.
+/// A longer option under a badge in its row is read only up to the badge's
+/// edge, so its box touches the badge and never lies across it. The badges go,
+/// the options are read without them, and they are placed clear of the whole
+/// text: nowhere, until there is room beside the panel.
 #[test]
 fn text_cut_at_a_badge_is_read_again() {
     let c = Craft::prefix();
     let window = |options: &[&str]| {
-        let mut w = FakeReveal::of(options);
-        w.char_width = 9;
+        let mut w = FakeReveal::of(options).no_room_beside();
+        w.char_width = 16;
         w
     };
     c.screen.open(Some(window(&[ARMOUR_T3, ARMOUR_T2])));
@@ -1079,7 +1093,13 @@ fn text_cut_at_a_badge_is_read_again() {
         "reveal: badges hidden (reading again)"
     );
     c.ticks(2);
+    assert_eq!(c.badges(), None);
+    c.says("Take option 2: +# to Armour (T2 of 10), a target. No room for the labels.");
+    c.app
+        .update_settings(&json!({ "overlay_position": "bottom-right" }))
+        .unwrap();
     assert_eq!(c.words(), ["T1 of 1", "Best | T2 of 10 | target"]);
+    assert_eq!(c.badges().unwrap().place, RevealPlace::PanelRight);
     let now = c.shell.badges_on_screen();
     assert!(!now.iter().any(|b| b.intersects(&long.line_rect(0, 0))));
 }
@@ -1089,8 +1109,9 @@ fn text_cut_at_a_badge_is_read_again() {
 /// also when a measured edge wobbles.
 #[test]
 fn a_badge_beside_untouched_text_is_not_over_it() {
-    // In the rows, 8 px from the second one's text.
+    // In the rows, the panel not measured, 8 px from the second one's text.
     let mut in_rows = FakeReveal::of(&[ARMOUR_T2, CHARMS]);
+    in_rows.panel_measured = false;
     in_rows.char_width = 8;
     in_rows.row.0 = 8 * CHARMS.len() as i32 + 2 * (92 + 4 + 8);
     // Beside the panel, 2 px with the notch from an option of which no text
@@ -1338,8 +1359,6 @@ fn an_incomplete_set_shows_no_best() {
     c.ticks(2);
     assert_eq!(c.words(), ["T2 of 10 | target", "T1 of 1"]);
     c.warns("Compare them yourself: the app may not see every option, so no best is marked.");
-    // Beside the panel, though the rows have room: no badge may lie on an
-    // option the app did not see.
     assert_eq!(c.badges().unwrap().place, RevealPlace::PanelRight);
     let log = c.log();
     assert_eq!(
@@ -1351,10 +1370,21 @@ fn an_incomplete_set_shows_no_best() {
     );
     // The control: the same options, every one of them found.
     part.complete = true;
-    c.screen.open(Some(part));
+    c.screen.open(Some(part.clone()));
     c.ticks(4);
     assert_eq!(c.words(), ["Best | T2 of 10 | target", "T1 of 1"]);
-    assert_eq!(c.badges().unwrap().place, RevealPlace::RowRight);
+    assert_eq!(c.badges().unwrap().place, RevealPlace::PanelRight);
+
+    // With no room beside the panel there are no labels, though the rows have
+    // room: no badge may lie on an option the app did not see.
+    for (complete, place) in [(false, None), (true, Some(RevealPlace::RowRight))] {
+        let c = Craft::prefix();
+        let mut tight = part.clone().no_room_beside();
+        tight.complete = complete;
+        c.screen.open(Some(tight));
+        c.ticks(2);
+        assert_eq!(c.badges().map(|b| b.place), place);
+    }
 }
 
 #[test]
@@ -1875,6 +1905,16 @@ fn badges_never_cover_text_or_the_guide_overlay() {
                             };
                             found[places.place as usize] += 1;
                             check_places(&ask, &places, overlay);
+                            // In the rows only where neither side had room.
+                            if places.notch == 0 {
+                                let mut no_rows = layout.clone();
+                                no_rows.options.iter_mut().for_each(|o| o.row = None);
+                                let ask = BadgeAsk {
+                                    layout: &no_rows,
+                                    ..ask
+                                };
+                                assert_eq!(place_badges(&ask), None, "{ask:?}");
+                            }
                         }
                     }
                 }
@@ -1932,15 +1972,159 @@ fn check_places(ask: &BadgeAsk, places: &ch_app::BadgePlaces, overlay: RevealRec
     }
 }
 
+/// The reveal window as measured on the owner's screenshot at 3440 x 1417
+/// (2026-12-27), in client pixels: the panel, its rows, the box around each
+/// option's text, and the title, the close button and the Confirm button.
+fn measured_wide() -> RevealLayout {
+    measured(
+        RevealRect::new(940, 637, 1627, 972),
+        (947, 1620),
+        [645, 751, 858, 964],
+        [
+            RevealRect::new(1078, 675, 1490, 722),
+            RevealRect::new(1078, 781, 1490, 829),
+            RevealRect::new(1078, 902, 1490, 921),
+        ],
+        [
+            RevealRect::new(1147, 269, 1420, 315),
+            RevealRect::new(1422, 272, 1460, 311),
+            RevealRect::new(1172, 974, 1396, 1026),
+        ],
+    )
+}
+
+/// About where the guide overlay is on that screenshot: the top centre.
+const WIDE_OVERLAY: RevealRect = RevealRect::new(1480, 35, 1960, 203);
+
+/// A panel whose rows lie between the lines `ys`, each with its text.
+fn measured(
+    panel: RevealRect,
+    (left, right): (i32, i32),
+    ys: [i32; 4],
+    texts: [RevealRect; 3],
+    keep_clear: [RevealRect; 3],
+) -> RevealLayout {
+    let options = texts.iter().enumerate().map(|(k, text)| {
+        let row = RevealRect::new(left, ys[k], right, ys[k + 1]);
+        OptionPlace {
+            rect: row,
+            text: *text,
+            row: Some(row),
+        }
+    });
+    RevealLayout {
+        options: options.collect(),
+        panel: Some(RevealPanel {
+            rect: panel,
+            keep_clear: keep_clear.to_vec(),
+        }),
+    }
+}
+
+/// Where the labels of three options go at scale 1.
+fn places_of(
+    client: (u32, u32),
+    layout: &RevealLayout,
+    complete: bool,
+    overlay: RevealRect,
+) -> Option<ch_app::BadgePlaces> {
+    let ask = BadgeAsk {
+        client,
+        layout,
+        complete,
+        overlay: Some(overlay),
+        lines: &[1, 3, 2],
+        wide: false,
+        scale_percent: 100,
+    };
+    let places = place_badges(&ask)?;
+    check_places(&ask, &places, overlay);
+    Some(places)
+}
+
+/// The helmet's options at 3440 x 1417 leave room in their rows, and the
+/// labels stand beside the panel all the same, as they do at 2560 x 1440: the
+/// place does not hang on how long the options are.
+#[test]
+fn labels_stand_beside_the_panel_when_there_is_room() {
+    let wide = places_of((3440, 1417), &measured_wide(), true, WIDE_OVERLAY).unwrap();
+    assert_eq!(wide.place, RevealPlace::PanelRight);
+    assert_eq!((wide.boxes[0].left, wide.boxes[0].right), (1635, 1727));
+
+    // The same options at 2560 x 1440. The panel is the one measured there
+    // (the gloves'); the rest is the wide window's, scaled by the two panels'
+    // heights (340 to 335).
+    let layout = measured(
+        RevealRect::new(487, 647, 1186, 987),
+        (494, 1179),
+        [655, 763, 871, 979],
+        [
+            RevealRect::new(627, 686, 1045, 733),
+            RevealRect::new(627, 793, 1045, 842),
+            RevealRect::new(627, 916, 1045, 935),
+        ],
+        [
+            RevealRect::new(697, 274, 974, 320),
+            RevealRect::new(976, 277, 1015, 316),
+            RevealRect::new(722, 989, 950, 1042),
+        ],
+    );
+    let overlay = RevealRect::new(1040, 35, 1520, 203);
+    let places = places_of((2560, 1440), &layout, true, overlay).unwrap();
+    assert_eq!(places.place, RevealPlace::PanelRight);
+    assert_eq!((places.boxes[0].left, places.boxes[0].right), (1194, 1286));
+}
+
+/// The rows are for a window with the client's edge on one side of its panel
+/// and the guide overlay on the other, and then only when every option was
+/// found.
+#[test]
+fn labels_go_in_the_rows_only_with_no_room_beside() {
+    let client = (3440, 1417);
+    let place = |layout: &RevealLayout, complete: bool, overlay: RevealRect| {
+        places_of(client, layout, complete, overlay).map(|p| p.place)
+    };
+    // The overlay, as large as it was, level with the options on the right of
+    // a panel whose right edge is at `x`.
+    let level = |x: i32| RevealRect::new(x + 40, 600, x + 520, 768);
+    // The window 900 px further left: 40 px from the client's edge.
+    let shift = |r: RevealRect| RevealRect::new(r.left - 900, r.top, r.right - 900, r.bottom);
+    let mut at_edge = measured_wide();
+    for o in &mut at_edge.options {
+        (o.rect, o.text, o.row) = (shift(o.rect), shift(o.text), o.row.map(shift));
+    }
+    let panel = at_edge.panel.as_mut().unwrap();
+    panel.rect = shift(panel.rect);
+    panel.keep_clear.iter_mut().for_each(|r| *r = shift(*r));
+
+    // One side taken away: the labels stand on the other, every option found
+    // or not.
+    for complete in [true, false] {
+        assert_eq!(
+            place(&measured_wide(), complete, level(1627)),
+            Some(RevealPlace::PanelLeft)
+        );
+        assert_eq!(
+            place(&at_edge, complete, WIDE_OVERLAY),
+            Some(RevealPlace::PanelRight)
+        );
+    }
+    // Both.
+    assert_eq!(
+        place(&at_edge, true, level(727)),
+        Some(RevealPlace::RowRight)
+    );
+    assert_eq!(place(&at_edge, false, level(727)), None);
+}
+
 /// The first kind of place that holds every badge is taken, and through the
 /// app the badges keep off the overlay wherever the setting puts it.
 #[test]
 fn the_badges_take_the_first_place_that_holds_them() {
     let c = Craft::prefix();
     let place = |c: &Craft| c.badges().map(|b| b.place);
-    // Long texts fill the rows' ends.
+    // The rows have room for the badges too.
     let mut window = FakeReveal::of(&[CHARMS, ARMOUR_T2]);
-    window.char_width = 11;
     window.at = (1480, 100);
     c.app
         .update_settings(&json!({ "overlay_position": "bottom-right" }))
@@ -1967,6 +2151,15 @@ fn the_badges_take_the_first_place_that_holds_them() {
     let overlay = RevealRect::new(2560 - 432, 12, 2560 - 12, 172);
     assert!(badges.iter().all(|b| !b.intersects(&overlay)));
     assert_eq!(c.view().overlay.position, OverlayPosition::TopRight);
+
+    // The rows come last: with the client's edge on the panel's left and the
+    // overlay on its right.
+    c.app
+        .update_settings(&json!({ "overlay_position": "top-center" }))
+        .unwrap();
+    c.screen.open(Some(window.clone().no_room_beside()));
+    c.ticks(4);
+    assert_eq!(place(&c), Some(RevealPlace::RowRight));
 
     // An overlay whose size nobody can tell may be anywhere.
     c.shell.rec().overlay_size = Some(Err("no window".to_string()));

@@ -782,17 +782,18 @@ fn main_views() -> Vec<(&'static str, View)> {
             armour,
             &[],
             "top-center",
+            // No room on either side of the window: the labels stand in the
+            // options' rows.
             FakeReveal::of(&[
                 charms,
                 "+290 to Armour",
                 "12% chance for Flasks you use to not consume Charges",
-            ]),
+            ])
+            .no_room_beside(),
         ),
     ));
-    // Texts that fill the rows: the labels stand beside the window, on its
-    // right, or on its left with the overlay in the way.
-    let mut long = FakeReveal::of(&[dexterity, ignite, intelligence]);
-    long.char_width = 18;
+    // The other three beside the window: on its right, or on its left with
+    // the overlay in the way.
     out.push((
         "reveal-tie",
         reveal(
@@ -801,7 +802,7 @@ fn main_views() -> Vec<(&'static str, View)> {
             cold,
             &["orb-of-annulment", "chaos-orb", "omen-of-abyssal-echoes"],
             "top-center",
-            long,
+            FakeReveal::of(&[dexterity, ignite, intelligence]),
         ),
     ));
     out.push((
@@ -815,12 +816,11 @@ fn main_views() -> Vec<(&'static str, View)> {
             FakeReveal::of(&[ignite, dexterity]),
         ),
     ));
-    let mut long = FakeReveal::of(&["+290 to Armour", "l2lo qv", charms]);
-    long.char_width = 12;
-    long.at = (1480, 100);
+    let mut right = FakeReveal::of(&["+290 to Armour", "l2lo qv", charms]);
+    right.at = (1480, 100);
     out.push((
         "reveal-unread",
-        reveal("reveal-unread", &prefix, armour, &[], "top-right", long),
+        reveal("reveal-unread", &prefix, armour, &[], "top-right", right),
     ));
 
     // The trade panel opened over the planning ring craft fills from it
@@ -2193,7 +2193,7 @@ fn fixtures_are_current() {
     assert_eq!(
         badges("reveal-reroll"),
         (
-            RevealPlace::RowRight,
+            RevealPlace::PanelRight,
             words(&["T1 of 1", "Best if no reroll | T1 of 1"])
         )
     );
