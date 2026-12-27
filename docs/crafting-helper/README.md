@@ -183,7 +183,7 @@ start from a bought base.
     where either plan is not fully priced, likelier to finish. Its step
     shows the chance of each target, of at least one and of one on each
     side; that one modifier lands on each side is inferred from the slot
-    limits, not measured in game
+    limits and was seen once in the game, which does not prove it
     ([`crafting-slots-spec.md`](../models/crafting-slots-spec.md) § "The
     two-sided slam"). On these routes
     a step names Omen
@@ -1226,9 +1226,12 @@ start from a bought base.
     nearly every modifier that only a reveal gives has one tier, so `T1 of 1`
     says nothing of a lucky roll;
   - `target`, or `below your T2 floor` for a target's modifier under the
-    floor you chose;
+    floor you chose, or `target if T2 or better` when the value fits tiers on
+    both sides of that floor;
   - `Best` on the option that is best for this craft, `Equal best` on each
-    of a tie.
+    of a tie; while the advice is to reroll first, `Best if no reroll` and
+    `Equal if no reroll`;
+  - or, in place of all this, `Can't read this one` or `Doesn't fit your item`.
 
   A missing target comes before every other option. Among several targets,
   and among the options when none is one, the best leaves the lowest cost per
@@ -1238,12 +1241,11 @@ start from a bought base.
   pick"). The watch line, on the overlay and in the guiding card, names the
   pick and says why. When no option is a target and the step uses Omen of
   Abyssal Echoes, it says to reroll if the omen is active and what to take
-  otherwise, and the label reads `Best if no reroll`; once the window has shown
-  a second, different set without closing, the reroll is spent and that part
-  is dropped. No option is marked best, and the line says why, when an option
-  cannot be read (its label says `Can't read this one`) or does not fit the
-  grabbed item, when the app may not see every option, when the pick hangs on
-  which of two tiers an option has, or when the options cannot be ranked.
+  otherwise; once the window has shown a second, different set without
+  closing, the reroll is spent and that part is dropped. No option is marked
+  best, and the line says why, when an option cannot be read or does not fit
+  the grabbed item, when the app may not see every option, when the pick hangs
+  on which of two tiers an option has, or when the options cannot be ranked.
   Where the labels do not all fit there are none, and the line alone gives
   the result. The app clicks and rerolls nothing: you choose, and the guide
   goes on from the item, read or grabbed, as after every step. The words,
@@ -3120,11 +3122,11 @@ release already exists, only its assets are replaced.
   not read (the watch line says to move the overlay in Settings or grab
   the item); the game draws the tooltip beside the hovered item, often at
   the window's left edge, so choose a place clear of where you hover.
-- **The reveal labels** (since 1.0.8) rest on seven screenshots of the
-  owner's, three reveals in all
-  ([research note](crafting-helper-research.md#reveal-window-well-of-souls)).
-  Whether they were seen working in the game is in the release notes of
-  1.0.8.
+- **The reveal labels** (since 1.0.8) were built from seven screenshots of
+  the owner's, three reveals in all
+  ([research note](crafting-helper-research.md#reveal-window-well-of-souls)),
+  and tried in one session of the game, on two more
+  ([Live 2](crafting-helper-research.md#live-2-the-reveal-labels-in-the-game)).
   - **What the app cannot know.** It cannot tell whether Omen of Abyssal
     Echoes is active, so with no target on offer its advice has two parts,
     reroll if it is and what to take if it is not. Nor can it tell which
@@ -3140,10 +3142,11 @@ release already exists, only its assets are replaced.
     tiers. The same when an option fits no modifier the grabbed item could be
     offered, and when the app cannot show from the window itself that it saw
     every option.
-  - **Measured at two sizes only**, 2560 x 1440 and a 1920 x 1080 window,
-    both 16:9. At any other the app scales by the height of the game's
-    window, which is an assumption: on a 21:9 or 16:10 screen it may not
-    find the window, and then there are no labels, or no best. The
+  - **Measured at three sizes**, 2560 x 1440, a 1920 x 1080 window and a wide
+    one of 3440 x 1417, which showed that the height of the game's window sets
+    the scale, not its width. At any other size the app takes the same to
+    hold, which is an assumption: on a 16:10 screen, say, it may not find the
+    window, and then there are no labels, or no best. The
     `watch: minute:` line in `diag.log` counts such looks and how far they
     got.
   - **Not seen yet**: the window during and after a reroll, an option too
@@ -3608,9 +3611,10 @@ release already exists, only its assets are replaced.
     Perfect Exalted Orb with Omen of Greater Exaltation and no side omen, on
     a rare with one free prefix and one free suffix, adds one modifier on
     each side. The omen adds two modifiers and each side has room for one, so
-    it is inferred from the slot limits, not measured in game
-    (`greater-one-each-side`, not established), and the step says so beside
-    its chances. If the game does something else, the guide reports the
+    it is inferred from the slot limits (`greater-one-each-side`, not
+    established), and the step says so beside its chances. It was seen once
+    in the game (2026-12-27), with a Greater Exalted Orb; one try does not
+    prove it. If the game does something else, the guide reports the
     result as unexpected. It is planned only for that orb, from item level
     50, never on Jewels, and never where a missing target is one the orb
     cannot place. Where both plans finish for certain, as they do when every
@@ -4291,9 +4295,17 @@ an item needs one more modifier on each side, it can go for both with one orb.
   the screen* on. The copy of the screen stays in memory, as before, and
   `diag.log` gets option numbers and tiers, never a modifier. To turn the
   labels off, use *Label the reveal options* in Settings, *Overlay*.
-- **Not certain.** The reveal labels are not yet confirmed in the game. They
-  were built from screenshots at 2560 x 1440 and of a 1920 x 1080 window. On
-  another screen shape, 21:9 for example, they may not show.
+- **Tried in the game, on two items.** On gloves at 2560 x 1440 and on a
+  helmet in a window of 3440 x 1417, each of the three options got its tier,
+  and the tier of the option taken was the one the item's copied text then
+  gave. On the gloves no option was a target, and the helper marked none and
+  said why; on the helmet it marked the target `Best`. The labels went away
+  after *Confirm*, and with the switch off there were none. Hovering the item
+  after the reveal was not read on either item; a grab, tried on the helmet,
+  was.
+- **Not certain.** A reroll was not tried. The labels were measured at those
+  two sizes and in a 1920 x 1080 window; on another screen shape, 16:10 for
+  example, they may not show.
 - **One orb for both sides, the two-sided slam.** It is offered when a rare
   has exactly one free prefix and one free suffix and each side misses a
   target: one Perfect Exalted Orb with Omen of Greater Exaltation and no side
@@ -4304,8 +4316,9 @@ an item needs one more modifier on each side, it can go for both with one orb.
   only prices tell them apart, so turn on *Show average cost* in Settings to
   get it. The step
   shows the chance of each target, of at least one and of one on each side.
-  That one modifier lands on each side is inferred from the slot limits, not
-  measured in game. If the game does something else, please report it.
+  That one modifier lands on each side is inferred from the slot limits. It
+  was seen once in the game, with a Greater Exalted Orb, which does not prove
+  it. If the game does something else, please report it.
 - **Quality or a socket added during a craft no longer stops the screen
   reading.** An item you grabbed without quality could not be read any more
   once it had some.

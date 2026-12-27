@@ -1065,12 +1065,15 @@ Nothing here was read from the game's code.
 The window at the Well of Souls that offers the modifiers an unrevealed
 desecrated modifier can become. "Measured" is read off the pixels of the
 owner's screenshots of the installed game (2026-12-26: three reveals, at 2560 x
-1440 and in a 1920 x 1080 window) or off the item's copied text. "Older exe" is
+1440 and in a 1920 x 1080 window) or off the item's copied text. "Measured,
+Live 2" is the same for the crafting helper's session of 2026-12-27: two more
+reveals, at 2560 x 1440 and in a wide window of 3440 x 1417. "Older exe" is
 a static reading of a `PathOfExile.exe` dated 2026-10-19, from before 1.0;
 "installed exe" is a static reading of names alone in the one dated 2026-12-24.
 How each was read, with the controls:
 [`crafting-helper/crafting-helper-research.md`](crafting-helper/crafting-helper-research.md)
-§ "Reveal window (Well of Souls)".
+§ "Reveal window (Well of Souls)" and its "Live 2: the reveal labels in the
+game".
 
 - **Names**: the window is `UnveilingWindow`, with the parts
   `mod_selection_frame`, `mod_selection_layout`, `unveiling_description` and
@@ -1079,23 +1082,35 @@ How each was read, with the controls:
   panel of options, a Confirm button under it. At 2560 x 1440 the frame is 699
   x 340 outside and 7 thick, its top at 647; at 1920 x 1080 it is 523 x 255,
   its top at 485. The window is centred, or further left with the inventory
-  open (the frame's left edge at 931 or 487 at 1440).
-- **Scale**: the lengths at 1080 are three quarters of those at 1440
-  (measured). Both sizes are 16:9, so whether the client's height or its width
-  sets them is not established; the crafting helper assumes the height.
+  open (the frame's left edge at 931 or 487 at 1440). At 3440 x 1417, with the
+  inventory open, the frame is 687 x 335 with its corner at 940, 637 (measured,
+  Live 2).
+- **Scale**: the client's height sets it. The lengths at 1080 are three
+  quarters of those at 1440 (measured; both sizes are 16:9), and at 3440 x
+  1417 the frame is 1417/1440 of its size at 1440, where the width would make
+  it 939 x 457 (measured, Live 2, one wide window). How far left it stands of
+  the client's middle with the inventory open follows the height too: 444 at
+  1440, 437 at 1417. Not measured at 16:10 or on a client narrower than 16:9.
 - **Options** (measured): rows of equal height, 685 x 108 at 1440 and 514 x
   81 at 1080, that fill the panel with nothing between them; three in each of
-  three reveals. The older exe makes one for each entry of a list, with no
-  number written in (static reading), and three are documented
+  five reveals, two of them in Live 2. The older exe makes one for each entry
+  of a list, with no number written in (static reading), and three are
+  documented
   ([`models/crafting-slots-spec.md`](models/crafting-slots-spec.md),
   `desecrate-adds-unrevealed`); that it is always three is not established.
 - **An option's text** (measured): the modifier's stat lines with their
   values, centred, in small caps, one or two lines. The two are 22 pixels apart
-  at 1080, on the one option of two lines seen; none was seen at 1440.
+  at 1080, and 29 at 2560 x 1440 and at 3440 x 1417 (measured, Live 2).
   No tier, level, range or other line on any of the options seen. The older
   exe hands the text no tier, level or range either, but adds one extra line
   for some modifiers and can put a wording around the whole text; the words
   of neither were read (static reading), so both may still exist.
+- **Letters and words** (measured, on 75 lines of these options and of
+  tooltips' modifiers, which have the same letters): two words stand further
+  apart than any two letters. In pixels without a letter, at most 5 between
+  letters and at least 7 between words at 1440; at most 4 and at least 5 at
+  1080. So the words of a line can be counted on the pixels alone. At 1080 the
+  two differ by one pixel, and letters not among those seen may close it.
 - **Underlined words** (measured): names of game terms, some and not all. What
   pointing at one shows is not established.
 - **Selecting** (measured): a click turns the row's ground, edges and text
@@ -1120,13 +1135,15 @@ How each was read, with the controls:
   exclusive (desecrated) and two ordinary ones on gloves and on a belt, three
   ordinary ones on a body armour. On the belt and the body armour, whose copies
   name the hidden modifier's side, all were of that side; the gloves' were all
-  suffixes, their hidden side not recorded.
+  suffixes, their hidden side not recorded. Three ordinary ones, all of the
+  hidden modifier's side, on another pair of gloves and on a helmet (measured,
+  Live 2).
 - **The item's copy** (measured): a hidden prefix is `"Veiled"`, a hidden
   suffix `"of the Veil"`. After the Confirm the option has a `Desecrated`
   header with its tier, which was the tier the data gives for the value the
-  window showed (one item).
+  window showed (one item; two more, measured, Live 2).
 - **Reroll**: a part of its own with a button and a count (static reading,
   older exe); none was visible without the Omen of Abyssal Echoes. How it
-  looks is not established.
-- Not established: a line too long for its row, other window sizes, screen
-  shapes and client languages.
+  looks is not established: Live 2 had no such omen either.
+- Not established: a line too long for its row, window sizes and screen shapes
+  other than the three above, and other client languages.

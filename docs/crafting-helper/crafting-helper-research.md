@@ -1179,8 +1179,9 @@ The window at the Well of Souls that offers the modifiers an unrevealed
 desecrated modifier can become: first what the game's code says of it, a
 **static reading**, most of it of an exe from before 1.0; then what the
 owner's screenshots of the current game show, **measured** on their pixels
-(§ "What the screenshots show" below), and which of the readings held. The
-facts alone are in
+(§ "What the screenshots show" below), and which of the readings held; last,
+what the app's labels did in the game (§ "Live 2: the reveal labels in the
+game"). The facts alone are in
 [`docs/RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal window
 (Well of Souls)".
 
@@ -1287,8 +1288,9 @@ values are checked by the tiers they give, below. So OCR reads this window.
 
 **The panel** (measured on the pixels, client pixels). The lengths at 1080 are
 three quarters of those at 1440, to the pixel's rounding. Both sizes are 16:9,
-so whether the client's height or its width sets the scale is **not
-established**; the app assumes the height.
+so these shots alone do not show whether the client's height or its width sets
+the scale. A wide window in Live 2 does: the height (§ "Live 2: the reveal
+labels in the game").
 
 | | 2560 x 1440 | 1920 x 1080 |
 |---|---|---|
@@ -1296,7 +1298,7 @@ established**; the app assumes the height.
 | its top left corner | 931, 647 (`19-reveal-first.png`); 487, 647 (`21-reveal-a-options.png`, 22, 24) | 366, 485 (`23-reveal-a-alt.png`, `26-reveal-b-1080p.png`) |
 | the frame's thickness | 7 | 5 |
 | one option's row | 685 x 108 | 514 x 81 |
-| line to line in an option of two lines | 29 | 22 |
+| line to line in an option of two lines | not seen | 22 |
 
 - **Place.** The window is centred in 19 and stands 444 pixels further left
   in the others, where the inventory is open. Its height on the screen is the
@@ -1425,9 +1427,124 @@ active, so that check was not run); what pointing at an underlined word
 shows; a line too long for its row; a reveal of any other number of options
 than three, which is also what is documented
 ([`crafting-slots-spec.md`](../models/crafting-slots-spec.md),
-`desecrate-adds-unrevealed`); the picture while the options appear; and any
-other window size, screen shape or client language. At those the app scales
-the lengths by the client's height, which is an assumption (above). Where it
-is wrong, on a 21:9 or 16:10 screen say, the panel is not found or not called
-complete, and there are no labels or no pick. One screenshot of the options at
-a size that is not 16:9 would settle it.
+`desecrate-adds-unrevealed`); the picture while the options appear; any client
+language but English; and any window size or screen shape but the three
+measured (the third, 3440 x 1417, in Live 2, below). At another the app scales
+the lengths by the client's height, as at those three; that this holds there
+too is an assumption. Where it is wrong, on a 16:10 screen say, the panel is
+not found or not called complete, and there are no labels or no pick. One
+screenshot of the options at that size would settle it.
+
+### Live 2: the reveal labels in the game
+
+Measured 2026-12-27, 10:53-11:22Z (times UTC), with the workorder's Live
+procedure 2 (capture
+`.claude/workorders/crafting-helper-desecration-reveal-live-2.md`; neither it
+nor its screenshots are in the repository). The build was the release exe of
+commit `6a0ad05`, version 1.0.8 (SHA-256 `ec9f9d5d…5c0cc1`), with a store
+folder of its own. The app sent the game nothing: the owner grabbed, revealed,
+chose, confirmed and used the orb by hand. The targets, the route and the
+switch were set in the app's own window by the agent that ran the session.
+
+Two rares, each with a hidden desecrated prefix: a pair of gloves (Blacksteel
+Gauntlets) with the game at 2560 x 1440, and a helmet (Champion Helm) with the
+game in a maximised window on a 3440 x 1440 monitor, whose client is 3440 x
+1417.
+
+The checks, each against the capture's `## Checks`:
+
+- **build**: pass. The exe was newer than the last change to the app, and its
+  `start:` line said 1.0.8.
+- **control**: pass. `grab from the shortcut: 20 lines` with the game in
+  front, a path known to work since 1.0.
+- **tiers-shown**: pass. The gloves' three options logged as `reveal: options
+  T6/6, T6/9, T3/9`, and the same three stood on the labels.
+- **pick-or-reason**: pass. On the gloves no option was a target and the
+  route's chance was not known, so none said `Best`: the log had `reveal: no
+  pick (no difference)`, and the watch line said to reroll if the omen is
+  active and else to take any, and why. The helmet showed the other case:
+  `T4/6, T3/6, T3/7`, then `reveal: pick option 3 (target)` and `Best` on it.
+- **placement**: pass, judged at 2560 x 1440. The labels stood beside the
+  panel, 8 pixels right of the frame, each within 4 pixels of the height of
+  its option's text, none over a text or the Confirm button. On the helmet
+  they stood inside the panel, at the right end of the rows, 33 pixels clear
+  of the longest text and level within 3. The owner liked the first better.
+- **hides-after**: pass. `reveal: badges hidden (window gone)` after the
+  Confirm, and the owner saw them go.
+- **tier-matches-grab**: pass. The option taken on the gloves was labelled `T3
+  of 9`, and the item's copy then said `(Tier: 3)`. The helmet, too: `T3 of 7`
+  and `(Tier: 3)`.
+- **off-hides**: pass. With *Label the reveal options* off, the helmet's
+  options were on the screen with no label, and the log had no look for the
+  window in those six minutes. Switched on with the same options open, it had
+  `reveal: looking`, the window and the options within a second or so: the
+  control that shows the switch, and nothing else, had kept it quiet.
+- **stop-clean**: pass. `stop`, and the process ended by itself. The one
+  `error:` line of the session, the overlay's window no longer valid, fell in
+  the last twenty seconds, while the agent was closing the app and had sent
+  the overlay's window a close message by mistake; that this caused it is
+  inferred.
+- **reroll**: not run. The owner had no Omen of Abyssal Echoes.
+- **one-each-side**: pass, one try. A Greater Exalted Orb with Omen of Greater
+  Exaltation as the only active omen (the owner's word), on the helmet with two
+  prefixes and two suffixes, added one prefix and one suffix; the four others
+  kept their values. What that does and does not show is in
+  [`crafting-slots-spec.md`](../models/crafting-slots-spec.md),
+  `greater-one-each-side`.
+- **ultrawide**: not run as written, since the client never was 3440 x 1440.
+  At 3440 x 1417 the app looked, found the window and read all three options,
+  with the labels level. What that shows of the scale is next.
+
+**The height sets the scale**, measured for this one wide window. The frame
+was measured in the session's screenshots by the same signature as before, a
+band 7 pixels thick between two dark lines (`27-reveal-wide-options.png` is
+the wide one); run the same way on `21-reveal-a-options.png`, the measurement
+gave the 699 x 340 of the table above.
+
+| Client | Frame, outer edge | Its top left corner | If the width set it |
+|---|---|---|---|
+| 2560 x 1440 (gloves) | 699 x 340 | 487, 647 | the same |
+| 3440 x 1417 (helmet) | 687 x 335 | 940, 637 | 939 x 457 |
+
+1417 is 0.984 of 1440, and 0.984 of 699 x 340 is 688 x 335. The place follows
+the height as well: with the inventory open, as in both, the window stands 437
+pixels left of the middle of the wide client, and 0.984 of the 444 measured
+above is 437. Not tried: a client of 3440 x 1440, a 16:10 one, and one
+narrower than 16:9.
+
+**What the game showed besides**, measured:
+
+- **Lines.** The gloves' first option has two lines, 29 pixels apart at 1440.
+  The helmet's first two have two each, 29 pixels apart at 3440 x 1417. The
+  same measurement gave 22 on the 1080 shot 26, as in the table above.
+- **What was offered**, by the ids in `data/classes`: on the gloves
+  `prefix-increased-armour-and-evasion-2`, `prefix-to-maximum-mana` and
+  `prefix-adds-to-lightning-damage-to-attacks`; on the helmet
+  `prefix-increased-armour-and-evasion-3`,
+  `prefix-increased-armour-and-evasion-2` and
+  `prefix-increased-armour-and-evasion`. Three each time, all ordinary, all of
+  the hidden modifier's side. So of five reveals two held an exclusive one.
+- **After the Confirm** both copies had the option taken under `{ Desecrated
+  Prefix Modifier "…" (Tier: 3) }`, where the gloves' copy before had
+  `"Veiled"`.
+
+**Beside the checks:**
+
+- **The hover after the reveal was not read, on either item.** The gloves gave
+  `Can't read the item (an unrevealed or fractured modifier)`, the helmet
+  `Can't read the item (it may be cut off at the window's edge)`, though its
+  tooltip stood whole on the screen, well clear of every edge
+  (`28-rare-helmet-revealed-plain.png`). The log does not say what the reader
+  saw. A grab of the helmet was taken, and the guide went on: `craft: miss at
+  reveal`, since the option taken was a target, but not the one the step had
+  aimed at.
+- **The window was lost for a moment** twice, and found again within a second
+  or so: on the gloves before any options were read, on the helmet between two
+  readings of the same options. Why is not established.
+- **Cost.** A whole minute with the options open and the game mostly in front
+  counted 86 to 106 copies, each a look for the window, 53 to 58 OCR reads,
+  and 5.3 to 6.9 s busy.
+
+Not observed: a tie, an option it could not read, one that does not fit the
+item, labels with no room or under the guide overlay, and any reveal of other
+than three options.
