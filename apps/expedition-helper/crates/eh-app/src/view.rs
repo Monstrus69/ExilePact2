@@ -17,6 +17,7 @@
 //!   [`Tag`]), and the note's ([`Missing`], [`note_out_of_view`],
 //!   [`note_without_prices`]).
 
+use eh_core::worth::UNDER_A_TENTH;
 use eh_watch::Unseen;
 use serde::{Deserialize, Serialize};
 
@@ -556,6 +557,15 @@ impl RowAnswer<'_> {
             RowAnswer::NotYet => vec![line(&[(NO_PRICE_YET, Tone::Value)])],
             RowAnswer::NoPrices => vec![line(&[(NO_PRICE, Tone::Value)])],
             RowAnswer::Unread => vec![line(&[("Can't read this one", Tone::Unread)])],
+        }
+    }
+
+    /// Whether its label needs the wide box (§ "Sizes").
+    pub(crate) fn wide(&self) -> bool {
+        match self {
+            RowAnswer::Value { amount, few_trades } => *few_trades || *amount == UNDER_A_TENTH,
+            RowAnswer::NoValue(_) | RowAnswer::Unread => true,
+            RowAnswer::NotYet | RowAnswer::NoPrices => false,
         }
     }
 

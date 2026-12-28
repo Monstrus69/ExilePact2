@@ -9,6 +9,8 @@ use std::sync::OnceLock;
 use ep_prices::Quotes;
 use serde::Deserialize;
 
+use crate::row::Name;
+
 /// The table as shipped, built into the app.
 const SHIPPED: &str = include_str!("../../../data/rewards.json");
 /// The table's format this crate reads.
@@ -45,6 +47,8 @@ pub struct Reward {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rewards {
     rows: Vec<Reward>,
+    /// Each row's name as a text is compared with it ([`crate::row`]).
+    names: Vec<Name>,
 }
 
 #[derive(Deserialize)]
@@ -70,7 +74,10 @@ impl Rewards {
         if file.schema != SCHEMA {
             return Err(format!("schema {} is not {SCHEMA}", file.schema));
         }
-        let table = Rewards { rows: file.rows };
+        let table = Rewards {
+            names: file.rows.iter().map(|r| Name::of(&r.name)).collect(),
+            rows: file.rows,
+        };
         for name in ["Exalted Orb", "Chaos Orb", "Divine Orb"] {
             if table.id_of(name).is_none() {
                 return Err(format!("{name} has no id, and prices are counted in it"));
@@ -82,6 +89,10 @@ impl Rewards {
     /// Every reward, in the file's order.
     pub fn rows(&self) -> &[Reward] {
         &self.rows
+    }
+
+    pub(crate) fn names(&self) -> &[Name] {
+        &self.names
     }
 
     /// The reward of exactly this name.

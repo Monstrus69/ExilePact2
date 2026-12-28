@@ -44,3 +44,13 @@ strip = true
 # (issue #38); this workspace's own crates keep full debuginfo.
 [profile.dev.package."*"]
 debug = "line-tables-only"
+
+# Debug builds and tests: the reward names' match is optimised, with debug
+# assertions and overflow checks still on. A test of `eh-core` runs it over
+# every misread name of the table. Measured 2026-12-28 on 12 cores: 30 s with
+# neither, 21 s with `qt-screen` alone, 3 s with both.
+[profile.dev.package.qt-screen]
+opt-level = 2
+
+[profile.dev.package.eh-core]
+opt-level = 2

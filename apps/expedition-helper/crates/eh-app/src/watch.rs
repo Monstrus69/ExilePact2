@@ -1,0 +1,786 @@
+//! The watch: when the app looks at the game, and what its looks come to.
+//!
+//! [`Watch::tick`] does what is due and says how long to wait for the next.
+//! [`crate::App::start`] runs it on a thread of its own; a test takes the
+//! watch ([`crate::App::watch`]) and ticks it by hand, on its own clock.
+//!
+//! **A look** comes every [`LOOK_EVERY`] while the switch is on. It asks which
+//! window is in front and copies nothing unless that is the game.
+//!
+//! - *No list open*: one copy of the reader's small area. Only when that says
+//!   that a list is open is the list's area copied, too, and read.
+//! - *A list open*: one copy of the list's area and no other. The OCR runs only
+//!   when the reader says that it shows another list than the copy read last.
+//! - *Something like a list, and no row in it*: read once. The next look copies
+//!   the list's area once more, in case the first fell into the moment the
+//!   panel was drawn. After that it is copied only when the small area changed.
+//!   Neither copy is read unless it shows another picture than the one read.
+//!
+//! **Two reads alike** settle a list, and only a settled one gets labels. A
+//! look that shows the picture just read counts as the second: the same picture
+//! would read the same, so a still list is read once.
+//!
+//! **The labels** go on the first look that shows anything else, before that
+//! is read, and within [`POINTER_EVERY`] when the mouse pointer comes onto the
+//! list or its scrollbar. They come back only by a look that shows the rows
+//! they stand beside, with the game still in front and the pointer elsewhere,
+//! both asked right before.
+//!
+//! **The memory** of a list that scrolls ([`eh_core::memory`]) takes in every
+//! read, settled or not, so that rows scrolled past count. It is lost with the
+//! list, and when [`NO_LOOK_FOR`] passed without a look that saw it: the list
+//! may have been closed and another one opened meanwhile.
+//!
+//! **What a look costs** is counted ([`Minute`]) and logged every
+//! [`MINUTE_EVERY`], in copies, their pixels, reads and this thread's own CPU
+//! time: a copy spends most of its 10 ms waiting.
+
+use std::collections::BTreeMap;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::{Arc, Weak};
+use std::time::Duration;
+
+use eh_core::{read_row, End, Memory, Rewards, Stretch};
+use eh_watch::{
+    Areas, BackendError, ClientSize, Image, List, ListRead, ListReader, PixelRect, Unseen,
+};
+
+use crate::app::{App, Looking};
+use crate::glue::{CallFailed, Client, Screen};
+use crate::list::Beside;
+use crate::place::Place;
+use crate::view::{Status, Task, BLACK_COPIES, UNSETTLED_SECONDS};
+
+/// From the start of one look to the start of the next.
+pub const LOOK_EVERY: Duration = Duration::from_millis(500);
+/// How often the pointer is asked for while labels are up.
+pub const POINTER_EVERY: Duration = Duration::from_millis(100);
+/// After this long without a look that saw it, a list counts as another one
+/// (chosen, not measured: three looks missed).
+pub const NO_LOOK_FOR: Duration = Duration::from_secs(2);
+/// How often the log says what the looks cost.
+pub const MINUTE_EVERY: Duration = Duration::from_secs(60);
+/// How far apart two reads may see an edge of the same row, in pixels: the row
+/// under the mouse has another border (chosen, not measured).
+const STILL: i32 = 2;
+
+/// What the looks tell the app.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Watched {
+    /// What the app is doing or cannot do, but for the labels' own part, which
+    /// depends on the prices and on the label window.
+    pub(crate) status: Status,
+    /// The last list that settled; it stays after it was closed.
+    pub(crate) list: Option<Memory<'static>>,
+    /// The rows of [`Watched::list`] on the screen, while it is open.
+    pub(crate) beside: Option<Beside>,
+    /// The labels may stand: this look saw their rows, and the pointer is not
+    /// on the list.
+    pub(crate) up: bool,
+}
+
+/// The screen's calls that can fail, in the order the status line says them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Call {
+    Window,
+    Copy,
+    English,
+    Read,
+    Scale,
+    Pointer,
+}
+
+impl Call {
+    fn task(self) -> Task {
+        match self {
+            Call::Window => Task::FindTheWindow,
+            Call::Copy => Task::SeeTheGame,
+            Call::English | Call::Read => Task::ReadTheList,
+            Call::Scale | Call::Pointer => Task::ShowTheLabels,
+        }
+    }
+}
+
+/// One read of a list, without the text it came from.
+struct Read {
+    panel: PixelRect,
+    list: PixelRect,
+    /// The whole rows top to bottom.
+    boxes: Vec<PixelRect>,
+    /// What they give, row for row.
+    rows: Stretch<'static>,
+    /// How many of them gave any text.
+    with_text: usize,
+}
+
+impl Read {
+    /// `None` for a list that shows no whole row.
+    fn of(list: List) -> Option<Read> {
+        let first = list.rows.iter().position(|r| r.whole)?;
+        let whole = list.rows[first..].iter().take_while(|r| r.whole);
+        let whole: Vec<_> = whole.collect();
+        // A cut row is one the app has not read.
+        let end = |cut: bool, unseen: Unseen| match unseen {
+            _ if cut => End::MoreRows,
+            Unseen::No => End::Reached,
+            Unseen::Yes => End::MoreRows,
+            Unseen::Unknown => End::Unknown,
+        };
+        let text = |r: &&eh_watch::Row| r.text.as_deref().is_some_and(|t| !t.trim().is_empty());
+        let read = |r: &&eh_watch::Row| read_row(Rewards::shipped(), r.text.as_deref()?);
+        Some(Read {
+            panel: list.panel,
+            list: list.list,
+            boxes: whole.iter().map(|r| r.rect).collect(),
+            with_text: whole.iter().copied().filter(text).count(),
+            rows: Stretch {
+                rows: whole.iter().map(read).collect(),
+                above: end(first > 0, list.above),
+                below: end(first + whole.len() < list.rows.len(), list.below),
+            },
+        })
+    }
+
+    /// Whether the two show the same rows in the same places.
+    fn like(&self, other: &Read) -> bool {
+        let near = |a: i32, b: i32| a.abs_diff(b) <= STILL.unsigned_abs();
+        let still = |a: &PixelRect, b: &PixelRect| {
+            near(a.left, b.left)
+                && near(a.top, b.top)
+                && near(a.right, b.right)
+                && near(a.bottom, b.bottom)
+        };
+        self.rows == other.rows
+            && still(&self.panel, &other.panel)
+            && self
+                .boxes
+                .iter()
+                .zip(&other.boxes)
+                .all(|(a, b)| still(a, b))
+    }
+}
+
+/// The list that is open.
+struct Open {
+    /// The copy read last, and what it held.
+    copy: Image,
+    read: Read,
+    /// Which remembered row its first one is.
+    first: usize,
+    /// When a look last saw the list.
+    seen: Duration,
+    /// Since when no two reads were alike; `None` once two were.
+    unsettled: Option<Duration>,
+}
+
+/// Something the small area takes for a list, and no row in it.
+struct Nothing {
+    small: Image,
+    list: Image,
+    /// Looks in a row that found none.
+    looks: u32,
+}
+
+/// What a copy of the list's area held.
+enum Held {
+    Rows(Image, Box<Read>),
+    Nothing(Image),
+    /// The OCR failed; it is noted.
+    Failed,
+}
+
+/// Which area a copy is of.
+#[derive(Clone, Copy)]
+enum Of {
+    Small,
+    List,
+}
+
+/// What was done since the last minute line.
+struct Minute {
+    since: Duration,
+    /// The thread's CPU time then, or the call that failed.
+    cpu: Result<Duration, CallFailed>,
+    looks: u32,
+    /// Copies and their pixels, of the small area and of the list's.
+    copies: [(u32, u64); 2],
+    reads: u32,
+    ocr_calls: u32,
+}
+
+/// See the module.
+pub struct Watch {
+    app: Weak<App>,
+    screen: Box<dyn Screen>,
+    reader: Box<dyn ListReader>,
+    /// The switch as the last tick found it ([`App::permit`]).
+    permit: Option<u64>,
+    last_look: Option<Duration>,
+    /// Whether Windows' OCR reads English, once asked.
+    english: Option<bool>,
+    /// The client's size at the last look.
+    size: Option<ClientSize>,
+    /// What is said when nothing keeps the app from working.
+    ordinary: Status,
+    /// The calls that failed and have not worked since, by their own names.
+    failed: BTreeMap<Call, String>,
+    /// Black copies in a row.
+    blacks: u32,
+    /// How the last list did not read, until one does.
+    misread: Option<Status>,
+    open: Option<Open>,
+    memory: Memory<'static>,
+    nothing: Option<Nothing>,
+    /// As in [`Watched`].
+    list: Option<Memory<'static>>,
+    beside: Option<Beside>,
+    up: bool,
+    /// The log's line about the open list, so that it is written once.
+    logged: String,
+    minute: Option<Minute>,
+    /// The last minute line said that nothing was copied: no need to repeat it.
+    said_idle: bool,
+}
+
+/// Ticks `watch` until the app stops or `woken` has no sender left; a message
+/// is a tick before its time.
+pub(crate) fn run(mut watch: Watch, woken: &Receiver<()>) {
+    while let Some(wait) = watch.tick() {
+        match woken.recv_timeout(wait) {
+            Ok(()) | Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+    }
+}
+
+impl Watch {
+    pub(crate) fn new(app: &Arc<App>, looking: Looking) -> Watch {
+        Watch {
+            app: Arc::downgrade(app),
+            screen: looking.screen,
+            reader: looking.reader,
+            permit: None,
+            last_look: None,
+            english: None,
+            size: None,
+            ordinary: Status::FirstLook,
+            failed: BTreeMap::new(),
+            blacks: 0,
+            misread: None,
+            open: None,
+            memory: Memory::default(),
+            nothing: None,
+            list: None,
+            beside: None,
+            up: false,
+            logged: String::new(),
+            minute: None,
+            said_idle: false,
+        }
+    }
+
+    /// Does what is due, and gives how long to wait for the next; `None` once
+    /// the app has stopped.
+    pub fn tick(&mut self) -> Option<Duration> {
+        let app = self.app.upgrade().filter(|app| !app.stopped())?;
+        let app = app.as_ref();
+        let now = app.steady();
+        let permit = app.permit();
+        if permit != self.permit {
+            if permit.is_some() != self.permit.is_some() {
+                self.say_minute(app, now);
+            }
+            self.start_over();
+            self.permit = permit;
+        }
+        // Before the look that belongs to the next minute.
+        if self
+            .minute
+            .as_ref()
+            .is_some_and(|m| now >= m.since + MINUTE_EVERY)
+        {
+            self.say_minute(app, now);
+        }
+        if self.minute.is_none() {
+            self.minute = Some(self.new_minute(now));
+        }
+        if self.permit.is_some() && self.english != Some(false) {
+            if self.last_look.is_none_or(|at| now >= at + LOOK_EVERY) {
+                self.last_look = Some(now);
+                self.look(app, now);
+            } else if self.up {
+                self.mind_the_pointer(app);
+            }
+        }
+
+        let now = app.steady();
+        let mut next = self.minute.as_ref().map_or(now, |m| m.since) + MINUTE_EVERY;
+        if self.permit.is_some() && self.english != Some(false) {
+            next = next.min(self.last_look.map_or(now, |at| at + LOOK_EVERY));
+            if self.up {
+                next = next.min(now + POINTER_EVERY);
+            }
+        }
+        Some(next.saturating_sub(now))
+    }
+
+    /// Forgets everything but what Windows' OCR can read and the last list.
+    fn start_over(&mut self) {
+        self.close();
+        self.size = None;
+        self.ordinary = Status::FirstLook;
+        self.failed.clear();
+        self.blacks = 0;
+        self.misread = None;
+    }
+
+    /// The list is closed, or may be: its labels and what was remembered of it
+    /// go.
+    fn close(&mut self) {
+        self.open = None;
+        self.memory.forget();
+        self.nothing = None;
+        self.beside = None;
+        self.up = false;
+        self.logged.clear();
+    }
+
+    // -----------------------------------------------------------------------
+    // One look.
+
+    fn look(&mut self, app: &App, now: Duration) {
+        self.count(|m| m.looks += 1);
+        if let Some((client, areas)) = self.find_the_game(app) {
+            if self
+                .open
+                .as_ref()
+                .is_some_and(|o| now.saturating_sub(o.seen) > NO_LOOK_FOR)
+            {
+                self.start_the_memory_over(now);
+            }
+            match self.open.take() {
+                Some(open) => self.look_at_the_list(app, now, &client, areas, open),
+                None => self.look_for_a_list(app, now, &client, areas, None),
+            }
+        }
+        self.tell(app);
+    }
+
+    /// The game's window when it is in front, and what to copy of it.
+    fn find_the_game(&mut self, app: &App) -> Option<(Client, Areas)> {
+        if self.english.is_none() {
+            let english = self.screen.reads_english();
+            self.english = self.worked(app, Call::English, english);
+            match self.english {
+                Some(true) => {}
+                Some(false) => {
+                    app.diag("watch: Windows has no English OCR, so nothing is looked at");
+                    return None;
+                }
+                None => {
+                    self.ordinary = Status::FirstLook;
+                    return None;
+                }
+            }
+        }
+        let front = self.screen.game_in_front();
+        let Some(front) = self.worked(app, Call::Window, front) else {
+            self.close();
+            self.ordinary = Status::FirstLook;
+            return None;
+        };
+        let Some(client) = front else {
+            self.close();
+            self.size = None;
+            self.ordinary = Status::NotInFront;
+            return None;
+        };
+        if self.ordinary == Status::NotInFront {
+            self.ordinary = Status::FirstLook;
+        }
+        let size = client.size();
+        let areas = self.reader.areas(size);
+        if self.size.replace(size) != Some(size) {
+            self.close();
+            app.diag(&format!(
+                "watch: the game is in front, {}x{}{}",
+                size.width,
+                size.height,
+                if areas.is_none() {
+                    ", a size the list has no known place in"
+                } else {
+                    ""
+                }
+            ));
+        }
+        if areas.is_none() {
+            self.ordinary = Status::FirstLook;
+        }
+        Some((client, areas?))
+    }
+
+    /// No list is open: one copy of the small area, and the list's area when
+    /// that says it is. `empty`: the list's area as this look already read it,
+    /// and found no row.
+    fn look_for_a_list(
+        &mut self,
+        app: &App,
+        now: Duration,
+        client: &Client,
+        areas: Areas,
+        empty: Option<Image>,
+    ) {
+        let size = client.size();
+        let Some(small) = self.copy(app, client, areas.small, Of::Small) else {
+            return;
+        };
+        if !self.reader.panel_open(size, &small) {
+            self.nothing = None;
+            self.ordinary = Status::Ready;
+            if self.misread == Some(Status::NoRowsFound) {
+                self.misread = None;
+            }
+            return;
+        }
+        self.ordinary = Status::Reading;
+        let before = self.nothing.take();
+        let looks = before.as_ref().map_or(0, |n| n.looks);
+        let unchanged = before.as_ref().filter(|n| n.small == small);
+        if empty.is_none() && looks >= 2 && unchanged.is_some() {
+            self.nothing = before;
+            return;
+        }
+        let list = match empty {
+            Some(copy) => copy,
+            None => {
+                let Some(copy) = self.copy(app, client, areas.list, Of::List) else {
+                    self.nothing = before;
+                    return;
+                };
+                let before = before.as_ref();
+                match before.is_some_and(|n| self.reader.same_list(size, &n.list, &copy)) {
+                    true => copy,
+                    false => match self.read(app, size, copy) {
+                        Held::Nothing(copy) => copy,
+                        Held::Rows(copy, read) => {
+                            let first = self.memory.see(read.rows.clone());
+                            self.open = Some(Open {
+                                copy,
+                                read: *read,
+                                first,
+                                seen: now,
+                                unsettled: Some(now),
+                            });
+                            self.log_the_list(app);
+                            return;
+                        }
+                        Held::Failed => {
+                            self.ordinary = Status::FirstLook;
+                            return;
+                        }
+                    },
+                }
+            }
+        };
+        if looks >= 1 {
+            self.misread = Some(Status::NoRowsFound);
+        }
+        self.nothing = Some(Nothing {
+            small,
+            list,
+            looks: looks + 1,
+        });
+    }
+
+    /// A list is open: one copy of its area.
+    fn look_at_the_list(
+        &mut self,
+        app: &App,
+        now: Duration,
+        client: &Client,
+        areas: Areas,
+        mut open: Open,
+    ) {
+        let size = client.size();
+        let Some(copy) = self.copy(app, client, areas.list, Of::List) else {
+            self.up = false;
+            self.open = Some(open);
+            return;
+        };
+        if self.reader.same_list(size, &open.copy, &copy) {
+            open.seen = now;
+            self.settle(open);
+            self.log_the_list(app);
+            self.stand(app, client, areas);
+            return;
+        }
+        // Gone before the read, which takes a while.
+        self.up = false;
+        self.tell(app);
+        match self.read(app, size, copy) {
+            Held::Rows(copy, read) => {
+                let alike = open.read.like(&read);
+                let since = open.unsettled.unwrap_or(now);
+                let open = Open {
+                    copy,
+                    first: self.memory.see(read.rows.clone()),
+                    read: *read,
+                    seen: now,
+                    unsettled: Some(since),
+                };
+                if alike {
+                    self.settle(open);
+                } else {
+                    if now.saturating_sub(since) >= Duration::from_secs(UNSETTLED_SECONDS) {
+                        self.misread = Some(Status::Unsettled);
+                    }
+                    self.open = Some(open);
+                }
+                self.log_the_list(app);
+                if alike {
+                    self.stand(app, client, areas);
+                }
+            }
+            Held::Nothing(copy) => {
+                self.close();
+                self.look_for_a_list(app, now, client, areas, Some(copy));
+            }
+            Held::Failed => {
+                self.close();
+                self.ordinary = Status::FirstLook;
+            }
+        }
+    }
+
+    /// Two reads of `open` were alike, now or before.
+    fn settle(&mut self, mut open: Open) {
+        if open.unsettled.take().is_some() {
+            let rows = open.read.boxes.len();
+            self.misread = (open.read.with_text == 0).then_some(Status::NoTextRead { rows });
+            self.list = Some(self.memory.clone());
+        }
+        self.open = Some(open);
+    }
+
+    /// One line in the log for each read of the open list, settled or not, and
+    /// for prices that came since; the same line is not written twice.
+    fn log_the_list(&mut self, app: &App) {
+        let Some(open) = &self.open else { return };
+        let line = app.list_line(&self.memory, open.first, open.read.boxes.len());
+        if line != self.logged {
+            app.diag(&line);
+            self.logged = line;
+        }
+    }
+
+    /// Lets the labels of the settled list stand, which this look saw, unless
+    /// the pointer is on the list.
+    fn stand(&mut self, app: &App, client: &Client, areas: Areas) {
+        let was_up = std::mem::take(&mut self.up);
+        let scale = self.screen.scale_percent(client);
+        let Some(scale_percent) = self.worked(app, Call::Scale, scale) else {
+            return;
+        };
+        let Some(open) = &self.open else { return };
+        self.beside = Some(Beside {
+            first: open.first,
+            place: Place {
+                client: client.area,
+                scale_percent,
+                panel: open.read.panel,
+                copied: [areas.small, areas.list],
+                rows: open.read.boxes.clone(),
+            },
+        });
+        // The read may have taken long enough to change windows; the next look
+        // says so, if it did.
+        if !was_up && self.screen.game_in_front() != Ok(Some(*client)) {
+            return;
+        }
+        self.up = !self.pointer_on_the_list(app);
+    }
+
+    /// Between two looks: the labels step aside for the pointer.
+    fn mind_the_pointer(&mut self, app: &App) {
+        if self.pointer_on_the_list(app) {
+            self.up = false;
+            self.tell(app);
+        }
+    }
+
+    /// Whether the pointer is on the list or its scrollbar; yes when it cannot
+    /// be told.
+    fn pointer_on_the_list(&mut self, app: &App) -> bool {
+        let pointer = self.screen.pointer();
+        let Some((x, y)) = self.worked(app, Call::Pointer, pointer) else {
+            return true;
+        };
+        let (Some(open), Some(beside)) = (&self.open, &self.beside) else {
+            return true;
+        };
+        let (list, client) = (open.read.list, beside.place.client);
+        let (x, y) = (x - client.left, y - client.top);
+        (list.left..list.right).contains(&x) && (list.top..list.bottom).contains(&y)
+    }
+
+    /// No look saw the open list for a while: only the rows of its last read
+    /// are known to be in it, once two reads are alike again.
+    fn start_the_memory_over(&mut self, now: Duration) {
+        self.memory.forget();
+        if let Some(open) = &mut self.open {
+            open.first = self.memory.see(open.read.rows.clone());
+            open.unsettled = Some(now);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // The calls.
+
+    /// One copy, or `None` when there is none to go on with: the call failed,
+    /// it came back black, or the switch went off since the look began.
+    fn copy(&mut self, app: &App, client: &Client, area: PixelRect, of: Of) -> Option<Image> {
+        if app.permit() != self.permit {
+            return None;
+        }
+        self.count(|m| {
+            let (copies, pixels) = &mut m.copies[of as usize];
+            *copies += 1;
+            *pixels +=
+                u64::from(area.width().unsigned_abs()) * u64::from(area.height().unsigned_abs());
+        });
+        let copy = self.screen.copy(client, area);
+        let Some(copy) = self.worked(app, Call::Copy, copy) else {
+            if self.open.is_none() && self.ordinary == Status::Ready {
+                self.ordinary = Status::FirstLook;
+            }
+            return None;
+        };
+        if copy.is_black() {
+            self.blacks = self.blacks.saturating_add(1);
+            return None;
+        }
+        self.blacks = 0;
+        Some(copy)
+    }
+
+    fn read(&mut self, app: &App, size: ClientSize, copy: Image) -> Held {
+        let (mut calls, mut error) = (0, None);
+        let screen = &mut self.screen;
+        let read = self.reader.read_list(size, &copy, &mut |image| {
+            calls += 1;
+            screen.read_text(image).map_err(|e| {
+                let message = e.to_string();
+                error = Some(e);
+                BackendError::new(message)
+            })
+        });
+        self.count(|m| {
+            m.reads += 1;
+            m.ocr_calls += calls;
+        });
+        let read =
+            read.map_err(|e| error.unwrap_or_else(|| CallFailed::new("read_list", e.message)));
+        match self.worked(app, Call::Read, read) {
+            None => Held::Failed,
+            Some(ListRead::NoList) => Held::Nothing(copy),
+            Some(ListRead::List(list)) => match Read::of(list) {
+                Some(read) => Held::Rows(copy, Box::new(read)),
+                None => Held::Nothing(copy),
+            },
+        }
+    }
+
+    /// The call's answer; `None` when it failed, which is logged once and said
+    /// on the status line until the same call works.
+    fn worked<T>(&mut self, app: &App, call: Call, answer: Result<T, CallFailed>) -> Option<T> {
+        match answer {
+            Ok(answer) => {
+                self.failed.remove(&call);
+                Some(answer)
+            }
+            Err(e) => {
+                if self.failed.get(&call) != Some(&e.call) {
+                    app.diag(&format!("error: watch: {e}"));
+                }
+                self.failed.insert(call, e.call);
+                None
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // What is told.
+
+    fn status(&self) -> Status {
+        if self.english == Some(false) {
+            Status::NoEnglishOcr
+        } else if let Some((call, name)) = self.failed.first_key_value() {
+            Status::CallFailed {
+                task: call.task(),
+                call: name.clone(),
+            }
+        } else if self.blacks >= BLACK_COPIES {
+            Status::BlackCopies
+        } else {
+            self.misread.as_ref().unwrap_or(&self.ordinary).clone()
+        }
+    }
+
+    fn tell(&self, app: &App) {
+        let Some(permit) = self.permit else { return };
+        let watched = Watched {
+            status: self.status(),
+            list: self.list.clone(),
+            beside: self.beside.clone(),
+            up: self.up,
+        };
+        app.watched(permit, watched);
+    }
+
+    fn count(&mut self, what: impl FnOnce(&mut Minute)) {
+        if let Some(minute) = &mut self.minute {
+            what(minute);
+        }
+    }
+
+    fn new_minute(&mut self, now: Duration) -> Minute {
+        Minute {
+            since: now,
+            cpu: self.screen.cpu_time(),
+            looks: 0,
+            copies: [(0, 0); 2],
+            reads: 0,
+            ocr_calls: 0,
+        }
+    }
+
+    /// Ends the minute, or the part of one there was, with its line in the log.
+    /// Of minutes in a row without a copy only the first is said.
+    fn say_minute(&mut self, app: &App, now: Duration) {
+        let Some(m) = self.minute.take() else { return };
+        let [small, list] = m.copies;
+        let idle = small.0 + list.0 == 0;
+        if std::mem::replace(&mut self.said_idle, idle) && idle {
+            return;
+        }
+        let cpu = m
+            .cpu
+            .and_then(|before| Ok(self.screen.cpu_time()?.saturating_sub(before)));
+        let cpu = match cpu {
+            Ok(used) => format!("{:.3} s of CPU time", used.as_secs_f64()),
+            Err(e) => format!("CPU time not known, {e}"),
+        };
+        app.diag(&format!(
+            "watch: minute: {} s, {} looks, {} small copies of {} px, {} list copies of {} px, \
+             {} reads with {} OCR calls, {cpu}",
+            now.saturating_sub(m.since).as_secs(),
+            m.looks,
+            small.0,
+            small.1,
+            list.0,
+            list.1,
+            m.reads,
+            m.ocr_calls,
+        ));
+    }
+}

@@ -48,6 +48,10 @@ pub struct Areas {
     /// The small area that tells whether the list is open.
     pub small: PixelRect,
     /// The area the list and its scrollbar lie in, whatever it holds.
+    ///
+    /// Like the small one it ends at the panel's right edge ([`List::panel`]).
+    /// The labels stand right of that, and the app shows none that would lie in
+    /// what it copies.
     pub list: PixelRect,
 }
 

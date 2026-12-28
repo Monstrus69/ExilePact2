@@ -1,30 +1,41 @@
-//! The app: its settings, its prices and the one view both windows draw.
+//! The app: its settings, its prices, what the watch saw and the one view both
+//! windows draw.
 //!
-//! Every change ends in [`App::send`], which builds a view and hands it to the
-//! shell under one lock, so views go out one at a time and an older one never
-//! lands after a newer one; a view like the last one sent is not sent again.
-//! The lock over the state is never held while the shell is called, but for
-//! its clocks.
+//! Every change ends in [`App::send`], which puts the label window where the
+//! state wants it, builds a view and hands it to the shell, all under one lock:
+//! views go out one at a time, an older one never lands after a newer one, and
+//! a view has labels only while their window is up. A view like the last one
+//! sent is not sent again. The lock over the state is never held while the
+//! shell is called, but for its clocks.
+//!
+//! What the watch tells ([`App::watched`]) counts only under the switch it
+//! looked by ([`App::permit`]): a look that was under way when the switch went
+//! off brings no label back.
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use eh_core::Rewards;
-use eh_watch::ListReader;
+use eh_core::{Memory, Rewards};
+use eh_watch::{ListReader, PixelRect};
 use ep_prices::PriceTable;
 use serde_json::Value;
 
 use crate::glue::{Screen, Shell};
 use crate::league::offered;
+use crate::list::Judged;
 use crate::prices::{read_reply, Prices};
 use crate::settings::{read_patch, Settings};
 use crate::store::{Store, StoreError};
-use crate::view::{Labels, LastList, NoPrices, Status, View};
+use crate::view::{Labels, LastList, NoPrices, ScreenBox, Status, Task, View};
+use crate::watch::{self, Watch, Watched};
 
 /// How often the app looks whether the prices' age reads differently.
 pub const TICK_EVERY: Duration = Duration::from_secs(60);
+/// How long [`App::shutdown`] waits for the watch's thread to end.
+pub const WATCH_STOP_DEADLINE: Duration = Duration::from_secs(2);
 
 /// What the app needs to look at the game: the screen, and what finds the
 /// list in a copy of it.
@@ -48,11 +59,92 @@ pub struct AppConfig {
 /// What changes while the app runs.
 struct State {
     settings: Settings,
+    /// Counts the switch's moves ([`App::permit`]).
+    moves: u64,
     prices: Prices,
-    /// Said while the switch is on; off has its own line.
-    status: Status,
-    last: LastList,
-    labels: Option<Labels>,
+    /// What the watch told last, while the switch was on.
+    watched: Watched,
+    /// The watch's thread is gone, and nothing looks at the game any more.
+    watch_broke: bool,
+    /// Where the label window is up. Written under the lock views go out under.
+    window: Option<ScreenBox>,
+    /// The label window's call that failed, by its own name, until one works.
+    window_failed: Option<String>,
+    /// The label window was shown once, and no call about it failed since.
+    window_worked: bool,
+}
+
+/// Before the first look, and from the switch's move to the next one.
+fn not_looked() -> Watched {
+    Watched {
+        status: Status::NotInFront,
+        list: None,
+        beside: None,
+        up: false,
+    }
+}
+
+impl State {
+    /// The last list by the prices there are now.
+    fn judged(&self) -> Option<Judged<'_>> {
+        let memory = self.watched.list.as_ref()?;
+        Some(Judged::of(memory, self.prices.of(&self.settings.league)))
+    }
+
+    /// The labels of the rows on the screen, up or not; `None` without room.
+    fn labels(&self) -> Option<Labels> {
+        self.judged()?.labels(self.watched.beside.as_ref()?)
+    }
+
+    /// The labels that have to be up now.
+    fn wanted(&self) -> Option<Labels> {
+        let up = self.settings.enabled && self.watched.up;
+        up.then(|| self.labels()).flatten()
+    }
+
+    /// The first that holds, in the design's order (§ "When the app cannot
+    /// look or read").
+    fn status(&self) -> Status {
+        let failed = |task, call: &str| Status::CallFailed {
+            task,
+            call: call.to_string(),
+        };
+        if !self.settings.enabled {
+            return Status::Off;
+        }
+        if self.watch_broke {
+            return failed(Task::SeeTheGame, "the app's own watch");
+        }
+        let told = &self.watched.status;
+        match (told, &self.window_failed) {
+            (Status::NoEnglishOcr | Status::CallFailed { .. }, _) => return told.clone(),
+            (_, Some(call)) => return failed(Task::ShowTheLabels, call),
+            (Status::BlackCopies, _)
+            | (Status::NoRowsFound | Status::NoTextRead { .. } | Status::Unsettled, _) => {
+                return told.clone()
+            }
+            _ => {}
+        }
+        let Some(beside) = &self.watched.beside else {
+            return told.clone();
+        };
+        match self.labels() {
+            None => Status::NoRoom,
+            Some(_) if self.window_worked => Status::Labels {
+                count: beside.place.rows.len(),
+            },
+            // The rows are read, and no label window was ever seen to work.
+            Some(_) => told.clone(),
+        }
+    }
+}
+
+/// The watch's thread, as long as the app runs.
+struct Watching {
+    /// A message is a look before its time; dropped to end the thread.
+    wake: Sender<()>,
+    /// Hung up by the thread as it ends.
+    ended: Receiver<()>,
 }
 
 /// See the module.
@@ -70,7 +162,13 @@ pub struct App {
     stopped: AtomicBool,
     /// Dropped to end the slow tick.
     ticking: Mutex<Option<Sender<()>>>,
+    watching: Mutex<Option<Watching>>,
     start: Duration,
+}
+
+fn on_the_screen(b: ScreenBox) -> PixelRect {
+    let far = |start: i32, length: u32| start.saturating_add_unsigned(length);
+    PixelRect::new(b.left, b.top, far(b.left, b.width), far(b.top, b.height))
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -112,10 +210,13 @@ impl App {
         };
         let state = State {
             settings,
+            moves: 0,
             prices: Prices::at_start(shell.now_utc()),
-            status: Status::NotInFront,
-            last: LastList::nothing_read(),
-            labels: None,
+            watched: not_looked(),
+            watch_broke: false,
+            window: None,
+            window_failed: None,
+            window_worked: false,
         };
         Arc::new(App {
             start: shell.steady(),
@@ -129,12 +230,13 @@ impl App {
             started: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
             ticking: Mutex::new(None),
+            watching: Mutex::new(None),
         })
     }
 
-    /// Starts the run: the log's start line, the one price request and the
-    /// slow tick, each of the two on a thread of its own. Only the first call
-    /// does anything.
+    /// Starts the run: the log's start line, the one price request, the slow
+    /// tick and the watch, each of the three on a thread of its own. Only the
+    /// first call does anything.
     pub fn start(self: &Arc<Self>) {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
@@ -165,7 +267,86 @@ impl App {
             ),
         }
         self.tick_slowly();
+        self.watch_the_game();
         self.send();
+    }
+
+    /// The watch over the screen the app was given, for a caller that ticks it
+    /// itself; `None` without a screen, and once it was taken.
+    /// [`App::start`] takes it, unless a test did before.
+    pub fn watch(self: &Arc<Self>) -> Option<Watch> {
+        let looking = lock(&self.looking).take()?;
+        Some(Watch::new(self, looking))
+    }
+
+    /// Runs the watch on a thread of its own until the app stops.
+    fn watch_the_game(self: &Arc<Self>) {
+        let Some(watch) = self.watch() else { return };
+        let (wake, woken) = channel();
+        let (ending, ended) = channel::<()>();
+        *lock(&self.watching) = Some(Watching { wake, ended });
+        let app = Arc::downgrade(self);
+        let watcher = move || {
+            // Dropped, and so hung up, whichever way the thread ends.
+            let _ending = ending;
+            let ran = catch_unwind(AssertUnwindSafe(|| watch::run(watch, &woken)));
+            if let (Err(_), Some(app)) = (ran, app.upgrade()) {
+                app.lose_the_watch("it panicked");
+            }
+        };
+        let spawned = std::thread::Builder::new()
+            .name("watch".to_string())
+            .spawn(watcher);
+        if let Err(e) = spawned {
+            self.lose_the_watch(&format!("no thread: {e}"));
+        }
+    }
+
+    /// Nothing looks at the game any more: said on the status line, and no
+    /// label stays behind.
+    fn lose_the_watch(&self, why: &str) {
+        self.diag(&format!(
+            "error: watch: {why}; the app does not look again until it is started again"
+        ));
+        {
+            let mut s = lock(&self.state);
+            s.watch_broke = true;
+            s.watched.beside = None;
+            s.watched.up = false;
+        }
+        self.send();
+    }
+
+    /// Under which move of the switch the app may look at the game; `None`
+    /// while it is off.
+    pub(crate) fn permit(&self) -> Option<u64> {
+        let s = lock(&self.state);
+        s.settings.enabled.then_some(s.moves)
+    }
+
+    /// What a look came to. Dropped when the switch moved since `permit` was
+    /// given.
+    pub(crate) fn watched(&self, permit: u64, watched: Watched) {
+        {
+            let mut s = lock(&self.state);
+            if !s.settings.enabled || s.moves != permit {
+                return;
+            }
+            // The last list outlives the switch, and the watch may have none yet.
+            let list = watched.list.clone().or_else(|| s.watched.list.take());
+            s.watched = Watched { list, ..watched };
+        }
+        self.send();
+    }
+
+    /// The log's line about `count` rows of `memory` from `first` on.
+    pub(crate) fn list_line(&self, memory: &Memory<'static>, first: usize, count: usize) -> String {
+        let s = lock(&self.state);
+        Judged::of(memory, s.prices.of(&s.settings.league)).log_line(first, count)
+    }
+
+    pub(crate) fn steady(&self) -> Duration {
+        self.shell.steady()
     }
 
     /// Sends the request on a thread of its own, which reads the answer.
@@ -244,9 +425,11 @@ impl App {
             leagues: offered(s.prices.leagues(), &league),
             prices: s.prices.line(&league, now),
             league,
-            status: if enabled { &s.status } else { &Status::Off }.line(),
-            last: s.last.clone(),
-            labels: s.labels.clone().filter(|_| enabled),
+            status: s.status().line(),
+            last: s
+                .judged()
+                .map_or_else(LastList::nothing_read, |list| list.last_list()),
+            labels: s.wanted().filter(|l| s.window == Some(l.window)),
         }
     }
 
@@ -262,6 +445,7 @@ impl App {
     /// offered, since the app could not say what the answer holds for it.
     pub fn update_settings(&self, patch: &Value) -> Result<(), String> {
         let patch = read_patch(patch)?;
+        let mut moved = false;
         {
             let mut s = lock(&self.state);
             if let Some(league) = patch.league {
@@ -271,7 +455,19 @@ impl App {
                 s.settings.league = league;
             }
             if let Some(enabled) = patch.enabled {
+                moved = s.settings.enabled != enabled;
                 s.settings.enabled = enabled;
+            }
+            if moved {
+                // Whatever failed is forgotten, but for the missing OCR, which
+                // is asked for once a run.
+                s.moves += 1;
+                s.window_failed = None;
+                let before = std::mem::replace(&mut s.watched, not_looked());
+                s.watched.list = before.list;
+                if before.status == Status::NoEnglishOcr {
+                    s.watched.status = before.status;
+                }
             }
             if let Some(theme) = patch.theme {
                 s.settings.theme = theme;
@@ -279,6 +475,10 @@ impl App {
         }
         self.save();
         self.send();
+        if let (true, Some(watching)) = (moved, &*lock(&self.watching)) {
+            // A thread that is gone has said so.
+            let _ = watching.wake.send(());
+        }
         Ok(())
     }
 
@@ -292,31 +492,84 @@ impl App {
         }
     }
 
-    /// Hands the shell the view as it is now, unless it is the last one sent
-    /// or the app has stopped.
+    /// Puts the label window where it belongs, then hands the shell the view as
+    /// it is now, unless it is the last one sent or the app has stopped.
     fn send(&self) {
         let mut sent = lock(&self.sent);
         if self.stopped() {
             return;
         }
+        self.put_the_labels();
         let view = self.view();
         if sent.as_ref() != Some(&view) {
+            if sent.as_ref().is_none_or(|v| v.status != view.status) {
+                self.diag(&format!("status: {}", view.status.text));
+            }
             self.shell.send_view(&view);
             *sent = Some(view);
         }
     }
 
-    fn stopped(&self) -> bool {
+    /// Shows, moves or hides the label window, if it is not as it has to be.
+    /// Called under the lock views go out under. One that failed is tried again
+    /// the next time, a look later at most.
+    fn put_the_labels(&self) {
+        let (at, to) = {
+            let s = lock(&self.state);
+            (s.window, s.wanted().map(|l| l.window))
+        };
+        if at == to {
+            return;
+        }
+        let outcome = match (at, to) {
+            (None, Some(to)) => self.shell.show_labels(on_the_screen(to)),
+            (Some(_), Some(to)) => self.shell.move_labels(on_the_screen(to)),
+            (_, None) => self.shell.hide_labels(),
+        };
+        let (at, failed) = match outcome {
+            Ok(()) => (to, None),
+            // One that did not follow would stand beside the wrong rows.
+            Err(e) => {
+                let still_up = to.is_none() || self.shell.hide_labels().is_err();
+                (at.filter(|_| still_up), Some(e))
+            }
+        };
+        let news = {
+            let mut s = lock(&self.state);
+            let call = failed.as_ref().map(|e| e.call.clone());
+            let news = s.window_failed != call;
+            s.window = at;
+            s.window_worked = failed.is_none() && (s.window_worked || to.is_some());
+            s.window_failed = call;
+            news
+        };
+        if let (true, Some(e)) = (news, failed) {
+            self.diag(&format!("error: labels: {e}"));
+        }
+    }
+
+    pub(crate) fn stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)
     }
 
-    /// Ends the run: the log's stop line, and nothing after it. A request that
-    /// is still out is left to end on its own, and its answer is dropped.
+    /// Ends the run: the watch, within [`WATCH_STOP_DEADLINE`], then the log's
+    /// stop line, and nothing after it. A request that is still out is left to
+    /// end on its own, and its answer is dropped.
     pub fn shutdown(&self) {
         if self.stopped.swap(true, Ordering::SeqCst) {
             return;
         }
         lock(&self.ticking).take();
+        let watching = lock(&self.watching).take();
+        if let Some(Watching { wake, ended }) = watching {
+            drop(wake);
+            if ended.recv_timeout(WATCH_STOP_DEADLINE) == Err(RecvTimeoutError::Timeout) {
+                self.diag(&format!(
+                    "error: watch: it did not end within {} ms",
+                    WATCH_STOP_DEADLINE.as_millis()
+                ));
+            }
+        }
         let ran = self.shell.steady().saturating_sub(self.start).as_secs();
         self.diag(&format!("stop: after {ran} s"));
     }
