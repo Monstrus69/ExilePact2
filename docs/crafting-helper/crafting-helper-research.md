@@ -986,7 +986,9 @@ The questions:
    at the box's left edge and a tier (`T12`) at its right, but OCR lost the
    value of 2 of its 11 revealed modifier lines (`TO LIGHTNING RESISTANCE`)
    and of the amulet's implicit, against none in the plain shots; the reader
-   drops the edge labels. The guide does not ask for Alt.
+   drops the edge labels. Those three are all the lines that start with a
+   percentage and its range ("What OCR loses in the Alt form" below). The guide
+   does not ask for Alt.
 6. **Times** (release build, this machine, `examples/shot_timings.rs`):
    locating on a whole 2560 x 1440 client takes 12 to 36 ms (median of 5),
    on 1920 x 1080 14 to 16 ms; OCR of one crop 34 to 215 ms, the most for
@@ -1168,9 +1170,10 @@ item as it was before each step.
    In a scratch run before the change, with slow waves of brightness added below
    the tooltip, as the panel's animated ground might give, 14 of 60 frames were
    refused with the session's reason, 11 for the gold count and 3 for the
-   helmet's own icon read as a word, only about 50 pixels under the last line. So 1 and 2 are most likely one cause, text of
-   the scene now and then counted as the tooltip's; the refusal's log line, which
-   names its cause since, has yet to show it in the game.
+   helmet's own icon read as a word, only about 50 pixels under the last line. So
+   1 and 2 are most likely one cause, text of the scene now and then counted as
+   the tooltip's. The log line of a refusal names its cause since; in Live 4 none
+   named this one (below).
 3. **After the reveal** (shots 31 and 32): **measured**. OCR reads every line
    right, and against the copy taken afterwards both read as unchanged. Against
    the item that waited for its reveal the matcher's guard for a summed hybrid
@@ -1187,9 +1190,12 @@ item as it was before each step.
 **The gaps, measured on every equipment shot** (OCR's boxes, pixels at 1440;
 `a_tooltips_lines_stand_as_close_as_measured` prints and holds them): two lines
 of one tooltip are at most 24 apart, but for a line OCR does not read between
-them: 66 over the note of an unrevealed modifier (09 and 30) and 52 where the Alt
-form of 09 lost a value line. From the last line to the scene's first: 92, 102,
-127 and 201 to the key hints, 320 to the gold count of 29.
+them: the row of glyphs of an unrevealed modifier. In the plain form it stands
+over the note, and the gap is 66 (09 and 30); the Alt form of 09 draws it among
+the prefixes, and the gap there is 52. (Corrected 2026-12-28: this note had taken
+the 52 for a line of values that OCR dropped. None is missing at that place.) From
+the last line to the scene's first: 92, 102, 127 and 201 to the key hints, 320 to
+the gold count of 29.
 
 **What changed.** The lines from one that stands clear of the line above it to
 the last are the scene's when none of them could be the tooltip's own (a line of
@@ -1204,11 +1210,89 @@ of the simulation (`the_live_3_helmet_reads_whatever_shines_below_it`, 20 waves
 on each of shots 29, 30 and 32) 21 of the 60 frames held text of the scene that
 would have been refused before, 20 far below the tooltip and one near, and all 60
 read right. With these shots 12 of the 15 plain-form equipment shots read as
-their copy. **None of this has been tried in the game**: shots and a simulation
-show it.
+their copy.
+
+**In the game since** (Live 4, below; measured): none of that session's four
+refusals names a line far below the tooltip, and one hover of about 37 seconds was
+read without a refusal. That does not show that this rule kept the reads good. The
+session's build did not log when it left text out, and the build of Live 3,
+without the rule, also read for 30 seconds before its first refusal. The shots and
+the simulation carry the rest.
 
 What the rule can hide is in the guide ([`README.md`](README.md#known-limitations),
 *What the watch cannot read*).
+
+**Shot 33: why Live 4's hover before the bone was refused** (2026-12-28).
+`33-rare-helmet-rarity-before-plain.png`, plain form, the same client of 3440 x
+1417, is the rare helmet of Live 4 before any step. In the copy beside it the
+modifiers are the item's own; the lines above them are written from the picture.
+The app's own reader, Windows' OCR and the matcher were run on it against that
+item.
+
+1. **The cause: measured.** OCR reads every line right. One of them, `18%
+   increased Rarity of Items found`, is worded the same as a prefix and as a
+   suffix, and 18% lies in T1 of both. A plain tooltip names neither a side nor a
+   tier, so it cannot tell the two apart: the lines have two readings, and the
+   refusal is the log's of that session word for word.
+2. **Not the cause: measured.** The helmet's crafted modifier, from an essence by
+   the owner's word, reads the same in both readings.
+3. **At which steps** (static reading of that build's matcher, then run on the shot
+   at each kind of step): refused where the app knows no bound for the step (a bone
+   before its note shows, a transmutation, an alchemy, a fracture, a manual step)
+   and where the step can take one modifier and add one (a Chaos Orb, a Perfect or
+   special essence, an alloy); read where it can only add or only remove, at the
+   bone once its note shows, and at the reveal.
+
+Words that belong to two modifiers of one class (static reading of the class
+data): 18 cases. Rarity on helmets, amulets and rings is a prefix and a suffix,
+both ordinary and of two families, so an item can hold both. The other 15, on
+weapons, traps and jewels, are an ordinary modifier and one that only a
+desecration gives.
+
+*What changed.* Of several readings the one in which less happened to the item
+wins, so the item exactly as the craft holds it beats every other, at every step.
+Of several left, those that the step cannot leave go: more changes than it can
+make, more modifiers on a side than the item can hold, a new modifier beside
+another of its family, or one that the step cannot add. The shot now reads as
+unchanged at every kind of step (`the_live_4_helmet_reads_before_the_bone`).
+**Measured on the shot, not tried again in the game.** With it 13 of the 16
+plain-form equipment shots read as their copy.
+
+Three more things came up while that was changed, on **made-up tooltips over our
+own data alone**; none was seen in the game (2026-12-28):
+
+- *A modifier that only an essence or an alloy adds* (215 over 27 classes) was not
+  known to the matcher. An item that held one was refused at every step (205 of
+  them) or its line was taken for another modifier (10). Now each reads as held at
+  every step (`every_modifier_only_an_essence_adds_or_worded_twice_reads_as_held`),
+  and 214 read when a step that uses an essence, an alloy or a liquid emotion and
+  takes a modifier off lands them. The one left is Adaptive Alloy's on sceptres,
+  in the words and the family of an ordinary suffix.
+- *The item read after such a step* lacked the mark that says its new modifier is
+  crafted. It now equals the grab
+  (`the_item_read_after_an_essence_equals_the_grab`).
+- *A modifier that starts with the class's name* (one each on bows, daggers and
+  traps) was taken for the line that names the class, so an item that held one
+  read as having lost it (`a_modifier_that_starts_with_the_class_name_is_read`).
+
+What stays refused, and what the first rule costs, is in the guide (*What the
+watch cannot read*).
+
+**The order of the modifiers** (measured). The plain form draws the ordinary
+modifiers, then a revealed desecrated one, then the crafted one (28, 31 and 32);
+the row of glyphs of an unrevealed one stands after them all (09 and 30). The Alt
+form groups them by side (02, 04 and 09), the glyphs among the prefixes (09, whose
+unrevealed modifier is a prefix).
+
+**What OCR loses in the Alt form** (measured, 02, 04 and 09, the only shots of
+it). Eleven of their lines have a value with its range. Three of them start with a
+percentage and its range, and OCR gives no number for any of the three, though the
+range is on the screen. It reads the numbers of all eight others. An implicit is
+known by its words alone, so 02, whose such line is its implicit, still reads as
+its copy. A prefix or a suffix is not: an item with such a one is refused with Alt
+held (`the_alt_form_loses_its_percentages`, on 04). The refusal is right. The line
+has a modifier's words and none of its value, and taking it for the held modifier
+would hide the very change a Divine Orb or a Chaos Orb made.
 
 **Tried and left** (negative results):
 
@@ -1221,6 +1305,8 @@ What the rule can hide is in the guide ([`README.md`](README.md#known-limitation
   it cannot tell the end of the tooltip from a line OCR lost in its middle.
 - *Noise as the cause of the flicker.* Random noise in place of the waves changed
   no read, 40 of 40 frames.
+- *A larger picture for OCR, to save the numbers the Alt form loses.* Enlarged 1.25
+  to 2.5 times, the three Alt shots gave none of the three lost numbers back.
 
 Not observed in the shots: a black copy, a tooltip cut by the window's
 edge, a tooltip over a bright scene (every body ended over the dark stash
@@ -1320,8 +1406,9 @@ desecrated modifier can become: first what the game's code says of it, a
 **static reading**, most of it of an exe from before 1.0; then what the
 owner's screenshots of the current game show, **measured** on their pixels
 (§ "What the screenshots show" below), and which of the readings held; last,
-what the app's labels did in the game (§ "Live 2: the reveal labels in the
-game"). The facts alone are in
+what the app's labels, and the hover that follows a reveal, did in the game (§
+"Live 2: the reveal labels in the game" and the two sections after it). The facts
+alone are in
 [`docs/RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal window
 (Well of Souls)".
 
@@ -1707,3 +1794,136 @@ these to a pixel. The options' texts lie between x 1078 and 1490.
 Not observed: a tie, an option it could not read, one that does not fit the
 item, labels with no room or under the guide overlay, and any reveal of other
 than three options.
+
+### Live 3: labels beside the panel, and no grab
+
+Measured 2026-12-27, 15:11-20:46Z (times UTC), with the workorder's Live
+procedure 3 (capture
+`.claude/workorders/crafting-helper-desecration-reveal-live-3.md`; neither it nor
+its screenshots are in the repository). The build was the release exe of commit
+`93057ac`, version 1.0.8 (SHA-256 `dbdf53b9…3a3830`), with a store folder of its
+own. The app sent the game nothing: the owner grabbed, used the bone, revealed,
+chose and hovered by hand; the targets and the route were set in the app's own
+window by the agent that ran the session.
+
+One rare helmet (Cryptic Helm) with one prefix and two suffixes, in a window whose
+client is 3440 x 1417. The route was `essence-desecrate-double-slam`; its first
+step is the bone, here with Omen of Sinistral Necromancy.
+
+The checks, each against the capture's `## Checks`:
+
+- **build**: pass. The exe was newer than the last change to the app, and its
+  `start:` line said 1.0.8.
+- **control**: pass. `grab from the shortcut: 21 lines`.
+- **labels-beside**: pass. `reveal: options T3/3, T5/7, T10/10` and `reveal:
+  badges shown`. In the screenshot the three labels stand right of the options'
+  frame, each level with its option, over no option's text and not over Confirm.
+  They lie partly over the ornaments outside the frame.
+- **reads-after-reveal**: **fail**. Three hovers after the reveal, two with the
+  helmet still in the Well of Souls and one of 22 seconds in the inventory, were
+  each refused from start to end: `the lines read more than one way`. No `craft:`
+  line followed, the guide stayed at the reveal, and the app never held an item to
+  compare with the copy.
+- **stop-clean**: pass. `stop`, and the process was gone.
+- **reads-after-bone**: pass. `craft: hit at desecrate (from the screen)`, with no
+  second grab.
+
+**Beside the checks**, measured:
+
+- Before any step the same helmet was refused in five hovers, and no good read of
+  it is in the log: `a line it does not know`.
+- After the bone the hover read well for 30 seconds without a break. Then came 7
+  refusals in 17 seconds, with good reads between them, and the watch line changed
+  back and forth with each.
+- That build's log had one line for every refusal, `watch: tooltip unreadable`,
+  which names no reason; the reasons here are from the app's page.
+- No option was a target, the route's chance was not known, and the app named none:
+  `reveal: no pick (no difference)`, and on the watch line `take any option`. The
+  owner took the one with the lowest tier, as the easiest to remove later, and
+  asked that the app name a best before the choice.
+
+The causes are in § "Item tooltip on screen", "Shots 29 to 32": of the refusals
+before any step and after the reveal **measured** on the session's own screenshots;
+of the flicker **reproduced in a simulation only**, since no screenshot shows one
+of those refusals, so what caused each of them is **not established**.
+
+### Live 4: the hover again, and a best without a target
+
+Measured 2026-12-28, 11:10-11:41Z (times UTC), with the workorder's Live
+procedure 4 (capture
+`.claude/workorders/crafting-helper-desecration-reveal-live-4.md`; neither it nor
+its screenshots are in the repository). The build was the release exe of commit
+`b9d97e9`, version 1.0.8 (SHA-256 `4f80f183…7da22b`), with a store folder of its
+own. It had what was changed after Live 3, and none of what "Shot 33" (§ "Item
+tooltip on screen") says changed. The app sent the game nothing, as in Live 3.
+
+One rare helmet (Trapper Hood, item level 80) with one prefix and two suffixes, one
+of them crafted, from an essence by the owner's word; the same client of 3440 x
+1417, the same route and the same omen on the bone. The owner had no Omen of
+Abyssal Echoes.
+
+The checks, each against the capture's `## Checks`:
+
+- **build**: pass. The exe was newer than the last change to the app, and its
+  `start:` line said 1.0.8.
+- **control**: pass. `grab from the shortcut: 17 lines`.
+- **reads-before**: **fail**. The first hover, with nothing used yet, was refused
+  for its whole 9 seconds: `the lines read more than one way; 2 readings: …`. The
+  two readings differ in one modifier, the helmet's Rarity, a T1 prefix in the one
+  and a T1 suffix in the other; its copy says suffix. What the craft already holds
+  settles that now ("Shot 33"). That was checked by running the app's reader,
+  Windows' OCR and the matcher on this session's own screenshot of the refused
+  hover. **It was not tried again in the game.**
+- **reads-after-bone**: pass. `craft: hit at desecrate (from the screen)`, with no
+  grab.
+- **best-offered**: pass. `reveal: options T3/6, T6/10, T5/6`, then `reveal: no
+  target, option 3 unless rerolled (easier to remove)`. No option was a target; the
+  second had a target's modifier below its floor. The watch line named option 3 as
+  the easiest to remove later, and in the screenshot its label said `Best if no
+  reroll`. The owner took it.
+- **reads-after-reveal**: pass. `craft: miss at reveal (from the screen)`, with no
+  second grab. The app's item then had the modifiers, sides, tiers and values of
+  the copy taken afterwards.
+- **no-flicker**: **not-run**. The procedure then asked for one hover of 90
+  seconds. The longest without a break was about 37 seconds, after the bone: no
+  refusal in it, in the log or on the watch line, and the minute line written during
+  it had 62 tooltips and 62 OCR reads, so the picture under the OCR kept changing.
+  The owner calls about 30 seconds enough, and the procedure asks for that since. By
+  itself this proves little: in Live 3 the build before the change also read for 30
+  seconds before its first refusal.
+- **stop-clean**: pass. `stop`, and the process was gone.
+
+**The four refusals in the log**, all of the session:
+
+| Time | When | Its reason in the log | On the watch line |
+|---|---|---|---|
+| 11:31:04Z | before the bone | two readings, the Rarity a prefix or a suffix | yes |
+| 11:33:17Z | as the bone was read, just before `watch: tooltip changed` | the same | no |
+| 11:37:29Z | after the reveal, between two good reads of one hover | `a line is not accounted for; line 5 of 9, 6 px below the one above, words 3, numbers 0, nearest prefix-increased-evasion-rating-3 at 100 of 100` | no |
+| 11:38:23Z | after the reveal, the last read of a hover | the same as at 11:37:29Z | no |
+
+So the watch line held steady through three refusals, because a refusal waits
+before it shows. **That the line held steady does not show that those reads were
+right**: they were refused.
+
+- *At 11:33:17Z* the cause is the one of the first refusal, since the log has the
+  same two readings (measured). Whether the bone's modifier was on the item by then
+  is not established.
+- *After the reveal* the refusal was right: a line had a modifier's words and none
+  of its value. **It fits the tooltip's Alt form**, which is an inference. In the
+  plain form that line of this helmet, `16% increased Evasion Rating` of the
+  revealed prefix, is the sixth and not the fifth, since the plain form draws a
+  desecrated modifier after the ordinary ones, 9 to 12 pixels apart; the Alt form
+  groups the modifiers by side, a line under one with a range stands 6 to 7 pixels
+  below it, and a line that starts with a percentage and its range is what OCR loses
+  there (all measured on the shots). A made-up Alt form of this helmet with its two
+  such numbers left out gave that build's log line word for word; the plain form
+  with the number left out gave `line 6 of 9, 11 px`.
+- **Not established**: that Alt was down at those two moments, or that the game's
+  option to always show that form was on. Nobody saw them, and there is no picture.
+  The log says `, Alt form` at the end of such a line since.
+
+The helmet's crafted modifier read the same in both readings of the first refusal,
+so it was not the cause (measured). It is one that helmets can also roll. The item
+had no modifier that only an essence or an alloy adds, and the reader has met none in
+the game.

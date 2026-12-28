@@ -984,15 +984,17 @@ medium), read with Windows' OCR (en-US). The images stay on the owner's
 machine; the method, the numbers per shot and the tests are in
 [`crafting-helper/crafting-helper-research.md`](crafting-helper/crafting-helper-research.md)
 § "Item tooltip on screen". Every fact below is measured from those
-screenshots and copies (2026-10-29) unless it says otherwise; the last
-bullet but one was measured in the game, in the crafting helper's Live 1.
+screenshots and copies (2026-10-29) unless it says otherwise; the bullet *In the
+game* was measured there, in the crafting helper's Live 1 and Live 4.
 "Shot 28" is a sixteenth screenshot, `28-rare-helmet-revealed-plain.png`
 (2026-12-27, the 1.0 game, a client of 3440 x 1417), of a rare helmet after its
 reveal at the Well of Souls, also with its copy. "Shots 29 to 32" are four more
 of the same day and client, of one other rare helmet: before a bone, with its
 prefix unrevealed, after its reveal still in the Well of Souls, and then in the
 inventory. The copy beside 30 is constructed (29's with the unrevealed prefix as
-the game copies one).
+the game copies one). "Shot 33" (`33-rare-helmet-rarity-before-plain.png`,
+2026-12-28, the same client) is a third rare helmet, the one of Live 4 before its
+bone; the modifiers in its copy are the item's own.
 Nothing here was read from the game's code.
 
 - **Placement**: the tooltip draws beside the hovered item. In ten of the
@@ -1020,12 +1022,14 @@ Nothing here was read from the game's code.
   (median 0.19 against the same scene with no tooltip) and draws every line
   centred.
 - **Gaps** (measured on the boxes Windows' OCR gives the lines, all shots, 28
-  to 32 included): from the bottom of a line below the header to the top of the
+  to 33 included): from the bottom of a line below the header to the top of the
   next at most 24 pixels at 1440. **A line OCR does not read widens the gap** by
-  its own height and more: 66 where the row of glyphs of an unrevealed modifier
-  lies (two items), and 52 where OCR lost a value line of an Alt form. So a gap
-  over 24 does not by itself mean that the tooltip has ended; a reader that cuts
-  at 40, say, drops real lines. That a tooltip whose last line ends well above
+  its own height and more. The one such line in the shots is the row of glyphs of
+  an unrevealed modifier: 66 over the line below it in the plain form (two items),
+  and 52 in the Alt form, which draws the row among the prefixes (one item;
+  corrected 2026-12-28, the 52 had been put down to a line of values OCR dropped).
+  So a gap over 24 does not by itself mean that the tooltip has ended; a reader that
+  cuts at 40, say, drops real lines. That a tooltip whose last line ends well above
   the edge of a copy is whole is inferred from these gaps: no shot has a cut
   one.
 - **Text of the scene below it** (measured, the same shots): the body has no
@@ -1046,7 +1050,19 @@ Nothing here was read from the game's code.
   level, no `Item Class:` or `Rarity:` line.
 - **Alt held**: the ranges appear, the class line becomes `Amulet: Item
   Level 12`, and the side (`Implicit`, `Prefix`, `Suffix`) and the tier
-  (`T12`) sit at the body's left and right edges. No header lines.
+  (`T12`) sit at the body's left and right edges. No header lines. Of the shots
+  only this form names the item level.
+- **The order of the modifiers** (measured): in the plain form the ordinary ones,
+  then a revealed desecrated one, then the crafted one (shots 28, 31 and 32), and
+  the glyphs of an unrevealed one after them all (two items). With Alt held they are
+  grouped by side, the glyphs among the prefixes (three items; one had such glyphs,
+  for a prefix). So the same line can stand at another place in the two forms.
+- **A plain tooltip cannot tell a prefix from a suffix worded the same** (measured,
+  shot 33): it names neither the side nor the tier. `#% increased Rarity of Items
+  found` is such a line on helmets, amulets and rings, an ordinary prefix and an
+  ordinary suffix of two families, so an item can hold both (static reading of the
+  crafting helper's class data, from poe2db). On shot 33 its 18% lies in T1 of both,
+  and only the copy says which it is.
 - **Key hints**: a small separate panel near the item, over the tooltip or
   below it: `Alt Inspect`, `Shift Compare`, `Ctrl Quick Move`, `Shift Alt
   Price Check`; `Use` on currency.
@@ -1054,8 +1070,8 @@ Nothing here was read from the game's code.
   then the line `Take this item to the Well of Souls to reveal the
   Desecrated Modifier`; its copy writes `{ Prefix Modifier "Veiled" }` then
   `Desecrated Prefix` (no tier, no values), a suffix `{ Suffix Modifier "of
-  the Veil" }` then `Desecrated Suffix`. On the tooltip (one item, a prefix)
-  the glyphs stand last among the modifiers and the line comes last of all,
+  the Veil" }` then `Desecrated Suffix`. On the plain tooltip (two items, both a
+  prefix) the glyphs stand last among the modifiers and the line comes last of all,
   under a divider and in gray; it does not say prefix or suffix. An unrevealed
   suffix's tooltip is not seen. A fractured modifier: not
   established.
@@ -1069,6 +1085,12 @@ Nothing here was read from the game's code.
   `HELM`, and whole when the header was left out of the crop; the cause is not
   established. It read every other line right, the one over the green bar
   included. So a reader cannot rely on the class line's end.
+- **What OCR loses with Alt held** (measured, the three shots of that form): the
+  number of a line that starts with a percentage and its range. It gave none for 3
+  of 3 such lines, though the range is on the screen, and read the numbers of all 8
+  other lines with a range. Enlarging the picture 1.25 to 2.5 times brought none of
+  the three back. The 13 plain shots that the crafting helper reads as their copy
+  lost no value.
 - **A reducing modifier's range runs high to low** in the copy, best to
   worst: `12(15-10)% reduced Charm Charges used`. A suffix may copy with no
   `(Tier: n)`: `{ Suffix Modifier "of the Parasite" — Life, Physical, Attack
@@ -1097,6 +1119,15 @@ Nothing here was read from the game's code.
   19 OCR reads, or 73 and 13). A global `Ctrl+Alt+X` registered by another
   app reaches it with the game in front. Not observed: a black copy, and
   which tooltip state holds while Alt is held (no time was taken for Alt).
+  **Live 4** (measured 2026-12-28, a client of 3440 x 1417; research: § "Live 4: the
+  hover again, and a best without a target" there): a rare helmet hovered in the
+  inventory for about 37 seconds was read without a refusal, on a picture that kept
+  changing under the OCR (62 OCR reads for 62 tooltips in a minute). Four reads of
+  the session were refused, two for the Rarity line worded the same on both sides
+  and two for a line with a modifier's words and no number, and none for text of the
+  scene far below the tooltip. The place of that last line, fifth of nine and 6
+  pixels under the one above, fits the form with Alt held; that Alt was down is not
+  established.
 - Not established: whether the plain tooltip sums two modifiers' identical
   stat lines into one (no item in the shots had two), a unique's tooltip,
   how it draws a Forgemark or Bloodmark not yet forged, and how a tooltip
@@ -1139,7 +1170,8 @@ game".
 - **Options** (measured): rows of equal height, 685 x 108 at 1440, 514 x
   81 at 1080 and 673 x 106 or 107 at 3440 x 1417 (Live 2), that fill the panel
   with nothing between them; three in each of
-  five reveals, two of them in Live 2. The older exe makes one for each entry
+  five reveals, two of them in Live 2, and in the one each of Live 3 and Live 4
+  (2026-12-27 and 2026-12-28, 3440 x 1417). The older exe makes one for each entry
   of a list, with no number written in (static reading), and three are
   documented
   ([`models/crafting-slots-spec.md`](models/crafting-slots-spec.md),

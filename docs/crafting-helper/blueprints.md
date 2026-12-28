@@ -857,7 +857,8 @@ Since 0.1.4 it also refuses, each at the value at fault:
   holds `whittling-skips-fractured`, `whittling-tied-level`,
   `whittling-with-erasure`, `catalysing-favour` and
   `catalyst-quality-per-use` too (all simulator), and since 1.0.8
-  `greater-one-each-side` (not established: inferred, not measured in game).
+  `greater-one-each-side` (not established: inferred, and seen once in the game,
+  which does not prove it).
 
 Since 1.0 it also refuses, each with its reason:
 
@@ -1173,8 +1174,9 @@ cost per finished item where both plans are fully priced, else by the higher
 chance to finish, a tie keeping one side at a time. Anywhere else the step
 counts as not listed, so a route reads as it did before, with no entry among
 the steps it passes over. That one modifier lands on each side is inferred from
-the slot limits, not measured in game (`greater-one-each-side`). The rule, the
-figures and the choice are in
+the slot limits (`greater-one-each-side`). It was seen once in the game, with a
+Greater Exalted Orb (2026-12-27), which does not prove it, so it stays not
+established. The rule, the figures and the choice are in
 [`crafting-slots-spec.md`](../models/crafting-slots-spec.md) § "The two-sided
 slam".
 
@@ -1198,7 +1200,7 @@ list). "The first four" are `close-a-side`,
 |---|---|---|
 | `greater-with-side-omen` | Greater Exaltation with a Sinistral or Dextral Exaltation omen adds two modifiers, both on that side. | the first four, `weapons-physical-generic` |
 | `greater-needs-two-free` | Greater Exaltation needs two free slots (on the restricted side, with a side omen). | the first four, `weapons-physical-generic`, `body-armours-single-prefix` |
-| `greater-one-each-side` | Two modifiers added by Greater Exaltation to an item with one free prefix and one free suffix land one on each side: inferred from the slot limits, not measured in game (since 1.0.8). | the two-sided slam of the first four, `chaos-reroll`, `chaos-reroll-fracture-first`, `weapons-physical-generic` and `body-armours-single-prefix` |
+| `greater-one-each-side` | Two modifiers added by Greater Exaltation to an item with one free prefix and one free suffix land one on each side: not established; inferred from the slot limits, and seen once in the game, with a Greater Exalted Orb (2026-12-27), which does not prove it (since 1.0.8). | the two-sided slam of the first four, `chaos-reroll`, `chaos-reroll-fracture-first`, `weapons-physical-generic` and `body-armours-single-prefix` |
 | `open-side-landing` | An exalt or augment with no side omen, on an item whose other side is full, lands on the open side; since 0.2.1 (issue #42) the engine leaves a side Exaltation omen out of an exalt whose other side is full, so every blueprint with a side-omened exalt relies on it. | the first four, `weapons-physical-generic` (its augment, and its side-omened exalts), `body-armours-single-prefix` (its isolating Greater exalt), and the listed `amulets-resist-spirit`, `boots-runic-ward`, `caster-cast-speed`, `fracture-first`, `gloves-crit-melee`, `jewellery-catalyst-exalt`, `rings-flat-attack` |
 | `whittling-mod-level` | Whittling takes the modifier with the lowest modifier level: simulator (Craft of Exile 2), not measured in game (since 1.0.7). | the first four, `chaos-reroll` and `chaos-reroll-fracture-first` |
 | `omens-active-before-use` | A Necromancy omen must be active before the bone, Abyssal Echoes before the reveal. | all four state-ordered ones of 0.1.1 (the other three since 0.1.2's last-target desecration), the four of 0.1.4, `fractured-essence-swap`, and `jewellery-catalyst-exalt` (its Catalysing and side omens before each slam) |

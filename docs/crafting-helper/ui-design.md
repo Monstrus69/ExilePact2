@@ -613,7 +613,13 @@ amount as *Show average cost* writes it.
 | Line, no target, the numbers equal or not known, the next step decides | `Take option <k>: <name> (<tier>), not a target but the next step hits more often (<p>).` |
 | Line, the same, the removal decides | `…, not a target but the easiest to remove later: the lowest level.`; `: the lowest level` is there only when no option on offer has a lower one, those already behind by a number or the next step included |
 | Line, a tie | `Take option <k> or <m>: equally good, both targets.`; three or more `Take option 1, 2 or 3: equally good, all targets.`; no target `…: equally good, none a target.`; no target, others behind by the next step or the removal `Take option <k> or <m>: none a target but the next step hits more often (<p>).`, `…: none a target but the easiest to remove later: the lowest level.` |
-| Line, one of these two reasons, where the pick's chance to finish is known and another option's is not, or where the route cannot finish from the pick | before the full stop `; option <k>'s chance is unknown` (`; options <k> and <m> have an unknown chance`), or `; this route can't finish from it` (`from them` for a tie) |
+| Line, a target only from its floor up, when the tier is not settled | `Take option <k>: <name> (<tier>), a target if T<floor> or better.`; the same words stand for `a target` in the two rows below |
+| Line, one best by the chance to finish, where another option's is not known | `Take option <k>: <name> (<tier>), not a target: <p> to finish; option <m>'s chance is unknown.` (`; options <m> and <n> have an unknown chance`); a target's `…, a target: <p> to finish; …` |
+| Line, one best whose chance is not known, where the route cannot finish from the others | `Take option <k>: <name> (<tier>), not a target; its chance is unknown, and this route can't finish from the others.`; a target's `…, a target; its chance …` |
+| Line, a tie of options whose chance is not known | `Take option <k> or <m>: both targets; this route's chance is unknown.`; where the route cannot finish from the others `Take option <k> or <m>: none a target; their chance is unknown, and this route can't finish from the others.` |
+| Line, a tie the route cannot finish from | `Take option 1, 2 or 3: equally good, none a target, and this route can't finish from them.` |
+| Line, a tie by the chance to finish, where another option's is not known | `Take option <k> or <m>: equally good, none a target; option <n>'s chance is unknown.` |
+| Line, the next step or the removal decides (one best or a tie), where the pick's chance to finish is known and another option's is not, or where the route cannot finish from the pick | before the full stop `; option <k>'s chance is unknown` (`; options <k> and <m> have an unknown chance`), or `; this route can't finish from it` (`from them` for a tie) |
 | Line, no target and nothing the app compares sets them apart | `Take any option: none is a target, and nothing the app compares sets them apart.` |
 | Line, no target, with the reroll advice | `Reroll if Abyssal Echoes is active, else ` and then the no-target line in its lower case: `Reroll if Abyssal Echoes is active, else take option 2: +# to Dexterity (T3 of 9), not a target but the likeliest to finish (~62%).` |
 | Line, an option unread | `Read option <k> yourself: the app can't, so no best is marked.`; several `Read options <k> and <m> yourself: …` |
@@ -1793,12 +1799,16 @@ tooltip, another item, a covered one or a black copy shows at once too and
 begins the wait anew. What another hover cannot help is not held back: a reason
 of the item itself, a Forgemark or Bloodmark, and a bone whose work cannot be
 told. The three times are our choices, the 5 s taken to cover what Live 3
-showed. The log is not held back: each refusal's reason is in it. Not yet tried
-in the game.
+showed. The log is not held back: each refusal's reason is in it. In Live 4 the
+log has four refusals and the line showed one, that of a hover refused from start
+to end (measured). A line that holds steady says nothing of whether the reads
+behind it were good; the log does.
 
 Since 1.0.4 a line that fits more than one modifier is settled, where it
-can be, by what the step shown can add and remove. A hover settled that
-way assumes the player took that step and no other; a grab reads the
+can be, by what the step shown can add and remove. Since 1.0.8 what the item held
+comes first: a tooltip that can be the item as the craft holds it reads `the item
+has not changed yet`, at every step. A hover settled by what the step can do
+assumes the player took that step and no other; a grab reads the
 item itself and assumes nothing.
 
 Since 1.0.8 an item with an unrevealed modifier is read by hovering at two
