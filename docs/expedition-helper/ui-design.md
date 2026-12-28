@@ -60,7 +60,7 @@ One or two lines. The tag comes first when there is one, then the row's answer.
 | The tag, on the most valuable row alone (on each of a tie) | `Best`, `Equal best`, `Highest known`, `Equal highest known` | on a plate, `--font-weight-title`, 16 px high in its 18 px line, 6 px at each side of the words |
 | The value of the whole row, price of one times the quantity | `45 Exalted`, `1.25 Divine` | `--color-text-primary`, 500 weight |
 | ", few trades" after the value, when fewer than 10 of it were traded | `45 Exalted, few trades` | on the value's line, `--color-text-secondary`, 400 weight |
-| No price, with its reason on the second line | `No price` / `not on the exchange` | the first as a value, the reason in `--color-text-secondary` |
+| No price, with its reason on the second line | `No price` / `none in the hour's data` | the first as a value, the reason in `--color-text-secondary` |
 | Not read | `Can't read this one` | alone, `--color-warning`, 500 weight |
 
 - **Two plates, one per certainty.** `Best` and `Equal best` stand on a filled
@@ -110,30 +110,40 @@ whole row, never for one: the row beside it already names the quantity.
 
 ### Why a row has no price
 
-| Reason | Second line |
+| What the app knows | Second line |
 |---|---|
-| The exchange does not sell it: uniques, `Random Currency`, skill and support gems, quest items | `not on the exchange` |
-| It has an exchange id, and the hour held no trades of it in this league | `no trades in the hour` |
-| The app's data names no exchange id for it, and does not say that it is unsellable | `not in the app's data` |
+| The reward names no one item, so there is nothing to look up: uniques (`Unique Ring`) and `Random Currency`, the kinds `unique` and `random` of `rewards.json` | `depends on the item` |
+| It has an exchange id, and the hour's answer gives no price for it in this league: not listed, listed without trades, or traded only against something the price rule cannot turn into Exalted Orbs | `none in the hour's data` |
+| Any other reward without an exchange id in the app's data: skill and support gems, quest items, and the few items whose id was not read or that name no level | `not in the app's data` |
 
-The third is not the first: "the app does not know its id" must never read as
-"nobody sells it". A row whose quantity did not read is `Can't read this one`,
-never the price of one.
+**A reason says what the app has, never what the exchange sells or what was
+traded.** Whether one answer of the feed lists everything that traded in its
+hour is not established ([`rewards-data.md`](rewards-data.md) § "Not
+established"), so what is missing from it may be on sale all the same. The ids
+that the pages of gems and quest items give were left out of the app's data
+because one hour did not list them; the app would not see one that a later hour
+lists, so the label says that the app lacks it. No label, note or line says
+`not on the exchange`, `no trades in the hour` or that a league has ended. The
+first two were this design's words until 2026-12-28, and decision 3 of the
+review record still lists them; the table above replaces them.
+
+A row whose quantity did not read is `Can't read this one`, never the price of
+one.
 
 ### Before the prices, and without them
 
-| State | A row the exchange sells | The note |
+| State | A row with an exchange id | The note |
 |---|---|---|
 | Prices asked for, not in yet | `No price yet` | `Asking for prices` |
 | The request failed | `No price` | `No prices this time:` and the short reason |
-| The league had no trades in the hour | `No price` | `No prices this time:` / `none in this league` |
+| The hour's answer holds no trades for the league: it does not name it, or names it without trades | `No price` | `No prices this time:` / `none for this league` |
 
-A row the exchange does not sell keeps its own reason in all three, and an
+A row without an exchange id keeps its own reason in all three, and an
 unread row its own words. The shared reason is said once, in the note, not on
 every label. When the prices arrive, the values replace the words in place.
 
 Short reasons: `no answer from GGG`, `GGG asked to wait`, `answer not
-understood`, `none in this league`. The main window gives the long form.
+understood`, `none for this league`. The main window gives the long form.
 
 ### The note
 
@@ -253,8 +263,8 @@ One view fixture and one preview each.
 | `may-be-more` | every row priced, `Highest known`, `There may be more rows` |
 | `best-out-of-view` | values without a tag, `Best is above:` and its value |
 | `one-row` | one value, no tag, no note |
-| `none-sellable` | rows that all give their own reason, no tag, no note |
-| `waiting` | `No price yet` on each row but an unsellable one, `Asking for prices` |
+| `no-ids` | rows without an exchange id, each with its own reason, no tag, no note |
+| `waiting` | `No price yet` on each row but one without an exchange id, `Asking for prices` |
 | `no-prices` | `No price`, the note with a short reason |
 | `tight` | rows 45 px apart: the 12 px set |
 | `away` | nothing: the pointer is on the list |
@@ -319,7 +329,7 @@ this version does not check for updates.
 | Prices, asked | `Asking GGG's exchange data for the hour to 15:00 UTC, 2026-12-28.` |
 | Prices, in | `Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.`; the age counts from the hour's end, in whole hours, then days |
 | Prices, failed | `! No prices: <reason>. The app asks again the next time it starts.`, in the warning colour |
-| Prices, none in the league | `! No prices for <league>: nothing was traded there in the hour to 15:00 UTC, 2026-12-28. Pick another league if this one has ended.` |
+| Prices, none for the league | `! No prices for <league>: GGG's data for the hour to 15:00 UTC, 2026-12-28 holds no trades for it. The app asks again the next time it starts. If you play in another league, pick it above.` |
 | Result, best | `Best: 10x Divine Orb, 10 Divine.` |
 | Result, tie | `Equal best: <reward> and <reward>, 1.25 Divine each.` |
 | Result, qualified | `Highest known: <reward>, 1.25 Divine.` (`Equal highest known: …`), then `2 rows have no price and 1 row did not read, so none is marked best.`; `More rows were not seen, so …`; `There may be more rows, so …` |
@@ -328,7 +338,11 @@ this version does not check for updates.
 | Nothing read yet | `None read yet. The next list you open is written here, with every value the labels show.` |
 
 The status line does not change when the labels step aside: it would flicker
-with every move of the mouse. The app never switches league by itself.
+with every move of the mouse. The app never switches league by itself, and
+never says or hints that one has ended: a league missing from one answer has
+not thereby ended. `Hardcore`, on the trade site's list of 2026-12-17, was
+missing from the hour captured that day (`ep-prices`, `league.rs`) and from the
+hour to 19:00 UTC, 2026-12-28 (counted in the saved answer).
 
 ### When the app cannot look or read
 
@@ -404,6 +418,7 @@ from the pictures the panel was first seen in.
 | Whether the scrollbar shows that all rows were seen | how often a bare `Best` can appear at all | Live procedure 1, `panel` |
 | Whether the small area can come back black with nothing wrong (a loading screen, a dark map) | how often the line for black copies shows without cause; its words are true either way | not planned; a known limit until tried |
 | Whether an open list reads twice alike well within 5 seconds | whether the line for unsettled rows shows only when something is wrong | Live procedure 2 |
+| Whether one answer of the feed lists everything that traded in its hour | no words here: a reward or a league missing from the answer is said to be missing from the data (§ "Why a row has no price") | not planned; [`rewards-data.md`](rewards-data.md) § "Not established" |
 | How the labels look over the game | every choice of form here | Live procedure 2 |
 
 ## Not in this version
