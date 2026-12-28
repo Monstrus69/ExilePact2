@@ -4666,14 +4666,6 @@ an item needs one more modifier on each side, it can go for both with one orb.
   "Bow Attacks have", no longer makes the item look as if it had lost it.
   This and the bullet above are known from made-up tooltips alone: neither was seen
   in the game.
-- **How far the hover is tried.** Two earlier builds of this version were tried in
-  the game for it, each on one helmet. The first refused the item before the first step
-  and after the reveal; after the bone it read it, but its line flickered. The
-  second read the item after the bone and after the reveal and went on without a
-  grab each time, and its line held steady through a hover of about 37 seconds. But
-  before the first step it refused the item, for its Rarity (see above). What was
-  changed for that reads the screenshot of that session right; it was not tried in
-  the game again.
 - **What still needs a grab.** When a hover is refused, a grab works as before.
   Hover without Alt: with it, the reading loses the number of a line that starts
   with a percentage. You also need a grab:
@@ -4692,20 +4684,11 @@ an item needs one more modifier on each side, it can go for both with one orb.
   `diag.log` gets option numbers and tiers, and of a tooltip that could not be
   read the reason, in counts and the helper's own ids, never its text. To turn
   the labels off, use *Label the reveal options* in Settings, *Overlay*.
-- **The labels, tried in the game on four items.** On gloves at 2560 x 1440 and on
-  a helmet in a window of 3440 x 1417, each of the three options got its tier,
-  and the tier of the option taken was the one the item's copied text then
-  gave. On the gloves no option was a target, and the helper marked none and
-  said why; on the helmet it marked the target `Best`. The labels went away
-  after *Confirm*, and with the switch off there were none. Three things were
-  changed since, and each was seen in the game afterwards. The labels go beside
-  the panel where there is room; the first helmet's had stood on the options, and
-  in the second session, on another helmet, they stood beside them. A hover after
-  the reveal, which was refused for all three of these items, was read in the
-  third session, on a third helmet. And where no option is a target the helper
-  names a best all the same: on that third helmet it named, before the choice, the
-  option that is easiest to remove later. A best by the next step's chance has not
-  been seen in the game.
+- **How far it is tried.** In the game the labels were seen on four items at
+  2560 x 1440 and in a 3440 x 1417 window, and a hover after the bone and after
+  the reveal on one helmet. Before the first step that same helmet could not be
+  read for its Rarity; the change for that is checked on a screenshot only. A
+  best chosen by the next step's chance has not been seen in the game.
 - **Not certain.** A reroll was not tried. The labels were measured at those
   two sizes and in a 1920 x 1080 window; on another screen shape, 16:10 for
   example, they may not show.

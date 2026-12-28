@@ -1023,7 +1023,9 @@ Nothing here was read from the game's code.
   centred.
 - **Gaps** (measured on the boxes Windows' OCR gives the lines, all shots, 28
   to 33 included): from the bottom of a line below the header to the top of the
-  next at most 24 pixels at 1440. **A line OCR does not read widens the gap** by
+  next at most 24 pixels at 1440. With Alt held, a line under one that has a range
+  stands 6 to 7 pixels below it (measured on the shots). **A line OCR does not read
+  widens the gap** by
   its own height and more. The one such line in the shots is the row of glyphs of
   an unrevealed modifier: 66 over the line below it in the plain form (two items),
   and 52 in the Alt form, which draws the row among the prefixes (one item;
