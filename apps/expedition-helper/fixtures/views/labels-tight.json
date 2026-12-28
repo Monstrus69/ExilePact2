@@ -1,0 +1,196 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast",
+    "HC Conquerors of Wraeclast",
+    "Standard"
+  ],
+  "prices": {
+    "text": "Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.",
+    "warning": false
+  },
+  "status": {
+    "text": "5 labels beside the list; they step aside for the mouse.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "Best: 10x Divine Orb, 10 Divine.",
+      "warning": false
+    },
+    "because": null,
+    "rows": [
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Swift Alloy",
+          "warning": false
+        },
+        "value": "9 Exalted",
+        "detail": null
+      },
+      {
+        "tag": {
+          "text": "Best",
+          "plate": "filled"
+        },
+        "reward": {
+          "text": "10x Divine Orb",
+          "warning": false
+        },
+        "value": "10 Divine",
+        "detail": null
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "2x Runic Alloy",
+          "warning": false
+        },
+        "value": "45 Exalted",
+        "detail": null
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Adept Rune",
+          "warning": false
+        },
+        "value": "2.5 Exalted",
+        "detail": null
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Orb of Alchemy",
+          "warning": false
+        },
+        "value": "under 0.1 Exalted",
+        "detail": null
+      }
+    ]
+  },
+  "labels": {
+    "scale_percent": 100,
+    "type_size": "small",
+    "window": {
+      "left": 700,
+      "top": 238,
+      "width": 160,
+      "height": 204
+    },
+    "items": [
+      {
+        "left": 5,
+        "top": 0,
+        "width": 155,
+        "height": 24,
+        "notch": {
+          "depth": 5,
+          "at": 12
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "9 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 5,
+        "top": 37,
+        "width": 155,
+        "height": 40,
+        "notch": {
+          "depth": 5,
+          "at": 20
+        },
+        "tag": {
+          "text": "Best",
+          "plate": "filled"
+        },
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "10 Divine",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 5,
+        "top": 90,
+        "width": 155,
+        "height": 24,
+        "notch": {
+          "depth": 5,
+          "at": 12
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "45 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 5,
+        "top": 135,
+        "width": 155,
+        "height": 24,
+        "notch": {
+          "depth": 5,
+          "at": 12
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "2.5 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 5,
+        "top": 180,
+        "width": 155,
+        "height": 24,
+        "notch": {
+          "depth": 5,
+          "at": 12
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "under 0.1 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

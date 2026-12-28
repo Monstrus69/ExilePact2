@@ -1,0 +1,16 @@
+[package]
+name = "eh-core"
+description = "The expedition helper's rules: the rewards a Runeshape combination may name, a row's text to a quantity and a reward, what a row is worth, which row is the best and what a list held before it was scrolled. No screen, no clock, no network and no Tauri."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The price rule the apps share (apps/shared): what one hour of GGG's exchange
+# data says an item is worth, with no network and no unsafe code.
+ep-prices = { path = "../../../shared/crates/ep-prices" }
+# The quest tracker's pure screen crate, by path and unchanged: its fuzzy
+# match, for a name the OCR misread.
+qt-screen = { path = "../../../quest-tracker/crates/qt-screen" }
+serde = { workspace = true }
+serde_json = { workspace = true }

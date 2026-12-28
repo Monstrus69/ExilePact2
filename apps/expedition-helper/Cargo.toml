@@ -1,0 +1,46 @@
+# The expedition-helper Cargo workspace: the app's logic as library crates
+# under `crates/` (`eh-core`, `eh-watch`, `eh-app`), plus the Tauri shell in
+# `src-tauri/`. Every external dependency is pinned here with `=` and taken
+# with `workspace = true`; no member names a version of its own. The versions
+# are the quest tracker's (apps/quest-tracker), so the lock holds no package
+# that one does not already hold.
+
+[workspace]
+resolver = "2"
+members = [
+    "crates/*",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+tauri = { version = "=2.12.3", features = [] }
+tauri-build = { version = "=2.7.2", features = [] }
+tauri-plugin-single-instance = "=2.5.3"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.152"
+# Windows-only, `src-tauri` alone: showing and hiding the label window without
+# activating it, the window in front, the pointer's place and the watch
+# thread's own CPU time. The guard pins the feature set
+# (tests/test_expedition_helper_guard.py).
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Threading",
+] }
+# Dev-only: temporary directories for tests.
+tempfile = "=3.27.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+
+# Debug builds: dependencies keep only line tables, which shrinks `target/`
+# (issue #38); this workspace's own crates keep full debuginfo.
+[profile.dev.package."*"]
+debug = "line-tables-only"

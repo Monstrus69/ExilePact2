@@ -1,0 +1,192 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast"
+  ],
+  "prices": {
+    "text": "! No prices: no answer from GGG. The app asks again the next time it starts.",
+    "warning": true
+  },
+  "status": {
+    "text": "4 labels beside the list; they step aside for the mouse.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "No row has a price.",
+      "warning": false
+    },
+    "because": null,
+    "rows": [
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Swift Alloy",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": null
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "2x Runic Alloy",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": null
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "Unique Ring",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": "depends on the item"
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "10x Divine Orb",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": null
+      }
+    ]
+  },
+  "labels": {
+    "scale_percent": 100,
+    "type_size": "full",
+    "window": {
+      "left": 700,
+      "top": 182,
+      "width": 186,
+      "height": 271
+    },
+    "items": [
+      {
+        "left": 6,
+        "top": 0,
+        "width": 180,
+        "height": 46,
+        "notch": null,
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No prices this time:",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "no answer from GGG",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 54,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 117,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 171,
+        "width": 180,
+        "height": 46,
+        "notch": {
+          "depth": 6,
+          "at": 23
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "depends on the item",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 243,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

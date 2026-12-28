@@ -1,0 +1,546 @@
+"""What the Expedition Helper may do, read off its sources: each rule beside a
+synthetic offender it has to report, so that a rule that sees nothing fails.
+
+- **Network.** Only the Tauri glue names `ep_net`, once, and nothing in the app
+  names another way out; its manifests take no network crate or feature.
+- **The game.** No source names a call that sends input, opens a process, reads
+  its memory or hooks it. Asking which window is in front, where the pointer is
+  and how much CPU time a thread has used, and showing the app's own label
+  window, is for the glue alone; the logic crates have no `unsafe` code at all.
+- **The screen.** Only the glue takes `qt-capture`, and `eh-watch` for its
+  screenshot tests on Windows.
+- **The label window** lets every click through, takes no focus and may only
+  listen for events.
+- **Versions** are the quest tracker's, in the manifests and in both locks.
+- **Pictures**: no image outside the theme and the icons, so that no screenshot
+  is ever committed.
+
+The scanning helpers are the waystone roller's guard's
+(tests/test_waystone_roller_guard.py), whose test classes are not imported.
+"""
+
+import json
+import re
+import sys
+import tomllib
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tests import test_waystone_roller_guard as wr  # noqa: E402
+
+APP = ROOT / "apps" / "expedition-helper"
+TAURI = APP / "src-tauri"
+GLUE = TAURI / "src"
+QT = ROOT / "apps" / "quest-tracker"
+QT_CAPTURE = QT / "crates" / "qt-capture"
+
+LOGIC_CRATES = ("eh-core", "eh-watch", "eh-app")
+MANIFESTS = [APP / "Cargo.toml", TAURI / "Cargo.toml"] + [
+    APP / "crates" / name / "Cargo.toml" for name in LOGIC_CRATES
+]
+
+# ---------------------------------------------------------------------------
+# Names.
+
+# The glue alone: they ask, or act on the app's own window.
+GLUE_ONLY_LABELS = ("GetForegroundWindow", "GetWindowText", "ShowWindow")
+GLUE_ONLY_NAMES = [m for m in wr.PASTE_ONLY_NAMES + wr.GAME_NAMES if m[0] in GLUE_ONLY_LABELS] + [
+    ("GetCursorPos", re.compile(r"\bGetCursorPos\b")),
+    ("GetThreadTimes", re.compile(r"\bGetThreadTimes\b")),
+    ("GetCurrentThread", re.compile(r"\bGetCurrentThread\b")),
+    ("GetWindowRect", re.compile(r"\bGetWindowRect\b")),
+    ("GetClientRect", re.compile(r"\bGetClientRect\b")),
+    ("IsWindowVisible", re.compile(r"\bIsWindowVisible\b")),
+]
+# No source at all.
+NEVER_NAMES = [m for m in wr.PASTE_ONLY_NAMES + wr.GAME_NAMES if m[0] not in GLUE_ONLY_LABELS] + [
+    ("GetKeyState", re.compile(r"\bGetKey(board)?State\b")),
+    ("RegisterHotKey", re.compile(r"\bRegisterHotKey\b")),
+    ("RegisterRawInputDevices", re.compile(r"\bRegisterRawInputDevices\b")),
+    ("SetWinEventHook", re.compile(r"\bSetWinEventHook\b")),
+    ("OpenThread", re.compile(r"\bOpenThread\b")),
+    ("OpenProcessToken", re.compile(r"\bOpenProcessToken\b")),
+    ("CreateToolhelp32Snapshot", re.compile(r"\bCreateToolhelp32Snapshot\b")),
+    ("NtReadVirtualMemory", re.compile(r"\bNt(Read|Write)VirtualMemory\b")),
+    ("CreateProcess", re.compile(r"\bCreateProcess[AW]?\b")),
+    ("ShellExecute", re.compile(r"\bShellExecute(Ex)?[AW]?\b")),
+    ("process::Command", re.compile(r"\bprocess\s*::\s*Command\b|\bCommand\s*::\s*new\b")),
+    ("LoadLibrary", re.compile(r"\bLoadLibrary(Ex)?[AW]?\b")),
+    ("GetProcAddress", re.compile(r"\bGetProcAddress\b")),
+]
+# How a window may be shown: never activated.
+SHOW_MODE = re.compile(r"(?<!\w)SW_\w+")
+SHOW_MODES = {"SW_SHOWNOACTIVATE", "SW_HIDE"}
+
+RUST_STRING = re.compile(r'r(#*)".*?"\1|"(?:\\.|[^"\\])*"', re.DOTALL)
+FORBID_UNSAFE = "#![forbid(unsafe_code)]"
+CAPTURE_NAME = re.compile(r"\bqt_capture\b")
+CLICK_THROUGH = re.compile(r"\bset_ignore_cursor_events\s*\(\s*(\w+)\s*\)")
+
+
+def blank_strings(code: str) -> str:
+    """`code` with what its string literals hold turned to spaces: the name of
+    a call as text (`eh-app` writes a failed one on the status line) is not the
+    call."""
+    return RUST_STRING.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), code)
+
+
+def name_offences(name: str, text: str, glue: bool) -> list[str]:
+    """The input, process, memory, hook and window names one Rust source may
+    not name; `glue` says whether it is the glue's."""
+    code = wr.blank_rust_comments(text)
+    offences = wr.text_offences(name, code, NEVER_NAMES)
+    if not glue:
+        return offences + wr.text_offences(name, blank_strings(code), GLUE_ONLY_NAMES)
+    for m in SHOW_MODE.finditer(code):
+        if m.group(0) not in SHOW_MODES:
+            line = code.count("\n", 0, m.start()) + 1
+            offences.append(f"{name}:{line}: {m.group(0)}")
+    return offences
+
+
+def network_crate_offences(sources: dict[str, str]) -> list[str]:
+    """`ep_net` is named exactly once in `sources` (path in the app: text), and
+    that is in the glue."""
+    hits = []
+    for name, text in sources.items():
+        code = blank_strings(wr.blank_rust_comments(text))
+        hits += [name] * len(wr.NETWORK_CRATE_NAME.findall(code))
+    offences = [f"{name}: names ep_net" for name in hits if not name.startswith("src-tauri/src/")]
+    if len(hits) != 1:
+        offences.append(f"ep_net is named {len(hits)} times: {hits}")
+    return offences
+
+
+def capture_name_offences(sources: dict[str, str]) -> list[str]:
+    """Each source naming `qt_capture` outside the glue and `eh-watch`'s own
+    tests."""
+    allowed = ("src-tauri/src/", "crates/eh-watch/tests/")
+    return [
+        f"{name}: names qt_capture"
+        for name, text in sources.items()
+        if CAPTURE_NAME.search(wr.blank_rust_comments(text)) and not name.startswith(allowed)
+    ]
+
+
+def click_through_offences(glue: str) -> list[str]:
+    """The glue turns click-through on, and nowhere off."""
+    values = CLICK_THROUGH.findall(wr.blank_rust_comments(glue))
+    offences = [f"set_ignore_cursor_events({v})" for v in values if v != "true"]
+    return offences if values else ["the label window is never made click-through"]
+
+
+# ---------------------------------------------------------------------------
+# Manifests, windows, versions.
+
+WINDOWS_SYS_FEATURES = {
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Threading",
+}
+TAURI_PLUGINS = {"tauri-plugin-single-instance"}
+WINDOWS_TABLE = "target.cfg(windows).dependencies"
+WINDOWS_DEV_TABLE = "target.cfg(windows).dev-dependencies"
+#: Where a crate may be taken, by its package: (package, table).
+ONLY_TAKEN_BY = {
+    "ep-net": {("src-tauri", "dependencies")},
+    "qt-capture": {("src-tauri", WINDOWS_TABLE), ("eh-watch", WINDOWS_DEV_TABLE)},
+    "windows-sys": {("src-tauri", WINDOWS_TABLE)},
+}
+#: The crates taken from the sister apps, and where each lives.
+SHARED_PATHS = {
+    "ep-net": ROOT / "apps" / "shared" / "crates" / "ep-net",
+    "ep-prices": ROOT / "apps" / "shared" / "crates" / "ep-prices",
+    "qt-screen": QT / "crates" / "qt-screen",
+    "qt-capture": QT_CAPTURE,
+}
+
+
+def manifest_offences(path: Path, manifest: dict) -> list[str]:
+    """Network and input crates, Tauri plugins and features this app does not
+    take, `windows-sys` features beyond the pinned set, a crate in a package
+    that may not have it, one not taken from where it lives, and a version named
+    by a member."""
+    package = path.parent.name
+    name = package if package != APP.name else "workspace"
+    offences = []
+    for table, deps in wr.dependency_tables(manifest):
+        for dep, spec in deps.items():
+            where = f"{name}: {table}.{dep}"
+            fields = spec if isinstance(spec, dict) else {"version": spec}
+            if wr.forbidden_crate(dep):
+                offences.append(where)
+            if dep.startswith("tauri-plugin-") and dep not in TAURI_PLUGINS:
+                offences.append(f"{where} is a Tauri plugin")
+            allowed = WINDOWS_SYS_FEATURES if dep == "windows-sys" else {"derive"} if dep == "serde" else set()
+            for feature in sorted(set(fields.get("features", [])) - allowed):
+                offences.append(f"{where} feature {feature}")
+            if table == "workspace.dependencies":
+                continue
+            if dep in ONLY_TAKEN_BY and (package, table) not in ONLY_TAKEN_BY[dep]:
+                offences.append(f"{where} is not for this package")
+            if "version" in fields or not ("path" in fields or fields.get("workspace") is True):
+                offences.append(f"{where} names a version of its own")
+            if dep in SHARED_PATHS:
+                target = (path.parent / fields.get("path", ".")).resolve()
+                if target != SHARED_PATHS[dep].resolve():
+                    offences.append(f"{where} is not taken from {wr.rel(SHARED_PATHS[dep])}")
+    return offences
+
+
+LABEL_WINDOW = {
+    "url": "labels.html",
+    "transparent": True,
+    "decorations": False,
+    "alwaysOnTop": True,
+    "skipTaskbar": True,
+    "focus": False,
+    "focusable": False,
+    "shadow": False,
+    "resizable": False,
+    "visible": False,
+}
+MAIN_WINDOW = {
+    "title": "Expedition Helper",
+    "width": 480,
+    "height": 680,
+    "minWidth": 400,
+    "minHeight": 480,
+    "resizable": True,
+}
+#: Each capability file: its windows, and all it grants them.
+CAPABILITIES = {
+    "default.json": (["main"], ["core:event:default", "core:window:default"]),
+    "labels.json": (["labels"], ["core:event:default"]),
+}
+
+
+def window_offences(conf: dict, label: str, pins: dict) -> list[str]:
+    windows = [w for w in conf["app"]["windows"] if w.get("label") == label]
+    if len(windows) != 1:
+        return [f"{len(windows)} windows labelled {label}"]
+    return [
+        f"{label}: {key} is {windows[0].get(key)!r}, not {want!r}"
+        for key, want in pins.items()
+        if windows[0].get(key) != want
+    ]
+
+
+def capability_offences(name: str, capability: dict) -> list[str]:
+    windows, permissions = CAPABILITIES.get(name, ([], []))
+    offences = [] if name in CAPABILITIES else [f"{name}: not a capability of this app"]
+    offences += [
+        f"{name}: {key} is {capability.get(key)!r}, not {want!r}"
+        for key, want in (("windows", windows), ("permissions", permissions))
+        if capability.get(key) != want
+    ]
+    return offences + ([f"{name}: remote"] if "remote" in capability else [])
+
+
+def pin_offences(ours: dict, theirs: dict) -> list[str]:
+    """Each version our workspace pins otherwise than the quest tracker's."""
+
+    def version(spec):
+        return spec.get("version") if isinstance(spec, dict) else spec
+
+    return [
+        f"{dep}: {version(spec)}, the quest tracker has {version(theirs.get(dep))}"
+        for dep, spec in ours.items()
+        if version(spec) != version(theirs.get(dep))
+    ]
+
+
+PICTURES = {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".tif", ".tiff", ".avif"}
+PICTURE_FOLDERS = ("theme/", "src-tauri/icons/")
+
+
+def picture_offences(names: list[str]) -> list[str]:
+    """Each picture (path in the app) that is neither the theme's nor an icon."""
+    return [
+        name
+        for name in names
+        if Path(name).suffix.lower() in PICTURES and not name.startswith(PICTURE_FOLDERS)
+    ]
+
+
+def in_app(path: Path) -> str:
+    return path.relative_to(APP).as_posix()
+
+
+def rust_sources() -> dict[str, str]:
+    return {in_app(p): wr.read(p) for p in wr.walk(APP, {".rs"})}
+
+
+def toml(path: Path) -> dict:
+    return tomllib.loads(wr.read(path))
+
+
+def load(path: Path) -> dict:
+    return json.loads(wr.read(path))
+
+
+# ---------------------------------------------------------------------------
+
+
+class NoInputNoNetworkNoGame(unittest.TestCase):
+    def test_every_name_is_seen_in_the_glue_and_out_of_it(self):
+        spelled = {
+            "MapVirtualKey": "MapVirtualKeyW", "KeyboardAndMouse": "KeyboardAndMouse::x",
+            "PathOfExile": "PathOfExile.exe", "process::Command": "std::process::Command::new",
+            "Client.txt": "Client.txt", "Content.ggpk": "Content.ggpk",
+        }
+        for label, _ in NEVER_NAMES:
+            line = f"    {spelled.get(label, label)};\n"
+            for glue in (True, False):
+                hits = name_offences("x.rs", "fn f() {\n" + line + "}\n", glue)
+                self.assertIn(f"x.rs:2: {label}", hits)
+        for label, _ in GLUE_ONLY_NAMES:
+            offender = f"fn f() {{ {label}() }}"
+            self.assertEqual(name_offences("x.rs", offender, True), [])
+            self.assertEqual(name_offences("x.rs", offender, False), [f"x.rs:1: {label}"])
+            # A comment about it, or its name as text, is no call.
+            harmless = f'// {label}\nlet call = "{label}"; let raw = r#"a "{label}" b"#;'
+            self.assertEqual(name_offences("x.rs", harmless, False), [])
+        # A name that is never to be called is an offence as text too.
+        self.assertEqual(len(name_offences("x.rs", 'load("SendInput")', False)), 1)
+
+    def test_a_window_is_only_shown_without_activating_it(self):
+        good = "ShowWindow(h, if shown { SW_SHOWNOACTIVATE } else { SW_HIDE });"
+        self.assertEqual(name_offences("x.rs", good, True), [])
+        for mode in ("SW_SHOW", "SW_RESTORE", "SW_SHOWNORMAL"):
+            offender = f"ShowWindow(h, {mode});"
+            self.assertEqual(name_offences("x.rs", offender, True), [f"x.rs:1: {mode}"])
+
+    def test_no_source_names_what_it_may_not(self):
+        sources = rust_sources()
+        self.assertIn("src-tauri/src/lib.rs", sources)
+        self.assertGreaterEqual(len(sources), 12)
+        offences = []
+        for name, text in sources.items():
+            offences += name_offences(name, text, name.startswith("src-tauri/src/"))
+            offences += wr.rust_offences(name, text, wr.RUST_NETWORK_NAMES)
+        self.assertEqual(offences, [])
+
+    def test_the_network_matchers_see_their_names(self):
+        for label, _ in wr.RUST_NETWORK_NAMES:
+            text = {"WinSock": "WSAStartup"}.get(label, label)
+            self.assertEqual(len(wr.rust_offences("x.rs", text, wr.RUST_NETWORK_NAMES)), 1, label)
+        for label, _ in wr.UI_NETWORK_NAMES:
+            self.assertEqual(len(wr.text_offences("x.ts", label, wr.UI_NETWORK_NAMES)), 1, label)
+
+    def test_only_the_glue_names_ep_net_and_once(self):
+        glue, app = "src-tauri/src/lib.rs", "crates/eh-app/src/app.rs"
+        once = "use ep_net::{a, b}; // ep_net\n"
+        self.assertEqual(network_crate_offences({glue: once, app: "// ep_net"}), [])
+        self.assertTrue(network_crate_offences({glue: once + "ep_net::c();"}))
+        self.assertTrue(network_crate_offences({glue: once, app: "ep_net::c();"}))
+        self.assertTrue(network_crate_offences({app: once}))
+        self.assertTrue(network_crate_offences({glue: "fn f() {}"}))
+        self.assertEqual(network_crate_offences(rust_sources()), [])
+
+    def test_the_one_request_is_this_apps_own(self):
+        glue = "".join(wr.read(p) for p in wr.walk(GLUE, {".rs"}))
+        asks = re.findall(r"\bfetch_\w+", wr.blank_rust_comments(glue))
+        self.assertEqual(set(asks), {"fetch_exchange_hour_for_expedition_helper"})
+
+    def test_only_the_glue_and_the_shot_tests_name_the_capture(self):
+        use = "use qt_capture::WindowsBackend;"
+        for name in ("src-tauri/src/screen.rs", "crates/eh-watch/tests/shots.rs"):
+            self.assertEqual(capture_name_offences({name: use}), [])
+        for name in ("crates/eh-watch/src/lib.rs", "crates/eh-app/src/app.rs"):
+            self.assertEqual(capture_name_offences({name: use}), [f"{name}: names qt_capture"])
+        self.assertEqual(capture_name_offences(rust_sources()), [])
+
+    def test_the_logic_has_no_unsafe_code(self):
+        for name in LOGIC_CRATES:
+            text = wr.blank_rust_comments(wr.read(APP / "crates" / name / "src" / "lib.rs"))
+            self.assertIn(FORBID_UNSAFE, text, name)
+        self.assertNotIn(FORBID_UNSAFE, wr.blank_rust_comments(f"// {FORBID_UNSAFE}"))
+
+    def test_the_pages_reach_nothing_but_the_app(self):
+        files = [p for p in wr.walk(APP / "src", wr.UI_SUFFIXES)] + sorted(APP.glob("*.html"))
+        self.assertGreaterEqual(len(files), 10)
+        matchers = wr.UI_NETWORK_NAMES + wr.UI_INPUT_NAMES
+        self.assertEqual(len(wr.text_offences("x.ts", "await fetch('a')", matchers)), 1)
+        offences = []
+        for path in files:
+            offences += wr.text_offences(wr.rel(path), wr.read(path), matchers)
+        self.assertEqual(offences, [])
+        package = load(APP / "package.json")
+        self.assertTrue(wr.package_offences("x", {"dependencies": {"@tauri-apps/plugin-http": "2"}}))
+        self.assertEqual(wr.package_offences("package.json", package), [])
+
+
+class Manifests(unittest.TestCase):
+    def offences(self, package: str, text: str) -> list[str]:
+        """What `manifest_offences` says of `text` as that package's manifest."""
+        folder = {"workspace": APP, "src-tauri": TAURI}.get(package, APP / "crates" / package)
+        return manifest_offences(folder / "Cargo.toml", tomllib.loads(text))
+
+    def test_an_offender_of_each_kind_is_reported(self):
+        net = 'ep-net = { path = "../../shared/crates/ep-net" }'
+        capture = 'qt-capture = { path = "../../../quest-tracker/crates/qt-capture" }'
+        good = [
+            ("src-tauri", f"[dependencies]\n{net}"),
+            ("eh-watch", f"[target.'cfg(windows)'.dev-dependencies]\n{capture}"),
+            ("eh-app", "[dependencies]\nserde = { workspace = true }"),
+            ("workspace", '[workspace.dependencies]\nserde = { version = "=1", features = ["derive"] }'),
+        ]
+        for package, text in good:
+            self.assertEqual(self.offences(package, text), [], text)
+        bad = [
+            ("eh-app", '[dependencies]\nep-net = { path = "../../../shared/crates/ep-net" }'),
+            ("src-tauri", '[dependencies]\nep-net = { path = "../ep-net" }'),
+            ("eh-watch", f"[target.'cfg(windows)'.dependencies]\n{capture}"),
+            ("eh-watch", f"[dev-dependencies]\n{capture}"),
+            ("eh-app", f"[target.'cfg(windows)'.dev-dependencies]\n{capture}"),
+            ("eh-core", "[target.'cfg(windows)'.dependencies]\nwindows-sys = { workspace = true }"),
+            ("eh-app", '[dependencies]\nserde = "1"'),
+            ("eh-app", "[dependencies]\nreqwest = { workspace = true }"),
+            ("eh-app", "[dependencies]\nenigo = { workspace = true }"),
+            ("src-tauri", "[dependencies]\ntauri-plugin-http = { workspace = true }"),
+            ("src-tauri", "[dependencies]\ntauri-plugin-global-shortcut = { workspace = true }"),
+            ("workspace", '[workspace.dependencies]\ntauri = { version = "=2", features = ["http"] }'),
+            (
+                "workspace",
+                '[workspace.dependencies]\nwindows-sys = { version = "=0", '
+                'features = ["Win32_UI_Input_KeyboardAndMouse"] }',
+            ),
+            (
+                "workspace",
+                '[workspace.dependencies]\nwindows-sys = { version = "=0", '
+                'features = ["Win32_Networking_WinHttp"] }',
+            ),
+        ]
+        for package, text in bad:
+            self.assertEqual(len(self.offences(package, text)), 1, text)
+
+    def test_the_manifests_take_only_what_they_may(self):
+        found = sorted(p for p in wr.walk(APP, names={"Cargo.toml"}))
+        self.assertEqual(found, sorted(MANIFESTS))
+        for path in MANIFESTS:
+            self.assertEqual(manifest_offences(path, toml(path)), [])
+
+    def test_each_crate_is_taken_where_it_is_meant_to_be(self):
+        taken = {dep: set() for dep in ONLY_TAKEN_BY}
+        for path in MANIFESTS[1:]:
+            for table, deps in wr.dependency_tables(toml(path)):
+                for dep in ONLY_TAKEN_BY.keys() & deps.keys():
+                    taken[dep].add((path.parent.name, table))
+        self.assertEqual(taken, ONLY_TAKEN_BY)
+
+
+class Windows(unittest.TestCase):
+    def setUp(self):
+        self.conf = load(TAURI / "tauri.conf.json")
+
+    def test_the_label_window_takes_no_focus_and_no_click(self):
+        self.assertEqual(window_offences(self.conf, "labels", LABEL_WINDOW), [])
+        for key, wrong in (("focusable", True), ("focus", True), ("visible", True)):
+            conf = json.loads(json.dumps(self.conf))
+            next(w for w in conf["app"]["windows"] if w["label"] == "labels")[key] = wrong
+            self.assertEqual(len(window_offences(conf, "labels", LABEL_WINDOW)), 1, key)
+        self.assertTrue(window_offences({"app": {"windows": []}}, "labels", LABEL_WINDOW))
+
+        self.assertEqual(click_through_offences("w.set_ignore_cursor_events(true)"), [])
+        self.assertTrue(click_through_offences("// w.set_ignore_cursor_events(true)"))
+        self.assertTrue(
+            click_through_offences("w.set_ignore_cursor_events(true); w.set_ignore_cursor_events(on)")
+        )
+        glue = "".join(wr.read(p) for p in wr.walk(GLUE, {".rs"}))
+        self.assertEqual(click_through_offences(glue), [])
+        self.assertNotIn("set_focusable", wr.blank_rust_comments(glue))
+
+    def test_there_are_two_windows_and_the_main_one_is_ordinary(self):
+        self.assertEqual([w["label"] for w in self.conf["app"]["windows"]], ["main", "labels"])
+        self.assertEqual(window_offences(self.conf, "main", MAIN_WINDOW), [])
+
+    def test_the_labels_may_only_listen_for_events(self):
+        files = sorted(p.name for p in (TAURI / "capabilities").iterdir())
+        self.assertEqual(files, sorted(CAPABILITIES))
+        for name in files:
+            capability = load(TAURI / "capabilities" / name)
+            self.assertEqual(capability_offences(name, capability), [])
+        labels = load(TAURI / "capabilities" / "labels.json")
+        more = {**labels, "permissions": [*labels["permissions"], "core:window:default"]}
+        self.assertEqual(len(capability_offences("labels.json", more)), 1)
+        self.assertEqual(len(capability_offences("labels.json", {**labels, "windows": ["*"]})), 1)
+        self.assertEqual(len(capability_offences("labels.json", {**labels, "remote": {}})), 1)
+        self.assertTrue(capability_offences("more.json", labels))
+
+    def test_the_pages_load_nothing_from_outside(self):
+        self.assertEqual(self.conf["app"]["security"], {"csp": wr.PINNED_CSP})
+        self.assertIs(self.conf["app"]["withGlobalTauri"], False)
+
+    def test_the_names_are_the_apps(self):
+        self.assertEqual(self.conf["productName"], "Expedition Helper")
+        self.assertEqual(self.conf["mainBinaryName"], "Expedition Helper")
+        self.assertEqual(self.conf["identifier"], "net.exilepact2.expedition-helper")
+        self.assertEqual(self.conf["build"]["devUrl"], "http://127.0.0.1:1423")
+        self.assertRegex(wr.read(APP / "vite.config.ts"), r"\bport: 1423,")
+
+
+class Versions(unittest.TestCase):
+    def test_one_version_everywhere(self):
+        workspace = toml(APP / "Cargo.toml")["workspace"]["package"]
+        lock = load(APP / "package-lock.json")
+        versions = {
+            "Cargo.toml": workspace["version"],
+            "tauri.conf.json": load(TAURI / "tauri.conf.json")["version"],
+            "package.json": load(APP / "package.json")["version"],
+            "package-lock.json": lock["version"],
+            "package-lock.json, its own package": lock["packages"][""]["version"],
+        }
+        locked = {p["name"]: p["version"] for p in toml(APP / "Cargo.lock")["package"]}
+        for path in MANIFESTS[1:]:
+            package = toml(path)["package"]
+            for key in ("version", "edition", "publish"):
+                self.assertEqual(package[key], {"workspace": True}, f"{path}: {key}")
+            versions[f"Cargo.lock, {package['name']}"] = locked[package["name"]]
+        self.assertEqual(wr.version_offences(versions), [])
+        self.assertTrue(wr.version_offences({**versions, "package.json": "0.9.0"}))
+
+    def test_the_pins_are_the_quest_trackers(self):
+        ours = toml(APP / "Cargo.toml")["workspace"]["dependencies"]
+        theirs = toml(QT / "Cargo.toml")["workspace"]["dependencies"]
+        self.assertEqual(pin_offences(ours, theirs), [])
+        self.assertTrue(pin_offences({**ours, "serde_json": "=1.0.1"}, theirs))
+        self.assertTrue(pin_offences({**ours, "left-pad": "=1.0.0"}, theirs))
+
+    def test_every_locked_crate_is_in_the_quest_trackers_lock(self):
+        ours = wr.registry_packages(toml(APP / "Cargo.lock"))
+        theirs = wr.registry_packages(toml(QT / "Cargo.lock"))
+        self.assertGreater(len(ours), 100)
+        self.assertEqual(sorted(ours - theirs), [])
+        self.assertTrue((ours | {("left-pad", "1.0.0")}) - theirs)
+        # Every other package is one of this repository's own.
+        local = {p["name"] for p in toml(APP / "Cargo.lock")["package"] if "source" not in p}
+        self.assertEqual(local, {*LOGIC_CRATES, "expedition-helper", *SHARED_PATHS})
+        self.assertEqual(len(ours) + len(local), len(toml(APP / "Cargo.lock")["package"]))
+
+    def test_every_npm_package_is_the_quest_trackers(self):
+        ours = wr.npm_packages(load(APP / "package-lock.json"))
+        theirs = wr.npm_packages(load(QT / "package-lock.json"))
+        self.assertGreater(len(ours), 50)
+        self.assertEqual(sorted(ours - theirs), [])
+        package = load(APP / "package.json")
+        for table in ("dependencies", "devDependencies"):
+            for dep, version in package[table].items():
+                self.assertRegex(version, r"^\d+\.\d+\.\d+$", f"{dep} is not pinned")
+
+
+class Pictures(unittest.TestCase):
+    def test_no_picture_outside_the_theme_and_the_icons(self):
+        for offender in ("fixtures/shot.png", "crates/eh-watch/tests/list.PNG", "src/a.jpg"):
+            self.assertEqual(picture_offences([offender]), [offender])
+        names = [in_app(p) for p in wr.walk(APP, PICTURES | {s.upper() for s in PICTURES})]
+        self.assertIn("src-tauri/icons/icon.png", names)
+        self.assertEqual(picture_offences(names), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

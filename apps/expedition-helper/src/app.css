@@ -1,0 +1,70 @@
+/*
+ * Both pages' base rules, every value from the family's tokens
+ * (`theme/tokens.css`, `theme/exile.css`). Native controls, 28 px high or
+ * more, with the theme's focus ring.
+ */
+:root {
+  --focus: var(--color-edit-accent);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--color-panel-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-family);
+  font-size: var(--size-row);
+  line-height: var(--line-row);
+  font-weight: 400;
+  /* The face's own figures are old-style, which jump in a column of values. */
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+#app {
+  height: 100%;
+}
+
+* {
+  scrollbar-color: var(--color-panel-border) var(--color-panel-sunken);
+  scrollbar-width: thin;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+select {
+  min-height: 28px;
+  max-width: 100%;
+  padding: 0 calc(var(--space-unit) * 2);
+  border: var(--border-width) solid var(--color-panel-border);
+  border-radius: var(--radius-button);
+  background: var(--color-panel-sunken);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+select:hover {
+  border-color: var(--color-hover-outline);
+}
+
+input[type='checkbox'] {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--focus);
+}
+
+[data-warning='true'] {
+  color: var(--color-warning);
+}

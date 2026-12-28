@@ -1,0 +1,108 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+> Expedition Helper's product brief, tracked, written before the app was built.
+> Every fact below is taken from
+> [`docs/expedition-helper/ui-design.md`](../../docs/expedition-helper/ui-design.md)
+> and the owner's request of 2026-12-28. Where this brief and `ui-design.md`
+> disagree, `ui-design.md` wins; there is no `DESIGN.md`, and `ui-design.md`
+> with the family's `theme/` (a byte copy of the sister apps') is the one
+> design source.
+
+## Platform
+
+web
+
+## Stack
+
+Tauri 2 desktop app for Windows 10 and 11 (64-bit); the UI is Svelte 5 and
+TypeScript rendered in the Microsoft Edge WebView2 runtime; the app's logic is
+Rust.
+
+## Users
+
+Path of Exile 2 players at an Expedition Remnant, choosing one of several
+Runeshape combinations: each names a reward and a quantity, and which one is
+worth the most is not on the screen. They look for a second or two, choose and
+go on. The game runs in English.
+
+## Product Purpose
+
+Show what each combination is worth while the player chooses. When the
+Remnant's list opens, a label beside each row gives the reward's value, the
+price of one times the quantity, and the most valuable row is marked. Prices
+come from Grinding Gear Games' public Currency Exchange data for the league the
+player picked. A row that cannot be priced says why.
+
+## Operating Context
+
+- **Two windows.** The labels: transparent, always on top, click-through, never
+  focused, over the game, only while a list is open. The main window: 480 × 680
+  by default, usable from 400 × 480, with the switch, the league, the prices
+  line, the last list in words and the theme.
+- The labels stand right of the game's panel, where the game also opens the
+  hovered row's tooltip, so they step aside while the mouse is on the list.
+- Often one screen, the game in borderless fullscreen; with a second screen the
+  main window can stay open beside the game.
+- What the panel looks like in the owner's client (sizes, colours, whether it
+  shows that all rows were seen) is **not established** until it is measured in
+  his screenshots.
+
+## Capabilities and Constraints
+
+- **Rust decides, the page renders**: every word on a label, a note and a line
+  is Rust's.
+- **Reads the screen only.** One small spot is looked at twice a second while
+  the game is in front, the list only when it changes. The app also asks
+  Windows which window is in front and where the mouse pointer is. It reads no
+  game memory and sends the game no key, click or movement.
+- **Network.** One request when the app starts, to GGG's public exchange data
+  (`web.poecdn.com`). One answer covers every league. No second request while
+  the app runs, no saved prices.
+- **Prices are an hour's, and old by nature.** The window names the hour and
+  its age; a price made from few trades says so.
+- **Not in this version**: updates, a hotkey, the hideout's Runeshape Tome,
+  which runes a row needs, prices for uniques and gems.
+- **Sizes.** Label type 14 px, 12 px where rows are tight, never less; spacing
+  on the 4 px grid.
+- **Motion.** None on the labels; 120 ms control transitions in the window,
+  none under `prefers-reduced-motion`.
+
+## Brand Commitments
+
+- **Two themes**, chosen in the main window: **Exile**, the default (neutral
+  steel frame, charcoal masonry, Cinzel titles in antique gold, Alegreya Sans),
+  and **Claude** (the family's earlier look: flat, square, small caps).
+- The labels are Crafting Helper's reveal labels in shape, type and ground, so
+  the apps read as one family.
+- **Original work only.** Fonts under the SIL Open Font Licence and the
+  family's own art. No GGG art, logos or fonts, and nothing copied from other
+  people's tools for the same list.
+
+## Evidence on Hand
+
+- [`docs/expedition-helper/ui-design.md`](../../docs/expedition-helper/ui-design.md),
+  the direction every page follows, with each state and Rust's words.
+- [`docs/expedition-helper/design/review-direction.md`](../../docs/expedition-helper/design/review-direction.md),
+  its critique and the decisions.
+- Crafting Helper's
+  [`ui-design.md`](../../docs/crafting-helper/ui-design.md) § "Reveal badges",
+  the pattern, tried in the game.
+
+## Product Principles
+
+1. The most valuable row is the one thing the eye lands on.
+2. `Best` stands alone only when every row has a price and all were seen.
+3. Refuse, never guess: another reward's price beside a row is the worst
+   failure this app has.
+4. No price is not no worth: say why.
+5. The game's own text, tiles and tooltip come first.
+
+## Accessibility & Inclusion
+
+Nothing is told by colour alone: words, a filled or an outlined plate, a
+heavier edge. The last list in the main window says everything the labels say,
+in a native table that follows Windows' text size. Native controls with visible
+labels and a visible focus ring, contrast of 4.5:1 or more, no text under
+12 px, usable at text 200 %.

@@ -1,0 +1,20 @@
+/*
+ * The label page's own rules, over the shared base (`../app.css`): the page is
+ * transparent, so only the labels are drawn over the game, and nothing on it
+ * can be selected or clicked (the window lets every click through as well).
+ */
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* In a plain browser: a flat stand-in for the game behind the labels. */
+:root[data-bridge='preview'] body {
+  background: #4a4a48;
+}
