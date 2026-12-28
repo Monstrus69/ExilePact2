@@ -27,10 +27,13 @@ own row templates word it, without the quantity: an item by its name, a gem
 as `Skill: <name>`, `Skill Level <n>: <name>` or `Support: <name>`. An item's
 id is read from the part of its page that names it as `BaseType`, never from
 the part the page happens to open on. `--market` names a saved answer of the
-feed: a gem or a quest item gets no id and a reason that says the exchange was
-not seen listing it, so the run stops when that hour does list one. It also
-stops, with nothing written, on a reward without a link it does not know, a
-page that was not fetched, and a table that breaks a rule of `check`.
+feed: a gem or a quest item gets no id and a reason that says its own id was
+not in that hour of GGG's data, so the run stops when the hour does list one.
+The ids are compared by their last part, without the folder before it: the
+feed keeps gems under two folders. A quest item whose page gave no id was
+looked for nowhere, so its reason is the page's. The run also stops, with
+nothing written, on a reward without a link it does not know, a page that was
+not fetched, and a table that breaks a rule of `check`.
 
 `check` holds the file to its rules: no name twice (compared as the app
 compares names, without case and marks), a known kind, an id or a reason on
@@ -94,7 +97,7 @@ WHY_NO_LEVEL = "an uncut gem that names no level; every level has an id of its o
 WHY_NO_PAGE = "poe2db's combinations page links no item for it, so no id was read"
 WHY_UNIQUE = "a kind of unique item, not one item"
 WHY_RANDOM = "a random reward, not one item"
-WHY_NOT_LISTED = "%s; its own item id was not on the exchange in the hour that was read"
+WHY_NOT_IN_HOUR = "%s; its own item id was not in the hour of GGG's data that was read"
 WHY_404 = "its poe2db page answered HTTP 404"
 
 # The rewards poe2db links no page for, outside its Uniques tab. One that is not here stops `extract`,
@@ -333,7 +336,8 @@ def _linked_row(combination: Combination, cache: Path, pages: dict, known: dict,
         return _row(name, kind, next(iter(own)).id if why is None else None, url, record["fetched"], why)
     unlisted.update(item.id for item in own)
     if kind == QUEST:
-        return _row(name, kind, None, url, record["fetched"], WHY_NOT_LISTED % "a quest item")
+        # Without an id nothing was looked for in the hour, and only the page says why.
+        return _row(name, kind, None, url, record["fetched"], WHY_NOT_IN_HOUR % "a quest item" if own else why)
     supports = {item_class == SUPPORT_CLASS for item_class in classes}
     if len(supports) != 1:
         raise ExtractError("%s: %s, so it cannot be told whether it is a skill or a support gem" % (name, why))
@@ -341,9 +345,9 @@ def _linked_row(combination: Combination, cache: Path, pages: dict, known: dict,
         if level is not None:
             raise ExtractError("%s: %r gives a support gem a level, which the game has no row text for"
                                % (LIST_SLUG, text))
-        return _row("Support: " + name, kind, None, url, record["fetched"], WHY_NOT_LISTED % "a support gem")
+        return _row("Support: " + name, kind, None, url, record["fetched"], WHY_NOT_IN_HOUR % "a support gem")
     title = "Skill: " + name if level is None else "Skill Level %s: %s" % (level, name)
-    return _row(title, kind, None, url, record["fetched"], WHY_NOT_LISTED % "a skill gem")
+    return _row(title, kind, None, url, record["fetched"], WHY_NOT_IN_HOUR % "a skill gem")
 
 
 def build(cache: Path, known: dict[str, tuple[str, str]]) -> tuple[dict, set[str]]:
@@ -493,6 +497,10 @@ def traded_keys(feed: dict, league: str, quotes: set[str]) -> tuple[set[str], se
     return listed, traded, quoted
 
 
+def _without_folder(item_id: str) -> str:
+    return item_id.rsplit("/", 1)[-1]
+
+
 # --------------------------------------------------------------------------
 # Extract, check, coverage
 
@@ -502,9 +510,11 @@ def extract(cache: Path, market: Path, price_ids: Path | None = None, out_file: 
     out_file = Path(out_file) if out_file is not None else DEFAULT_DATA
     keys = {key for entry in load_answer(market)["markets"] for key in entry["market_pair"]}
     data, unlisted = build(cache, known_ids(price_ids or DEFAULT_PRICE_IDS))
-    if unlisted & keys:
-        raise ExtractError("nothing written: a gem or quest item is on the exchange, and its reason would say it is "
-                           "not: %s" % ", ".join(sorted(unlisted & keys)))
+    left_out = {_without_folder(item_id) for item_id in unlisted}
+    listed = sorted(key for key in keys if _without_folder(key) in left_out)
+    if listed:
+        raise ExtractError("nothing written: %s lists a gem or quest item, and its reason would say that it does "
+                           "not: %s" % (Path(market).name, ", ".join(listed)))
     problems = check_data(data)
     if problems:
         raise ExtractError("the table breaks the file rules, nothing written: " + "; ".join(problems[:8]))
@@ -516,7 +526,8 @@ def extract(cache: Path, market: Path, price_ids: Path | None = None, out_file: 
     for row in data["rows"]:
         if row["base_item"] is None:
             print("no id for %s: %s" % (row["name"], row["why"]), file=out)
-    print("%d gem and quest item ids, none a market key in %s" % (len(unlisted), Path(market).name), file=out)
+    print("%d gem and quest item ids, none a market key in %s, in any folder"
+          % (len(unlisted), Path(market).name), file=out)
     print("wrote %s: %d rows, %d with an id" % (out_file, len(data["rows"]),
                                                sum(1 for row in data["rows"] if row["base_item"])), file=out)
     return data

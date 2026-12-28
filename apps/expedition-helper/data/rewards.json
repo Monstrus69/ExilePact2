@@ -709,7 +709,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Medveds_Boon",
       "read": "2026-12-28",
-      "why": "a quest item; its own item id was not on the exchange in the hour that was read"
+      "why": "a quest item; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Medved's Saga",
@@ -752,7 +752,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Olroths_Boon",
       "read": "2026-12-28",
-      "why": "a quest item; its own item id was not on the exchange in the hour that was read"
+      "why": "a quest item; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Olroth's Saga",
@@ -1042,7 +1042,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Animus_Exchange",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Animus Splinters",
@@ -1050,7 +1050,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Animus_Splinters",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Bitter Dead",
@@ -1058,7 +1058,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Bitter_Dead",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Conductive Runes",
@@ -1066,7 +1066,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Conductive_Runes",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Detonate Living",
@@ -1074,7 +1074,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Detonate_Living",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Eternal March",
@@ -1082,7 +1082,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Eternal_March",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Explosive Transmutation",
@@ -1090,7 +1090,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Explosive_Transmutation",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Fragments Of The Past",
@@ -1098,7 +1098,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Fragments_Of_The_Past",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Frostflame Nova",
@@ -1106,7 +1106,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Frostflame_Nova",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Grim Pillars",
@@ -1114,7 +1114,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Grim_Pillars",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Hollow Shell",
@@ -1122,7 +1122,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Hollow_Shell",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Leylines",
@@ -1130,7 +1130,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Leylines",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Powered by Verisium",
@@ -1138,7 +1138,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Powered_by_Verisium",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Rain of Blades",
@@ -1146,7 +1146,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Rain_of_Blades",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Remnants of Kalguur",
@@ -1154,7 +1154,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Remnants_of_Kalguur",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Repulsion",
@@ -1162,7 +1162,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Repulsion",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Runic Reprieve",
@@ -1170,7 +1170,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Runic_Reprieve",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Skyfall",
@@ -1178,7 +1178,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Skyfall",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Triskelion Cascade",
@@ -1186,7 +1186,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Triskelion_Cascade",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Verisium Manifestations",
@@ -1194,7 +1194,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Verisium_Manifestations",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Voltaic Barrier",
@@ -1202,7 +1202,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Voltaic_Barrier",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill Level 20: Wardbound Minions",
@@ -1210,7 +1210,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Wardbound_Minions",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Animus Exchange",
@@ -1218,7 +1218,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Animus_Exchange",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Animus Splinters",
@@ -1226,7 +1226,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Animus_Splinters",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Bitter Dead",
@@ -1234,7 +1234,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Bitter_Dead",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Conductive Runes",
@@ -1242,7 +1242,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Conductive_Runes",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Detonate Living",
@@ -1250,7 +1250,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Detonate_Living",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Eternal March",
@@ -1258,7 +1258,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Eternal_March",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Explosive Transmutation",
@@ -1266,7 +1266,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Explosive_Transmutation",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Fragments Of The Past",
@@ -1274,7 +1274,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Fragments_Of_The_Past",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Frostflame Nova",
@@ -1282,7 +1282,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Frostflame_Nova",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Grim Pillars",
@@ -1290,7 +1290,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Grim_Pillars",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Hollow Shell",
@@ -1298,7 +1298,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Hollow_Shell",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Leylines",
@@ -1306,7 +1306,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Leylines",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Powered by Verisium",
@@ -1314,7 +1314,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Powered_by_Verisium",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Rain of Blades",
@@ -1322,7 +1322,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Rain_of_Blades",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Remnants of Kalguur",
@@ -1330,7 +1330,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Remnants_of_Kalguur",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Repulsion",
@@ -1338,7 +1338,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Repulsion",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Runic Reprieve",
@@ -1346,7 +1346,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Runic_Reprieve",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Skyfall",
@@ -1354,7 +1354,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Skyfall",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Triskelion Cascade",
@@ -1362,7 +1362,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Triskelion_Cascade",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Verisium Manifestations",
@@ -1370,7 +1370,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Verisium_Manifestations",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Voltaic Barrier",
@@ -1378,7 +1378,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Voltaic_Barrier",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Skill: Wardbound Minions",
@@ -1386,7 +1386,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Wardbound_Minions",
       "read": "2026-12-28",
-      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a skill gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Sovereign Alloy",
@@ -1415,7 +1415,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Concussive_Runes",
       "read": "2026-12-28",
-      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a support gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Support: Fist Of Kalguur",
@@ -1423,7 +1423,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Fist_Of_Kalguur",
       "read": "2026-12-28",
-      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a support gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Support: Healing Runes",
@@ -1431,7 +1431,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Healing_Runes",
       "read": "2026-12-28",
-      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a support gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Support: Runeforged Blades",
@@ -1439,7 +1439,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Runeforged_Blades",
       "read": "2026-12-28",
-      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a support gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Support: Runic Extraction",
@@ -1447,7 +1447,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Runic_Extraction",
       "read": "2026-12-28",
-      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a support gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Support: Runic Infusion",
@@ -1455,7 +1455,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Runic_Infusion",
       "read": "2026-12-28",
-      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a support gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Support: Scouring Flame",
@@ -1463,7 +1463,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Scouring_Flame",
       "read": "2026-12-28",
-      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+      "why": "a support gem; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Swift Alloy",
@@ -1660,7 +1660,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Uhtreds_Boon",
       "read": "2026-12-28",
-      "why": "a quest item; its own item id was not on the exchange in the hour that was read"
+      "why": "a quest item; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Uhtred's Saga",
@@ -1940,7 +1940,7 @@
       "base_item": null,
       "source": "https://poe2db.tw/us/Voranas_Boon",
       "read": "2026-12-28",
-      "why": "a quest item; its own item id was not on the exchange in the hour that was read"
+      "why": "a quest item; its own item id was not in the hour of GGG's data that was read"
     },
     {
       "name": "Vorana's Carnage",

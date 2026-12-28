@@ -149,7 +149,10 @@ plate, is spent on the one answer that is certain.
    with the wheel the labels follow once the mouse has left it.
 3. **Words:** `Best`, `Equal best`, `Highest known`, `Equal highest known`;
    `few trades`; `No price` with `not on the exchange`, `no trades in the hour`
-   or `not in the app's data`; `Can't read this one`; `No price yet`.
+   or `not in the app's data`; `Can't read this one`; `No price yet`. **The
+   three reasons after `No price` were replaced the same day**, because they
+   say more than one answer of the feed can show: the words in force are in
+   [`../ui-design.md`](../ui-design.md) § "Why a row has no price".
 4. **Two plates**, filled for a certain best, outlined for a qualified one. No
    green, no gold.
 5. **Amounts** in Exalted Orbs, in Divine Orbs from one up, with few enough

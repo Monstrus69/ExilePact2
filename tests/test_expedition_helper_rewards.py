@@ -406,6 +406,26 @@ class Extract(RewardsTestCase):
         self.assertIn("names no level", rows["Uncut Skill Gem"]["why"])
         self.assertNotIn("why", rows["Uncut Skill Gem (Level 20)"])
 
+    def test_a_gem_or_quest_item_with_an_id_says_it_was_not_in_the_hours_data(self):
+        rows = self.extracted()
+        for name, what in (("Skill: Moth Storm", "a skill gem"), ("Support: Moth Link", "a support gem"),
+                           ("Moth's Boon", "a quest item")):
+            with self.subTest(name=name):
+                self.assertEqual(rows[name]["why"],
+                                 what + "; its own item id was not in the hour of GGG's data that was read")
+
+    def test_a_quest_item_whose_page_gave_no_id_keeps_that_pages_reason(self):
+        # No id was looked for in the hour, so a reason about the hour would claim a look nobody took.
+        slug, name = url("Moths_Boon"), "Moth's Boon"
+        for page, why in ((404, "its poe2db page answered HTTP 404"),
+                          (item_page((name, "Quest Items", None, True)), "its poe2db page gives this item no id"),
+                          (item("Lantern Boon", P + "QuestItems/Lantern", "Quest Items"),
+                           "its poe2db page shows no item of this name")):
+            with self.subTest(why=why):
+                (self.cache / "index.json").unlink(missing_ok=True)
+                row = self.extracted({**PAGES, slug: page})[name]
+                self.assertEqual((row["kind"], row["base_item"], row["why"]), ("quest", None, why))
+
     def test_an_item_is_the_tab_with_its_name_not_the_tab_the_page_opens_on(self):
         self.assertEqual(self.extracted()["Moth's Legacy"]["base_item"], P + "SoulCores/RuneLegacy")
 
@@ -486,18 +506,30 @@ class Extract(RewardsTestCase):
         self.assertIn("fetch", err)
         self.assertFalse(self.out_file.exists())
 
-    def test_a_gem_or_quest_item_the_exchange_lists_stops_the_run(self):
-        # Their reason says the exchange was not seen listing them, so an hour that lists one must not pass.
+    def test_a_gem_or_quest_item_the_hour_lists_stops_the_run(self):
+        # Their reason says their id was not in the hour that was read, so an hour that lists one must not pass.
         for base in ("Gems/SkillGemMothStorm", "Gems/SkillGemAscendancyMothStorm", "Gems/SupportGemMothLink",
                      "QuestItems/MothRune"):
             with self.subTest(base=base):
                 self.write_market(MARKETS + [market(P + "Currency/Exalted", P + base, 3, 1)])
-                self.refused(PAGES, P + base, "on the exchange")
+                self.refused(PAGES, P + base, "lists a gem or quest item")
         # Control: the hour without them passes, and says how many it looked for.
         self.write_market(MARKETS)
         code, out, err = self.extract()
         self.assertEqual(code, 0, err)
         self.assertIn("4 gem and quest item ids, none a market key", out)
+
+    def test_an_hour_that_lists_one_under_another_folder_stops_the_run(self):
+        # The feed keeps gems under two folders, so an id is looked for by its last part.
+        for base in ("Gem/SkillGemMothStorm", "Gem/SupportGemMothLink", "QuestItems/Lantern/MothRune"):
+            with self.subTest(base=base):
+                self.write_market(MARKETS + [market(P + "Currency/Exalted", P + base, 3, 1)])
+                self.refused(PAGES, P + base, "lists a gem or quest item")
+        # Control: an id that only starts or ends like one of them is another item.
+        self.write_market(MARKETS + [market(P + "Currency/Exalted", P + "Gem/SupportGemMothLinkTwo", 3, 1),
+                                     market(P + "Currency/Exalted", P + "Gem/GreatSupportGemMothLink", 3, 1)])
+        code, _, err = self.extract()
+        self.assertEqual(code, 0, err)
 
     def test_a_file_that_is_no_feed_answer_stops_the_run(self):
         self.fetched()
@@ -698,6 +730,14 @@ class Shipped(unittest.TestCase):
         # A table cut short would pass `check`; on 2026-12-28 the page held 285 rewards, 200 with an id.
         self.assertGreaterEqual(len(self.rows), 270)
         self.assertGreaterEqual(sum(1 for row in self.rows.values() if row["base_item"]), 190)
+
+    def test_no_reason_speaks_of_the_exchange(self):
+        # Whether one answer of the feed lists everything that traded is not established.
+        reasons = [row["why"] for row in self.rows.values() if row["base_item"] is None]
+        self.assertGreaterEqual(len(reasons), 80)
+        self.assertEqual([why for why in reasons if "exchange" in why.lower()], [])
+        # Control: the reasons that name the hour are there.
+        self.assertTrue(any("not in the hour of GGG's data that was read" in why for why in reasons))
 
     def test_an_uncut_gem_has_an_id_only_with_its_level(self):
         self.assertIsNone(self.rows["Uncut Skill Gem"]["base_item"])

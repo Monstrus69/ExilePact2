@@ -93,10 +93,13 @@ Remnant offers them.
   - 24 uniques and `Random Currency` name no one item, so there is nothing to
     look up.
   - 51 gems and 4 quest items: the 37 ids their pages give were looked for in
-    the hour above, in every league, and none was there. The same answer does
-    list uncut gems and 87 other support gems (counted in the saved file), so
-    gems as such are not missing from it. This is one hour's observation, and
-    `extract` stops if a later hour lists one of them.
+    the hour above, in every league and whatever folder an id stands in, and
+    none was there. For the 7 support gems that look has a control: the same
+    answer lists 88 other support gems, by their ids (counted in the saved
+    file). For the 44 skill gems and the 4 quest items it has none: the answer
+    lists no skill gem but the uncut ones and no quest item at all, which would
+    look the same if the feed knew them by other ids. This is one hour's
+    observation, and `extract` stops if a later hour lists one of them.
   - `Uncut Skill Gem`, `Uncut Spirit Gem` and `Uncut Support Gem` name no
     level. Every level is an item of its own with its own price, so a price
     here would be a guess.
@@ -112,8 +115,10 @@ Remnant offers them.
   Rune of Courage. The price rule needs one of the three, so it has no price
   either, which leaves 182 rewards the hour can price.
 
-The last three groups change from hour to hour. The app reads them as "no
-trades this hour", never as worthless.
+The last three groups were counted in that one hour, and no other was counted.
+The label for all three is `none in the hour's data`, which says what the answer
+holds and not what was traded or what a reward is worth
+([`ui-design.md`](ui-design.md) § "Why a row has no price").
 
 ## Not established
 

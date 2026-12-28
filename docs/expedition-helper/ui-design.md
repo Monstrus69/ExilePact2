@@ -16,8 +16,8 @@ Crafting Helper's reveal badges
 keep their shape, type and grounds, so the two apps read as one family.
 
 Every size below is the label's own. **No size, colour or place of the game's
-panel is established yet**: what is known comes from other people's pictures,
-and nothing is coded from them (§ "Not established").
+panel is established yet**: what is known was read off pictures, and nothing
+is coded from them (§ "Not established").
 
 ## Principles
 
@@ -137,13 +137,23 @@ one.
 | Prices asked for, not in yet | `No price yet` | `Asking for prices` |
 | The request failed | `No price` | `No prices this time:` and the short reason |
 | The hour's answer holds no trades for the league: it does not name it, or names it without trades | `No price` | `No prices this time:` / `none for this league` |
+| The PC's clock reads a time before the first hour the app asks for, so nothing was sent | `No price` | `No prices this time:` / `PC clock is behind` |
 
-A row without an exchange id keeps its own reason in all three, and an
+A row without an exchange id keeps its own reason in all four, and an
 unread row its own words. The shared reason is said once, in the note, not on
 every label. When the prices arrive, the values replace the words in place.
 
-Short reasons: `no answer from GGG`, `GGG asked to wait`, `answer not
-understood`, `none for this league`. The main window gives the long form.
+The short reasons:
+
+| What happened | Short reason |
+|---|---|
+| no connection, or an answer with any status but the two below | `no answer from GGG` |
+| status 429 | `GGG asked to wait` |
+| status 200, and the body is not the feed's answer | `answer not understood` |
+| the answer holds no trades for the league | `none for this league` |
+| nothing was sent, because of the clock | `PC clock is behind` |
+
+The main window gives the long form, and the log has the status.
 
 ### The note
 
@@ -174,15 +184,18 @@ figures. At scale 1:
 |---|---|---|---|
 | Height | 28 px | 46 px | 10 + 18 × `n` px |
 
-- **One width for every label of a set and its note: 96 px, or 160 px** when
+- **One width for every label of a set and its note: 96 px, or 180 px** when
   the set holds a note, `few trades`, a reason, `Can't read this one`,
   `Highest known`, `Equal highest known` or `under 0.1 Exalted`. Measured in
   the theme's font, with 9 px of padding a side: the widest words of the first
-  group need 95 px, of the second 157, and the longest ordinary note 151.
+  group need 95 px, of the second 175 (`under 0.1 Exalted, few trades`), and
+  the longest ordinary note 151. In a box of 160 px that ordinary cheap row
+  would shrink the whole set, the 12 px one to less than 12 px. The built page
+  measures them again.
 - The box is fixed by the kind of words, because Rust places the labels before
-  the page draws them. Words that would outgrow it (`Highest known is below:` /
-  `12500 Exalted, scroll down`) are drawn at the size that fits, one factor for
-  the set, as on the reveal badges. Words are never cut.
+  the page draws them. Words that outgrow it all the same are drawn at the
+  size that fits, one factor for the set, as on the reveal badges; `12500
+  Exalted, scroll down` needs 161 px and fits. Words are never cut.
 - Boxes follow the display's scale, not the client's height, and not Windows'
   text size setting; the main window is the place that grows with it.
 - **Rows closer together than the labels are high**: if two labels would stand
@@ -225,8 +238,10 @@ The place:
 **Giving way.** While the mouse pointer is on the list, all labels and the note
 are gone; they come back when it leaves.
 
-- *On the list* means inside the box around all rows read, cut rows and the
-  gaps between rows included. The scrollbar and the title are not the list.
+- *On the list* means inside the box around all rows read and the scrollbar,
+  cut rows and the gaps between rows included. The title is not the list. The
+  scrollbar is, because dragging it moves the rows: labels that stayed up until
+  the next look would stand beside the wrong rewards.
 - The app asks Windows where the pointer is, the way it asks which window is in
   front: no copy of the screen, nothing sent to the game. While labels are up
   it asks at least every 100 ms, and once more right before showing them, so a
@@ -249,6 +264,21 @@ list, and every label has room. They go on the first look at which one of them
 stops holding: another list, a scrolled one, a closed panel. They appear,
 change and go in place, with no fade and no motion. The list the hideout's
 Runeshape Tome opens gets no labels.
+
+**While labels are up, each look copies the list**, not only the small area
+that tells whether one is open. In the pictures of it that area shows the same
+art for every list, so a scroll changes nothing in it.
+
+### Known limits
+
+Both are kept as they are.
+
+- **Windows' scale above 100 %.** The labels grow with it and the game's rows do
+  not. Two rows 47 px apart, as read off a picture of the list at 1920 × 1080,
+  have room for two-line labels at 100 % in the 12 px set only, and at 125 % not
+  at all: no label is shown then, and the main window says so.
+- **A Remnant's own rune bar.** The game draws it beside the panel, so a label
+  can lie over a part of it. Clicks go through the label.
 
 ### Label states
 
@@ -321,7 +351,7 @@ this version does not check for updates.
 | Status, off | `Off: the app is not looking at the screen.` |
 | Status, game not in front | `Waiting for Path of Exile 2 to be in front.` |
 | Status, game in front, no look has worked yet | `Looking at the game.` |
-| Status, the last look worked and saw no list | `Ready: no list seen. Open one at an Expedition Remnant.` |
+| Status, the last look that worked saw no list | `Ready: no list seen. Open one at an Expedition Remnant.` |
 | Status, first read under way, 5 seconds at most | `Reading the list.` |
 | Status, labels up or away | `5 labels beside the list; they step aside for the mouse.`; one: `1 label beside the list; it steps aside for the mouse.` |
 | Status, no room | `No room for the labels: the values are below.` |
@@ -329,6 +359,7 @@ this version does not check for updates.
 | Prices, asked | `Asking GGG's exchange data for the hour to 15:00 UTC, 2026-12-28.` |
 | Prices, in | `Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.`; the age counts from the hour's end, in whole hours, then days |
 | Prices, failed | `! No prices: <reason>. The app asks again the next time it starts.`, in the warning colour |
+| Prices, the PC's clock reads a time before the first hour the app asks for; nothing is sent | `! No prices: this PC's clock is behind the first hour the app asks for. Set the clock, then start the app again.`, in the warning colour |
 | Prices, none for the league | `! No prices for <league>: GGG's data for the hour to 15:00 UTC, 2026-12-28 holds no trades for it. The app asks again the next time it starts. If you play in another league, pick it above.` |
 | Result, best | `Best: 10x Divine Orb, 10 Divine.` |
 | Result, tie | `Equal best: <reward> and <reward>, 1.25 Divine each.` |
@@ -354,7 +385,7 @@ these is said on the status line, in the warning colour, with a leading `!`:
 | Windows has no English OCR; asked once, at the start, and the app then does not look at all | `! Can't read any list: Windows has no English OCR. Add it in Windows, then start the app again.` |
 | A call failed | `! Can't <what>: <call> failed.` `<what>` is `find the game's window`, `see the game`, `read the list` or `show the labels`; `<call>` is the system call's own name, as in the log (`BitBlt`) |
 | 10 black copies in a row, about 5 seconds | `! Can't see the game: 10 black copies in a row. It has to run windowed or borderless.` |
-| The small area says that a list is open, and no rows are found in it | `! Can't read the list: something like it is open, but no rows were found in it.` |
+| The small area says that a list is open, and two looks in a row find no rows in it | `! Can't read the list: something like it is open, but no rows were found in it.` |
 | Rows found, and not one of them gave any text | `! Can't read the list: its 5 rows gave no text. Open it again for another try.`; one: `its one row gave no text` |
 | Rows found, and 5 seconds without two reads alike | `! Can't read the list: 5 seconds of reads, no two alike. Open it again for another try.` |
 
@@ -362,7 +393,8 @@ these is said on the status line, in the warning colour, with a leading `!`:
   area that was taken without an error, was not black and showed no list. Until
   one such look since the game came to the front or the switch was turned on,
   the line is `Looking at the game.` A failed call takes `Ready` away at once,
-  black copies at the tenth in a row.
+  black copies at the tenth in a row: a black copy is not a look that worked,
+  but from the first to the ninth the status line keeps what it said.
 - **`Ready` says what was seen.** The app cannot tell a closed list from one it
   does not recognise, so it claims neither: `no list seen` with a list open on
   the screen tells the player that this one was not recognised.
@@ -381,8 +413,9 @@ these is said on the status line, in the warning colour, with a leading `!`:
 - Rows that gave no text still get their labels, `Can't read this one`; the
   status line then gives the failure and not the count.
 
-The 5 seconds and the 10 copies are chosen, not measured; the 10 is Crafting
-Helper's.
+The 5 seconds, the 10 copies and the two looks without a row are chosen, not
+measured; the 10 is Crafting Helper's. It takes two looks because one can fall
+into the moment the panel is being drawn.
 
 ### Window states
 
