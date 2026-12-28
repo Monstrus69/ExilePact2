@@ -35,7 +35,7 @@ from tools.crafting_helper import price_feed  # noqa: E402
 from tools.quest_tracker.poe2db import ToolError  # noqa: E402
 
 EP_NET = ROOT / "apps" / "shared" / "crates" / "ep-net" / "src" / "lib.rs"
-CH_PRICES = ROOT / "apps" / "crafting-helper" / "crates" / "ch-app" / "src" / "prices.rs"
+EP_PRICES = ROOT / "apps" / "shared" / "crates" / "ep-prices" / "src" / "lib.rs"
 
 # The hour the probe is for: 2026-12-17 17:00 UTC.
 HOUR = 1797526800
@@ -312,11 +312,11 @@ class Request(unittest.TestCase):
         self.assertEqual(sender.calls[0][1], {"User-Agent": found[0], "Accept-Encoding": "gzip"})
 
     def test_the_app_and_ep_net_wait_as_long_as_the_tool(self):
-        # The app's margin (`ch-app`'s `ASK_AFTER_END`) and the one `ep-net`
+        # The app's margin (`ep-prices`' `ASK_AFTER_END`) and the one `ep-net`
         # holds where the request is built (`EXCHANGE_SETTLE`) are this
         # tool's `SETTLE_SECONDS`: an hour.
         self.assertEqual(price_feed.SETTLE_SECONDS, 3600)
-        for path, name in ((CH_PRICES, "ASK_AFTER_END"), (EP_NET, "EXCHANGE_SETTLE")):
+        for path, name in ((EP_PRICES, "ASK_AFTER_END"), (EP_NET, "EXCHANGE_SETTLE")):
             with self.subTest(name):
                 self.assertEqual(_u64_const(path.read_text(encoding="utf-8"), name),
                                  price_feed.SETTLE_SECONDS)

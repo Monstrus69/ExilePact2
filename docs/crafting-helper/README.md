@@ -2063,7 +2063,7 @@ write a row by hand.
 
 | Path | What it holds |
 |---|---|
-| `apps/crafting-helper/crates/ch-app/` | The app's logic without Tauri: the store, the grab's checks and normalisation (`grab.rs`), the hotkey's rules (`hotkey.rs`), the saved settings, the blocked currencies and the catalogue grouped for the pickers (`settings.rs`), the craft window (`craft.rs`: its four modes in memory, what a grab does to it, its commands' rules, its view from the engine's plan, guide and outcomes, the copy the design marks Rust's, and `CRAFT_OF_EXILE_URL`), the views (`view.rs`, the IPC contract `src/ipc.ts` mirrors), the commands, the overlay over the game (`overlay.rs`: where it sits from the game's client area, the setting and its size, and the step it shows), the screen watch (`screen.rs`: the `ScreenBackend` trait the glue implements, `GAME_WINDOW_TITLE`, the watch thread with its timings, and the watch's lines; `craft.rs`'s `Craft::screen_change` applies a confirmed read), since 1.0.8 the reveal labels (`reveal.rs`: when several looks at the game's reveal window make a set of options, the words of the labels, the watch line and the log, and where the labels go), and the update commands and ticker (`updates.rs`, over the shared `ep-update`), the *Find a base on trade* panel (`trade.rs`: the selection, its rules and view, `TRADE_SEARCH_URL`, the percent-encoding and the links, one per base type, and since 1.0.6 the question to the engine of which rarities a base to finish a craft may have, asked only when the selection or the craft changes), the trade league (`league.rs`: the `trade_league` setting's rules, the shipped list and `DEFAULT_TRADE_LEAGUE`, and the league names of the refresh's answer read, filtered and added to the list), and the prices (`prices.rs`: the hour asked for, `data/price-ids.json` embedded, and our rule from one hour's answer to a price; the price request at start with `show_cost` on), and with `show_cost` on the craft window's average cost in words (`craft.rs`: each step's, the route's per attempt and per finished item or its partial total, the thin mark, the reroll routes compared by cost, and the base price `set_base_price` keeps for the craft in memory; the numbers are `ch-engine`'s `cost.rs`, which since 1.0.5 also carries each amount between the orbs (`cost::carried`)). Both requests are the shell's `fetch_exchange_hour`. Since 1.0.4 `marks.rs`: the offer to mark a missed modifier and since 1.0.5 the last-resort offer, the words of the mark and forge steps, a mark on a grabbed item, the refusal of an unknown one, and what the watch is told of a step. Tested through a recording fake shell, a fake screen backend, a fake transport and a temporary store. |
+| `apps/crafting-helper/crates/ch-app/` | The app's logic without Tauri: the store, the grab's checks and normalisation (`grab.rs`), the hotkey's rules (`hotkey.rs`), the saved settings, the blocked currencies and the catalogue grouped for the pickers (`settings.rs`), the craft window (`craft.rs`: its four modes in memory, what a grab does to it, its commands' rules, its view from the engine's plan, guide and outcomes, the copy the design marks Rust's, and `CRAFT_OF_EXILE_URL`), the views (`view.rs`, the IPC contract `src/ipc.ts` mirrors), the commands, the overlay over the game (`overlay.rs`: where it sits from the game's client area, the setting and its size, and the step it shows), the screen watch (`screen.rs`: the `ScreenBackend` trait the glue implements, `GAME_WINDOW_TITLE`, the watch thread with its timings, and the watch's lines; `craft.rs`'s `Craft::screen_change` applies a confirmed read), since 1.0.8 the reveal labels (`reveal.rs`: when several looks at the game's reveal window make a set of options, the words of the labels, the watch line and the log, and where the labels go), and the update commands and ticker (`updates.rs`, over the shared `ep-update`), the *Find a base on trade* panel (`trade.rs`: the selection, its rules and view, `TRADE_SEARCH_URL`, the percent-encoding and the links, one per base type, and since 1.0.6 the question to the engine of which rarities a base to finish a craft may have, asked only when the selection or the craft changes), the trade league (`league.rs`: the `trade_league` setting's rules, the shipped list and `DEFAULT_TRADE_LEAGUE`, and the refresh's league names added to the list), and the prices (`prices.rs`: `data/price-ids.json` embedded, one hour's answer read into a price per catalogue item, and where the open's prices stand in words; the price request at start with `show_cost` on). The rule under both, which hour to ask for, an item's price from one hour's answer and which league names of it count, is the shared crate `apps/shared/crates/ep-prices`, which `prices.rs` and `league.rs` re-export under the names it had there, and with `show_cost` on the craft window's average cost in words (`craft.rs`: each step's, the route's per attempt and per finished item or its partial total, the thin mark, the reroll routes compared by cost, and the base price `set_base_price` keeps for the craft in memory; the numbers are `ch-engine`'s `cost.rs`, which since 1.0.5 also carries each amount between the orbs (`cost::carried`)). Both requests are the shell's `fetch_exchange_hour`. Since 1.0.4 `marks.rs`: the offer to mark a missed modifier and since 1.0.5 the last-resort offer, the words of the mark and forge steps, a mark on a grabbed item, the refusal of an unknown one, and what the watch is told of a step. Tested through a recording fake shell, a fake screen backend, a fake transport and a temporary store. |
 | `apps/crafting-helper/crates/ch-watch/` | The screen watch's pure part, with no thread, clock or Windows call: the locator that finds item tooltips in a copy of the game's client (`locator.rs`), the reader that OCRs each tooltip's crop through the calls it is given and reports one under the overlay as covered (`reader.rs`), the matcher that tells no tooltip, covered, another item, unreadable (with the reason), unchanged or changed from the read lines, the item the step was shown on and what that step can add and remove (`matcher.rs`, `text.rs`), since 1.0.8 the game's reveal window (`reveal_window.rs`: its panel, its rows, whether they are all there and which OCR line belongs to which option) and what an option offers (`reveal.rs`: the modifiers a grabbed item's reveal may offer, an option's text matched to one of them and its tier, and the item it would leave), and `item_key`, what "the same item" means for the guide. Takes the quest tracker's `qt-screen`, and `qt-capture` for its screenshot tests alone. |
 | `apps/quest-tracker/crates/qt-screen/`, `qt-capture/` | The quest tracker's screen crates, taken **by path and unchanged**: `qt-screen` (the image, the boxes, the OCR line, the fuzzy match) by `ch-watch` and the glue, `qt-capture` (the game's client area, the GDI copy, the rects of the app's own two windows over the game and Windows' OCR) by the glue and by `ch-watch`'s tests. Each takes its package keys from its own workspace; a change there is a change to this app ([Maintenance triggers](#maintenance-triggers)). |
 | `apps/crafting-helper/crates/ch-item/` | The item text parser, a std-only crate; the craft window parses each grab with it: [`crates/ch-item/README.md`](../../apps/crafting-helper/crates/ch-item/README.md). |
@@ -2085,7 +2085,7 @@ write a row by hand.
 | `apps/crafting-helper/data/trade-stats.json` | The trade site's stat ids for every class's ordinary-pool modifiers, or why one is not searchable (`hybrid`, `no trade stat`), and since 1.0.1 each mapped one's fractured stat ids where the site lists them, with the source URL and fetch date; written by `trade_stats.py map`, embedded by `ch-data` ([research note](crafting-helper-research.md#trade-stat-ids)). |
 | `apps/crafting-helper/data/price-ids.json` | Since 1.0.1: the base item id GGG's exchange data names each catalogue item by, one row per catalogue id, with the poe2db page it was read from and the date, whether it was seen trading in one recorded hour, and, for a row with no id, the reason; written by `price_ids.py extract`, checked by its `check`, embedded by `ch-app`'s `prices.rs` (Command reference). |
 | `apps/crafting-helper/fixtures/` | `views/`, one main window view per state (the craft window's included, [`views/README.md`](../../apps/crafting-helper/fixtures/views/README.md)), `app-settings/`, one Settings window view per update, install and settings state, and `catalogue.json`, the `get_catalogue` answer, shared by the page's tests and `ch-app`'s. |
-| `apps/shared/` | The update code the three apps share, its own Cargo workspace: `ep-net` (the only network code, the exchange data's fixed request included) and `ep-update`: [`docs/app-updates.md`](../app-updates.md). |
+| `apps/shared/` | The code the apps share, its own Cargo workspace: `ep-net` (the only network code, the exchange data's fixed request included), `ep-update` (the update logic) and `ep-prices` (the rule from one hour of GGG's exchange data to a price, held to the same `price-cases.json` as this app): [`docs/app-updates.md`](../app-updates.md#the-shared-crates). |
 | `tools/crafting_helper/` | The poe2db data extractor (`poe2db.py`: `fetch`, `extract`, `check`, and `diff`, which prints what changed between two data folders), the trade stat mapper (`trade_stats.py`: `fetch` the trade site's public stat list into a cache outside the checkout, `map` it to `trade-stats.json` and print every modifier whose stat ids changed, `check` the shipped file; developer-only), the release cutter (`release.py`), the slot model (`slot_model.py`, stdlib only, built from the spec alone: `py -3 -m tools.crafting_helper.slot_model check` plans every case of `cases.json` and names each difference) and, since 1.0.1, the price tools: the price id table's writer (`price_ids.py`), the one-request feed probe (`price_feed.py`) and the cost model (`cost_model.py`), and, since 1.0.2, the weight comparison (`coe2_weights.py`: `compare` poe2db's weights with Craft of Exile 2's hand-saved snapshot, `check` the shipped weights against its report) (Command reference). |
 | `.github/workflows/crafting-helper-release.yml` | The release build: from a pushed tag to a draft release. |
 
@@ -2184,7 +2184,7 @@ py -3 -m tools.crafting_helper.poe2db check                                     
 py -3 -m tools.crafting_helper.trade_stats check                                       # the shipped trade-stats.json against the class files
 py -3 -m tools.crafting_helper.weight_overrides check                                  # the shipped weight-overrides.json against the import's rules and the class files
 py -3 -m tools.crafting_helper.coe2_weights check                                     # the shipped weights against weight-comparison.md's digests and counts
-cargo test --manifest-path apps/shared/Cargo.toml --locked --workspace                   # the shared update crates, 127.0.0.1 only
+cargo test --manifest-path apps/shared/Cargo.toml --locked --workspace                   # the shared crates (the price rule among them), 127.0.0.1 only
 py -3 -m unittest tests.test_app_updates_guard                                          # the shared crates' guard
 ```
 
@@ -2873,7 +2873,9 @@ suites finish when they run beside each other.
   watching (no clipboard listener, viewer or sequence number) and no
   keyboard polling in any Rust source; no `navigator.clipboard` in the UI
   outside its tests; no input sent, no game access and no network but the
-  shared `ep-net`, reached only from `src-tauri`; the window in front and
+  shared `ep-net`, reached only from `src-tauri`; the price rule taken from
+  the shared `ep-prices` by `ch-app` alone and defined nowhere in the app a
+  second time; the window in front and
   a window's title read in the glue's `game_window.rs` alone (with a
   positive control that it does); the quest tracker's `qt-screen` and
   `qt-capture` walked as the app's own code (no input sent; their two
@@ -2890,7 +2892,9 @@ suites finish when they run beside each other.
   data (`web.poecdn.com`): `ep-net`'s `EXCHANGE_HOST` and
   `EXCHANGE_PATH_PREFIX` pinned and defined once outside tests, and
   `ep_net::fetch_exchange_hour` named by the glue alone, once, and by no source of the quest tracker, the
-  waystone roller or `ep-update`; no address, `window.open`, change of
+  waystone roller, `ep-update` or `ep-prices` (and the function that sends
+  the same request under the expedition helper's name by none of those, nor
+  by this app); no address, `window.open`, change of
   `location`, new-window link or opener command in the pages, and the
   bridge declaring each of the first three commands once, taking
   `Record<string, never>`, and `open_trade_base` once, taking
@@ -4557,15 +4561,17 @@ release already exists, only its assets are replaced.
   section together; a new answer shape (the `markets` list, a market's
   `league`, `market_pair` or `volume_traded`) means the cost spec and
   model ([`crafting-cost-spec.md`](../models/crafting-cost-spec.md),
-  `cost_model.py`) and their case files first, then `ch-app`'s
-  `prices.rs` (the prices) and `league.rs` (the league names). Until then
+  `cost_model.py`) and their case files first, then the shared `ep-prices`
+  (`src/lib.rs` for the prices, `src/league.rs` for the league names),
+  which every app that shows prices takes. Until then
   a price request gives no prices and a refresh changes nothing, each
   with the reason, and the rest of the app works. A new quote currency, or the Exalted, Chaos or Divine Orb's id
   changing, is a change to the spec's rule before the code.
 - **GGG removing old hours** from the feed, or changing how long after
   its end an hour answers: the app asks only for the hour before the last
   ended one, so it is unaffected while that hour is kept. A shorter or
-  longer wait changes `ASK_AFTER_END` in `ch-app`'s `prices.rs`,
+  longer wait changes `ASK_AFTER_END` in the shared `ep-prices`
+  (`apps/shared/crates/ep-prices/src/lib.rs`; `ch-app` re-exports it),
   `EXCHANGE_SETTLE` in `ep-net` and `SETTLE_SECONDS` in `price_feed.py`
   together (`tests.test_crafting_helper_price_feed` holds them equal), with
   the research note's rule and this guide's Privacy and Known limitations.
@@ -4589,7 +4595,8 @@ release already exists, only its assets are replaced.
   the exchange data names differently from the trade site has no prices
   until the names agree. A new pair of names like `Early Access`, which
   the refresh leaves out, means reading what they are before adding them
-  to `league.rs`'s filter or taking them out of it.
+  to the filter in `ep-prices`' `league.rs` (`LEFT_OUT_LEAGUES`) or taking
+  them out of it.
 - **A dependency bump**: keep the versions equal to the quest tracker's
   (`LockedToQuestTrackerPins`); bump them together.
 - **GitHub changes its API or its release flow**: the release list's

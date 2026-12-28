@@ -199,12 +199,16 @@ next version is downloaded by hand, from a build that carries a new key.
 ## The shared crates
 
 The update code is a Cargo workspace of its own, `apps/shared/`, that the
-three apps take as path dependencies (none lists it among its own members):
+three apps take as path dependencies (none lists it among its own members).
+It also holds the price rule, `ep-prices`, which has nothing to do with
+updates: only an app that shows prices takes it (the crafting helper; the
+quest tracker and the waystone roller do not):
 
 | Crate | What it is |
 |---|---|
-| `crates/ep-net/` | The three apps' only network code, over HTTPS through Windows' own WinHTTP, with the bounds and headers each guide's Privacy section lists: the release list and a release's two fixed assets, and a third request, `fetch_exchange_hour`, one ended hour of GGG's documented Currency Exchange feed (`GET https://web.poecdn.com/api/currency-exchange/poe2/<hour>`, where `<hour>` is the unix time the hour starts at and is the only part a caller chooses, refused unsent unless it is a whole hour that has been over for `EXCHANGE_SETTLE`, one hour (the crafting helper's and `price_feed.py`'s margin), by the machine's UTC clock; `Accept` and the crafting helper's `User-Agent`, plus the gzip `Accept-Encoding` WinHTTP adds because it decompresses this answer alone; at most 16 MiB counted after decompression; no redirect followed), which only the crafting helper calls: once at each start with its *Show average cost* setting on (off by default) for the prices, and when the player clicks the refresh icon beside its League setting, for the league names alone. It sends nothing else besides GitHub's (the trade site's league list request is gone). Each request's path, headers and body cap are its own, and only the feed's asks for compression. No caller can pass a host, a path or a URL; elsewhere than Windows every request is refused as unsupported. |
+| `crates/ep-net/` | The apps' only network code, over HTTPS through Windows' own WinHTTP, with the bounds and headers each guide's Privacy section lists: the release list and a release's two fixed assets, and a third request, `fetch_exchange_hour`, one ended hour of GGG's documented Currency Exchange feed (`GET https://web.poecdn.com/api/currency-exchange/poe2/<hour>`, where `<hour>` is the unix time the hour starts at and is the only part a caller chooses, refused unsent unless it is a whole hour that has been over for `EXCHANGE_SETTLE`, one hour (`ep-prices`' and `price_feed.py`'s margin), by the machine's UTC clock; `Accept` and the crafting helper's `User-Agent`, plus the gzip `Accept-Encoding` WinHTTP adds because it decompresses this answer alone; at most 16 MiB counted after decompression; no redirect followed), which only the crafting helper calls: once at each start with its *Show average cost* setting on (off by default) for the prices, and when the player clicks the refresh icon beside its League setting, for the league names alone. A second function, `fetch_exchange_hour_for_expedition_helper`, sends that same request, with the same refusals and bounds, under `EXPEDITION_HELPER_USER_AGENT` (`ExilePact2-expedition-helper`); it is for the Expedition Helper, and none of the three apps here may name it. That app is no `Product` of `ep-net`: it has no release tag or exe to name. The crafting helper sends nothing else besides GitHub's (the trade site's league list request is gone). Each request's path, headers and body cap are its own, and only the feed's asks for compression. No caller can pass a host, a path or a URL; elsewhere than Windows every request is refused as unsupported. |
 | `crates/ep-update/` | The update logic, with no network and no `unsafe`: the release-list parse, the check's state machine, the install (single-flight with the check, on a thread of its own), the signature check (`minisign-verify =0.2.5`, the one registry crate this added), the swap and the start-up cleanup, the Settings window's view and its texts, and the `updates:` lines. The product (name, tag prefix, exe name) is data: `QUEST_TRACKER`, `WAYSTONE_ROLLER`, `CRAFTING_HELPER` (with `ep-net`'s matching `CRAFTING_HELPER_USER_AGENT`, `CRAFTING_HELPER_TAG_PREFIX` and `CRAFTING_HELPER_EXE`). |
+| `crates/ep-prices/` | The rule from one hour of GGG's Currency Exchange feed to a price, with no network and no `unsafe`, on `serde_json` alone: the hour to ask for (`hour_to_ask`, `ASK_AFTER_END`, the floor `FEED_FLOOR`) and its end in words, an answer taken or refused with a reason that names no league (its status, `MAX_PRICE_BODY`, its shape), an item's price in Exalted Orbs by the feed's own item id or why it has none (`price_table`, `NoPrice`; the rule is [`crafting-cost-spec.md`](models/crafting-cost-spec.md) § "From the answer to a price", and the crate's tests hold it to the same `price-cases.json` as the crafting helper's), and in `league.rs` the league names an answer holds and which are left out. One answer holds every league, so an app can read it again for another league without a second request. When to ask, which items to price, the settings and the words stay in each app. The crafting helper's `prices.rs` and `league.rs` re-export it. |
 | `fixtures/` | The signature fixtures, made once with `tauri signer` and a throwaway key that was discarded (`fixtures/README.md` says how). |
 
 Each app keeps its own glue (the transport over `ep-net`, the restart) and
@@ -213,12 +217,14 @@ its own Settings window UI; none depends on another.
 Tests (none reaches the internet):
 
 ```sh
-cargo test --manifest-path apps/shared/Cargo.toml --locked --workspace   # ep-net against 127.0.0.1, ep-update with a fake transport
+cargo test --manifest-path apps/shared/Cargo.toml --locked --workspace   # ep-net against 127.0.0.1, ep-prices on its case file, ep-update with a fake transport
 py -3 -m unittest tests.test_app_updates_guard                           # the shared crates, from the files
 ```
 
 `tests.test_app_updates_guard` pins that only `ep-net` names network code
-and nothing in the workspace is `unsafe` outside it, that the crates name
+and nothing in the workspace is `unsafe` outside it, that `ep-prices`
+depends on `serde_json` alone and is not in the quest tracker's lock, that
+the crates name
 the repository, tag prefixes and asset names the release tooling uses, that
 a download's redirect may reach only the two asset hosts, that the key is
 real and only the built-in one is used, and that every dependency is the

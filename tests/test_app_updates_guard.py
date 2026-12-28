@@ -4,7 +4,10 @@ owner's key.
 
 The three apps take their update code from this workspace: `ep-net`, the
 only network code of any of them, and `ep-update`, the check, the signature
-check and the swap of the running exe. Each app's own guard
+check and the swap of the running exe. Its third crate, `ep-prices`, is the
+rule from one hour of GGG's exchange data to a price, taken by the apps that
+show prices and by neither the quest tracker nor the waystone roller. Each
+app's own guard
 (`tests/test_quest_tracker_network.py`, `tests/test_waystone_roller_guard.py`,
 `tests/test_crafting_helper_guard.py`) pins what that app reaches; this file
 pins what the shared crates are, by reading files only (no build, no
@@ -16,8 +19,11 @@ runs whatever these crates accept.
 - no Rust source under `apps/shared/` outside `crates/ep-net/` names a
   socket (std's, tokio's, or Winsock), WinHTTP, WinINet, urlmon's
   `URLDownloadToFile`, an HTTP client crate or a remote webview page;
-- none of it is `unsafe` (comments and strings blanked): `ep-update` has no
-  reason to be, and the transport's `unsafe` stays in the transport;
+- none of it is `unsafe` (comments and strings blanked): `ep-update` and
+  `ep-prices` have no reason to be, and the transport's `unsafe` stays in
+  the transport;
+- `ep-prices` depends on `serde_json` and nothing else, so the price rule
+  reaches neither `ep-net` nor the update code;
 - no manifest of the shared workspace or of any app's `src-tauri`, nor
   the quest tracker's workspace manifest, turns on a `Win32_Networking_*`
   feature but `ep-net`'s.
@@ -55,7 +61,7 @@ runs whatever these crates accept.
 - every registry package of the shared `Cargo.lock` is in the quest
   tracker's lock at the same version, source and checksum, and its local
   packages are `ep-net` and `ep-update`, which the quest tracker's lock
-  lists as local too;
+  lists as local too, and `ep-prices`, which that lock does not hold;
 - every `[workspace.dependencies]` pin of the shared workspace is exact
   (`=`) and equals the quest tracker's, except `minisign-verify =0.2.5`,
   the one crate no app carried before, at the version the quest
@@ -89,15 +95,21 @@ from tools.crafting_helper import release as ch_release  # noqa: E402
 SHARED = qtnet.SHARED
 NET_CRATE = qtnet.NET_CRATE
 EP_UPDATE = qtnet.EP_UPDATE
+EP_PRICES = SHARED / "crates" / "ep-prices"
 NET_LIB_RS = NET_CRATE / "src" / "lib.rs"
 VERSION_RS = EP_UPDATE / "src" / "version.rs"
 CHECK_RS = EP_UPDATE / "src" / "check.rs"
 UPDATER_RS = EP_UPDATE / "src" / "updater.rs"
 RELEASE_KEY_RS = EP_UPDATE / "src" / "release_key.rs"
+PRICES_LIB_RS = EP_PRICES / "src" / "lib.rs"
 FIXTURE_KEY = SHARED / "fixtures" / "signing" / "test-key.pub"
 SHARED_MANIFEST = SHARED / "Cargo.toml"
 SHARED_LOCK = SHARED / "Cargo.lock"
-MEMBERS = {"ep-net": NET_CRATE / "Cargo.toml", "ep-update": EP_UPDATE / "Cargo.toml"}
+MEMBERS = {
+    "ep-net": NET_CRATE / "Cargo.toml",
+    "ep-prices": EP_PRICES / "Cargo.toml",
+    "ep-update": EP_UPDATE / "Cargo.toml",
+}
 
 QT = ROOT / "apps" / "quest-tracker"
 WR = ROOT / "apps" / "waystone-roller"
@@ -108,8 +120,12 @@ GLUES = [QT / "src-tauri", WR / "src-tauri", CH / "src-tauri"]
 # The prefix of every app's own crates, none of which a shared crate takes.
 APP_CRATE_PREFIXES = ("qt-", "wr-", "ch-")
 
-# The local packages of the shared lock: its two members.
-SHARED_LOCAL_PACKAGES = {"ep-net", "ep-update"}
+# The local packages of the shared lock: its three members, and the one of
+# them the quest tracker does not take.
+SHARED_LOCAL_PACKAGES = {"ep-net", "ep-prices", "ep-update"}
+NOT_THE_QUEST_TRACKERS = {"ep-prices"}
+# All `ep-prices` depends on: the answer is JSON.
+PRICES_DEPENDENCIES = {"serde_json"}
 # The one registry crate the shared workspace pins that the quest tracker's
 # workspace does not: the signature check.
 NEW_CRATE, NEW_CRATE_PIN = "minisign-verify", "=0.2.5"
@@ -293,12 +309,16 @@ def lock_packages(lock: dict) -> dict[tuple[str, str], dict]:
     return {(p["name"], p["version"]): p for p in lock.get("package", [])}
 
 
-def lock_offences(shared: dict, quest: dict, local: set[str]) -> list[str]:
+def lock_offences(shared: dict, quest: dict, local: set[str], not_quests: set[str]) -> list[str]:
     """Where the shared lock holds a package the quest tracker's lock does
     not, at the same version, source and checksum, or a local package other
-    than `local`."""
+    than `local`; and where the quest tracker's lock holds one of
+    `not_quests`, the shared crates it does not take."""
     offences = []
     quest_packages = lock_packages(quest)
+    for name, version in sorted(quest_packages):
+        if name in not_quests:
+            offences.append(f"the quest tracker's lock: {name}@{version}, a shared crate it does not take")
     seen_local = set()
     for (name, version), package in sorted(lock_packages(shared).items()):
         spec = f"{name}@{version}"
@@ -307,6 +327,8 @@ def lock_offences(shared: dict, quest: dict, local: set[str]) -> list[str]:
             seen_local.add(name)
             if name not in local:
                 offences.append(f"shared lock: local package {spec} is not one of {sorted(local)}")
+            elif name in not_quests:
+                continue
             elif theirs is None or "source" in theirs:
                 offences.append(f"shared lock: local package {spec} is not a local package of the quest tracker's")
             continue
@@ -371,6 +393,18 @@ def member_offences(name: str, manifest: dict, members: set[str]) -> list[str]:
     return offences
 
 
+def prices_dependency_offences(name: str, manifest: dict) -> list[str]:
+    """Each dependency of `ep-prices`' manifest, in any table and by its
+    real package name, that is not one of `PRICES_DEPENDENCIES`."""
+    offences = []
+    for label, table in qtnet.dependency_tables(manifest):
+        for dep, spec in table.items():
+            real = spec.get("package", dep) if isinstance(spec, dict) else dep
+            if real not in PRICES_DEPENDENCIES:
+                offences.append(f"{name}: [{label}] {real}, not one of {sorted(PRICES_DEPENDENCIES)}")
+    return offences
+
+
 class OneNetworkCrate(unittest.TestCase):
     def test_no_shared_rust_outside_ep_net_names_the_network(self):
         names = qtnet.RUST_NETWORK_NAMES
@@ -381,7 +415,7 @@ class OneNetworkCrate(unittest.TestCase):
         self.assertEqual(qtnet.text_offences("c.rs", "use std::fs;\nlet requested = 1;\n", names), [])
 
         sources = [path for path in shared_rust() if NET_CRATE not in path.parents]
-        for expected in (UPDATER_RS, CHECK_RS, RELEASE_KEY_RS):
+        for expected in (UPDATER_RS, CHECK_RS, RELEASE_KEY_RS, PRICES_LIB_RS):
             self.assertIn(expected, sources)
         self.assertNotIn(NET_LIB_RS, sources)
         self.assertGreaterEqual(len(sources), 10, [rel(p) for p in sources])
@@ -408,6 +442,7 @@ class OneNetworkCrate(unittest.TestCase):
 
         sources = [path for path in shared_rust() if NET_CRATE not in path.parents]
         self.assertIn(UPDATER_RS, sources)
+        self.assertIn(PRICES_LIB_RS, sources)
         offences = []
         for path in sources:
             offences += unsafe_offences(rel(path), path.read_text(encoding="utf-8"))
@@ -417,6 +452,23 @@ class OneNetworkCrate(unittest.TestCase):
             any(unsafe_offences(rel(p), p.read_text(encoding="utf-8")) for p in net),
             "the matcher sees no unsafe in ep-net itself",
         )
+
+    def test_the_price_rule_depends_on_json_alone(self):
+        synthetic = (
+            '[dependencies]\nserde_json = { workspace = true }\nep-net = { path = "../ep-net" }\n'
+            "[target.'cfg(windows)'.dependencies]\nw = { package = \"windows-sys\", workspace = true }\n"
+        )
+        self.assertEqual(
+            prices_dependency_offences("p", tomllib.loads(synthetic)),
+            ["p: [dependencies] ep-net, not one of ['serde_json']",
+             "p: [target.cfg(windows).dependencies] windows-sys, not one of ['serde_json']"],
+        )
+        clean = "[dependencies]\nserde_json = { workspace = true }\n"
+        self.assertEqual(prices_dependency_offences("p", tomllib.loads(clean)), [])
+
+        manifest = tomllib.loads(MEMBERS["ep-prices"].read_text(encoding="utf-8"))
+        self.assertIn("serde_json", manifest["dependencies"])
+        self.assertEqual(prices_dependency_offences(rel(MEMBERS["ep-prices"]), manifest), [])
 
     def test_only_ep_net_turns_on_win32_networking(self):
         synthetic = (
@@ -694,8 +746,13 @@ class KeyAndPins(unittest.TestCase):
             {"name": "ep-net", "version": "0.1.0"},
             {"name": "ep-update", "version": "0.1.0"},
             {"name": "serde", "version": "1.0.0", "source": reg, "checksum": "aa"},
+            {"name": "ep-prices", "version": "0.1.0"},
         ]}
-        self.assertEqual(lock_offences(shared, quest, SHARED_LOCAL_PACKAGES), [])
+
+        def offences_of(ours, theirs):
+            return lock_offences(ours, theirs, SHARED_LOCAL_PACKAGES, NOT_THE_QUEST_TRACKERS)
+
+        self.assertEqual(offences_of(shared, quest), [])
 
         def with_package(**package):
             return {"package": shared["package"] + [package]}
@@ -704,29 +761,36 @@ class KeyAndPins(unittest.TestCase):
             "shared lock: evil@1.0.0 is not in the quest tracker's lock":
                 with_package(name="evil", version="1.0.0", source=reg, checksum="bb"),
             "shared lock: serde@1.0.1 is not in the quest tracker's lock":
-                {"package": shared["package"][:2] + [dict(shared["package"][2], version="1.0.1")]},
+                {"package": shared["package"][:2] + [dict(shared["package"][2], version="1.0.1"), shared["package"][3]]},
             "shared lock: serde@1.0.0 checksum 'bb', the quest tracker's 'aa'":
-                {"package": shared["package"][:2] + [dict(shared["package"][2], checksum="bb")]},
+                {"package": shared["package"][:2] + [dict(shared["package"][2], checksum="bb"), shared["package"][3]]},
             "shared lock: serde@1.0.0 source 'git+https://example.com/serde', the quest tracker's " f"{reg!r}":
-                {"package": shared["package"][:2] + [dict(shared["package"][2], source="git+https://example.com/serde")]},
-            "shared lock: local package qt-app@0.1.0 is not one of ['ep-net', 'ep-update']":
+                {"package": shared["package"][:2]
+                 + [dict(shared["package"][2], source="git+https://example.com/serde"), shared["package"][3]]},
+            "shared lock: local package qt-app@0.1.0 is not one of ['ep-net', 'ep-prices', 'ep-update']":
                 with_package(name="qt-app", version="0.1.0"),
             "shared lock: no local package ep-update":
-                {"package": [shared["package"][0], shared["package"][2]]},
+                {"package": [shared["package"][0]] + shared["package"][2:]},
+            "shared lock: no local package ep-prices":
+                {"package": shared["package"][:3]},
         }
         for expected, lock in wrong.items():
-            self.assertEqual(lock_offences(lock, quest, SHARED_LOCAL_PACKAGES), [expected])
+            self.assertEqual(offences_of(lock, quest), [expected])
         self.assertEqual(
-            lock_offences(shared, {"package": [dict(quest["package"][0], source=reg)] + quest["package"][1:]},
-                          SHARED_LOCAL_PACKAGES),
+            offences_of(shared, {"package": [dict(quest["package"][0], source=reg)] + quest["package"][1:]}),
             ["shared lock: local package ep-net@0.1.0 is not a local package of the quest tracker's"],
+        )
+        # The quest tracker taking the price rule.
+        self.assertEqual(
+            offences_of(shared, {"package": quest["package"] + [shared["package"][3]]}),
+            ["the quest tracker's lock: ep-prices@0.1.0, a shared crate it does not take"],
         )
 
         shared_lock = tomllib.loads(SHARED_LOCK.read_text(encoding="utf-8"))
         quest_lock = tomllib.loads(QT_LOCK.read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(shared_lock.get("package", [])), 3)
         self.assertIn((NEW_CRATE, NEW_CRATE_PIN[1:]), lock_packages(shared_lock))
-        offences = lock_offences(shared_lock, quest_lock, SHARED_LOCAL_PACKAGES)
+        offences = offences_of(shared_lock, quest_lock)
         self.assertEqual(offences, [], "the shared lock is not the quest tracker's:\n" + "\n".join(offences))
 
     def test_shared_pins_are_the_quest_trackers(self):
@@ -789,7 +853,9 @@ class KeyAndPins(unittest.TestCase):
             shared, tomllib.loads(QT_MANIFEST.read_text(encoding="utf-8")),
             tomllib.loads(QT_LOCK.read_text(encoding="utf-8")), new,
         )
-        self.assertEqual(sorted(shared["workspace"]["members"]), ["crates/ep-net", "crates/ep-update"])
+        self.assertEqual(
+            sorted(shared["workspace"]["members"]), ["crates/ep-net", "crates/ep-prices", "crates/ep-update"],
+        )
         for name, path in MEMBERS.items():
             self.assertTrue(path.is_file(), rel(path))
             manifest = tomllib.loads(path.read_text(encoding="utf-8"))

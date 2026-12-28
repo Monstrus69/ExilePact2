@@ -1,8 +1,9 @@
-# The shared Cargo workspace: the update code both apps use, kept once.
-# `ep-net` is the only network code of either app (the release list and the
-# release-asset download, through Windows' own WinHTTP). The quest tracker
-# and the waystone roller take its crates as path dependencies; neither app
-# lists them as members of its own workspace.
+# The shared Cargo workspace: the code the apps share, kept once. `ep-net`
+# is the only network code of any app (the release list, the release-asset
+# download and one hour of GGG's exchange data, through Windows' own
+# WinHTTP), `ep-update` the update logic and `ep-prices` the rule from one
+# hour's answer to a price. An app takes the crates it needs as path
+# dependencies; none lists them as members of its own workspace.
 #
 # Every external dependency is pinned here with `=`, at the quest tracker's
 # version, and taken by members with `workspace = true`; a member never
@@ -13,6 +14,7 @@
 resolver = "2"
 members = [
     "crates/ep-net",
+    "crates/ep-prices",
     "crates/ep-update",
 ]
 
@@ -25,8 +27,8 @@ publish = false
 # Windows-only, used by `ep-net` alone, which adds the WinHTTP feature. The
 # quest tracker's lock already carries this version.
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation"] }
-# `ep-update`'s view types and the release-list parse, at the quest
-# tracker's versions.
+# `ep-update`'s view types and the release-list parse, and `ep-prices`' read
+# of the exchange data, at the quest tracker's versions.
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.152"
 # `ep-update`'s signature check: minisign (Ed25519 over a BLAKE2b prehash),

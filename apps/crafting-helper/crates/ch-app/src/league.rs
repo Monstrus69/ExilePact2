@@ -17,20 +17,21 @@
 //! neither the shipped list nor this run's refreshed names is kept and
 //! flagged ([`saved_league_ended`], [`ENDED_LEAGUE_NOTE`]): the file cannot
 //! tell a league the player chose from an older version's default, so it
-//! is never changed for them. The answer is refused whole, keeping the list
-//! offered before, for a status other than 200, a body over
-//! [`crate::prices::MAX_PRICE_BODY`], JSON that is not the exchange data's
-//! (`{"markets": [{"league", ...}, ...]}`), more than [`MAX_TRADE_LEAGUES`]
-//! leagues kept, or none kept once the others are skipped: a private league
-//! (a name that ends in `(PL` and digits `)`), the two `Early Access` names
-//! ([`LEFT_OUT_LEAGUES`]; what they are is not established), and a name that
-//! is not a league name as it stands (untrimmed, empty, too long or with a
-//! control character). Duplicates collapse; the answer's order is kept.
-//! Nothing here names a league in a reason, so the log can carry it.
+//! is never changed for them. What a league name is, how an answer's names
+//! are read, which are left out (a private league, the two `Early Access`
+//! names and a name that is not a league name as it stands) and when the
+//! answer is refused whole, which keeps the list offered before, are the
+//! shared crate `ep-prices`' ([`ep_prices::league`]), re-exported here under
+//! the names they had in this module. Nothing here names a league in a
+//! reason, so the log can carry it.
 
+use ep_prices::league_name_problem;
 use serde_json::Value;
 
-use crate::prices::{answer_leagues, status_reason, MAX_PRICE_BODY, NOT_THE_FEED};
+pub use ep_prices::{
+    is_private_league, read_feed_leagues, Refreshed, LEFT_OUT_LEAGUES, MAX_TRADE_LEAGUES,
+    MAX_TRADE_LEAGUE_CHARS,
+};
 
 /// The `trade_league` key of a patch and of the file.
 pub const TRADE_LEAGUE_KEY: &str = "trade_league";
@@ -45,35 +46,10 @@ pub const SHIPPED_TRADE_LEAGUES: [&str; 4] = [
     "Standard",
     "Hardcore",
 ];
-/// Names the exchange data held on 2026-12-17 that the trade site's own
-/// list of that day did not: left out of a refresh, since what they are is
-/// not established.
-pub const LEFT_OUT_LEAGUES: [&str; 2] = ["Early Access", "HC Early Access"];
 /// What the Settings window's Trade note and the trade panel's league line
 /// say of a saved league [`saved_league_ended`] flags. Names no league.
 pub const ENDED_LEAGUE_NOTE: &str =
     "The saved league is not in the current list and may have ended.";
-/// The longest league name, in characters.
-pub const MAX_TRADE_LEAGUE_CHARS: usize = 64;
-/// The most leagues a refresh may keep from one answer.
-pub const MAX_TRADE_LEAGUES: usize = 50;
-
-/// Why `name`, as it stands, is not a league name.
-fn name_problem(name: &str) -> Option<String> {
-    let chars = name.chars().count();
-    if chars == 0 {
-        return Some("the league name is empty".to_string());
-    }
-    if chars > MAX_TRADE_LEAGUE_CHARS {
-        return Some(format!(
-            "the league name is longer than {MAX_TRADE_LEAGUE_CHARS} characters"
-        ));
-    }
-    if name.chars().any(char::is_control) {
-        return Some("the league name holds a control character".to_string());
-    }
-    None
-}
 
 /// The league a patch gives, trimmed, or why it is refused.
 pub fn patch_league(value: &Value) -> Result<String, String> {
@@ -81,7 +57,7 @@ pub fn patch_league(value: &Value) -> Result<String, String> {
         .as_str()
         .ok_or_else(|| format!("{TRADE_LEAGUE_KEY} is not text"))?
         .trim();
-    match name_problem(name) {
+    match league_name_problem(name) {
         Some(why) => Err(why),
         None => Ok(name.to_string()),
     }
@@ -120,59 +96,6 @@ pub fn offered(refreshed: Option<&[String]>, saved: &str) -> Vec<String> {
 pub fn saved_league_ended(refreshed: Option<&[String]>, saved: &str) -> bool {
     !SHIPPED_TRADE_LEAGUES.contains(&saved)
         && !refreshed.is_some_and(|list| list.iter().any(|l| l == saved))
-}
-
-/// A refresh's names: the leagues kept, in the answer's order, and how many
-/// names were skipped.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Refreshed {
-    pub leagues: Vec<String>,
-    pub skipped: usize,
-}
-
-/// A private league's name: it ends in ` (PL` and digits `)`.
-pub fn is_private_league(name: &str) -> bool {
-    name.strip_suffix(')')
-        .and_then(|n| n.rsplit_once("(PL"))
-        .is_some_and(|(_, digits)| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
-}
-
-/// Reads the league names of one answer of the exchange data (see the
-/// module doc), or says why it is refused, naming no league.
-pub fn read_feed_leagues(status: u16, body: &[u8]) -> Result<Refreshed, String> {
-    if status != 200 {
-        return Err(status_reason(status));
-    }
-    if body.len() > MAX_PRICE_BODY {
-        return Err(format!(
-            "the answer is larger than {} MiB",
-            MAX_PRICE_BODY / (1024 * 1024)
-        ));
-    }
-    let value: Value = serde_json::from_slice(body).map_err(|_| NOT_THE_FEED.to_string())?;
-    let names = answer_leagues(&value)?;
-    let mut leagues: Vec<String> = Vec::new();
-    for name in &names {
-        let kept = !is_private_league(name)
-            && !LEFT_OUT_LEAGUES.contains(name)
-            && name.trim() == *name
-            && name_problem(name).is_none();
-        if kept {
-            leagues.push(name.to_string());
-        }
-    }
-    if leagues.len() > MAX_TRADE_LEAGUES {
-        return Err(format!(
-            "the answer names more than {MAX_TRADE_LEAGUES} leagues"
-        ));
-    }
-    if leagues.is_empty() {
-        return Err("the answer names no public league".to_string());
-    }
-    Ok(Refreshed {
-        skipped: names.len() - leagues.len(),
-        leagues,
-    })
 }
 
 #[cfg(test)]
