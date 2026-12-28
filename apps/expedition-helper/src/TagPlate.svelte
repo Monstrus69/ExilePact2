@@ -9,10 +9,11 @@
 <span class="plate" data-plate={tag.plate}>{tag.text}</span>
 
 <style>
-  /* 16 px high in the label's 18 px line, at the full size. */
+  /* In 14 px type, 16 px high in its 18 px line and 6 px at each side of the
+     words, the outline counted; it grows and shrinks with the words. */
   .plate {
     display: inline-block;
-    padding: 0 0.43em;
+    padding: 0 calc(5em / 14);
     border: 1px solid var(--color-text-primary);
     color: var(--color-text-primary);
     font-weight: var(--font-weight-title);

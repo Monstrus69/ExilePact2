@@ -18,6 +18,10 @@ if (!target) {
 applyTheme(document.documentElement, undefined);
 
 const bridge = isTauri() ? tauriBridge() : previewBridge('labels', window.location.search);
-document.documentElement.dataset.bridge = bridge.kind;
+if (bridge.kind === 'preview') {
+  // What stands in for the game behind the labels (`labels.css`): `scene=bright`, `dark` or, by default, `rows`.
+  const scene = new URLSearchParams(window.location.search).get('scene');
+  document.documentElement.dataset.scene = scene === 'bright' || scene === 'dark' ? scene : 'rows';
+}
 
 export default mount(Labels, { target, props: { bridge } });

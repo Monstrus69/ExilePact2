@@ -1,7 +1,8 @@
 /*
  * Both pages' base rules, every value from the family's tokens
  * (`theme/tokens.css`, `theme/exile.css`). Native controls, 28 px high or
- * more, with the theme's focus ring.
+ * more, with the theme's focus ring. Exile draws its own over them
+ * (`steel.css`).
  */
 :root {
   --focus: var(--color-edit-accent);
@@ -32,6 +33,11 @@ body {
   height: 100%;
 }
 
+::selection {
+  background: var(--color-edit-tint);
+  color: var(--color-text-primary);
+}
+
 * {
   scrollbar-color: var(--color-panel-border) var(--color-panel-sunken);
   scrollbar-width: thin;
@@ -48,23 +54,97 @@ select {
   padding: 0 calc(var(--space-unit) * 2);
   border: var(--border-width) solid var(--color-panel-border);
   border-radius: var(--radius-button);
-  background: var(--color-panel-sunken);
+  background-color: var(--color-panel-sunken);
   color: var(--color-text-primary);
   font: inherit;
+  cursor: pointer;
+  transition: border-color 120ms ease-out;
 }
 
 select:hover {
   border-color: var(--color-hover-outline);
 }
 
-input[type='checkbox'] {
+/* The switch: the box is 28 px high, the track drawn in it is the family's. */
+.switch {
+  position: relative;
   flex: none;
-  width: 28px;
+  width: 40px;
   height: 28px;
   margin: 0;
-  accent-color: var(--focus);
+  appearance: none;
+  cursor: pointer;
+}
+
+.switch::before,
+.switch::after {
+  content: '';
+  position: absolute;
+}
+
+.switch::before {
+  inset: 2px;
+  border: var(--border-width) solid var(--color-panel-border);
+  background: var(--color-panel-sunken);
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.switch::after {
+  top: 7px;
+  left: 6px;
+  width: 14px;
+  height: 14px;
+  background: var(--color-text-secondary);
+  transition: left 120ms ease-out;
+}
+
+.switch:hover::before {
+  border-color: var(--color-hover-outline);
+}
+
+.switch:checked::before {
+  border-color: var(--focus);
+  background: var(--focus);
+}
+
+.switch:checked::after {
+  left: 20px;
+  background: var(--color-panel-sunken);
 }
 
 [data-warning='true'] {
   color: var(--color-warning);
+}
+
+/* A contrast theme takes the backgrounds away, and the switch is drawn with them. */
+@media (forced-colors: active) {
+  .switch::before,
+  .switch::after {
+    forced-color-adjust: none;
+  }
+
+  .switch::before {
+    border-color: ButtonText;
+    background: ButtonFace;
+  }
+
+  .switch::after {
+    background: ButtonText;
+  }
+
+  .switch:checked::before {
+    background: Highlight;
+  }
+
+  .switch:checked::after {
+    background: HighlightText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
 }

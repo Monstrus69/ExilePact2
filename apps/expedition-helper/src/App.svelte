@@ -1,6 +1,9 @@
 <script lang="ts">
-  // The main window (`ui-design.md` § "Main window"), with plain controls.
-  // Every sentence but the labels of the controls and their help is Rust's.
+  // The main window (`ui-design.md` § "Main window"): the switch, the league
+  // and where the prices are from, then the last list in words. Every sentence
+  // but the labels of the controls and their help is Rust's. Exile's look, its
+  // frame and masonry included, is `steel.css`; the rules here are Claude's
+  // and the layout both share.
   import { onMount } from 'svelte';
   import type { Bridge } from './bridge';
   import type { SettingsPatch, Theme, View } from './ipc';
@@ -57,84 +60,96 @@
 </script>
 
 <div class="app">
-  <header>
-    <h1>Expedition Helper</h1>
-    <p class="status" role="status" data-warning={view?.status.warning ?? false}>{view?.status.text ?? ''}</p>
-  </header>
+  <div class="frame" aria-hidden="true"></div>
+  <div class="body">
+    <header>
+      <h1>Expedition Helper</h1>
+      <p class="status" role="status" data-warning={view?.status.warning ?? false}>{view?.status.text ?? ''}</p>
+    </header>
 
-  {#if view}
-    <main>
-      <section aria-label="Settings">
-        <div class="switch">
-          <input id="enabled" type="checkbox" role="switch" checked={view.enabled} aria-describedby="enabled-help" onchange={onSwitch} />
-          <label for="enabled">Label the combinations</label>
-        </div>
-        <p class="help" id="enabled-help">When a list opens at an Expedition Remnant. Off: the app does not look at the screen.</p>
+    {#if view}
+      <main>
+        <section aria-label="Settings">
+          <div class="control">
+            <label for="enabled">Label the combinations</label>
+            <input id="enabled" class="switch" type="checkbox" role="switch" checked={view.enabled} aria-describedby="enabled-help" onchange={onSwitch} />
+          </div>
+          <p class="help" id="enabled-help">When a list opens at an Expedition Remnant. Off: the app does not look at the screen.</p>
 
-        <div class="pick">
-          <label for="league">League</label>
-          <select id="league" value={view.league} aria-describedby="prices prices-help" onchange={onLeague}>
-            {#each view.leagues as league (league)}
-              <option value={league}>{league}</option>
-            {/each}
+          <div class="control league">
+            <label for="league">League</label>
+            <select id="league" value={view.league} aria-describedby="prices prices-help" onchange={onLeague}>
+              {#each view.leagues as league (league)}
+                <option value={league}>{league}</option>
+              {/each}
+            </select>
+          </div>
+          <p class="prices" id="prices" data-warning={view.prices.warning}>{view.prices.text}</p>
+          <p class="help" id="prices-help">Asked for once, at the start, from GGG's exchange data (web.poecdn.com).</p>
+        </section>
+
+        <section aria-labelledby="last">
+          <h2 id="last">Last list</h2>
+          <div role="status">
+            <p class="result" data-warning={view.last.result.warning}>{view.last.result.text}</p>
+            {#if view.last.because !== null}<p class="because">{view.last.because}</p>{/if}
+          </div>
+          {#if view.last.rows.length > 0}
+            <table>
+              <thead>
+                <tr><th scope="col">Reward</th><th scope="col">Value</th></tr>
+              </thead>
+              <tbody>
+                {#each view.last.rows as row, k (k)}
+                  <tr>
+                    <td data-warning={row.reward.warning} colspan={row.value === null ? 2 : 1}>
+                      {#if row.tag}<TagPlate tag={row.tag} />{/if}
+                      {row.reward.text}
+                    </td>
+                    {#if row.value !== null}
+                      <td>
+                        {row.value}
+                        {#if row.detail !== null}<span class="detail">{row.detail}</span>{/if}
+                      </td>
+                    {/if}
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          {/if}
+        </section>
+      </main>
+
+      <footer>
+        <div class="control">
+          <label for="theme">Theme</label>
+          <select id="theme" value={view.theme} onchange={onTheme}>
+            <option value="exile">Exile</option>
+            <option value="claude">Claude</option>
           </select>
         </div>
-        <p class="prices" id="prices" data-warning={view.prices.warning}>{view.prices.text}</p>
-        <p class="help" id="prices-help">Asked for once, at the start, from GGG's exchange data (web.poecdn.com).</p>
-      </section>
-
-      <section aria-labelledby="last">
-        <h2 id="last">Last list</h2>
-        <div role="status">
-          <p class="result" data-warning={view.last.result.warning}>{view.last.result.text}</p>
-          {#if view.last.because !== null}<p class="because">{view.last.because}</p>{/if}
-        </div>
-        {#if view.last.rows.length > 0}
-          <table>
-            <thead>
-              <tr><th scope="col">Reward</th><th scope="col">Value</th></tr>
-            </thead>
-            <tbody>
-              {#each view.last.rows as row, k (k)}
-                <tr>
-                  <td data-warning={row.reward.warning} colspan={row.value === null ? 2 : 1}>
-                    {#if row.tag}<TagPlate tag={row.tag} />{/if}
-                    {row.reward.text}
-                  </td>
-                  {#if row.value !== null}
-                    <td>
-                      {row.value}
-                      {#if row.detail !== null}<span class="detail">{row.detail}</span>{/if}
-                    </td>
-                  {/if}
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        {/if}
-      </section>
-    </main>
-
-    <footer>
-      <div class="pick">
-        <label for="theme">Theme</label>
-        <select id="theme" value={view.theme} onchange={onTheme}>
-          <option value="exile">Exile</option>
-          <option value="claude">Claude</option>
-        </select>
-      </div>
-      <span>Version {view.version}</span>
-      <span>Created by ST4H</span>
-    </footer>
-  {/if}
+        <span>Version {view.version}</span>
+        <span>Created by ST4H</span>
+      </footer>
+    {/if}
+  </div>
 </div>
 
 <style>
   .app {
+    height: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  /* Exile's alone. */
+  .frame {
+    display: none;
+  }
+
+  .body {
     display: flex;
     flex-direction: column;
     height: 100%;
-    overflow-wrap: anywhere;
   }
 
   header,
@@ -149,6 +164,7 @@
     min-height: 0;
     padding: 0 calc(var(--space-unit) * 4);
     overflow-y: auto;
+    scroll-padding: var(--space-unit);
   }
 
   section {
@@ -160,38 +176,47 @@
   h2,
   p {
     margin: 0;
+    text-wrap: pretty;
   }
 
   h1,
   h2 {
     font-family: var(--font-family-caps);
-    font-weight: 600;
+    font-weight: 700;
+    letter-spacing: 0.02em;
   }
 
   h1 {
     font-size: 22px;
-    line-height: 30px;
+    line-height: 28px;
   }
 
   h2 {
+    margin-bottom: var(--space-unit);
     font-size: var(--size-title);
     line-height: var(--line-title);
   }
 
-  .switch,
-  .pick {
+  /* A control's label at the left, the control at the right end; at a large
+     text size the control goes under its label. */
+  .control {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: calc(var(--space-unit) * 2);
+    justify-content: space-between;
+    gap: 0 calc(var(--space-unit) * 3);
   }
 
-  section .pick {
+  .control label {
+    font-weight: 500;
+  }
+
+  .league {
     margin-top: calc(var(--space-unit) * 3);
   }
 
   .prices {
-    margin-top: calc(var(--space-unit) * 2);
+    margin-top: calc(var(--space-unit) * 1.5);
   }
 
   .prices,
@@ -222,21 +247,31 @@
   th,
   td {
     padding: var(--space-unit) 0;
-    border-top: var(--border-width) solid var(--color-panel-divider);
     text-align: left;
     vertical-align: top;
   }
 
-  th + th,
-  td + td {
-    padding-left: calc(var(--space-unit) * 3);
+  td {
+    border-top: var(--border-width) solid var(--color-panel-divider);
+  }
+
+  /* The value's column is as wide as its words, and the reward has the rest. */
+  :is(th, td):nth-child(2) {
+    width: 1%;
+    padding-left: calc(var(--space-unit) * 4);
+    white-space: nowrap;
   }
 
   th {
+    padding-top: 0;
     color: var(--color-text-secondary);
     font-size: var(--size-caption);
     font-weight: 500;
     line-height: var(--line-caption);
+  }
+
+  td > :global([data-plate]) {
+    margin-right: 2px;
   }
 
   .detail {
@@ -247,9 +282,35 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-unit) calc(var(--space-unit) * 4);
+    justify-content: space-between;
+    gap: 0 calc(var(--space-unit) * 4);
     border-top: var(--border-width) solid var(--color-panel-divider);
     font-size: var(--size-caption);
     line-height: var(--line-caption);
+  }
+
+  footer select {
+    font-size: var(--size-step);
+  }
+
+  /* Too low for a fixed title and foot (a large text size makes the page's
+     pixel larger): everything scrolls as one. */
+  @media (max-height: 420px) {
+    .body {
+      display: block;
+      overflow-y: auto;
+      scroll-padding: var(--space-unit);
+    }
+
+    main {
+      overflow: visible;
+    }
+  }
+
+  @media (max-width: 300px) {
+    :is(th, td):nth-child(2) {
+      width: 45%;
+      white-space: normal;
+    }
   }
 </style>

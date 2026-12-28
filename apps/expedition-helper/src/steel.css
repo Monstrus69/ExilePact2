@@ -1,0 +1,189 @@
+/*
+ * Exile on the main window: the family's steel/masonry kit
+ * (docs/quest-tracker/design/steel-masonry-kit/HANDOFF.md), as the sister apps
+ * draw it. The steel frame lies flush with the window's edges, 48 px corners,
+ * over the masonry; panels are black at 45 % with a fine steel edge; titles
+ * are Cinzel in antique gold. The labels carry none of it, so their page does
+ * not load this file. Every rule is scoped to the theme; `src/steel.test.ts`
+ * holds the colours to the kit's.
+ */
+
+:root[data-theme='exile'] .app {
+  position: relative;
+  isolation: isolate;
+}
+
+/*
+ * The frame, a nine-slice of 224 source px a side with its centre empty. Each
+ * outset (top, right, bottom, left) is just under the picture's own clear
+ * edge at 48 px, so the art meets the window's and none of it is cut.
+ */
+:root[data-theme='exile'] .frame {
+  display: block;
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  border: 0 solid transparent;
+  border-image: url('../theme/materials/raster/frame-neutral-steel.png') 224 / 48px / 9px 8px 13.5px 8.5px stretch;
+}
+
+/*
+ * Clear of the art. At that size, measured by the sister apps from the
+ * window's edge, the rails end 13 px in, 11 px down and 16 px up, the corner
+ * knots 26 px across and 31 px high. So everything stays 20 px in, 14 px down
+ * and 21 px up, and what reaches a corner, the title and the foot, 10 px
+ * further in.
+ */
+:root[data-theme='exile'] .body {
+  padding: 14px 20px 21px;
+}
+
+:root[data-theme='exile'] :is(header, footer) {
+  margin: 0 10px;
+  padding: 0;
+}
+
+:root[data-theme='exile'] header {
+  padding: 2px 0 10px;
+}
+
+:root[data-theme='exile'] footer {
+  padding-top: 8px;
+}
+
+/* The scrollbar stands between the panels and the rail, 6 px off the panels. */
+:root[data-theme='exile'] main {
+  margin-right: -6px;
+  padding: 0 6px 0 0;
+}
+
+:root[data-theme='exile'] section {
+  padding: 10px 12px;
+  border: 1px solid var(--color-panel-divider);
+  background: rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme='exile'] section + section {
+  margin-top: 8px;
+}
+
+:root[data-theme='exile'] :is(h1, h2) {
+  color: var(--color-worth-gold);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+:root[data-theme='exile'] h1 {
+  font-size: 21px;
+}
+
+:root[data-theme='exile'] ::selection {
+  background: var(--color-action-primary-bg);
+}
+
+/* Inside the control, so that it never reaches the frame. */
+:root[data-theme='exile'] :focus-visible {
+  outline-offset: -2px;
+}
+
+/* The kit's 8 px slate scrollbar. */
+:root[data-theme='exile'] * {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+:root[data-theme='exile'] ::-webkit-scrollbar {
+  width: 8px;
+}
+
+:root[data-theme='exile'] ::-webkit-scrollbar-track {
+  background: #10171C;
+}
+
+:root[data-theme='exile'] ::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: #64727C;
+}
+
+/*
+ * What is painted: a contrast theme (Windows' own colours) keeps the page's
+ * plain controls and ground instead, which `app.css` draws for it.
+ */
+@media (forced-colors: none) {
+  /* The masonry: one cover crop, 38 % over the panel's ground. */
+  :root[data-theme='exile'] .app::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: url('../theme/materials/raster/masonry-charcoal.png') center / cover no-repeat;
+    opacity: 0.38;
+  }
+
+  /* The kit's field, with its chevron. */
+  :root[data-theme='exile'] select {
+    min-height: 32px;
+    padding-right: 30px;
+    appearance: none;
+    background:
+      linear-gradient(to top right, transparent calc(50% - 0.6px), #B8C0C5 calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.6px)) right 17px center / 5px 5px no-repeat,
+      linear-gradient(to bottom right, transparent calc(50% - 0.6px), #B8C0C5 calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.6px)) right 12px center / 5px 5px no-repeat,
+      #172127;
+  }
+
+  :root[data-theme='exile'] footer select {
+    min-height: 28px;
+  }
+
+  :root[data-theme='exile'] option {
+    background: #172127;
+  }
+
+  /* The kit's switch: a pill, its track steel grey when on. */
+  :root[data-theme='exile'] .switch::before {
+    inset: 3px 1px;
+    border-radius: 11px;
+    background: #151E24;
+  }
+
+  :root[data-theme='exile'] .switch::after {
+    top: 8px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--color-hover-outline);
+  }
+
+  :root[data-theme='exile'] .switch:checked::before {
+    border-color: var(--color-panel-border);
+    background: var(--color-action-primary-bg);
+  }
+
+  :root[data-theme='exile'] .switch:hover::before {
+    border-color: var(--color-hover-outline);
+  }
+
+  :root[data-theme='exile'] .switch:checked::after {
+    left: 22px;
+  }
+}
+
+/* All of it scrolls as one (`App.svelte`), held clear of the corner knots. */
+@media (max-height: 420px) {
+  :root[data-theme='exile'] .app {
+    padding: 16px 26px 33px;
+  }
+
+  :root[data-theme='exile'] .body {
+    padding: 0;
+  }
+
+  :root[data-theme='exile'] :is(header, main, footer) {
+    margin: 0;
+  }
+
+  :root[data-theme='exile'] main {
+    padding: 0;
+  }
+}
