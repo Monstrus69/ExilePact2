@@ -267,8 +267,8 @@ frame flush with the window's edges, 48 px corners, over the masonry; nothing
 is painted over the frame's art. Title, status line and foot stay; the middle
 is the one part that scrolls. From the top:
 
-1. **Expedition Helper** (`h1`), and under it the **status line**, one sentence
-   on what the app is doing now.
+1. **Expedition Helper** (`h1`), and under it the **status line**: what the app
+   is doing now, or what keeps it from working.
 2. **Label the combinations**: the switch, on by default. Help: "When a list
    opens at an Expedition Remnant. Off: the app does not look at the screen."
 3. **League**: a native select. It offers the leagues of the answer, and always
@@ -310,10 +310,12 @@ this version does not check for updates.
 |---|---|
 | Status, off | `Off: the app is not looking at the screen.` |
 | Status, game not in front | `Waiting for Path of Exile 2 to be in front.` |
-| Status, panel closed | `Ready: open a list at an Expedition Remnant.` |
-| Status, first read under way | `Reading the list.` |
+| Status, game in front, no look has worked yet | `Looking at the game.` |
+| Status, the last look worked and saw no list | `Ready: no list seen. Open one at an Expedition Remnant.` |
+| Status, first read under way, 5 seconds at most | `Reading the list.` |
 | Status, labels up or away | `5 labels beside the list; they step aside for the mouse.`; one: `1 label beside the list; it steps aside for the mouse.` |
 | Status, no room | `No room for the labels: the values are below.` |
+| Status, the app cannot look or read | § "When the app cannot look or read" |
 | Prices, asked | `Asking GGG's exchange data for the hour to 15:00 UTC, 2026-12-28.` |
 | Prices, in | `Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.`; the age counts from the hour's end, in whole hours, then days |
 | Prices, failed | `! No prices: <reason>. The app asks again the next time it starts.`, in the warning colour |
@@ -328,9 +330,53 @@ this version does not check for updates.
 The status line does not change when the labels step aside: it would flicker
 with every move of the mouse. The app never switches league by itself.
 
-Window states, one fixture and one preview each: `empty`, `best`,
-`highest-known`, `equal-best`, `asking`, `failed`, `league-empty`, `off`,
-`not-in-front`, `no-room`, `long-list` (more rows than fit).
+### When the app cannot look or read
+
+An app that cannot see or read the list must never call itself ready. Each of
+these is said on the status line, in the warning colour, with a leading `!`:
+
+| State | Form |
+|---|---|
+| Windows has no English OCR; asked once, at the start, and the app then does not look at all | `! Can't read any list: Windows has no English OCR. Add it in Windows, then start the app again.` |
+| A call failed | `! Can't <what>: <call> failed.` `<what>` is `find the game's window`, `see the game`, `read the list` or `show the labels`; `<call>` is the system call's own name, as in the log (`BitBlt`) |
+| 10 black copies in a row, about 5 seconds | `! Can't see the game: 10 black copies in a row. It has to run windowed or borderless.` |
+| The small area says that a list is open, and no rows are found in it | `! Can't read the list: something like it is open, but no rows were found in it.` |
+| Rows found, and not one of them gave any text | `! Can't read the list: its 5 rows gave no text. Open it again for another try.`; one: `its one row gave no text` |
+| Rows found, and 5 seconds without two reads alike | `! Can't read the list: 5 seconds of reads, no two alike. Open it again for another try.` |
+
+- **`Ready` is earned by a look.** It needs English OCR and a copy of the small
+  area that was taken without an error, was not black and showed no list. Until
+  one such look since the game came to the front or the switch was turned on,
+  the line is `Looking at the game.` A failed call takes `Ready` away at once,
+  black copies at the tenth in a row.
+- **`Ready` says what was seen.** The app cannot tell a closed list from one it
+  does not recognise, so it claims neither: `no list seen` with a list open on
+  the screen tells the player that this one was not recognised.
+- **`5 labels beside the list` is earned too**: only once the label window was
+  shown without an error. When the rows change and no two reads are alike for
+  5 seconds, the count gives way to the line above. A long scroll can bring
+  that up; the next two reads alike take it away.
+- **A failure stays until what failed works again**: that call, a copy that is
+  not black, a list that reads. Closing the list does not clear it, nor does
+  leaving the game: with one screen, the player sees the main window only while
+  the game is not in front. Only the line for no rows goes at the first look
+  that sees that panel closed, since it may not have been a list.
+- **One line at a time**, the first that holds: off, no English OCR, a failed
+  call, black copies, a list that did not read, then the ordinary states.
+  Switching off and on forgets every failure but the missing OCR.
+- Rows that gave no text still get their labels, `Can't read this one`; the
+  status line then gives the failure and not the count.
+
+The 5 seconds and the 10 copies are chosen, not measured; the 10 is Crafting
+Helper's.
+
+### Window states
+
+One fixture and one preview each: `empty` (nothing read yet, `Ready`), `best`,
+`highest-known`, `equal-best`, `asking`, `failed` (the prices), `league-empty`,
+`off`, `not-in-front`, `first-look`, `no-room`, `long-list` (more rows than
+fit); and for the app that cannot look or read, `no-ocr`, `call-failed`,
+`black-copies`, `list-no-rows`, `list-no-text`, `list-unsettled`.
 
 ## Accessibility
 
@@ -356,6 +402,8 @@ from the pictures the panel was first seen in.
 | What a gamepad does: a row chosen with no mouse on the list may open the tooltip under the labels | the same | not planned; a known limit until tried |
 | Whether other parts of the game's screen stand right of the panel, at the lower rows or beside the title | the labels' column and the note's place | Live procedure 1's shots |
 | Whether the scrollbar shows that all rows were seen | how often a bare `Best` can appear at all | Live procedure 1, `panel` |
+| Whether the small area can come back black with nothing wrong (a loading screen, a dark map) | how often the line for black copies shows without cause; its words are true either way | not planned; a known limit until tried |
+| Whether an open list reads twice alike well within 5 seconds | whether the line for unsettled rows shows only when something is wrong | Live procedure 2 |
 | How the labels look over the game | every choice of form here | Live procedure 2 |
 
 ## Not in this version
