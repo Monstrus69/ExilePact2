@@ -267,6 +267,9 @@ pub enum Status {
     NoEnglishOcr,
     /// `call` is the system call's own name (`BitBlt`).
     CallFailed { task: Task, call: String },
+    /// The game's client has this size, and the reader has no place for the
+    /// list in it, so that nothing is copied.
+    UnplacedSize { width: u32, height: u32 },
     /// [`BLACK_COPIES`] in a row.
     BlackCopies,
     /// The small area says a list is open, and two looks in a row found no row
@@ -301,6 +304,10 @@ impl Status {
             Status::CallFailed { task, call } => {
                 Line::warning(format!("Can't {}: {call} failed.", task.words()))
             }
+            Status::UnplacedSize { width, height } => Line::warning(format!(
+                "Can't look for the list: its place is not known for a game window of \
+                 {width}x{height}. Try another size.",
+            )),
             Status::BlackCopies => Line::warning(format!(
                 "Can't see the game: {BLACK_COPIES} black copies in a row. It has to run windowed \
                  or borderless.",
@@ -824,6 +831,13 @@ mod tests {
             (
                 failed(Task::ShowTheLabels, "ShowWindow"),
                 "! Can't show the labels: ShowWindow failed.",
+            ),
+            (
+                Status::UnplacedSize {
+                    width: 1280,
+                    height: 720,
+                },
+                "! Can't look for the list: its place is not known for a game window of 1280x720. Try another size.",
             ),
             (
                 Status::BlackCopies,

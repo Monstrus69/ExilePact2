@@ -384,6 +384,7 @@ these is said on the status line, in the warning colour, with a leading `!`:
 |---|---|
 | Windows has no English OCR; asked once, at the start, and the app then does not look at all | `! Can't read any list: Windows has no English OCR. Add it in Windows, then start the app again.` |
 | A call failed | `! Can't <what>: <call> failed.` `<what>` is `find the game's window`, `see the game`, `read the list` or `show the labels`; `<call>` is the system call's own name, as in the log (`BitBlt`) |
+| The game is in front, and the app knows no place for the list in a window of its size | `! Can't look for the list: its place is not known for a game window of 1280x720. Try another size.` The size is the game's client area in pixels |
 | 10 black copies in a row, about 5 seconds | `! Can't see the game: 10 black copies in a row. It has to run windowed or borderless.` |
 | The small area says that a list is open, and two looks in a row find no rows in it | `! Can't read the list: something like it is open, but no rows were found in it.` |
 | Rows found, and not one of them gave any text | `! Can't read the list: its 5 rows gave no text. Open it again for another try.`; one: `its one row gave no text` |
@@ -398,17 +399,25 @@ these is said on the status line, in the warning colour, with a leading `!`:
 - **`Ready` says what was seen.** The app cannot tell a closed list from one it
   does not recognise, so it claims neither: `no list seen` with a list open on
   the screen tells the player that this one was not recognised.
+- **A size without a known place is no `Looking at the game.`** Nothing is
+  copied at such a size, so no look can work for as long as the game keeps it.
+  The line names the size, for the player to change, and goes at the first look
+  that finds the game at a size with a place. It promises nothing about any
+  other size.
 - **`5 labels beside the list` is earned too**: only once the label window was
   shown without an error. When the rows change and no two reads are alike for
   5 seconds, the count gives way to the line above. A long scroll can bring
   that up; the next two reads alike take it away.
-- **A failure stays until what failed works again**: that call, a copy that is
-  not black, a list that reads. Closing the list does not clear it, nor does
-  leaving the game: with one screen, the player sees the main window only while
-  the game is not in front. Only the line for no rows goes at the first look
-  that sees that panel closed, since it may not have been a list.
+- **A failure stays until what failed works again**: that call, a size with a
+  place for the list, a copy that is not black, a list that reads. Closing the
+  list does not clear it, nor does leaving the game: with one screen, the
+  player sees the main window only while the game is not in front. Only the
+  line for no rows goes at the first look that sees that panel closed, since it
+  may not have been a list.
 - **One line at a time**, the first that holds: off, no English OCR, a failed
-  call, black copies, a list that did not read, then the ordinary states.
+  call, a size without a known place, black copies, a list that did not read,
+  then the ordinary states. The size comes before black copies because the line
+  for those asks for a windowed game, which may be what brought the new size.
   Switching off and on forgets every failure but the missing OCR.
 - Rows that gave no text still get their labels, `Can't read this one`; the
   status line then gives the failure and not the count.
@@ -423,7 +432,9 @@ One fixture and one preview each: `empty` (nothing read yet, `Ready`), `best`,
 `highest-known`, `equal-best`, `asking`, `failed` (the prices), `league-empty`,
 `off`, `not-in-front`, `first-look`, `no-room`, `long-list` (more rows than
 fit); and for the app that cannot look or read, `no-ocr`, `call-failed`,
-`black-copies`, `list-no-rows`, `list-no-text`, `list-unsettled`.
+`black-copies`, `list-no-rows`, `list-no-text`, `list-unsettled`. A size
+without a known place has none: the page draws it as it does `black-copies`, in
+other words.
 
 ## Accessibility
 

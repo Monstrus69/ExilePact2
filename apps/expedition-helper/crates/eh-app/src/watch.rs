@@ -223,6 +223,9 @@ pub struct Watch {
     english: Option<bool>,
     /// The client's size at the last look.
     size: Option<ClientSize>,
+    /// The client's size when the game was last in front, if the reader has no
+    /// place for the list in it. It stays while the game is not in front.
+    unplaced: Option<ClientSize>,
     /// What is said when nothing keeps the app from working.
     ordinary: Status,
     /// The calls that failed and have not worked since, by their own names.
@@ -266,6 +269,7 @@ impl Watch {
             last_look: None,
             english: None,
             size: None,
+            unplaced: None,
             ordinary: Status::FirstLook,
             failed: BTreeMap::new(),
             blacks: 0,
@@ -331,6 +335,7 @@ impl Watch {
     fn start_over(&mut self) {
         self.close();
         self.size = None;
+        self.unplaced = None;
         self.ordinary = Status::FirstLook;
         self.failed.clear();
         self.blacks = 0;
@@ -403,6 +408,7 @@ impl Watch {
         }
         let size = client.size();
         let areas = self.reader.areas(size);
+        self.unplaced = areas.is_none().then_some(size);
         if self.size.replace(size) != Some(size) {
             self.close();
             app.diag(&format!(
@@ -722,6 +728,8 @@ impl Watch {
                 task: call.task(),
                 call: name.clone(),
             }
+        } else if let Some(ClientSize { width, height }) = self.unplaced {
+            Status::UnplacedSize { width, height }
         } else if self.blacks >= BLACK_COPIES {
             Status::BlackCopies
         } else {

@@ -27,6 +27,14 @@ const NO_ROWS: &str =
 const UNSETTLED: &str =
     "! Can't read the list: 5 seconds of reads, no two alike. Open it again for another try.";
 
+/// The line for a client of this size, when the reader has no place for it.
+fn unplaced(size: &str) -> String {
+    format!(
+        "! Can't look for the list: its place is not known for a game window of {size}. Try \
+         another size."
+    )
+}
+
 fn seconds(n: u64) -> Duration {
     Duration::from_secs(n)
 }
@@ -833,15 +841,108 @@ fn ready_is_said_only_after_a_look_that_worked() {
     game.look();
     assert_eq!(game.status(), FIRST_LOOK);
 
-    // Nor is an app ready that knows no place for the list in this client.
+    // Nor is an app ready that knows no place for the list in this client, and
+    // it does not say that it looks: it copies nothing.
     game.world().small = 100;
     game.look();
     assert_eq!(game.status(), READY);
     game.script.set(|s| s.areas = None);
     game.spent();
+    game.run(seconds(60));
+    assert_eq!(game.status(), unplaced("1600x900"));
+    assert!(game.view().status.warning);
+    assert_eq!(game.spent(), (0, 0, 0));
+}
+
+#[test]
+fn a_size_without_a_place_for_the_list_is_said_until_one_with_it() {
+    let sized = |width, height| Ok(Some(client(PixelRect::new(0, 0, width, height))));
+    let mut game = Game::new();
+    game.settle(&THREE, WHOLE);
+    assert!(game.up());
+    game.world().front = sized(1280, 720);
+    game.script.set(|s| s.areas = None);
+    game.look();
+    assert!(!game.up());
+    assert_eq!(game.status(), unplaced("1280x720"));
+
+    // Leaving the game does not clear it: that is when the player reads it.
+    game.world().front = Ok(None);
+    game.run(seconds(60));
+    assert_eq!(game.status(), unplaced("1280x720"));
+    // It names the size the game has now.
+    game.world().front = sized(1024, 768);
+    game.look();
+    assert_eq!(game.status(), unplaced("1024x768"));
+
+    // A size with a place takes it away, before any copy has worked.
+    game.world().front = Ok(Some(client(CLIENT)));
+    game.script.set(|s| s.areas = Some(SAMPLE_AREAS));
+    game.world().small = 0;
     game.look();
     assert_eq!(game.status(), FIRST_LOOK);
-    assert_eq!(game.spent(), (0, 0, 0));
+    game.close();
+    game.look();
+    assert_eq!(game.status(), READY);
+    game.world().front = Ok(None);
+    game.look();
+    assert_eq!(game.status(), NOT_IN_FRONT);
+
+    // So does the switch, until the next look.
+    game.world().front = sized(1280, 720);
+    game.script.set(|s| s.areas = None);
+    game.look();
+    assert_eq!(game.status(), unplaced("1280x720"));
+    game.rig.set(json!({ "enabled": false }));
+    game.rig.set(json!({ "enabled": true }));
+    assert_eq!(game.status(), NOT_IN_FRONT);
+    game.world().front = Ok(None);
+    game.look();
+    assert_eq!(game.status(), NOT_IN_FRONT);
+}
+
+/// Whatever failed before the game got a size without a place: a failed call is
+/// still said first, but the size comes before black copies and a list that did
+/// not read.
+#[test]
+fn a_size_without_a_place_has_its_turn_among_the_failures() {
+    type Fail = fn(&mut Game);
+    let cases: [(Fail, &str, bool); 3] = [
+        (
+            |g| {
+                g.world().copying = failing("BitBlt");
+                g.look();
+            },
+            "! Can't see the game: BitBlt failed.",
+            false,
+        ),
+        (
+            |g| {
+                g.world().small = 0;
+                g.run(LOOK_EVERY * BLACK_COPIES);
+            },
+            "! Can't see the game: 10 black copies in a row. It has to run windowed or borderless.",
+            true,
+        ),
+        (
+            |g| {
+                g.open(&[], WHOLE);
+                g.look();
+                g.look();
+            },
+            NO_ROWS,
+            true,
+        ),
+    ];
+    for (fail, said, size_first) in cases {
+        let mut game = Game::new();
+        fail(&mut game);
+        assert_eq!(game.status(), said, "the control");
+        game.script.set(|s| s.areas = None);
+        game.look();
+        let size = unplaced("1600x900");
+        assert_eq!(game.status(), if size_first { &size } else { said });
+    }
 }
 
 #[test]
