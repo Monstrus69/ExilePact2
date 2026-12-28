@@ -745,7 +745,7 @@ pub struct StepLineView {
     pub forge: Option<ForgeStepView>,
 }
 
-/// What the two-sided slam may land (after 1.0.7,
+/// What the two-sided slam may land (1.0.8,
 /// docs/models/crafting-slots-spec.md § "The two-sided slam"), every chance in
 /// the odds' short form.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

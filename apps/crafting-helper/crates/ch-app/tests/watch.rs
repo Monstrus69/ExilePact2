@@ -5,9 +5,11 @@
 //! alike, at least `CONFIRM_AFTER` apart, is a hit or a miss kept as a
 //! grab's would be, an unexpected one is not applied, anything else changes
 //! nothing; a grab wins over a read; no backend call holds the app's lock;
-//! no English OCR stops the reads with a reason. An item with an unrevealed
-//! modifier is read after the bone that left it and after its reveal, on
-//! `ch-engine`'s whittled ring and its caster wand, and at no other step.
+//! no English OCR stops the reads with a reason. A refusal of the read reaches
+//! the watch line when it lasts, `diag.log` at once and without a word of the
+//! tooltip. An item with an unrevealed modifier is read after the bone that
+//! left it and after its reveal, on `ch-engine`'s whittled ring and its caster
+//! wand, and at no other step.
 
 mod common;
 
@@ -384,10 +386,11 @@ fn another_item_changes_nothing() {
         }
     );
 
-    // An unreadable read of the item changes nothing either, and says why.
+    // An unreadable read of the item changes nothing either, and says why once
+    // it lasted a second.
     let odd = format!("{}\nGrants a wish", ring("02-chaos-fire").trim_end());
     screen.show(tooltip_of(&odd));
-    read_twice(&app, &ms);
+    ticks(&app, &ms, 3);
     assert!(guide(&app.get_view()).history.is_empty());
     assert_eq!(
         watch(&app),
@@ -401,7 +404,7 @@ fn another_item_changes_nothing() {
     app.shutdown();
     let log = watch_log(tmp.path());
     assert_eq!(count(&log, "watch: tooltip another item"), 1, "{log:?}");
-    assert_eq!(count(&log, "watch: tooltip unreadable"), 1, "{log:?}");
+    assert_eq!(refusals(tmp.path()).len(), 1, "{log:?}");
     assert!(
         !log.iter()
             .any(|l| l.starts_with("craft: hit") || l.starts_with("craft: miss")),
@@ -841,15 +844,15 @@ fn a_failure_is_forgotten_when_guiding_ends() {
 #[test]
 fn an_unreadable_item_says_to_grab_after_each_step() {
     // Negative controls, on the plain start ring: a reason the read
-    // brought keeps the line that says to hover again, both a line the
-    // matcher does not know and the note under an unrevealed modifier.
+    // brought keeps the line that says to hover again (once it lasted), both a
+    // line the matcher does not know and the note under an unrevealed modifier.
     let tmp = tempfile::tempdir().unwrap();
     let shell = FakeShell::default();
     let screen = FakeScreen::in_front();
     let (app, ms) = guiding(tmp.path(), &shell, &screen);
     let odd = format!("{}\nGrants a wish", ring("02-chaos-fire").trim_end());
     screen.show(tooltip_of(&odd));
-    read_twice(&app, &ms);
+    ticks(&app, &ms, 3);
     assert_eq!(watch(&app), hover_or_grab("a line it does not know"));
     let veiled = format!(
         "{}\nTake this item to the Well of Souls to reveal the Desecrated Modifier",
@@ -889,8 +892,429 @@ fn an_unreadable_item_says_to_grab_after_each_step() {
     assert_eq!(watch(&app), grab_each_step("a modifier it does not know"));
     assert!(guide(&app.get_view()).history.is_empty());
     app.shutdown();
-    let log = watch_log(tmp.path());
-    assert_eq!(count(&log, "watch: tooltip unreadable"), 1, "{log:?}");
+    assert_eq!(
+        refusals(tmp.path()),
+        ["watch: tooltip unreadable (a modifier of the item is not in the data)"]
+    );
+}
+
+// -- a refusal that does not flicker ------------------------------------------
+
+const CHECKING: &str = "Checking the change: keep hovering the item.";
+const ODD_LINE: &str = "a line it does not know";
+
+/// `text`'s tooltip with a line no item has below its own, as text of the
+/// scene under a tooltip reads.
+fn with_line(text: &str, line: &str) -> TooltipRead {
+    tooltip_of(&format!("{}\n{line}", text.trim_end()))
+}
+
+/// The tooltip shown twice in one copy.
+fn doubled(read: &TooltipRead) -> TooltipRead {
+    let TooltipRead::Boxes(boxes) = read else {
+        panic!("no tooltip: {read:?}");
+    };
+    TooltipRead::Boxes([boxes.clone(), boxes.clone()].concat())
+}
+
+/// One read more, half a second later, which sees `read`; the watch line then.
+fn look(app: &App, ms: &AtomicU64, screen: &FakeScreen, read: &TooltipRead) -> WatchLineView {
+    later(ms, 500);
+    screen.show(read.clone());
+    app.tick_watch();
+    watch(app)
+}
+
+/// How long reads refused for a line nobody knows stay off the watch line,
+/// from the first one on; it says `meanwhile` until then.
+fn off_the_line(
+    app: &App,
+    ms: &AtomicU64,
+    screen: &FakeScreen,
+    read: &TooltipRead,
+    meanwhile: &WatchLineView,
+) -> u64 {
+    let mut passed = 0;
+    while passed < 20_000 {
+        let line = look(app, ms, screen, read);
+        if line == hover_or_grab(ODD_LINE) {
+            return passed;
+        }
+        assert_eq!(&line, meanwhile, "{passed} ms after the first");
+        passed += 500;
+    }
+    panic!("never said");
+}
+
+/// The `watch: tooltip unreadable (…)` lines so far.
+fn refusals(dir: &Path) -> Vec<String> {
+    let mut log = watch_log(dir);
+    log.retain(|l| l.starts_with("watch: tooltip unreadable"));
+    log
+}
+
+/// Live 3's flicker (2026-12-27), the times its log gives: after the bone was
+/// read the item was refused seven times between good reads, for 0.5 to 3.7 s,
+/// and once the tooltip was gone. The line holds, and the log has every
+/// refusal. So it does over refusals that come right after the step: the item
+/// the bone left is the one just read.
+#[test]
+fn a_refusal_between_good_reads_stays_off_the_line() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = at_the_bone(tmp.path(), &shell, &screen);
+    let item = ring("04-desecrated");
+    let (good, refused) = (tooltip_of(&item), with_line(&item, "1 234 567"));
+    screen.show(good.clone());
+    read_twice(&app, &ms);
+    assert_eq!(step(&app), ("reveal".to_string(), 1));
+    for n in 0..8 {
+        assert_eq!(look(&app, &ms, &screen, &refused), says(WATCHING), "{n}");
+    }
+    assert_eq!(look(&app, &ms, &screen, &good), says(UNCHANGED));
+    assert_eq!(refusals(tmp.path()).len(), 1);
+
+    let none = TooltipRead::NoTooltip;
+    // What the reads saw from when on, in ms from the first refusal.
+    let flicker = [
+        (0, &refused),
+        (1_588, &good),
+        (2_643, &refused),
+        (3_155, &good),
+        (3_673, &refused),
+        (7_338, &good),
+        (7_698, &none),
+        (8_506, &good),
+        (10_585, &refused),
+        (11_634, &good),
+        (13_714, &refused),
+        (14_796, &good),
+        (15_331, &refused),
+        (15_886, &good),
+        (16_966, &refused),
+        (17_522, &good),
+        (24_077, &none),
+    ];
+    let start = ms.load(Ordering::SeqCst) + 500;
+    for two in flicker.windows(2) {
+        let ((from, read), (until, _)) = (two[0], two[1]);
+        screen.show(read.clone());
+        for at in (from..until).step_by(500) {
+            ms.store(start + at, Ordering::SeqCst);
+            app.tick_watch();
+            let line = if read == &none { WATCHING } else { UNCHANGED };
+            assert_eq!(watch(&app), says(line), "{at} ms");
+        }
+    }
+    assert_eq!(refusals(tmp.path()).len(), 1 + 7);
+    assert_eq!(outcomes(&app).len(), 3);
+    app.shutdown();
+}
+
+/// What confirms a change does not move: a refusal between two alike reads of
+/// it parts them, on the line or off it.
+#[test]
+fn a_refusal_off_the_line_still_parts_two_reads_of_a_change() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = guiding(tmp.path(), &shell, &screen);
+    let item = ring("02-chaos-fire");
+    let (changed, refused) = (tooltip_of(&item), with_line(&item, "1 234 567"));
+    for n in 0..4 {
+        for read in [&changed, &refused] {
+            assert_eq!(look(&app, &ms, &screen, read), says(CHECKING), "{n}");
+        }
+    }
+    assert!(outcomes(&app).is_empty());
+    look(&app, &ms, &screen, &changed);
+    assert!(outcomes(&app).is_empty());
+    look(&app, &ms, &screen, &changed);
+    assert_eq!(outcomes(&app).len(), 1);
+    app.shutdown();
+}
+
+/// Refusals that go on are said: five seconds after the first when the item
+/// read well at most ten seconds before it, else one second after.
+#[test]
+fn a_refusal_that_lasts_reaches_the_line() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = guiding(tmp.path(), &shell, &screen);
+    let item = ring("01-start");
+    let (good, refused) = (tooltip_of(&item), with_line(&item, "1 234 567"));
+    let none = TooltipRead::NoTooltip;
+    let off = |meanwhile| off_the_line(&app, &ms, &screen, &refused, &says(meanwhile));
+
+    assert_eq!(look(&app, &ms, &screen, &good), says(UNCHANGED));
+    assert_eq!(off(UNCHANGED), 5_000);
+    // Said, they go on for another reason: at once.
+    assert_eq!(
+        look(&app, &ms, &screen, &doubled(&good)),
+        hover_or_grab("two tooltips show the item")
+    );
+    // One good read is said at once too, and the time begins again.
+    assert_eq!(look(&app, &ms, &screen, &good), says(UNCHANGED));
+    assert_eq!(off(UNCHANGED), 5_000);
+
+    // The tooltip was gone between the good read and the first refusal.
+    for (before, held) in [(10_000, 5_000), (10_500, 1_000)] {
+        look(&app, &ms, &screen, &good);
+        assert_eq!(look(&app, &ms, &screen, &none), says(WATCHING));
+        later(&ms, before - 1_000);
+        assert_eq!(off(WATCHING), held, "read well {before} ms before");
+    }
+
+    // An item grabbed is another one until a read says it is that one: here it
+    // was read once, not yet as a change that counts.
+    let next = ring("02-chaos-fire");
+    let refused = with_line(&next, "1 234 567");
+    for (read, held) in [(&good, 1_000), (&tooltip_of(&next), 5_000)] {
+        app.grab_text(Some(&item));
+        app.end_craft();
+        app.choose_route(WHITTLE);
+        app.accept_craft();
+        look(&app, &ms, &screen, read);
+        app.grab_text(Some(&next));
+        assert_eq!(outcomes(&app).len(), 1);
+        let off = off_the_line(&app, &ms, &screen, &refused, &says(WATCHING));
+        assert_eq!(off, held);
+    }
+    app.shutdown();
+}
+
+/// An item not read yet is refused for a second first, and anything seen that
+/// is no refusal begins that second again and shows as ever.
+#[test]
+fn a_refusal_on_a_fresh_hover_shows_after_a_second() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = guiding(tmp.path(), &shell, &screen);
+    let refused = with_line(&ring("01-start"), "1 234 567");
+    let off = |meanwhile: &WatchLineView| off_the_line(&app, &ms, &screen, &refused, meanwhile);
+    assert_eq!(off(&says(WATCHING)), 1_000);
+
+    for (seen, line) in [
+        (TooltipRead::NoTooltip, says(WATCHING)),
+        (
+            tooltip_of(ITEM_TEXT),
+            says("Watching: that is another item; hover the one you are crafting."),
+        ),
+        (
+            TooltipRead::Covered,
+            warns("The overlay covers the item: move it in Settings, or grab the item."),
+        ),
+        (TooltipRead::Black, says(WATCHING)),
+    ] {
+        assert_eq!(look(&app, &ms, &screen, &seen), line);
+        assert_eq!(off(&line), 1_000, "{line:?}");
+    }
+
+    // Nor do two refusals follow each other when a copy failed between them, or
+    // the game was not in front.
+    look(&app, &ms, &screen, &TooltipRead::NoTooltip);
+    look(&app, &ms, &screen, &refused);
+    screen.rec().tooltip = Err(failure("copy"));
+    ticks(&app, &ms, 3);
+    assert_eq!(watch(&app), failed("copy"));
+    assert_eq!(off(&says(WATCHING)), 1_000);
+    look(&app, &ms, &screen, &TooltipRead::NoTooltip);
+    look(&app, &ms, &screen, &refused);
+    screen.set(Ok(GameWindow::NotInFront));
+    ticks(&app, &ms, 3);
+    screen.set(in_front(CLIENT));
+    assert_eq!(off(&says(WATCHING)), 1_000);
+    app.shutdown();
+}
+
+/// What no other hover can change is said at the first read, right after a good
+/// one too: a modifier the data lacks, an unrevealed one at a step that does
+/// nothing with it, and a bone whose work cannot be told. (Marks:
+/// `tests/marks.rs`.)
+#[test]
+fn a_reason_of_the_item_itself_shows_at_once_baseline() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = start_watching(tmp.path(), &shell, &screen);
+    let unknown = ring("01-start").replace("to Strength", "to Nonsense");
+    assert_ne!(unknown, ring("01-start"));
+    app.grab_text(Some(&unknown));
+    app.set_targets(&ring_targets());
+    app.choose_route(WHITTLE);
+    app.accept_craft();
+    assert_eq!(
+        look(&app, &ms, &screen, &tooltip_of(&unknown)),
+        grab_each_step("a modifier it does not know")
+    );
+    app.shutdown();
+
+    let tmp = tempfile::tempdir().unwrap();
+    let screen = FakeScreen::in_front();
+    let [start, filler, alloy, blocked] =
+        ["0-start", "1-filler", "2-cast-speed", "3-blocked"].map(wand);
+    let grabs = [filler.as_str(), alloy.as_str(), blocked.as_str()];
+    let (app, ms) = guiding_wand(tmp.path(), &shell, &screen, &start, &grabs);
+    assert_eq!(
+        look(&app, &ms, &screen, &tooltip_of(&blocked)),
+        grab_each_step(UNREVEALED)
+    );
+    app.shutdown();
+
+    let tmp = tempfile::tempdir().unwrap();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = at_the_bone(tmp.path(), &shell, &screen);
+    let before = tooltip_of(&ring("03-whittle-cold"));
+    assert_eq!(look(&app, &ms, &screen, &before), says(UNCHANGED));
+    let less = without_mod(&ring("04-desecrated"), "to Cold Resistance");
+    assert_eq!(look(&app, &ms, &screen, &tooltip_of(&less)), warns(BONE));
+    app.shutdown();
+}
+
+/// The log names the reason and what can be told of it, and has a line for
+/// each change of either, the bone's own case included, while the watch line
+/// holds still.
+#[test]
+fn a_new_reason_writes_a_new_log_line() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = guiding(tmp.path(), &shell, &screen);
+    let item = ring("01-start");
+    let good = tooltip_of(&item);
+    look(&app, &ms, &screen, &good);
+    for read in [
+        with_line(&item, "Grants a wish"),
+        with_line(&item, "Grants a wish"),
+        // The same reason, of another line.
+        with_line(&item, "Grants 7741 wishes"),
+        with_line(&item, "Grants 7741 wishes"),
+        // Another reason.
+        doubled(&good),
+        with_line(&item, "Grants 7741 wishes"),
+    ] {
+        assert_eq!(look(&app, &ms, &screen, &read), says(UNCHANGED));
+    }
+    app.shutdown();
+    let line = |detail: &str| {
+        format!(
+            "watch: tooltip unreadable (a line is not accounted for; \
+             line 6 of 6, 0 px below the one above, {detail})"
+        )
+    };
+    assert_eq!(
+        refusals(tmp.path()),
+        [
+            line("words 3, numbers 0"),
+            line("words 2, numbers 1"),
+            "watch: tooltip unreadable (two tooltips carry the base type)".to_string(),
+            line("words 2, numbers 1"),
+        ]
+    );
+
+    // The bone's own case: which of the held modifiers was not read.
+    let tmp = tempfile::tempdir().unwrap();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = at_the_bone(tmp.path(), &shell, &screen);
+    let after = ring("04-desecrated");
+    for gone in ["Cold", "Cold", "Fire"] {
+        let read = tooltip_of(&without_mod(&after, &format!("to {gone} Resistance")));
+        assert_eq!(look(&app, &ms, &screen, &read), warns(BONE), "{gone}");
+    }
+    app.shutdown();
+    let line = |id: &str| {
+        format!("watch: tooltip unreadable (what the bone did cannot be told; held {id})")
+    };
+    assert_eq!(
+        refusals(tmp.path()),
+        [
+            line("suffix-to-cold-resistance"),
+            line("suffix-to-fire-resistance"),
+        ]
+    );
+}
+
+/// The guide's Privacy section promises that the log holds no text read from
+/// the screen: every word of a refusal's line is the app's own, an id of its
+/// data or a count, and none of the words and numbers planted in the tooltips.
+#[test]
+fn a_refusals_log_line_holds_no_word_of_the_tooltip() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = guiding(tmp.path(), &shell, &screen);
+    let item = ring("01-start");
+    let colourless = |read: TooltipRead| match read {
+        TooltipRead::Boxes(mut boxes) => {
+            boxes[0].rarity = None;
+            TooltipRead::Boxes(boxes)
+        }
+        read => read,
+    };
+    for read in [
+        with_line(&item, "Zqxj 7741"),
+        // Near a modifier, with one word misread.
+        with_line(&item, "+7741% to Fjre Resistance"),
+        with_line(&item, "+7741 to maximum Zqxj 8842"),
+        tooltip_of(&item.replace("to Chaos Resistance", "Zqxj 7741")),
+        colourless(with_line(&item, "Zqxj 7741")),
+        doubled(&with_line(&item, "Zqxj 7741")),
+        with_line(
+            &item,
+            "Take this item to the Well of Souls to reveal the Desecrated Modifier",
+        ),
+    ] {
+        look(&app, &ms, &screen, &read);
+    }
+    app.shutdown();
+    let mut log = refusals(tmp.path());
+    let tmp = tempfile::tempdir().unwrap();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = at_the_bone(tmp.path(), &shell, &screen);
+    let after = ring("04-desecrated");
+    for read in [
+        tooltip_of(&without_mod(&after, "to Cold Resistance")),
+        tooltip_of(&after.replace("+32", "+7741")),
+        with_line(&after, "Zqxj 7741"),
+    ] {
+        look(&app, &ms, &screen, &read);
+    }
+    app.shutdown();
+    log.extend(refusals(tmp.path()));
+    assert!(log.len() >= 8, "{log:#?}");
+
+    let rings = ch_app::ch_data::class_data(&ch_app::ch_item::ItemClass::Rings).unwrap();
+    let whys = [
+        "a line is not accounted for",
+        "a line is missing",
+        "the rarity cannot be told",
+        "two tooltips carry the base type",
+        "what the bone did cannot be told",
+        ch_app::Unreadable::NotEstablished.as_str(),
+    ];
+    let own = [
+        "line", "of", "px", "below", "the", "one", "above", "words", "numbers", "nearest", "at",
+        "held",
+    ];
+    let mut ids = 0;
+    for line in &log {
+        let said = line
+            .strip_prefix("watch: tooltip unreadable (")
+            .and_then(|l| l.strip_suffix(')'))
+            .unwrap_or_else(|| panic!("{line}"));
+        let (why, detail) = said.split_once("; ").unwrap_or((said, ""));
+        assert!(whys.contains(&why), "{line}");
+        for word in detail.split([' ', ',']).filter(|w| !w.is_empty()) {
+            let id = rings.find_mod(word).is_some();
+            ids += usize::from(id);
+            let count = word.parse::<u32>().is_ok_and(|n| n <= 100);
+            assert!(id || count || own.contains(&word), "{word:?} in {line:?}");
+        }
+    }
+    assert!(ids > 0, "no line named a modifier: {log:#?}");
 }
 
 // -- an unrevealed modifier ---------------------------------------------------
@@ -1148,12 +1572,12 @@ fn a_hover_after_the_reveal_advances_the_guide() {
         screen.open(None);
 
         // A hover before the reveal, and one in which OCR lost the note: the
-        // latter may be read on another hover.
+        // latter may be read on another hover, and is said when it lasts.
         screen.show(tooltip_of(&ring("04-desecrated")));
         read_twice(&app, &ms);
         assert_eq!(watch(&app), says(UNCHANGED), "{what}");
         screen.show(tooltip_of(&ring("03-whittle-cold")));
-        read_twice(&app, &ms);
+        ticks(&app, &ms, 11);
         assert_eq!(watch(&app), hover_or_grab(UNREVEALED), "{what}");
         assert_eq!(outcomes(&app).len(), 3, "{what}");
 

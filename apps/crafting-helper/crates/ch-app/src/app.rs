@@ -63,7 +63,10 @@
 //! The screen watch ([`crate::screen`]): while the guide is active,
 //! `screen_watch` is on and the game is in front, the thread reads the
 //! hovered item's tooltip and reports what it saw (`watch: tooltip <state>`
-//! in `diag.log` when it changes). A change read twice alike, for the
+//! in `diag.log` when it changes; `watch: tooltip unreadable (<reason>;
+//! <detail>)` for a refusal, by counts and ids, never by what the tooltip
+//! says). A refusal another hover may help reaches the watch line only when it
+//! lasts ([`crate::screen::REFUSED_FOR`]). A change read twice alike, for the
 //! current generation, is classified by the engine on a copy of the guide:
 //! a hit or a miss is kept as a grab's is, with the screen as its history
 //! entry's source and the read item (no copied text) as the item now
@@ -98,7 +101,8 @@
 //! a set and a reason). `diag.log` gets
 //! `reveal: looking` or `reveal: not looking (<why>)`, `reveal: window
 //! found` and `reveal: window gone`, `reveal: not settled (<what differs>)`
-//! once while a window's options keep reading differently, `reveal: option <k>
+//! once while a window's options keep reading differently, `reveal: options
+//! without text` once while they show none, `reveal: option <k>
 //! under the labels` where the badges' own window hid an option from a look,
 //! `reveal: options <tiers>` (an option without a tier is `unread`, or `under
 //! the labels`), `reveal: pick option <k> (<why>)` and the like, `reveal: badges
@@ -471,6 +475,9 @@ struct RevealNow {
     /// and `reveal: not settled (…)` was.
     found: bool,
     unsettled: bool,
+    /// `reveal: options without text` was written, and nothing else of the
+    /// window was seen since.
+    blank: bool,
     /// The options `reveal: option … under the labels` was written of since the
     /// window opened.
     under_labels: Vec<usize>,
@@ -505,6 +512,7 @@ impl Default for RevealNow {
             looks: None,
             found: false,
             unsettled: false,
+            blank: false,
             under_labels: Vec::new(),
             said: None,
             pick_line: None,
@@ -534,6 +542,7 @@ impl RevealNow {
         self.refusals.clear();
         self.found = false;
         self.unsettled = false;
+        self.blank = false;
         self.under_labels.clear();
     }
 
@@ -1136,7 +1145,16 @@ impl App {
         match report {
             Report::Window(window) => self.window_report(generation, window),
             Report::Ocr(ready) => self.ocr_report(ready),
-            Report::Read { seen, confirmed } => self.read_report(generation, seen, confirmed),
+            Report::Read {
+                seen,
+                detail,
+                off_the_line,
+                confirmed,
+            } => {
+                let line = seen.diag_line(detail.as_ref());
+                let seen = (!off_the_line).then_some(seen);
+                self.read_report(generation, line, seen, confirmed);
+            }
             Report::Reveal(report) => self.reveal_report(generation, report),
             Report::ReadFailed(failure) => self.read_failure(failure),
             Report::Minute {
@@ -1219,12 +1237,19 @@ impl App {
         }
     }
 
-    /// A read of the tooltips, for demand `generation`: what it saw becomes
-    /// the watch's state (its line written when it changed), and a change
+    /// A read of the tooltips, for demand `generation`: its `line` is written
+    /// when it is not the last one's, what it saw becomes the watch's state
+    /// (`None`: the state and so the watch line stay as they are), and a change
     /// read twice alike is applied to the craft (see `Craft::screen_change`)
     /// unless it is the unexpected change already turned down. Dropped for
     /// another generation or when the craft is not guiding.
-    fn read_report(&self, generation: u64, seen: Seen, confirmed: Option<(Box<Item>, ItemKey)>) {
+    fn read_report(
+        &self,
+        generation: u64,
+        line: String,
+        seen: Option<Seen>,
+        confirmed: Option<(Box<Item>, ItemKey)>,
+    ) {
         let before = self.watch_now();
         let (lines, kept) = {
             let mut guard = self.lock();
@@ -1234,15 +1259,16 @@ impl App {
             }
             st.screen.read_failed = None;
             let mut lines = Vec::new();
-            let line = seen.diag_line();
             if st.screen.tooltip_line.as_ref() != Some(&line) {
                 lines.push(line.clone());
                 st.screen.tooltip_line = Some(line);
             }
             // The tooltip gone tells no more of the bone's work: the grab is
             // still what the line asks for.
-            if seen != Seen::NoTooltip || st.screen.seen != Some(Seen::BoneUnclear) {
-                st.screen.seen = Some(seen);
+            match seen {
+                None => {}
+                Some(Seen::NoTooltip) if st.screen.seen == Some(Seen::BoneUnclear) => {}
+                seen => st.screen.seen = seen,
             }
             let mut kept = None;
             if let Some((item, key)) = confirmed {
@@ -1329,12 +1355,16 @@ impl App {
             let there = matches!(
                 report,
                 RevealReport::Reading
+                    | RevealReport::Blank
                     | RevealReport::Covered
                     | RevealReport::UnderLabels(_)
                     | RevealReport::Set(..)
             );
             if there && !std::mem::replace(&mut reveal.found, true) {
                 lines.push("reveal: window found".to_string());
+            }
+            if !matches!(report, RevealReport::Looks(_) | RevealReport::Blank) {
+                reveal.blank = false;
             }
             match report {
                 RevealReport::Looks(looks) => {
@@ -1350,6 +1380,13 @@ impl App {
                 RevealReport::Reading => {
                     reveal.seen = RevealSeen::Reading;
                     reveal.read_again();
+                }
+                RevealReport::Blank => {
+                    reveal.seen = RevealSeen::Reading;
+                    reveal.read_again();
+                    if !std::mem::replace(&mut reveal.blank, true) {
+                        lines.push("reveal: options without text".to_string());
+                    }
                 }
                 RevealReport::Covered => {
                     reveal.read_again();

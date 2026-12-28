@@ -1315,6 +1315,67 @@ fn closing_the_window_hides_the_badges() {
     assert_eq!(view.reveal, None);
 }
 
+/// The options go blank while the window stays open: the labels over them go,
+/// the line says that they are being read, and the log says it once until
+/// something else is seen. The same answer to a look that did not ask for
+/// their text says nothing.
+#[test]
+fn options_gone_blank_take_the_labels_down() {
+    const BLANK: &str = "reveal: options without text";
+    const GONE: &str = "reveal: badges hidden (reading again)";
+    let c = Craft::prefix();
+    let mut blank = FakeReveal::of(&[CHARMS, ARMOUR_T2]);
+    blank.blank = true;
+    let asked = |c: &Craft| c.screen.looks().last().unwrap().text;
+    c.offer(&[CHARMS, ARMOUR_T2]);
+    let (badges, line, mut log) = (c.badges(), c.line(), c.log());
+    assert!(badges.is_some());
+
+    c.screen.open(Some(blank.clone()));
+    c.tick();
+    assert!(!asked(&c));
+    assert_eq!(c.badges(), badges);
+    assert_eq!((c.line(), c.log()), (line, log.clone()));
+
+    c.tick();
+    assert!(asked(&c));
+    assert_eq!(c.badges(), None);
+    c.says(READING);
+    log.extend([BLANK, GONE].map(String::from));
+    assert_eq!(c.log(), log);
+    for _ in 0..4 {
+        c.tick();
+        assert!(asked(&c), "their text is what is waited for");
+    }
+    c.says(READING);
+    assert_eq!(c.log(), log);
+
+    // Two reads alike bring the labels back, and blank again is said again.
+    c.open(&[CHARMS, ARMOUR_T2]);
+    c.tick();
+    assert_eq!(c.badges(), None);
+    c.tick();
+    assert_eq!(c.badges(), badges);
+    c.screen.open(Some(blank.clone()));
+    c.ticks(3);
+    c.says(READING);
+    log.extend(["reveal: badges shown", BLANK, GONE].map(String::from));
+    assert_eq!(c.log(), log);
+    c.screen.open(None);
+    c.tick();
+    c.says(WATCHING);
+    log.push("reveal: window gone".to_string());
+    assert_eq!(c.log(), log);
+
+    // Blank from the start, it is a window found all the same.
+    c.screen.open(Some(blank));
+    c.ticks(2);
+    c.says(READING);
+    assert_eq!(c.badges(), None);
+    log.extend(["reveal: window found", BLANK].map(String::from));
+    assert_eq!(c.log(), log);
+}
+
 // -- no best -----------------------------------------------------------------
 
 #[test]
@@ -2361,7 +2422,13 @@ fn reveal_diag_lines_name_no_modifier() {
     c.screen.rec().astray = Some(window.line_rect(0, 0));
     c.screen.open(None);
     c.tick();
-    c.screen.open(Some(window));
+    c.screen.open(Some(window.clone()));
+    c.ticks(2);
+    c.screen.rec().astray = None;
+    c.screen.open(Some(FakeReveal {
+        blank: true,
+        ..window
+    }));
     c.ticks(2);
     c.screen.rec().no_reader = true;
     c.tick();
@@ -2386,6 +2453,7 @@ fn reveal_diag_lines_name_no_modifier() {
         "reveal: options T2/10, unread",
         "reveal: options no fit, T2/10",
         "reveal: option 1 under the labels",
+        "reveal: options without text",
         "reveal: no pick (not the grabbed item)",
         "reveal: no target, options 1, 3 unless rerolled",
         "reveal: no target, option 2 unless rerolled (better next step)",
@@ -2400,7 +2468,7 @@ fn reveal_diag_lines_name_no_modifier() {
         "target", "more", "likely", "tie", "unless", "rerolled", "not", "the", "grabbed", "item",
         "badges", "shown", "hidden", "reading", "again", "found", "settled", "count", "reader",
         "does", "say", "what", "it", "can", "under", "labels", "better", "next", "step", "easier",
-        "to", "remove",
+        "to", "remove", "without", "text",
     ];
     for line in &log {
         for word in line.split(|c: char| !c.is_ascii_alphanumeric()) {

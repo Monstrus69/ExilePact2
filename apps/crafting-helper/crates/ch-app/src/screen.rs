@@ -26,9 +26,9 @@
 //! window every [`WINDOW_EVERY`]; while it should read and the game is in
 //! front, it reads the tooltips at most every [`READ_EVERY`] (asking once
 //! whether the OCR reads English first), runs the matcher
-//! ([`ch_watch::classify_step`]) on the demand's copy of the item with what
-//! the current step can add to it and remove from it, and reports what it
-//! saw. That bound settles a hover whose lines read more than one way, a
+//! ([`ch_watch::classify_step_detailed`]) on the demand's copy of the item
+//! with what the current step can add to it and remove from it, and reports
+//! what it saw. That bound settles a hover whose lines read more than one way, a
 //! hybrid modifier a step has just landed above all; a hover settled so
 //! assumes the player took the step shown, while a grab reads the item
 //! itself. After a step that leaves or finishes a Forgemark or Bloodmark,
@@ -41,6 +41,19 @@
 //! [`CONFIRM_AFTER`] after the first, gives the same read item (rarity,
 //! explicit modifier ids and tiers, an unrevealed one's side); it is reported
 //! once per generation.
+//!
+//! A read refused for what the copy showed (a line nobody knows, say) may read
+//! well at the next one, so it does not reach the watch line at once: only
+//! after such reads followed each other for [`REFUSED_FOR`], or for
+//! [`REFUSED_FOR_IF_READ`] when the item read well shortly before them
+//! ([`READ_WELL_WITHIN`]). Until then the line stays as it was. Whatever else a
+//! read says shows at once and ends the row: a good read, no tooltip, another
+//! item, a covered one, a black copy, and a reason another hover cannot help (one
+//! of the item itself, a bone's work). The log is not held back: a refusal's
+//! line names its reason and what the matcher can tell of it
+//! ([`RefusalDetail`]), a new one for each change of either. All this changes
+//! only what is said; what confirms a change does not depend on it.
+//!
 //! Once a minute while guiding it reports its counts and its busy time, and
 //! for a minute in which the reveal window was wanted (below) how many looks
 //! a reader answered, how many found it and how far the others got. A minute
@@ -61,8 +74,9 @@
 //! ([`crate::reveal`]): the thread reports whether it looks for the window
 //! (not when the item's text does not say what it can reveal, nor over a
 //! backend with no reader for it, which only a look that did not fail
-//! shows), that the options are being read, what they differ in when they do
-//! not settle, an option under the guide overlay or the badges' own window, a
+//! shows), that the options are being read, that they show no text (a look
+//! that asked for it and got the window alone), what they differ in when they
+//! do not settle, an option under the guide overlay or the badges' own window, a
 //! set that counts, a set that stands elsewhere, and that the window is gone.
 //! Once a set is confirmed its text is read at most every
 //! [`crate::reveal::REVEAL_TEXT_EVERY`]. Another item, step or craft, the
@@ -86,8 +100,8 @@ use std::time::{Duration, Instant};
 use ch_engine::ch_item::Item;
 use ch_engine::{RevealOption, RevealSet};
 use ch_watch::{
-    classify_step, item_key, ItemKey, OptionRead, ReadCounts, ReadKind, RevealPool, StepChange,
-    TooltipRead, Unreadable, UnrevealedChange,
+    classify_step_detailed, item_key, ItemKey, OptionRead, ReadCounts, ReadKind, RefusalDetail,
+    RevealPool, StepChange, TooltipRead, Unreadable, UnrevealedChange,
 };
 
 use crate::app::App;
@@ -112,6 +126,20 @@ pub const READ_EVERY: Duration = Duration::from_millis(500);
 /// A changed read is confirmed by a later read of the same item at least
 /// this long after the first.
 pub const CONFIRM_AFTER: Duration = Duration::from_millis(400);
+
+/// How long reads refused for what the copy showed follow each other before the
+/// watch line says so. Our choice: with a read every [`READ_EVERY`], more than
+/// one says the same by then.
+pub const REFUSED_FOR: Duration = Duration::from_secs(1);
+
+/// The same when the item read well shortly before the first of them
+/// ([`READ_WELL_WITHIN`]). Our choice: in Live 3 (2026-12-27) the refusals
+/// between good reads of one item lasted 0.5 to 3.7 s.
+pub const REFUSED_FOR_IF_READ: Duration = Duration::from_secs(5);
+
+/// How long before the first refusal a good read may be for
+/// [`REFUSED_FOR_IF_READ`] to hold. Our choice.
+pub const READ_WELL_WITHIN: Duration = Duration::from_secs(10);
 
 /// How often the thread reports its counts while guiding (`watch: minute:
 /// …`).
@@ -310,6 +338,8 @@ pub(crate) enum RevealReport {
     Looks(Looks),
     /// The window is there and its options are being read, or read again.
     Reading,
+    /// The window is there and its options show no text.
+    Blank,
     /// They were read many times and gave no set by two reads alike: what
     /// the reads differ in.
     Unsettled(Unsettled),
@@ -355,14 +385,21 @@ pub(crate) enum Seen {
 }
 
 impl Seen {
-    /// Its `diag.log` line.
-    pub(crate) fn diag_line(&self) -> String {
+    /// Its `diag.log` line. A refusal's names its reason in fixed words, then
+    /// `detail`, the matcher's: counts, places and ids of the app's data, never
+    /// a word or a number the OCR read.
+    pub(crate) fn diag_line(&self, detail: Option<&RefusalDetail>) -> String {
+        let refused = |why: &str| match detail {
+            Some(detail) => format!("watch: tooltip unreadable ({why}; {detail})"),
+            None => format!("watch: tooltip unreadable ({why})"),
+        };
         let state = match self {
             Seen::Black => return format!("watch: black: {BLACK_IN_A_ROW} copies in a row"),
             Seen::NoTooltip => "none",
             Seen::Covered => "covered by the overlay",
             Seen::AnotherItem => "another item",
-            Seen::Unreadable { .. } | Seen::BoneUnclear => "unreadable",
+            Seen::Unreadable { why, .. } => return refused(why.as_str()),
+            Seen::BoneUnclear => return refused("what the bone did cannot be told"),
             Seen::Unchanged => "unchanged",
             Seen::Changed(_) => "changed",
         };
@@ -377,10 +414,13 @@ pub(crate) enum Report {
     Window(Result<GameWindow, WatchFailure>),
     /// Whether the OCR reads English.
     Ocr(Result<OcrReadiness, WatchFailure>),
-    /// A read: what it saw and, when a change was read twice alike, the
-    /// read item and its key.
+    /// A read: what it saw, what the log can say more of a refusal, whether
+    /// the watch line stays as it was all the same ([`REFUSED_FOR`]) and, when
+    /// a change was read twice alike, the read item and its key.
     Read {
         seen: Seen,
+        detail: Option<RefusalDetail>,
+        off_the_line: bool,
         confirmed: Option<(Box<Item>, ItemKey)>,
     },
     /// The reveal window's part of a read.
@@ -437,6 +477,8 @@ fn run(app: Weak<App>, rx: Receiver<WatchMsg>, setup: ScreenSetup) {
         ocr: None,
         pending: None,
         reported: None,
+        refused: None,
+        read_well: None,
         blacks: 0,
         last_read: None,
         minute: None,
@@ -499,6 +541,12 @@ struct Watcher {
     pending: Option<(ItemKey, u64)>,
     /// The change already reported in this generation.
     reported: Option<ItemKey>,
+    /// The refusals that may keep off the watch line, while they follow each
+    /// other.
+    refused: Option<Refused>,
+    /// The last good read, as long as the current step is shown on the item it
+    /// read: that item's key and when (clock ms).
+    read_well: Option<(ItemKey, u64)>,
     /// Black copies in a row.
     blacks: u32,
     /// The last read (clock ms), for [`READ_EVERY`].
@@ -522,6 +570,14 @@ struct Watcher {
     client_size: Option<(u32, u32)>,
 }
 
+/// Refused reads that follow each other.
+struct Refused {
+    /// When the first was read (clock ms).
+    since: u64,
+    /// How long they keep off the watch line.
+    keep_off: Duration,
+}
+
 /// What a look for the reveal window leaves for the rest of the read.
 enum Looked {
     /// The window is not there: the tooltips of the same copy, or the call's
@@ -542,6 +598,13 @@ impl Watcher {
         if d.generation != self.demand.generation {
             self.pending = None;
             self.reported = None;
+            self.refused = None;
+            // The item a step left is most often the one just read.
+            if let Some((read, _)) = &self.read_well {
+                if d.item.as_deref().and_then(item_key).as_ref() != Some(read) {
+                    self.read_well = None;
+                }
+            }
             // What the app shows of the reveal window until the next look is
             // only known there: a look that finds none says so.
             self.tracker.start_over(d.reveal);
@@ -601,6 +664,10 @@ impl Watcher {
             Ok(GameWindow::InFront { handle, client }) => Some((*handle, *client)),
             _ => None,
         };
+        if front.is_none() {
+            // Nothing is read until it is back: no refusal follows another.
+            self.refused = None;
+        }
         let size = front.map(|(_, client)| (client.width(), client.height()));
         if size != self.client_size {
             // Nothing measured in the other client holds in this one. With
@@ -665,6 +732,7 @@ impl Watcher {
         let read = match read {
             Ok(read) => read,
             Err(failure) => {
+                self.refused = None;
                 self.tracker.start_over(false);
                 return self.report(Report::ReadFailed(failure));
             }
@@ -690,11 +758,48 @@ impl Watcher {
             return true;
         };
         let started = Instant::now();
-        let kind = classify_step(&read, item, self.demand.step);
+        let (kind, detail) = classify_step_detailed(&read, item, self.demand.step);
         drop(read);
         let (seen, confirmed) = self.judge(kind, now);
+        let off_the_line = self.keeps_off(&seen, now);
         self.busy += started.elapsed();
-        self.report(Report::Read { seen, confirmed })
+        self.report(Report::Read {
+            seen,
+            detail,
+            off_the_line,
+            confirmed,
+        })
+    }
+
+    /// Whether the watch line stays as it was over this read: a refusal of what
+    /// the copy showed, until such reads followed each other long enough
+    /// ([`REFUSED_FOR`]). Anything else ends their row.
+    fn keeps_off(&mut self, seen: &Seen, now: u64) -> bool {
+        let read = match seen {
+            Seen::Unreadable {
+                from_item: false, ..
+            } => {
+                let read_well = self.read_well.as_ref();
+                let refused = self.refused.get_or_insert_with(|| Refused {
+                    since: now,
+                    keep_off: match read_well {
+                        Some((_, at)) if now.saturating_sub(*at) <= ms(READ_WELL_WITHIN) => {
+                            REFUSED_FOR_IF_READ
+                        }
+                        _ => REFUSED_FOR,
+                    },
+                });
+                return now.saturating_sub(refused.since) < ms(refused.keep_off);
+            }
+            Seen::Changed(key) => Some(key.clone()),
+            Seen::Unchanged => self.demand.item.as_deref().and_then(item_key),
+            _ => None,
+        };
+        self.refused = None;
+        if let Some(key) = read {
+            self.read_well = Some((key, now));
+        }
+        false
     }
 
     /// The tooltips in a copy of the client.
@@ -758,7 +863,9 @@ impl Watcher {
             RevealLook::NoReader(read) | RevealLook::NoWindow(read, _) => {
                 return Looked::Tooltips(Ok(read));
             }
-            RevealLook::There => None,
+            // Its text not asked for, the window says nothing new; asked for, the
+            // options show none.
+            RevealLook::There => ask.text.then(|| self.tracker.blank()),
             RevealLook::Covered => Some(self.tracker.covered()),
             RevealLook::Options(mut options) => {
                 under_labels = std::mem::take(&mut options.under_labels);
@@ -780,6 +887,7 @@ impl Watcher {
         let unsettled = self.tracker.take_unsettled().map(RevealReport::Unsettled);
         let changed = tracked.map(|t| match t {
             Tracked::Reading => RevealReport::Reading,
+            Tracked::Blank => RevealReport::Blank,
             Tracked::Covered => RevealReport::Covered,
             Tracked::Set(set) => {
                 let offered = self.offered(&set);
@@ -793,6 +901,7 @@ impl Watcher {
         // was not black.
         self.blacks = 0;
         self.pending = None;
+        self.refused = None;
         let mut reports = under.into_iter().chain(unsettled).chain(changed);
         if reports.all(|r| self.report(Report::Reveal(r))) {
             Looked::Window

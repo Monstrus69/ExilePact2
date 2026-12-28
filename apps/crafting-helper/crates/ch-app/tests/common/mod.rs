@@ -688,6 +688,8 @@ pub struct FakeReveal {
     pub complete: bool,
     /// An option lies under the guide overlay.
     pub covered: bool,
+    /// The window is open with nothing to read in its options.
+    pub blank: bool,
     /// The reader measured the rows' bounds, and the panel's.
     pub rows_measured: bool,
     pub panel_measured: bool,
@@ -709,6 +711,7 @@ impl FakeReveal {
                 .collect(),
             complete: true,
             covered: false,
+            blank: false,
             rows_measured: true,
             panel_measured: true,
             at: (1000, 420),
@@ -1008,7 +1011,7 @@ impl ScreenBackend for FakeBackend {
         if window.covered {
             return Ok(RevealLook::Covered);
         }
-        if !ask.text {
+        if !ask.text || window.blank {
             return Ok(RevealLook::There);
         }
         let badges: Vec<RevealRect> = on_screen

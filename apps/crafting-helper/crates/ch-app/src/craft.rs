@@ -188,7 +188,7 @@
 //!   and Omen of Catalysing Exaltation; the guide holds the choice to the
 //!   craft's end. The step is one: a grab after the catalysts and before the
 //!   orb, whose modifiers are all as they were, changes nothing.
-//! - **The two-sided slam** (after 1.0.7; the same spec § "The two-sided
+//! - **The two-sided slam** (1.0.8; the same spec § "The two-sided
 //!   slam"): the same call then plans each route once more with one Perfect
 //!   Exalted Orb and Omen of Greater Exaltation for a target on each side,
 //!   and keeps the cheaper plan, or the likelier one without prices. The

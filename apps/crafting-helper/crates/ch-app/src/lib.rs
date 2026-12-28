@@ -62,13 +62,15 @@
 //!   and the game is in front, it reads the hovered item's tooltip at most
 //!   every [`READ_EVERY`], matches it against the item the step was shown
 //!   on ([`ch_watch`]) and reports a change read twice alike, at least
-//!   [`CONFIRM_AFTER`] apart. No copy, crop or OCR line leaves the read.
+//!   [`CONFIRM_AFTER`] apart. A read it refuses is said once it lasted
+//!   ([`REFUSED_FOR`], [`REFUSED_FOR_IF_READ`]). No copy, crop or OCR line
+//!   leaves the read.
 //! - [`reveal`]: at a guided craft's reveal step, with the `reveal_overlay`
 //!   setting on, what the looks for the game's reveal window come to: a set
 //!   of options read twice alike, when another set takes its place, the
 //!   words of its labels and of the watch line once the engine ranked it
-//!   ([`RevealView`]), and where the labels go ([`place_badges`]: in the
-//!   options' rows, else beside the panel, never over an option's text, the
+//!   ([`RevealView`]), and where the labels go ([`place_badges`]: beside the
+//!   options' panel, else in their rows, never over an option's text, the
 //!   guide overlay or the window's buttons).
 //! - [`craft`]: the craft window's state (none, refused, planning,
 //!   guiding; in memory only), what a grab does to it, the item nobody
@@ -163,7 +165,8 @@ pub use reveal::{
 };
 pub use screen::{
     ClientRect, GameWindow, OcrReadiness, ScreenBackend, ScreenSetup, WatchFailure, BLACK_IN_A_ROW,
-    CONFIRM_AFTER, GAME_WINDOW_TITLE, MINUTE_EVERY, READ_EVERY, WATCH_STOP_DEADLINE, WINDOW_EVERY,
+    CONFIRM_AFTER, GAME_WINDOW_TITLE, MINUTE_EVERY, READ_EVERY, READ_WELL_WITHIN, REFUSED_FOR,
+    REFUSED_FOR_IF_READ, WATCH_STOP_DEADLINE, WINDOW_EVERY,
 };
 pub use settings::{CatalogueEntry, CatalogueGroup, MAX_ID_CHARS};
 pub use store::{default_dir, resolve_dir, DiagLog, Store, StoreError, DIR_ENV};

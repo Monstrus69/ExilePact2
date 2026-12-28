@@ -457,7 +457,7 @@ export interface StepLineView {
   forge?: ForgeStepView;
 }
 
-/** What the two-sided slam may land (after 1.0.7); every line is Rust's. */
+/** What the two-sided slam may land (1.0.8); every line is Rust's. */
 export interface TwoSidedStepView {
   /** Each target with its side and chance, then at least one, then one on each side: `… (prefix): ~6.5%; …; at least one target: ~14%; one on each side: under 1%.` */
   chances: string;

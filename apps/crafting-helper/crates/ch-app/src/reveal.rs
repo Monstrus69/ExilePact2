@@ -32,6 +32,10 @@
 //! next set is a first one again: whether reopening the window shows the
 //! same offer is not established, and the advice then stays conditional.
 //!
+//! **Options without text.** A look that asked for the text and got only the
+//! window ([`RevealLook::There`]) says that what was read no longer stands
+//! there: the badges go, and the text is asked for again on every look.
+//!
 //! **The app's own badges are in the picture.** They are drawn on or beside
 //! the options, so each look is given their places ([`RevealAsk::badges`]),
 //! and the backend ignores those pixels. Text that runs under one is read up
@@ -248,7 +252,8 @@ pub enum RevealLook {
     /// minute line: one of its own fixed words, never text it read. `None`
     /// for a black copy, or when it does not say.
     NoWindow(TooltipRead, Option<&'static str>),
-    /// The window is there, and its text was not asked for.
+    /// The window is there and nothing of its options: their text was not asked
+    /// for, or it was ([`RevealAsk::text`]) and none of them showed any.
     There,
     /// The window is there with an option under the guide overlay: nothing
     /// was read.
@@ -378,6 +383,8 @@ pub(crate) struct Confirmed {
 pub(crate) enum Tracked {
     /// The options are not known, or no longer: they are being read.
     Reading,
+    /// The options show no text.
+    Blank,
     /// An option lies under the guide overlay.
     Covered,
     /// A set was confirmed.
@@ -495,14 +502,26 @@ impl Tracker {
         told.then_some(Tracked::Gone)
     }
 
-    /// The window is there with an option under the guide overlay. It stayed
-    /// open, so what was confirmed before is remembered.
+    /// The window is there with an option under the guide overlay.
     pub(crate) fn covered(&mut self) -> Tracked {
+        self.nothing_shown();
+        Tracked::Covered
+    }
+
+    /// The window is there, and its options, whose text was asked for, show
+    /// none.
+    pub(crate) fn blank(&mut self) -> Tracked {
+        self.nothing_shown();
+        Tracked::Blank
+    }
+
+    /// The window is there and its options cannot be read. It stayed open, so
+    /// what was confirmed before is remembered.
+    fn nothing_shown(&mut self) {
         self.told = true;
         self.pending = None;
         self.recent.clear();
         self.shown = None;
-        Tracked::Covered
     }
 
     /// The text was read at `now` with the badges at `badges`.
@@ -1703,13 +1722,22 @@ mod tests {
         let mut t = Tracker::default();
         assert!(!confirm(&mut t, 0, &a).earlier_set);
         assert!(confirm(&mut t, 2000, &b).earlier_set, "a row differs");
-        // An option under the overlay is not a closed window.
+        // An option under the overlay is not a closed window, nor are options
+        // without text.
         assert_eq!(t.covered(), Tracked::Covered);
         assert!(confirm(&mut t, 4000, &b).earlier_set);
+        assert!(!t.wants_text(4500));
+        assert_eq!(t.blank(), Tracked::Blank);
+        assert!(t.wants_text(4500), "on every look");
+        assert!(confirm(&mut t, 5000, &b).earlier_set);
         // Closed and opened again: what it offers now may be a new reveal's.
         assert_eq!(t.gone(), Some(Tracked::Gone));
         assert_eq!(t.gone(), None, "said once");
         assert!(!confirm(&mut t, 6000, &a).earlier_set);
+        // A window seen without text only is one that can be gone.
+        let mut t = Tracker::default();
+        t.blank();
+        assert_eq!(t.gone(), Some(Tracked::Gone));
 
         // Another value of the same modifier is another offer.
         let mut t = Tracker::default();
@@ -1863,9 +1891,11 @@ mod tests {
         };
         assert_eq!(got.reads, [new, OptionRead::Unread]);
 
-        // An option under the overlay, or a closed window, ends the row.
+        // An option under the overlay, options without text or a closed window
+        // ends the row.
         for end in [
             |t: &mut Tracker| drop(t.covered()),
+            |t: &mut Tracker| drop(t.blank()),
             |t: &mut Tracker| drop(t.gone()),
         ] {
             let mut t = Tracker::default();
