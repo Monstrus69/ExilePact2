@@ -1,0 +1,2086 @@
+{
+  "schema": 1,
+  "source_note": "Runeshape rewards from poe2db (poe2db.tw; its wiki content is CC BY-NC-SA 3.0): each name from its Runeshape Combinations page, worded as the game's row templates word it and without the quantity, and each id from the item's own page on the row's read date. An id is the game's identifier for the item, by Grinding Gear Games. A reward without an id says why.",
+  "rows": [
+    {
+      "name": "Adaptive Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy2",
+      "source": "https://poe2db.tw/us/Adaptive_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Adept Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneDexterity",
+      "source": "https://poe2db.tw/us/Adept_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Aldur's Legacy",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWarpingOlrothsLegacy",
+      "source": "https://poe2db.tw/us/Aldurs_Legacy",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Aldur's Saga",
+      "kind": "item",
+      "base_item": "Metadata/Items/Expedition/Expedition2LogbookSpecial",
+      "source": "https://poe2db.tw/us/Aldurs_Saga",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Animosity",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients11",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Animosity",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Blades",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients28",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Blades",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Control",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients6",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Control",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Decay",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients8",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Decay",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Detonation",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients12",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Detonation",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Discovery",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients7",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Discovery",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Dueling",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients2",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Dueling",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Extraction",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients27",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Extraction",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Mechanism",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients29",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Mechanism",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Prowess",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients5",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Prowess",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Retaliation",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients13",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Retaliation",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Shattering",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients4",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Shattering",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Splinters",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients1",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Splinters",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of the Horde",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients10",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_the_Horde",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of the Titan",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients3",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_the_Titan",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ancient Rune of Witchcraft",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients9",
+      "source": "https://poe2db.tw/us/Ancient_Rune_of_Witchcraft",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Arcanist's Etcher",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyMagicQuality",
+      "source": "https://poe2db.tw/us/Arcanists_Etcher",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Armourer's Scrap",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyArmourQuality",
+      "source": "https://poe2db.tw/us/Armourers_Scrap",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Artificer's Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyAddEquipmentSocket",
+      "source": "https://poe2db.tw/us/Artificers_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Astrid's Creativity",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWarpingAdditionalCraftedMod",
+      "source": "https://poe2db.tw/us/Astrids_Creativity",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Betrayal of Aldur",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneConvertChaos",
+      "source": "https://poe2db.tw/us/Betrayal_of_Aldur",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Blacksmith's Whetstone",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyWeaponQuality",
+      "source": "https://poe2db.tw/us/Blacksmiths_Whetstone",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Blazing Flux",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyArcaneFluxFire",
+      "source": "https://poe2db.tw/us/Blazing_Flux",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Body Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneLife",
+      "source": "https://poe2db.tw/us/Body_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Breath of Aldur",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneConvertCold",
+      "source": "https://poe2db.tw/us/Breath_of_Aldur",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Cadigan's Epiphany",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWarpingCreateJewelSocket",
+      "source": "https://poe2db.tw/us/Cadigans_Epiphany",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Celestial Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy10",
+      "source": "https://poe2db.tw/us/Celestial_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Chaos Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyRerollRare",
+      "source": "https://poe2db.tw/us/Chaos_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Charging Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWard2Normal",
+      "source": "https://poe2db.tw/us/Charging_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Chilling Flux",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyArcaneFluxCold",
+      "source": "https://poe2db.tw/us/Chilling_Flux",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Countess Seske's Rune of Archery",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial18",
+      "source": "https://poe2db.tw/us/Countess_Seskes_Rune_of_Archery",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Courtesan Mannan's Rune of Cruelty",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial15",
+      "source": "https://poe2db.tw/us/Courtesan_Mannans_Rune_of_Cruelty",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Crackling Flux",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyArcaneFluxLightning",
+      "source": "https://poe2db.tw/us/Crackling_Flux",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Craiceann's Rune of Recovery",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial14",
+      "source": "https://poe2db.tw/us/Craiceanns_Rune_of_Recovery",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Craiceann's Rune of Warding",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial10",
+      "source": "https://poe2db.tw/us/Craiceanns_Rune_of_Warding",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Cyclonic Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy6",
+      "source": "https://poe2db.tw/us/Cyclonic_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Desert Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneFire",
+      "source": "https://poe2db.tw/us/Desert_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Divine Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyModValues",
+      "source": "https://poe2db.tw/us/Divine_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Exalted Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyAddModToRare",
+      "source": "https://poe2db.tw/us/Exalted_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Expansive Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy4",
+      "source": "https://poe2db.tw/us/Expansive_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Farrul's Rune of Grace",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial8",
+      "source": "https://poe2db.tw/us/Farruls_Rune_of_Grace",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Farrul's Rune of the Chase",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial9",
+      "source": "https://poe2db.tw/us/Farruls_Rune_of_the_Chase",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Farrul's Rune of the Hunt",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial13",
+      "source": "https://poe2db.tw/us/Farruls_Rune_of_the_Hunt",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Fenumus' Rune of Agony",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial7",
+      "source": "https://poe2db.tw/us/Fenumus_Rune_of_Agony",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Fenumus' Rune of Draining",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial20",
+      "source": "https://poe2db.tw/us/Fenumus_Rune_of_Draining",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Fenumus' Rune of Spinning",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial17",
+      "source": "https://poe2db.tw/us/Fenumus_Rune_of_Spinning",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Gemcutter's Prism",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyGemQuality",
+      "source": "https://poe2db.tw/us/Gemcutters_Prism",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Glacial Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneCold",
+      "source": "https://poe2db.tw/us/Glacial_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Glassblower's Bauble",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyFlaskQuality",
+      "source": "https://poe2db.tw/us/Glassblowers_Bauble",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Adept Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneDexterityGreater",
+      "source": "https://poe2db.tw/us/Greater_Adept_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Body Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneLifeGreater",
+      "source": "https://poe2db.tw/us/Greater_Body_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Chaos Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyRerollRare2",
+      "source": "https://poe2db.tw/us/Greater_Chaos_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Greater Charging Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWard2Greater",
+      "source": "https://poe2db.tw/us/Greater_Charging_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Desert Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneFireGreater",
+      "source": "https://poe2db.tw/us/Greater_Desert_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Exalted Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyAddModToRare2",
+      "source": "https://poe2db.tw/us/Greater_Exalted_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Greater Glacial Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneColdGreater",
+      "source": "https://poe2db.tw/us/Greater_Glacial_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Inspiration Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneManaRecoveryGreater",
+      "source": "https://poe2db.tw/us/Greater_Inspiration_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Iron Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneEnhanceGreater",
+      "source": "https://poe2db.tw/us/Greater_Iron_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Jeweller's Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyAddSkillGemSocket4",
+      "source": "https://poe2db.tw/us/Greater_Jewellers_Orb",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Mind Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneManaGreater",
+      "source": "https://poe2db.tw/us/Greater_Mind_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Orb of Augmentation",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyAddModToMagic2",
+      "source": "https://poe2db.tw/us/Greater_Orb_of_Augmentation",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Greater Orb of Transmutation",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyUpgradeToMagic2",
+      "source": "https://poe2db.tw/us/Greater_Orb_of_Transmutation",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Greater Rebirth Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneLifeRecoveryGreater",
+      "source": "https://poe2db.tw/us/Greater_Rebirth_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Regal Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyUpgradeMagicToRare2",
+      "source": "https://poe2db.tw/us/Greater_Regal_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Greater Resolve Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneIntelligenceGreater",
+      "source": "https://poe2db.tw/us/Greater_Resolve_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Robust Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneStrengthGreater",
+      "source": "https://poe2db.tw/us/Greater_Robust_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Stone Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneStunGreater",
+      "source": "https://poe2db.tw/us/Greater_Stone_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Storm Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneLightningGreater",
+      "source": "https://poe2db.tw/us/Greater_Storm_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Vision Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneAccuracyGreater",
+      "source": "https://poe2db.tw/us/Greater_Vision_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Greater Ward Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWard1Greater",
+      "source": "https://poe2db.tw/us/Greater_Ward_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Hedgewitch Assandra's Rune of Wisdom",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial5",
+      "source": "https://poe2db.tw/us/Hedgewitch_Assandras_Rune_of_Wisdom",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Hinekora's Lock",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyHinekorasLock",
+      "source": "https://poe2db.tw/us/Hinekoras_Lock",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Inspiration Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneManaRecovery",
+      "source": "https://poe2db.tw/us/Inspiration_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ire of Aldur",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneConvertLightning",
+      "source": "https://poe2db.tw/us/Ire_of_Aldur",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Iron Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneEnhance",
+      "source": "https://poe2db.tw/us/Iron_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Katla's Gloom",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWarpingDecayInfluence",
+      "source": "https://poe2db.tw/us/Katlas_Gloom",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Kolr's Hunt",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWarpingMarksmanInfluence",
+      "source": "https://poe2db.tw/us/Kolrs_Hunt",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Krillson's Bay Key",
+      "kind": "item",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "poe2db's combinations page links no item for it, so no id was read"
+    },
+    {
+      "name": "Lady Hestra's Rune of Winter",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial22",
+      "source": "https://poe2db.tw/us/Lady_Hestras_Rune_of_Winter",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Adept Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneDexterityLesser",
+      "source": "https://poe2db.tw/us/Lesser_Adept_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Body Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneLifeLesser",
+      "source": "https://poe2db.tw/us/Lesser_Body_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Charging Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWard2Lesser",
+      "source": "https://poe2db.tw/us/Lesser_Charging_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Desert Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneFireLesser",
+      "source": "https://poe2db.tw/us/Lesser_Desert_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Glacial Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneColdLesser",
+      "source": "https://poe2db.tw/us/Lesser_Glacial_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Inspiration Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneManaRecoveryLesser",
+      "source": "https://poe2db.tw/us/Lesser_Inspiration_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Iron Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneEnhanceLesser",
+      "source": "https://poe2db.tw/us/Lesser_Iron_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Jeweller's Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyAddSkillGemSocket3",
+      "source": "https://poe2db.tw/us/Lesser_Jewellers_Orb",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Mind Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneManaLesser",
+      "source": "https://poe2db.tw/us/Lesser_Mind_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Rebirth Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneLifeRecoveryLesser",
+      "source": "https://poe2db.tw/us/Lesser_Rebirth_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Resolve Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneIntelligenceLesser",
+      "source": "https://poe2db.tw/us/Lesser_Resolve_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Robust Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneStrengthLesser",
+      "source": "https://poe2db.tw/us/Lesser_Robust_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Stone Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneStunLesser",
+      "source": "https://poe2db.tw/us/Lesser_Stone_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Storm Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneLightningLesser",
+      "source": "https://poe2db.tw/us/Lesser_Storm_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Vision Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneAccuracyLesser",
+      "source": "https://poe2db.tw/us/Lesser_Vision_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Lesser Ward Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWard1Lesser",
+      "source": "https://poe2db.tw/us/Lesser_Ward_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Masterwork Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneUpgrade",
+      "source": "https://poe2db.tw/us/Masterwork_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Medved's Boon",
+      "kind": "quest",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Medveds_Boon",
+      "read": "2026-12-28",
+      "why": "a quest item; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Medved's Saga",
+      "kind": "item",
+      "base_item": "Metadata/Items/Expedition/Expedition2LogbookMedved",
+      "source": "https://poe2db.tw/us/Medveds_Saga",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Medved's Tending",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWarpingSoulInfluence",
+      "source": "https://poe2db.tw/us/Medveds_Tending",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Mind Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneMana",
+      "source": "https://poe2db.tw/us/Mind_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Mirror of Kalandra",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyDuplicate",
+      "source": "https://poe2db.tw/us/Mirror_of_Kalandra",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Mystic Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy8",
+      "source": "https://poe2db.tw/us/Mystic_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Olroth's Boon",
+      "kind": "quest",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Olroths_Boon",
+      "read": "2026-12-28",
+      "why": "a quest item; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Olroth's Saga",
+      "kind": "item",
+      "base_item": "Metadata/Items/Expedition/Expedition2LogbookOlroth",
+      "source": "https://poe2db.tw/us/Olroths_Saga",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Orb of Alchemy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyUpgradeToRare",
+      "source": "https://poe2db.tw/us/Orb_of_Alchemy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Orb of Annulment",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyRemoveMod",
+      "source": "https://poe2db.tw/us/Orb_of_Annulment",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Orb of Augmentation",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyAddModToMagic",
+      "source": "https://poe2db.tw/us/Orb_of_Augmentation",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Orb of Chance",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyUpgradeRandomly",
+      "source": "https://poe2db.tw/us/Orb_of_Chance",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Orb of Transmutation",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyUpgradeToMagic",
+      "source": "https://poe2db.tw/us/Orb_of_Transmutation",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Passion of Aldur",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneConvertFire",
+      "source": "https://poe2db.tw/us/Passion_of_Aldur",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Perfect Chaos Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyRerollRare3",
+      "source": "https://poe2db.tw/us/Perfect_Chaos_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Perfect Exalted Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyAddModToRare3",
+      "source": "https://poe2db.tw/us/Perfect_Exalted_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Perfect Flux",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyUpgradeInherentTo20",
+      "source": "https://poe2db.tw/us/Perfect_Flux",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Perfect Jeweller's Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyAddSkillGemSocket5",
+      "source": "https://poe2db.tw/us/Perfect_Jewellers_Orb",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Perfect Orb of Augmentation",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyAddModToMagic3",
+      "source": "https://poe2db.tw/us/Perfect_Orb_of_Augmentation",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Perfect Orb of Transmutation",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyUpgradeToMagic3",
+      "source": "https://poe2db.tw/us/Perfect_Orb_of_Transmutation",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Perfect Regal Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyUpgradeMagicToRare3",
+      "source": "https://poe2db.tw/us/Perfect_Regal_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Prismatic Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy7",
+      "source": "https://poe2db.tw/us/Prismatic_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Protective Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy3",
+      "source": "https://poe2db.tw/us/Protective_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Random Currency",
+      "kind": "random",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a random reward, not one item"
+    },
+    {
+      "name": "Rare Unique Item",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Rebirth Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneLifeRecovery",
+      "source": "https://poe2db.tw/us/Rebirth_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Regal Orb",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyUpgradeMagicToRare",
+      "source": "https://poe2db.tw/us/Regal_Orb",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Resolve Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneIntelligence",
+      "source": "https://poe2db.tw/us/Resolve_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Robust Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneStrength",
+      "source": "https://poe2db.tw/us/Robust_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of Accumulation",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients19",
+      "source": "https://poe2db.tw/us/Rune_of_Accumulation",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of Confrontation",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients26",
+      "source": "https://poe2db.tw/us/Rune_of_Confrontation",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of Consistency",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients23",
+      "source": "https://poe2db.tw/us/Rune_of_Consistency",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of Culmination",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients17",
+      "source": "https://poe2db.tw/us/Rune_of_Culmination",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of Foundations",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients20",
+      "source": "https://poe2db.tw/us/Rune_of_Foundations",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of Liberation",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients16",
+      "source": "https://poe2db.tw/us/Rune_of_Liberation",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of Reach",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients24",
+      "source": "https://poe2db.tw/us/Rune_of_Reach",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of Renown",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients18",
+      "source": "https://poe2db.tw/us/Rune_of_Renown",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of the Blossom",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients22",
+      "source": "https://poe2db.tw/us/Rune_of_the_Blossom",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of the Hunt",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients15",
+      "source": "https://poe2db.tw/us/Rune_of_the_Hunt",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of the Prism",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients21",
+      "source": "https://poe2db.tw/us/Rune_of_the_Prism",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of Vital Flame",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients25",
+      "source": "https://poe2db.tw/us/Rune_of_Vital_Flame",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Rune of Vitality",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneOfTheAncients14",
+      "source": "https://poe2db.tw/us/Rune_of_Vitality",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Runic Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy1",
+      "source": "https://poe2db.tw/us/Runic_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Saqawal's Rune of Erosion",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial12",
+      "source": "https://poe2db.tw/us/Saqawals_Rune_of_Erosion",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Saqawal's Rune of Memory",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial11",
+      "source": "https://poe2db.tw/us/Saqawals_Rune_of_Memory",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Saqawal's Rune of the Sky",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial6",
+      "source": "https://poe2db.tw/us/Saqawals_Rune_of_the_Sky",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Serle's Triumph",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWarpingAdditionalSuffix",
+      "source": "https://poe2db.tw/us/Serles_Triumph",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Skill Level 20: Animus Exchange",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Animus_Exchange",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Animus Splinters",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Animus_Splinters",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Bitter Dead",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Bitter_Dead",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Conductive Runes",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Conductive_Runes",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Detonate Living",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Detonate_Living",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Eternal March",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Eternal_March",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Explosive Transmutation",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Explosive_Transmutation",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Fragments Of The Past",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Fragments_Of_The_Past",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Frostflame Nova",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Frostflame_Nova",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Grim Pillars",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Grim_Pillars",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Hollow Shell",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Hollow_Shell",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Leylines",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Leylines",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Powered by Verisium",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Powered_by_Verisium",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Rain of Blades",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Rain_of_Blades",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Remnants of Kalguur",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Remnants_of_Kalguur",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Repulsion",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Repulsion",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Runic Reprieve",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runic_Reprieve",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Skyfall",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Skyfall",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Triskelion Cascade",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Triskelion_Cascade",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Verisium Manifestations",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Verisium_Manifestations",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Voltaic Barrier",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Voltaic_Barrier",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill Level 20: Wardbound Minions",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Wardbound_Minions",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Animus Exchange",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Animus_Exchange",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Animus Splinters",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Animus_Splinters",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Bitter Dead",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Bitter_Dead",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Conductive Runes",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Conductive_Runes",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Detonate Living",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Detonate_Living",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Eternal March",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Eternal_March",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Explosive Transmutation",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Explosive_Transmutation",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Fragments Of The Past",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Fragments_Of_The_Past",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Frostflame Nova",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Frostflame_Nova",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Grim Pillars",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Grim_Pillars",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Hollow Shell",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Hollow_Shell",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Leylines",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Leylines",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Powered by Verisium",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Powered_by_Verisium",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Rain of Blades",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Rain_of_Blades",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Remnants of Kalguur",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Remnants_of_Kalguur",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Repulsion",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Repulsion",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Runic Reprieve",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runic_Reprieve",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Skyfall",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Skyfall",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Triskelion Cascade",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Triskelion_Cascade",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Verisium Manifestations",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Verisium_Manifestations",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Voltaic Barrier",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Voltaic_Barrier",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Skill: Wardbound Minions",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Wardbound_Minions",
+      "read": "2026-12-28",
+      "why": "a skill gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Sovereign Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy9",
+      "source": "https://poe2db.tw/us/Sovereign_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Stone Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneStun",
+      "source": "https://poe2db.tw/us/Stone_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Storm Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneLightning",
+      "source": "https://poe2db.tw/us/Storm_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Support: Concussive Runes",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Concussive_Runes",
+      "read": "2026-12-28",
+      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Support: Fist Of Kalguur",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Fist_Of_Kalguur",
+      "read": "2026-12-28",
+      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Support: Healing Runes",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Healing_Runes",
+      "read": "2026-12-28",
+      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Support: Runeforged Blades",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeforged_Blades",
+      "read": "2026-12-28",
+      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Support: Runic Extraction",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runic_Extraction",
+      "read": "2026-12-28",
+      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Support: Runic Infusion",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runic_Infusion",
+      "read": "2026-12-28",
+      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Support: Scouring Flame",
+      "kind": "gem",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Scouring_Flame",
+      "read": "2026-12-28",
+      "why": "a support gem; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Swift Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy5",
+      "source": "https://poe2db.tw/us/Swift_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Thane Girt's Rune of Wildness",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial19",
+      "source": "https://poe2db.tw/us/Thane_Girts_Rune_of_Wildness",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thane Grannell's Rune of Mastery",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial16",
+      "source": "https://poe2db.tw/us/Thane_Grannells_Rune_of_Mastery",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thane Leld's Rune of Spring",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial23",
+      "source": "https://poe2db.tw/us/Thane_Lelds_Rune_of_Spring",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thane Myrk's Rune of Summer",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial21",
+      "source": "https://poe2db.tw/us/Thane_Myrks_Rune_of_Summer",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 10)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel10",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_10%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 11)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel11",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_11%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 12)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel12",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_12%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 13)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel13",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_13%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 14)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel14",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_14%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 15)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel15",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_15%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 16)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel16",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_16%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 17)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel17",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_17%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 18)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel18",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_18%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 19)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel19",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_19%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 20)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel20",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_20%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 5)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel5",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_5%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 6)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel6",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_6%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 7)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel7",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_7%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 8)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel8",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_8%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Thaumaturgic Flux (Level 9)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencySetKalguuranSkillGemLevel9",
+      "source": "https://poe2db.tw/us/Thaumaturgic_Flux_%28Level_9%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "The Greatwolf's Rune of Claws",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial24",
+      "source": "https://poe2db.tw/us/The_Greatwolfs_Rune_of_Claws",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "The Greatwolf's Rune of Willpower",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneSpecial25",
+      "source": "https://poe2db.tw/us/The_Greatwolfs_Rune_of_Willpower",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "The Runebinder's Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy12",
+      "source": "https://poe2db.tw/us/The_Runebinders_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "The Runefather's Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy13",
+      "source": "https://poe2db.tw/us/The_Runefathers_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Thrud's Might",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWarpingDestructionInfluence",
+      "source": "https://poe2db.tw/us/Thruds_Might",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Transcendent Alloy",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyVerisiumAlloy11",
+      "source": "https://poe2db.tw/us/Transcendent_Alloy",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Uhtred's Boon",
+      "kind": "quest",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Uhtreds_Boon",
+      "read": "2026-12-28",
+      "why": "a quest item; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Uhtred's Saga",
+      "kind": "item",
+      "base_item": "Metadata/Items/Expedition/Expedition2LogbookUhtred",
+      "source": "https://poe2db.tw/us/Uhtreds_Saga",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Uhtred's Sidereus",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWarpingTimeInfluence",
+      "source": "https://poe2db.tw/us/Uhtreds_Sidereus",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Uncut Skill Gem",
+      "kind": "item",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "an uncut gem that names no level; every level has an id of its own"
+    },
+    {
+      "name": "Uncut Skill Gem (Level 19)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Gems/SkillGemUncut19",
+      "source": "https://poe2db.tw/us/Uncut_Skill_Gem_%28Level_19%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Uncut Skill Gem (Level 20)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Gems/SkillGemUncut20",
+      "source": "https://poe2db.tw/us/Uncut_Skill_Gem_%28Level_20%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Uncut Spirit Gem",
+      "kind": "item",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "an uncut gem that names no level; every level has an id of its own"
+    },
+    {
+      "name": "Uncut Spirit Gem (Level 19)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Gems/ReservationGemUncut19",
+      "source": "https://poe2db.tw/us/Uncut_Spirit_Gem_%28Level_19%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Uncut Spirit Gem (Level 20)",
+      "kind": "item",
+      "base_item": "Metadata/Items/Gems/ReservationGemUncut20",
+      "source": "https://poe2db.tw/us/Uncut_Spirit_Gem_%28Level_20%29",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Uncut Support Gem",
+      "kind": "item",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "an uncut gem that names no level; every level has an id of its own"
+    },
+    {
+      "name": "Unique Amulet",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Belt",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Body Armour",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Boots",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Bow",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Crossbow",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Focus",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Gloves",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Helmet",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Jewellery",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique One Hand Mace",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Quarterstaff",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Quiver",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Ring",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Sceptre",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Shield",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Spear",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Staff",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Sword",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Talisman",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Two Hand Mace",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Unique Wand",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Verisium Pile",
+      "kind": "item",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "poe2db's combinations page links no item for it, so no id was read"
+    },
+    {
+      "name": "Very Rare Unique item",
+      "kind": "unique",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Runeshape_Combinations",
+      "read": "2026-12-28",
+      "why": "a kind of unique item, not one item"
+    },
+    {
+      "name": "Vision Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneAccuracy",
+      "source": "https://poe2db.tw/us/Vision_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Void Flux",
+      "kind": "item",
+      "base_item": "Metadata/Items/Currency/CurrencyArcaneFluxChaos",
+      "source": "https://poe2db.tw/us/Void_Flux",
+      "read": "2026-12-18"
+    },
+    {
+      "name": "Vorana's Boon",
+      "kind": "quest",
+      "base_item": null,
+      "source": "https://poe2db.tw/us/Voranas_Boon",
+      "read": "2026-12-28",
+      "why": "a quest item; its own item id was not on the exchange in the hour that was read"
+    },
+    {
+      "name": "Vorana's Carnage",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWarpingBerserkerInfluence",
+      "source": "https://poe2db.tw/us/Voranas_Carnage",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Vorana's Saga",
+      "kind": "item",
+      "base_item": "Metadata/Items/Expedition/Expedition2LogbookVorana",
+      "source": "https://poe2db.tw/us/Voranas_Saga",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Ward Rune",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWard1Normal",
+      "source": "https://poe2db.tw/us/Ward_Rune",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Annihilation",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial16",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Annihilation",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Armature",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial18",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Armature",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Bodyguards",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial23",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Bodyguards",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Courage",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial9",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Courage",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Desperation",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial4",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Desperation",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Disintegration",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial3",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Disintegration",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Equinox",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial20",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Equinox",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Glancing",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial13",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Glancing",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Heart",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial14",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Heart",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Hollowing",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial24",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Hollowing",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Nourishment",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial15",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Nourishment",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Obsession",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial19",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Obsession",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Protection",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial2",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Protection",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Reinforcement",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial1",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Reinforcement",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Salvaging",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial21",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Salvaging",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Stability",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial10",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Stability",
+      "read": "2026-12-28"
+    },
+    {
+      "name": "Warding Rune of Symbiosis",
+      "kind": "item",
+      "base_item": "Metadata/Items/SoulCores/RuneWardSpecial8",
+      "source": "https://poe2db.tw/us/Warding_Rune_of_Symbiosis",
+      "read": "2026-12-28"
+    }
+  ]
+}
