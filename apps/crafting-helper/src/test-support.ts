@@ -123,6 +123,16 @@ export const FIXTURE_NAMES = [
   ...REVEAL_FIXTURE_NAMES,
 ] as const;
 
+/**
+ * The time limit, in ms, of a test that renders many whole windows, up to one
+ * per fixture and more. Its time is CPU spent rendering, so it grows with the
+ * machine's load. Measured 2026-12-28: 1.2 to 7.9 s with vitest alone running;
+ * 8 to 9 times as long at a gate with the cargo suites beside it, where limits
+ * of five times the time alone failed; at most 100 s beside 40 busy processes
+ * on 12 cores. The limit is only there to end a hang.
+ */
+export const RENDER_LIMIT_MS = 120_000;
+
 /** `fixtures/catalogue.json`: what `get_catalogue` answers, written by `ch-app`'s fixtures test. */
 export const CATALOGUE = Object.values(
   import.meta.glob('../fixtures/catalogue.json', { eager: true, import: 'default' }),

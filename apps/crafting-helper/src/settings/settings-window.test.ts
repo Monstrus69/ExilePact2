@@ -21,7 +21,7 @@ import {
 } from './bridge';
 import { PREVIEW_STATES, parseSettingsPreviewQuery, previewSettingsBridge } from './preview';
 import { SECTIONS } from './sections';
-import { CATALOGUE, choose, click, setValue } from '../test-support';
+import { CATALOGUE, RENDER_LIMIT_MS, choose, click, setValue } from '../test-support';
 import type { CatalogueGroup } from '../ipc';
 import { type SettingsView, INSTALL_STATES, UPDATE_STATES, settingsProblems } from './view';
 
@@ -159,10 +159,7 @@ afterEach(() => {
 });
 
 describe('the Settings window', () => {
-  // Measured at most 3377 ms with the suite run alone (2026-12-18).
-  // At the final gate, run beside other checks, this test timed out at
-  // vitest's default 5000 ms. Its own limit: five times the measured maximum.
-  it('renders_every_app_settings_fixture', { timeout: 20_000 }, async () => {
+  it('renders_every_app_settings_fixture', { timeout: RENDER_LIMIT_MS }, async () => {
     // One fixture per check state and per install state, and nothing else;
     // the preview offers exactly these.
     expect(Object.keys(FIXTURES).sort()).toEqual([...PREVIEW_STATES].sort());
@@ -317,10 +314,7 @@ describe('the Settings window', () => {
     }
   });
 
-  // Measured at most 1173 ms with the suite run alone (2026-12-18).
-  // At the final gate, run beside other checks, tests of this kind timed out
-  // at vitest's default 5000 ms. Its own limit: five times the measured maximum.
-  it('install_button_sends_install_update', { timeout: 10_000 }, async () => {
+  it('install_button_sends_install_update', { timeout: RENDER_LIMIT_MS }, async () => {
     // `ready`: one primary button, labelled by the app.
     const ready = fixture('available');
     expect(ready.install.state).toBe('ready');
@@ -406,10 +400,7 @@ describe('the Settings window', () => {
     expect(button(root, 'Install 1.3.0 and restart')).toBeDefined();
   });
 
-  // Measured at most 1314 ms with the suite run alone (2026-12-18).
-  // At the final gate, run beside other checks, tests of this kind timed out
-  // at vitest's default 5000 ms. Its own limit: five times the measured maximum.
-  it('failure_shows_the_reason_and_try_again_without_a_page', { timeout: 10_000 }, async () => {
+  it('failure_shows_the_reason_and_try_again_without_a_page', { timeout: RENDER_LIMIT_MS }, async () => {
     // A failed install: its one-line reason, marked in words, and Try again.
     const failed = fixture('install-failed');
     const bridge = fakeBridge(failed);

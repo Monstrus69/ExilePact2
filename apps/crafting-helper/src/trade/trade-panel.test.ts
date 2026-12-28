@@ -15,6 +15,7 @@ import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { tauriBridge } from '../bridge';
 import type { TradeView, View } from '../ipc';
 import {
+  RENDER_LIMIT_MS,
   type Rendered,
   TRADE_FIXTURE_NAMES,
   button,
@@ -82,10 +83,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const tradeOf = (name: string): TradeView => fixtureView(name).trade;
 
 describe('the trade panel', () => {
-  // Measured at most 1739 ms with the suite run alone (2026-12-18).
-  // At the final gate, run beside other checks, tests of this kind timed out
-  // at vitest's default 5000 ms. Its own limit: five times the measured maximum.
-  it('trade_panel_renders_every_trade_fixture', { timeout: 10_000 }, async () => {
+  it('trade_panel_renders_every_trade_fixture', { timeout: RENDER_LIMIT_MS }, async () => {
     for (const name of TRADE_FIXTURE_NAMES) {
       const view = fixtureView(name);
       const t = view.trade;

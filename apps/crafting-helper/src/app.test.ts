@@ -24,6 +24,7 @@ import {
   COST_FIXTURE_NAMES,
   CRAFT_FIXTURE_NAMES,
   FIXTURE_NAMES,
+  RENDER_LIMIT_MS,
   type Rendered,
   button,
   choose,
@@ -47,6 +48,9 @@ async function render(view: View) {
   mounted.push(r);
   return r;
 }
+
+/** Unmounts the last window rendered, for a test that goes over every fixture. */
+const unmountLast = () => mounted.pop()?.destroy();
 
 afterEach(() => {
   for (const r of mounted) r.destroy();
@@ -80,10 +84,7 @@ function notManagedTwice(answers: Record<string, () => unknown>): string[] {
 }
 
 describe('the main window', () => {
-  // Measured at most 3697 ms with the suite run alone (2026-12-18).
-  // At the final gate, run beside other checks, this test timed out at
-  // vitest's default 5000 ms. Its own limit: five times the measured maximum.
-  it('placeholder_shows_raw_text_and_line_count', { timeout: 20_000 }, async () => {
+  it('placeholder_shows_raw_text_and_line_count', { timeout: RENDER_LIMIT_MS }, async () => {
     // No grab: how to grab, with the current hotkey, and no text block.
     const empty = fixtureView('empty');
     const { root, bridge } = await render(empty);
@@ -138,6 +139,7 @@ describe('the main window', () => {
       const r = await render(fixtureView(name));
       expect(r.root.querySelector('.app')?.getAttribute('data-state'), name).toBe(fixtureView(name).grab ? 'grabbed' : 'empty');
       expect(r.bridge.calls, name).toEqual([]);
+      unmountLast();
     }
   });
 
@@ -366,10 +368,7 @@ const BLUEPRINT_NAMES = [
 const outcomeWords = (line: string): number => line.match(/\b(hit|miss|unexpected)\b/gi)?.length ?? 0;
 
 describe('the craft window', () => {
-  // Measured at most 2457 ms with the suite run alone (2026-12-18).
-  // At the final gate, run beside other checks, tests of this kind timed out
-  // at vitest's default 5000 ms. Its own limit: five times the measured maximum.
-  it('renders_every_craft_fixture', { timeout: 15_000 }, async () => {
+  it('renders_every_craft_fixture', { timeout: RENDER_LIMIT_MS }, async () => {
     // Every fixture renders its mode, with the mode's first heading marked
     // (the trade panel's own while it is open in the craft area's place),
     // the header's three buttons, and sends nothing on its own.
@@ -384,6 +383,7 @@ describe('the craft window', () => {
       expect(button(r.root, 'Find a base on trade'), name).toBeDefined();
       expect(button(r.root, 'Explore more crafting on Craft of Exile'), name).toBeDefined();
       expect(r.root.querySelector('button.settings'), name).not.toBeNull();
+      unmountLast();
     }
     expect(headings).toEqual({
       empty: 'Last grabbed item',
@@ -1880,11 +1880,6 @@ describe('the craft window', () => {
     expect(text(gr.root.querySelector('.card .odds-detail .detail'))).toBe(why);
   });
 
-  // These two render the whole window over every craft and cost fixture,
-  // about 30 renders: they pass alone, but beside the cargo suites (the
-  // join's criteria run) they ran past vitest's 5 s default.
-  const EVERY_FIXTURE_MS = 30_000;
-
   it('step_odds_show_the_short_form_only', async () => {
     // Every step's odds line, in the preview and the guide's card, is the
     // short form alone: a percent or a word, a removal's risk before it.
@@ -1902,7 +1897,7 @@ describe('the craft window', () => {
     expect(seen).toBeGreaterThan(40);
     // Negative control: the 1.0.1 form, the basis after the percent, fails.
     expect('~2.9% ((4000 of 138350 weight, pre-1.0 weights from poe2db fetched 2026-12-17))').not.toMatch(short);
-  }, EVERY_FIXTURE_MS);
+  }, RENDER_LIMIT_MS);
 
   it('odds_detail_opens_on_demand', async () => {
     // The detail is in a closed disclosure under the odds: its control is a
@@ -1967,7 +1962,7 @@ describe('the craft window', () => {
       seen++;
     }
     expect(seen).toBeGreaterThan(10);
-  }, EVERY_FIXTURE_MS);
+  }, RENDER_LIMIT_MS);
 
   it('craft_of_exile_link_sends_its_command_without_a_url', async () => {
     for (const name of ['empty', 'craft-planning', 'craft-guiding']) {
@@ -2003,10 +1998,7 @@ describe('the craft window', () => {
     expect(asked).toEqual([['open_craft_of_exile', {}]]);
   });
 
-  // Measured at most 4181 ms with the suite run alone (2026-12-18).
-  // At the final gate, run beside other checks, tests of this kind timed out
-  // at vitest's default 5000 ms. Its own limit: five times the measured maximum.
-  it('no_page_renders_an_external_link', { timeout: 25_000 }, async () => {
+  it('no_page_renders_an_external_link', { timeout: RENDER_LIMIT_MS }, async () => {
     const outside = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
     const check = (root: Element, name: string) => {
       for (const el of root.querySelectorAll('[href], [src], [action], [formaction]')) {
@@ -2029,12 +2021,14 @@ describe('the craft window', () => {
       check(r.root, `${name} opened`);
       for (const b of r.root.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')) click(b);
       check(r.root, `${name} pressed`);
+      unmountLast();
     }
     // The overlay, over the states a craft goes through.
     for (const name of ['overlay-active', ...CRAFT_FIXTURE_NAMES]) {
       const r = await renderComponent(Overlay, { bridge: fakeBridge(fixtureView(name)) }, () => true);
       mounted.push(r);
       check(r.root, `overlay ${name}`);
+      unmountLast();
     }
     expect(open).not.toHaveBeenCalled();
     expect(window.location.href).toBe(before);

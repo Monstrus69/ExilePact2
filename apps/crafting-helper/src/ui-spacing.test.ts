@@ -18,6 +18,7 @@ import SettingsWindow from './settings/SettingsWindow.svelte';
 import type { SettingsWindowBridge } from './settings/bridge';
 import {
   CATALOGUE,
+  RENDER_LIMIT_MS,
   type Rendered,
   fakeSettingsBridge,
   fixtureView,
@@ -278,7 +279,7 @@ afterEach(() => {
 // Each test mounts whole windows in jsdom and reads every rule against every
 // control; the acceptance run starts this suite beside others, so the
 // default five seconds is too little margin on a loaded machine.
-describe('spacing and alignment', { timeout: 20_000 }, () => {
+describe('spacing and alignment', { timeout: RENDER_LIMIT_MS }, () => {
   it('the_style_reader_sees_what_a_rule_sets', async () => {
     // Positive and negative controls for the helpers above: a rule the
     // page adds is read and resolved, a shorthand with `var()` included, and
