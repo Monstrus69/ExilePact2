@@ -988,7 +988,11 @@ screenshots and copies (2026-10-29) unless it says otherwise; the last
 bullet but one was measured in the game, in the crafting helper's Live 1.
 "Shot 28" is a sixteenth screenshot, `28-rare-helmet-revealed-plain.png`
 (2026-12-27, the 1.0 game, a client of 3440 x 1417), of a rare helmet after its
-reveal at the Well of Souls, also with its copy.
+reveal at the Well of Souls, also with its copy. "Shots 29 to 32" are four more
+of the same day and client, of one other rare helmet: before a bone, with its
+prefix unrevealed, after its reveal still in the Well of Souls, and then in the
+inventory. The copy beside 30 is constructed (29's with the unrevealed prefix as
+the game copies one).
 Nothing here was read from the game's code.
 
 - **Placement**: the tooltip draws beside the hovered item. In ten of the
@@ -1016,12 +1020,25 @@ Nothing here was read from the game's code.
   (median 0.19 against the same scene with no tooltip) and draws every line
   centred.
 - **Gaps** (measured on the boxes Windows' OCR gives the lines, all shots, 28
-  included): from the bottom of a line below the header to the top of the next
-  at most 24 pixels at 1440, and 66 where the row of glyphs of an unrevealed
-  modifier lies, which OCR does not read. So a tooltip whose last line ends
-  well above the edge of a copy is whole. Its body has no border and may lie on
-  a scene as dark as itself (the inventory in shot 28), where the pixels alone
-  do not show its end.
+  to 32 included): from the bottom of a line below the header to the top of the
+  next at most 24 pixels at 1440. **A line OCR does not read widens the gap** by
+  its own height and more: 66 where the row of glyphs of an unrevealed modifier
+  lies (two items), and 52 where OCR lost a value line of an Alt form. So a gap
+  over 24 does not by itself mean that the tooltip has ended; a reader that cuts
+  at 40, say, drops real lines. That a tooltip whose last line ends well above
+  the edge of a copy is whole is inferred from these gaps: no shot has a cut
+  one.
+- **Text of the scene below it** (measured, the same shots): the body has no
+  border and may lie on a scene as dark as itself (the inventory in shots 28,
+  29, 30 and 32), where the pixels alone do not show its end. Text of that scene
+  can then stand under the tooltip's middle, where every line of its own is. In
+  shot 29 it is the inventory's gold count, 320 pixels at 1440 below the last
+  line. The key hints of other shots stand 92 to 201 below it. An item's icon
+  that OCR reads as a word can stand nearer, 52 to 56 (seen only with the scene
+  below shots 29 to 32 made brighter and darker by a test, a simulation, not in
+  an untouched shot). So neither the pixels nor a line's place in the box's
+  middle tells the tooltip's text from the scene's; its distance and what it
+  says together did, on every shot.
 - **Plain lines**: the name lines; the item class in the singular
   (`Amulet`, `Quarterstaff`, `Two Hand Mace`); the properties; the
   requirements without `(unmet)`; a rune's line; the implicit; each
@@ -1111,12 +1128,14 @@ game".
   inventory open, the frame is 687 x 335 with its corner at 940, 637, the
   title's plate 273 x 46 at 1147, 269 and the Confirm button 224 x 52 at 1172,
   974 (measured, Live 2, `27-reveal-wide-options.png`).
-- **Scale**: the client's height sets it. The lengths at 1080 are three
-  quarters of those at 1440 (measured; both sizes are 16:9), and at 3440 x
-  1417 the frame is 1417/1440 of its size at 1440, where the width would make
-  it 939 x 457 (measured, Live 2, one wide window). How far left it stands of
+- **Scale**: on the clients measured, 16:9 and one wider, the height sets it.
+  The lengths at 1080 are three quarters of those at 1440 (measured; both sizes
+  are 16:9), and at 3440 x 1417 the frame is 1417/1440 of its size at 1440,
+  where the width would make it 939 x 457 (measured, Live 2, one wide window). How far left it stands of
   the client's middle with the inventory open follows the height too: 444 at
-  1440, 437 at 1417. Not measured at 16:10 or on a client narrower than 16:9.
+  1440, 437 at 1417. Not established on a client narrower than 16:9, 16:10
+  among them: none was measured, and one wide client does not tell "the height"
+  from "the smaller of the height and nine sixteenths of the width".
 - **Options** (measured): rows of equal height, 685 x 108 at 1440, 514 x
   81 at 1080 and 673 x 106 or 107 at 3440 x 1417 (Live 2), that fill the panel
   with nothing between them; three in each of

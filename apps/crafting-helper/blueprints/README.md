@@ -76,8 +76,8 @@ their `side-slam` (`close-a-side`, `essence-desecrate-double-slam`,
 missing on each side, one Perfect Exalted Orb with Omen of Greater
 Exaltation may fill both. The engine takes it only where that plan beats
 one side at a time (`docs/crafting-helper/blueprints.md` § "The seed
-blueprints"). That one modifier lands on each side is inferred, not
-measured in game. The two that
+blueprints"). That one modifier lands on each side is inferred from the slot
+limits; it was seen once in the game, which does not prove it. The two that
 need a fractured modifier, `fractured-essence-swap` and
 `chaos-reroll-fracture-first`, carry none of the mark and forge steps:
 nothing beside a fractured modifier can be marked. Each

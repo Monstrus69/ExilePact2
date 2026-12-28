@@ -556,11 +556,13 @@ no badge moves onto text that is still on the screen.
 | State | The badges | The watch line |
 |---|---|---|
 | The options are on screen, not yet known | none | that it is reading |
+| The window stands open and its options show no text any more | the old badges go; new ones come when a set is read twice alike | that it is reading |
 | One best | every option's tier and fact; `Best` on the pick | take it, and why |
 | A tie | `Equal best` on each tied option | take any of those, and that they are equal |
 | No target offered, on a step with Omen of Abyssal Echoes | `Best if no reroll` on the pick (`Equal if no reroll` on each of a tie): the app cannot see whether the omen is active, and a bare `Best` would talk the player out of the reroll | reroll if the omen is active, else take the pick |
 | No target offered, on a step without that omen, or in a second, different set (the one reroll is spent) | `Best` (`Equal best`) | take it, and why |
-| No target offered, and nothing to rank the options by | tiers and facts, no tag | take any |
+| No target offered, and the numbers leave options equal or are not known | the same tags, by the next step that hits more often, else by what is easiest to remove later | take it, and which of the two decided |
+| No target offered, and nothing the app compares sets the options apart | tiers and facts, no tag | take any |
 | An option it cannot read, or reads only now and then | that badge says only `Can't read this one`; the others keep their tier and fact; no tag anywhere | read that option yourself; no best is marked |
 | An option that does not fit the grabbed item | that badge says only `Doesn't fit your item`; the others keep theirs; no tag | check the item |
 | The set may be incomplete | the options that were read, beside the panel; no tag | compare them yourself |
@@ -608,8 +610,11 @@ amount as *Show average cost* writes it.
 | Line, the only target, or the first by targets alone | `Take option <k>: <name> (<tier>), a target.` |
 | Line, the best of several targets | `Take option <k>: <name> (<tier>), the target with the cheapest finish (<amount> per finished item).` ranked by cost; `…, the target likeliest to finish (<p>).` ranked by chance |
 | Line, no target, one best | `Take option <k>: <name> (<tier>), not a target but the cheapest finish (<amount> per finished item).`; `…, not a target but the likeliest to finish (<p>).` |
-| Line, a tie | `Take option <k> or <m>: equally good, both targets.`; three or more `Take option 1, 2 or 3: equally good, all targets.`; no target `…: equally good, none a target.` |
-| Line, no target and nothing to rank by | `Take any option: none is a target, and this route's chance is unknown.` |
+| Line, no target, the numbers equal or not known, the next step decides | `Take option <k>: <name> (<tier>), not a target but the next step hits more often (<p>).` |
+| Line, the same, the removal decides | `…, not a target but the easiest to remove later: the lowest level.`; `: the lowest level` is there only when no option on offer has a lower one, those already behind by a number or the next step included |
+| Line, a tie | `Take option <k> or <m>: equally good, both targets.`; three or more `Take option 1, 2 or 3: equally good, all targets.`; no target `…: equally good, none a target.`; no target, others behind by the next step or the removal `Take option <k> or <m>: none a target but the next step hits more often (<p>).`, `…: none a target but the easiest to remove later: the lowest level.` |
+| Line, one of these two reasons, where the pick's chance to finish is known and another option's is not, or where the route cannot finish from the pick | before the full stop `; option <k>'s chance is unknown` (`; options <k> and <m> have an unknown chance`), or `; this route can't finish from it` (`from them` for a tie) |
+| Line, no target and nothing the app compares sets them apart | `Take any option: none is a target, and nothing the app compares sets them apart.` |
 | Line, no target, with the reroll advice | `Reroll if Abyssal Echoes is active, else ` and then the no-target line in its lower case: `Reroll if Abyssal Echoes is active, else take option 2: +# to Dexterity (T3 of 9), not a target but the likeliest to finish (~62%).` |
 | Line, an option unread | `Read option <k> yourself: the app can't, so no best is marked.`; several `Read options <k> and <m> yourself: …` |
 | Line, an option that does not fit | `Check the item: option <k> does not fit the one you grabbed, so no best is marked.`; several `…: options <k> and <m> do not fit …` |
@@ -626,6 +631,10 @@ themes', holds about 384 px of text at scale 1. The longest lead,
 (measured in the theme's font); with the omen's full name even one option's
 number would be cut, so the line says "Abyssal Echoes"; the step's
 instruction, on the same overlay, names the omen in full.
+
+"Easiest to remove later" is as far as the words go. Whether a Chaos Orb can
+take a desecrated modifier is not established ([`README.md`](README.md) §
+"Known limitations"), so no line calls the removal certain.
 
 ## Craft window
 
@@ -1740,7 +1749,7 @@ Rust to take the warning colour. Rust's words; the
 | The item unchanged | `Watching: the item has not changed yet.` | |
 | Another item hovered | `Watching: that is another item; hover the one you are crafting.` | |
 | A change, read once | `Checking the change: keep hovering the item.` | |
-| Unreadable | `Can't read the item (<reason>): hover it without Alt, or grab it.` | yes |
+| Unreadable, once that lasts (below) | `Can't read the item (<reason>): hover it without Alt, or grab it.` | yes |
 | Unreadable because of the item itself | `Can't read the item (<reason>): grab the item after each step.` | yes |
 | The item holds a Forgemark or Bloodmark, or the step leaves or finishes one (since 1.0.4): before any tooltip, and for one it cannot read | `Can't read the item (a Forgemark or Bloodmark): grab the item after each step.` | yes |
 | A bone whose work no hover can tell (since 1.0.8): at its step before any tooltip, when neither the step's omen nor the item's room says on which side the new modifier will be; and after it, then or when a modifier the item held is not in the tooltip, also once the tooltip is gone | `Can't tell what the bone did: grab the item after this step.` | yes |
@@ -1773,6 +1782,20 @@ in an unknown wording too), or a step
 that leaves or finishes one, asks for the grab in the same words, and
 before the player hovers anything, since no hover can give that step's
 result.
+
+**A refusal waits before it shows** (since 1.0.8). In Live 3 the line went back
+and forth between `the item has not changed yet` and `Can't read the item`
+during one hover, in refusals of 0.5 to 3.7 s. So a refusal that another hover
+may help reaches the line only when refusals have followed each other without a
+break for 1 s, or for 5 s when the item read well at most 10 s before the first
+of them; until then the line stays as it was. A good read shows at once. No
+tooltip, another item, a covered one or a black copy shows at once too and
+begins the wait anew. What another hover cannot help is not held back: a reason
+of the item itself, a Forgemark or Bloodmark, and a bone whose work cannot be
+told. The three times are our choices, the 5 s taken to cover what Live 3
+showed. The log is not held back: each refusal's reason is in it. Not yet tried
+in the game.
+
 Since 1.0.4 a line that fits more than one modifier is settled, where it
 can be, by what the step shown can add and remove. A hover settled that
 way assumes the player took that step and no other; a grab reads the
@@ -1784,7 +1807,8 @@ the bone** the tooltip shows that there is one and never on which side: the
 side is the one the step's Omen of Sinistral or Dextral Necromancy names, or
 without it the only one with room. That the omen was active is assumed, as
 the step itself is. **After the reveal** the item must hold everything it
-held and one modifier more, on the side that waited. The lines are the ones of
+held and one modifier more, on the side that waited; where the lines read more
+than one way it asks for a grab all the same. The lines are the ones of
 any step (`Checking the change: …`, then the next step's); what the hover
 cannot tell after the bone has the line of its own above.
 
@@ -1805,11 +1829,11 @@ what to do:
 
 | The reveal window | The line begins | Warning colour |
 |---|---|---|
-| Its options not yet known: not read twice alike, nor settled after six reads | `Reading the options: …` | |
-| One best | `Take option <k>: …` | |
+| Its options not yet known: not read twice alike, nor settled after six reads, or showing no text any more | `Reading the options: …` | |
+| One best, a target or not | `Take option <k>: …` | |
 | A tie | `Take option <k> or <m>: …` | |
 | No target, the reroll perhaps unspent | `Reroll if Abyssal Echoes is active, else take …` | |
-| No target, nothing to rank by | `Take any option: …` | |
+| No target, nothing the app compares sets them apart | `Take any option: …` | |
 | An option unread | `Read option <k> yourself: …` | yes |
 | An option that does not fit the grabbed item | `Check the item: …` | yes |
 | The set may be incomplete, or a tier span decides the pick, or the app could not rank the options | `Compare them yourself: …` | yes |

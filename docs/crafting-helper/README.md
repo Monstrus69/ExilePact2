@@ -1213,7 +1213,11 @@ start from a bought base.
   ("This is the item the screen read: the grab replaces it, and the craft
   is unchanged."). One line in the guiding card and the overlay says what
   the watch sees and what to do ([`ui-design.md`](ui-design.md) § "The
-  screen watch's line"). With the setting off, on a Windows without English
+  screen watch's line"). Since 1.0.8 a read that fails between good ones no
+  longer makes that line flicker: a failure another hover may help shows only
+  when reads have failed for a second without a break, or for five seconds when
+  the item read well at most ten seconds before; a good read, and a reason that
+  lies in the item, show at once. With the setting off, on a Windows without English
   OCR, or with the game not in front, nothing is read and grabs drive the
   guide.
 
@@ -1231,9 +1235,11 @@ start from a bought base.
     side was, so that the bone replaced a modifier, and when one it held is
     not in the tooltip. The line then says `Can't tell what the bone did: grab
     the item after this step.`; where the item and the step already show it,
-    before you hover. You need one after every step on an item with a fractured
-    modifier, a Forgemark or a Bloodmark, and at any other step while the item
-    holds an unrevealed modifier.
+    before you hover. You need one after the reveal when the tooltip's lines
+    read more than one way (Known limitations, *What the watch cannot read*);
+    after every step on an item with a fractured modifier, a Forgemark or a
+    Bloodmark; and at any other step while the item holds an unrevealed
+    modifier.
 - **Reveal labels** (since 1.0.8). While a guided craft's step is the
   reveal at the Well of Souls, the app looks in the same copies for the
   game's reveal window, reads the modifiers it offers and puts one small
@@ -1258,16 +1264,24 @@ start from a bought base.
   A missing target comes before every other option. Among several targets,
   and among the options when none is one, the best leaves the lowest cost per
   finished item, when each of them has a full cost, and otherwise the highest
-  known chance to finish
+  known chance to finish. When none is a target and that leaves options equal,
+  or no such number is known, two more things decide, in this order: the option
+  after which **the next step hits more often**, when that step is the same
+  after each of them and its chance is known; then the one that is **easiest to
+  remove** later, the lowest modifier level, since that is what a Chaos Orb
+  with Omen of Whittling takes
   ([`crafting-slots-spec.md`](../models/crafting-slots-spec.md) § "Reveal
-  pick"). The watch line, on the overlay and in the guiding card, names the
+  pick"; what that promises and what not: Known limitations, *The reveal
+  labels*). The watch line, on the overlay and in the guiding card, names the
   pick and says why. When no option is a target and the step uses Omen of
   Abyssal Echoes, it says to reroll if the omen is active and what to take
   otherwise; once the window has shown a second, different set without
   closing, the reroll is spent and that part is dropped. No option is marked
   best, and the line says why, when an option cannot be read or does not fit
   the grabbed item, when the app may not see every option, when the pick hangs
-  on which of two tiers an option has, or when the options cannot be ranked.
+  on which of two tiers an option has, when the options cannot be ranked, or
+  when none is a target and nothing the app compares sets them apart: then any
+  will do.
   Where the labels do not all fit there are none, and the line alone gives
   the result. The app clicks and rerolls nothing: you choose, and the guide
   goes on from the item, read or grabbed, as after every step. The words,
@@ -1420,9 +1434,30 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
     - `watch: game window <w>x<h>`, the game's client area in physical
       pixels, when the game comes to the front or its size changes;
     - `watch: tooltip <state>`: `none`, `unchanged`, `another item`,
-      `unreadable` (since 1.0.8 also a bone whose work no hover can tell),
       `covered by the overlay` (since 1.0.8 also one under
       the reveal labels) or `changed`;
+    - `watch: tooltip unreadable (<reason>; <detail>)`, since 1.0.8 (before,
+      `watch: tooltip unreadable` alone), for every refused read whose reason
+      or detail is not the last line's, the ones the watch line keeps to itself
+      included. The reason is one of the app's own: `a line is not accounted
+      for`, `a line is missing`, `a tier is ambiguous`, `the lines read more
+      than one way`, `the rarity cannot be told`, `the item has no known base
+      type`, `the item has no item level`, `the tooltip is cut by the window's
+      edge`, `two tooltips carry the base type`, `an unrevealed or fractured
+      modifier, a Forgemark, a Bloodmark, or a mark in an unknown wording`, `a
+      modifier of the item is not in the data` or, after a bone, `what the bone
+      did cannot be told`. The detail holds places, counts and ids of the app's
+      data, never a word or a number OCR read, and is left out where there is
+      nothing to add:
+      - of a line: `line <n> of <m>, <gap> px below the one above, words <n>,
+        numbers <n>`, counted below the name lines, the gap in pixels at 1440,
+        and `, nearest <id> at <n> of 100` when a modifier the base can roll is
+        at least half alike;
+      - of several readings: `<n> readings: <id> T<n> + <id> T<n> | …`, at most
+        three of them (`T?` for a tier that is not settled), or `<id> may hide
+        under <id> and <id>` for a hybrid;
+      - of a modifier the item held that was not read, or not with its tier and
+        values: `held <id>`;
     - `watch: black: 10 copies in a row`, when the copy of the window
       comes back black;
     - `watch: minute: <n> copies, <n> tooltips, <n> OCR reads, busy <n>
@@ -1448,6 +1483,8 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
       unrevealed modifier whose side is known; `reveal: not looking (no
       reader)` from a build with no reader for that window;
     - `reveal: window found` once per opening, and `reveal: window gone`;
+    - `reveal: options without text`, when the window stands open and its
+      options show none: the labels over them go until options are read again;
     - `reveal: not settled (<what>)`, once per opening, when six reads in a
       row gave no settled set: the options they differ in (`option 2`,
       `options 1, 3`), `option count` or `may be incomplete`;
@@ -1459,10 +1496,12 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
       two tiers, `T3/9 or T1/1` for a text two modifiers share, `unread`,
       `under the labels` (unread for the reason above) or `no fit` per option,
       then ` (may be incomplete)` when it may be;
-    - the answer: `reveal: pick option <k> (target)`, `(more likely)` or
-      `(cheaper)`; `reveal: tie options <k>, <m>`; `reveal: no target, option
-      <k> unless rerolled` (`options <k>, <m>` for a tie); or `reveal: no
-      pick (<reason>)` with `option unread`, `not the grabbed item`, `may be
+    - the answer: `reveal: pick option <k> (target)`, `(more likely)`,
+      `(cheaper)`, `(better next step)` or `(easier to remove)`; `reveal: tie
+      options <k>, <m>`; `reveal: no target, option <k> unless rerolled`
+      (`options <k>, <m>` for a tie), these two forms ending in ` (better next
+      step)` or ` (easier to remove)` too when one of those decided; or
+      `reveal: no pick (<reason>)` with `option unread`, `not the grabbed item`, `may be
       incomplete`, `tier not settled` or `no difference`; and `error: reveal:
       the options were not ranked: <why>`, once per set and reason;
     - `reveal: badges shown`, and `reveal: badges hidden (<reason>)` with
@@ -1821,8 +1860,11 @@ write a row by hand.
   window and the OCR text are
   kept in memory while a read is processed (the last read's crops and
   lines, to skip an unchanged one), never written to a file and never
-  logged: `diag.log` gets only states, counts, ids and reasons. Nothing of
-  them is sent anywhere. With no craft guiding, the app looks at no window
+  logged: `diag.log` gets only states, counts, ids and reasons. That holds
+  for a tooltip it could not read as well: since 1.0.8 the log says which line
+  it was, how far below the one above, how many words and numbers it has and
+  which modifiers of the app's data are concerned, never what the line says.
+  Nothing of them is sent anywhere. With no craft guiding, the app looks at no window
   at all. It reads no window but the game's, and never the cursor's
   position.
 - **It sends the game nothing.** No key, no mouse input or movement, no
@@ -1979,15 +2021,17 @@ write a row by hand.
 - **What it writes**: `settings.json` and `diag.log` in its folder (Command
   reference). The log holds the hotkey, the grabs' line counts, refusals,
   the blocked list's length, the `craft:` lines, the `overlay:` and
-  `watch:` lines (states, counts and the game's client size), since 1.0.8
-  the `reveal:` lines (states, option numbers and tiers), the Craft of
+  `watch:` lines (states, counts, the game's client size and, since 1.0.8, why
+  a tooltip was not read), since 1.0.8 the `reveal:` lines (states, option numbers and tiers), the Craft of
   Exile line, the `trade:` lines (counts and reasons), the `updates:`
   lines, the `theme:` line and, since 1.0.1, the `cost:` line (the switch
   turned on or off), the `prices:` lines (asked, how many items were
   priced and how many markets traded, or the reason there are no prices)
   and `craft: base price set` or `cleared`; nothing about your account or
   character, no item text, no OCR text, no window title, no image, no
-  league, base, modifier, price or trade link, and nothing of GitHub's,
+  league, base, price or trade link, no modifier but where a `craft:` or
+  `watch:` line gives a reason (a `watch:` line by the app's own id alone), and
+  nothing of GitHub's,
   the trade site's or the exchange data's answers but those counts.
   `settings.json` holds the league you chose and whether *Show average
   cost* is on; the base price is never saved. An
@@ -2063,7 +2107,7 @@ cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-engine --locked
 cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-engine --locked --test better_route  # a guide's remainder and the windfall rule
 cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-engine --locked --test planned_item  # an item built from a base type, and which kinds of bought base have a route
 cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-engine --locked --test two_sided  # the two-sided slam against the model's cases, its chances, the choice by cost or chance
-cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-engine --locked --test reveal_pick  # the best option of a reveal: targets, costs, ties, the reroll advice, no pick
+cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-engine --locked --test reveal_pick  # the best option of a reveal: targets, costs, the two keys without a target, ties, the reroll advice, no pick
 cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-watch --locked        # the locator, reader and matcher, the reveal window and its options, synthetic images and lines
 CH_TOOLTIP_SHOTS="$USERPROFILE/crafting-helper-shots" cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-watch --locked --test shots -- --include-ignored  # reads images and OCR: the owner's screenshots
 CH_TOOLTIP_SHOTS="$USERPROFILE/crafting-helper-shots" cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-watch --locked --test reveal_shots -- --include-ignored  # reads images and OCR: the owner's screenshots of the reveal window
@@ -2168,7 +2212,15 @@ py -3 -m unittest tests.test_app_updates_guard                                  
   (`a_bone_on_an_unknown_side_asks_for_a_grab`), and that a grab after a read
   bone is no second outcome, or corrects its side
   (`a_grab_after_a_read_bone_is_not_a_second_outcome`,
-  `a_grab_that_shows_the_other_side_corrects_a_read_bone`).
+  `a_grab_that_shows_the_other_side_corrects_a_read_bone`). It also replays the
+  times of Live 3's flicker: a refusal between good reads stays off the watch
+  line and in the log (`a_refusal_between_good_reads_stays_off_the_line`), one
+  that lasts reaches it (`a_refusal_that_lasts_reaches_the_line`,
+  `a_refusal_on_a_fresh_hover_shows_after_a_second`), a reason of the item
+  itself shows at once (`a_reason_of_the_item_itself_shows_at_once_baseline`),
+  each new reason writes a line (`a_new_reason_writes_a_new_log_line`), and none
+  of them holds a word or number of the tooltip
+  (`a_refusals_log_line_holds_no_word_of_the_tooltip`).
 - `ch-watch`'s tests: `tests/matcher.rs` over tooltip lines built in the
   test from the ring texts (the plain and Alt forms, OCR confusions,
   hybrid lines, unchanged, another base, an unaccounted line or an
@@ -2188,14 +2240,25 @@ py -3 -m unittest tests.test_app_updates_guard                                  
   `ch-item`'s `constructed_crossbow_hybrid_beside_plain_physical` parses
   that crossbow; since 1.0.8 the reads after a reveal and after a bone, each
   equal to the grab (`the_item_read_after_a_reveal_equals_the_grab`,
-  `the_item_read_after_a_bone_equals_the_grab`), beside their refusals, and
+  `the_item_read_after_a_bone_equals_the_grab`), beside their refusals,
   the class line OCR read short
-  (`a_class_line_read_short_is_the_class_line`));
+  (`a_class_line_read_short_is_the_class_line`), text of the scene below a
+  tooltip told from its own lines
+  (`scene_text_far_below_a_tooltip_is_not_its_line`,
+  `scene_text_just_below_is_dropped_only_beside_every_held_modifier`,
+  `a_tail_with_one_explained_line_is_kept_whole`,
+  `an_unknown_line_among_the_modifiers_is_still_refused`), a reveal and an exalt
+  beside a held hybrid
+  (`a_reveal_beside_a_held_hybrid_reads_when_nothing_was_removed`,
+  `an_exalt_beside_a_held_hybrid_reads_when_nothing_can_be_removed`), and what a
+  refusal's log line names
+  (`a_refusal_names_its_line_or_readings_and_no_text`));
   `tests/reader.rs` over synthetic tooltips
   drawn in the test (the locator finds one and nothing on a plain scene,
   a box under the overlay is covered, an unchanged crop is OCR read once,
   and since 1.0.8 a tooltip over a dark scene is cut only when its lines reach
-  the bottom edge: `a_tooltip_over_a_dark_scene_is_not_cut`,
+  the bottom edge with no wide gap among them:
+  `a_tooltip_over_a_dark_scene_is_not_cut`,
   `a_tooltip_whose_lines_reach_the_bottom_edge_stays_cut`);
   no image file is committed. `tests/shots.rs` reads the owner's
   screenshots and their item copies from the folder `CH_TOOLTIP_SHOTS`
@@ -2209,7 +2272,17 @@ py -3 -m unittest tests.test_app_updates_guard                                  
   reads as its copy and as the reveal's change
   (`the_revealed_helmet_shot_reads_as_its_copy`), and the gloves of
   `09-rare-gloves-desecrated-plain.png` read as the bone's change
-  (`the_unrevealed_gloves_shot_reads_after_the_bone`). Its tests are
+  (`the_unrevealed_gloves_shot_reads_after_the_bone`). It also holds the helmet
+  of Live 3, whose hovers the build of that session refused:
+  `29-rare-helmet-before-plain.png`, `30-rare-helmet-unrevealed-plain.png`,
+  `31-rare-helmet-revealed-well-plain.png` and
+  `32-rare-helmet-revealed-inventory-plain.png` each read right at the steps
+  they were hovered at (`the_live_3_helmet_shots_read_at_their_steps`), 29, 30
+  and 32 also with the scene below them made brighter and darker in waves, some
+  of which bring its text into the read
+  (`the_live_3_helmet_reads_whatever_shines_below_it`, a simulation of the
+  flicker), and the gaps between the lines of every shot are the measured ones
+  (`a_tooltips_lines_stand_as_close_as_measured`). Its tests are
   `#[ignore]`d, so they run only on a
   machine that holds the shots; the images and copies stay there, outside
   every repository. The research note's
@@ -2240,9 +2313,16 @@ py -3 -m unittest tests.test_app_updates_guard                                  
   (`labels_stand_beside_the_panel_when_there_is_room`), and in the rows only
   where there is none (`labels_go_in_the_rows_only_with_no_room_beside`), that
   an unread option gives no best, that one the app's own labels hid is logged
-  apart (`an_option_under_the_apps_own_labels_is_logged_apart`), and that no
-  `diag.log` line names a modifier (`reveal_diag_lines_name_no_modifier`).
-  `ch-engine`'s `tests/reveal_pick.rs` holds the ranking, and that it never
+  apart (`an_option_under_the_apps_own_labels_is_logged_apart`), that the
+  labels go when the options show no text
+  (`options_gone_blank_take_the_labels_down`), that a best is marked when none
+  is a target (`a_best_is_marked_when_none_is_a_target`, on Live 3's helmet),
+  and that no `diag.log` line names a modifier (`reveal_diag_lines_name_no_modifier`).
+  `ch-engine`'s `tests/reveal_pick.rs` holds the ranking, the two keys among
+  options that are no target
+  (`with_no_target_the_better_next_step_is_the_pick`,
+  `with_no_target_the_easiest_to_remove_is_the_pick`), what they never overrule
+  (`a_target_or_a_known_number_is_never_overruled_baseline`), and that it never
   moves the guide. The page's `src/reveal/reveal.test.ts` renders the four
   `reveal-*` fixtures.
 - **1.0.8's two-sided slam.** The slot model and `ch-engine`'s
@@ -3065,7 +3145,9 @@ release already exists, only its assets are replaced.
   jewel's critical spell damage). Such a modifier is shown as copied but
   matches nothing, so the odds of a step that adds to its item are unknown.
   How 1.0 shows it on an old item is not established.
-- **Reading the item from the screen was measured in one live session.**
+- **Reading the item from the screen has been tried in three live sessions**,
+  and the last one refused the hover before the craft's first step and after
+  the reveal.
   How the tooltip looks, where it draws and what OCR reads of it were
   measured on the owner's screenshots (2026-10-29: 2560 x 1440
   fullscreen and 1920 x 1080 windowed, HUD scale middle, UI text size
@@ -3082,13 +3164,30 @@ release already exists, only its assets are replaced.
   screen` and did not apply the outcome a second time. The time from hover to outcome as the player sees it,
   and what the watch reads while Alt is held, were not observed (neither
   has a timestamp of its own). Only that one resolution, at HUD scale
-  middle and UI text size medium, ran live; another display scale,
+  middle and UI text size medium, ran in Live 1, and a window of 3440 x 1417
+  in Live 2 and 3 (below); another display scale,
   resolution, HUD scale or text size has not been tried live, and the
   `watch: game window` and `watch: minute:` lines are what to read there.
   In Live 2 (2026-12-27) an item was hovered after its reveal at 2560 x 1440
-  and another at 3440 x 1417, and the watch read neither. 1.0.8 reads such an
-  item in the owner's screenshot of the second one, and an item after a bone
-  in one of 2026-10-29; **neither hover has been tried in the game since**.
+  and another at 3440 x 1417, and the watch read neither. 1.0.8 was changed for
+  that and tried again the same day in **Live 3**, on another rare helmet at
+  3440 x 1417:
+  - before any step every hover was refused (`a line it does not know`);
+  - after the bone the hover was read and the guide went on without a grab,
+    then the line changed back and forth between the good read and that same
+    refusal;
+  - after the reveal every hover was refused (`the lines read more than one
+    way`), so the guide stayed where it was.
+
+  The causes are in the research note
+  ([Item tooltip on screen](crafting-helper-research.md#item-tooltip-on-screen),
+  "Shots 29 to 32"). Three things changed after that session: text of the scene
+  below a tooltip is told from the tooltip's own lines, a failed read waits
+  before the line shows it, and after a step that can remove nothing a hybrid is
+  no longer suspected where the held modifiers rule it out (the first and the
+  last below, in *What the watch cannot read*). The four screenshots of that session now read
+  right, each at its step. **The changed read is known from screenshots only and
+  is not yet tried in the game.**
 - **The watch's cost while guiding.** In Live 1, with the game in front
   and no tooltip in view, a minute held 61 to 98 copies at 3.2 to 5.0 s
   busy, about 50 ms for a copy and its locating; with tooltips hovered,
@@ -3111,16 +3210,35 @@ release already exists, only its assets are replaced.
   type, and a tooltip that may be cut off at the bottom edge of the game's
   window (only that edge is checked). Until 1.0.8 every tooltip over a dark
   scene that reached down to that edge counted as cut, so one whole over the
-  inventory was refused; now it is only when its text, or text of the scene
-  under it, comes within 120 pixels of the edge at 1440 high, in proportion at
-  other heights. A unique item is in
-  no shot. With Alt held, OCR lost some values in the shots: hover without
+  inventory was refused. Now it is cut only when nothing shows its end: the last
+  text read comes within 120 pixels of the edge at 1440 high, in proportion at
+  other heights, and no line has a gap wider than that below it. A unique item
+  is in no shot. With Alt held, OCR lost some values in the shots: hover without
   Alt, as the watch line says. When the reason lies in the item being
   crafted (a modifier the data does not know, a fractured modifier in its own
   copy, an unrevealed one at any step but its reveal, or
   a Forgemark or Bloodmark on it), hovering differently cannot help, and the
   line says `Can't read the item (<reason>): grab the item after each
-  step.` instead.
+  step.` instead, and at once; any other reason shows only when it lasts
+  (Overview, *Reading the item from the screen*).
+  **Text of the scene below a tooltip** can pass for a line of it. The tooltip
+  has no lower border, so over a dark scene such as the inventory the app reads
+  on below it, and the gold count there can lie under the tooltip's middle,
+  where its lines are. Since 1.0.8 the lines from one that stands clear of the
+  line above it to the last are left out when none of them could be the
+  tooltip's own: over 120 pixels below it (at 1440) always, over 40 only when
+  what is left holds every modifier the item held, with its tier and values.
+  Otherwise the read is refused, as before. Two things can go wrong with that:
+  the line of a new modifier that OCR garbles, below one it lost, is left out
+  too, and the app goes on saying that the item has not changed; and a line OCR
+  garbles far below several lost ones can be taken for text of the scene, so
+  after a step that can remove modifiers the item could read as one that lost
+  some. The second needs a gap of over 120 pixels inside one tooltip, which no
+  shot has. Grab the item when the guide says it lost a modifier you still see.
+  **Two reads alike can be one reading.** A change counts when it is read twice
+  alike, but the app runs OCR again only when the tooltip's picture changed.
+  Over an unchanged picture both reads are one OCR result, so a digit it misread
+  can pass when the wrong value fits the modifier.
   **After a bone the tooltip does not say which side** the unrevealed modifier
   is on, only that there is one. The hover takes the side from the step's
   Necromancy omen or from the item's room (since 1.0.8), and asks for a grab
@@ -3128,9 +3246,12 @@ release already exists, only its assets are replaced.
   when a modifier it held is not in the tooltip: the bone replaced it, or OCR
   lost its line, and the two look alike. **The side taken from the omen
   assumes you did the step as shown.** If the omen was not active, the app
-  holds the wrong side, which shows at the reveal: the options do not fit the
-  item, and the hover after it is refused. A grab puts it right, and the craft
-  asks to plan again from the grabbed item. The tooltip of an unrevealed
+  holds the wrong side. That mostly shows at the reveal: the options do not fit
+  the item, and the hover after it is refused. It does not where the base has a
+  modifier in the same words on both sides: such an option fits the wrong side
+  too, and the hover after it is taken for that side's modifier, with that
+  side's tier. A grab puts it right, and the craft asks to plan again from the
+  grabbed item. The tooltip of an unrevealed
   suffix is in no shot: if its line reads differently, the hover is refused.
   **A hybrid modifier's summed line** cannot be read either. Where a
   hybrid (two lines under one modifier, such as increased Physical Damage
@@ -3147,7 +3268,8 @@ release already exists, only its assets are replaced.
   line reaches zero: the unchanged line can neither hide a sum nor be the
   hybrid's line alone. A desecration revealed as plain Life beside a held
   105% increased Armour on a body armour (whose Armour and Life hybrid
-  tops at 42%) reads as the change; beside a held 40% it is still refused
+  tops at 42%) reads as the change; beside a held 40% it is still refused,
+  unless the step can remove nothing (since 1.0.8, below)
   (`a_revealed_desecrated_life_prefix_beside_a_held_armour_prefix_reads`,
   `a_held_armour_prefix_inside_the_hybrids_range_still_refuses_a_new_life_line`,
   over `ch-item`'s constructed `body-armours-rare-revealed-desecrated.txt`,
@@ -3166,17 +3288,27 @@ release already exists, only its assets are replaced.
   Greater Exaltation) or one with no such bound (a transmutation, an
   alchemy), and so is one held beside a plain
   modifier with one of its lines and values: grab the item, or hold Alt.
-  A reveal adds one modifier on the side that waited, and since 1.0.8 its
-  hover is settled by that.
-  It never reads
-  one as another item. An item that already held such a plain pair, with
+  Since 1.0.8 the hover after a reveal is settled by what a reveal does: one
+  modifier more, on the side that waited. And after a step that can remove
+  nothing, the reveal or a plain exalt, such a pair reads when every modifier
+  the item held is there with its old tier and values: a hybrid under a held
+  line would have changed that line's value. So a helmet that holds increased
+  Armour and Evasion with Life and is revealed as plain Mana now reads, which
+  Live 3 refused (`a_reveal_beside_a_held_hybrid_reads_when_nothing_was_removed`).
+  This takes the tooltip to show a shared line as one sum (not measured); if it
+  shows both lines, the hybrid is read as itself unless OCR loses the line it
+  shares. **Some items still need a grab after the reveal** (`the lines read
+  more than one way`): one two of whose modifiers already share a line, one
+  whose new line fits two modifiers of that side, and one beside a
+  hybrid that may add nothing to the held line. But for that lost line the watch
+  never reads a hybrid as another item. An item that already held such a plain pair, with
   the same values, (an attack weapon with increased Physical Damage and an
   Accuracy prefix, an armour with a defence and Life or Mana, a caster
   with spell damage and Mana) reads as before; a step that rerolls the
   pair's values (a Divine Orb) is refused. The narrow case where both
   sums stay inside their tiers reads as unchanged, and the refusal reuses the ambiguous-tier wording rather
   than naming the hybrid; grab the item after a step that may have added
-  one. Nine of the eleven
+  one. Twelve of the fifteen
   plain equipment shots read as their item's copy and the rest unreadable,
   never another item.
 - **A requirement line whose first word OCR breaks** is placed by what
@@ -3206,8 +3338,9 @@ release already exists, only its assets are replaced.
 - **The reveal labels** (since 1.0.8) were built from seven screenshots of
   the owner's, three reveals in all
   ([research note](crafting-helper-research.md#reveal-window-well-of-souls)),
-  and tried in one session of the game, on two more
-  ([Live 2](crafting-helper-research.md#live-2-the-reveal-labels-in-the-game)).
+  and tried in two sessions of the game, on two more
+  ([Live 2](crafting-helper-research.md#live-2-the-reveal-labels-in-the-game))
+  and on one more (Live 3, the same day).
   - **What the app cannot know.** It cannot tell whether Omen of Abyssal
     Echoes is active, so with no target on offer its advice has two parts,
     reroll if it is and what to take if it is not. Nor can it tell which
@@ -3218,10 +3351,24 @@ release already exists, only its assets are replaced.
     assumes (*What the watch cannot read*, above). An item without exactly one
     unrevealed modifier of a known side gets no labels, and the watch
     line says so (`No labels for these options: …`).
-  - **The labels' first place is new since that session**: beside the panel
-    wherever there is room, where the helmet's stood on the options. The place
-    follows from what the screenshots measure and has not been seen in the
-    game at 3440 x 1417.
+  - **The labels' first place** is beside the panel, wherever there is room. In
+    Live 2 the helmet's still stood on the options; in Live 3, changed, they
+    stood right of the panel at 3440 x 1417, each level with its option and over
+    no text.
+  - **With no target on offer the pick is the app's own ranking**, not a rule of
+    the game: first the option after which the route's next step hits more
+    often, then the one easiest to remove. The first is as good as that step's
+    odds, and is left out where the next step differs between the options or its
+    chance is unknown. **"Easiest to remove later" is no promise.** It means
+    that a Chaos Orb with Omen of Whittling takes the lowest modifier level
+    (that it goes by that level is the simulator's, Craft of Exile 2), but
+    whether a Chaos Orb can take a desecrated modifier at all is not
+    established, so no route plans that removal. Omen of Light's Orb of
+    Annulment takes a desecrated modifier whatever its level, so it tells no two
+    options apart. Levels decide nothing beside a Forgemark or Bloodmark, or
+    with the Chaos Orb or Omen of Whittling on the blocked list. A pick of this
+    kind is not yet tried in the game: in Live 3, before it, the app marked none
+    and named no option.
   - **An option it cannot read gives no best**: a covered one (under the
     guide overlay, no label is shown at all until you move it), one OCR read
     in part, or words the data does not hold. The other options keep their
@@ -3229,10 +3376,10 @@ release already exists, only its assets are replaced.
     offered, and when the app cannot show from the window itself that it saw
     every option.
   - **Measured at three sizes**, 2560 x 1440, a 1920 x 1080 window and a wide
-    one of 3440 x 1417, which showed that the height of the game's window sets
-    the scale, not its width. At any other size the app takes the same to
-    hold, which is an assumption: on a 16:10 screen, say, it may not find the
-    window, and then there are no labels, or no best. The
+    one of 3440 x 1417, which showed that in a window wider than 16:9 the height
+    sets the scale, not the width. At any other size the app takes the same to
+    hold, which is an assumption: on a screen narrower than 16:9, 16:10 say, it
+    may not find the window, and then there are no labels, or no best. The
     `watch: minute:` line in `diag.log` counts such looks and how far they
     got.
   - **Not seen yet**: the window during and after a reroll, an option too
@@ -4368,39 +4515,61 @@ an item needs one more modifier on each side, it can go for both with one orb.
   first. Between several targets, or when none is one, it is the option that
   makes the finished item cheapest, when *Show average cost* is on and
   everything has a price, or else the one most likely to finish the craft.
+  When none is a target and that does not tell them apart, it is the one after
+  which your next step hits more often, and then the one that is easiest to
+  remove later: the lowest modifier level. So you get a recommendation before
+  you choose. That order is the helper's own, and the removal is no promise:
+  whether a Chaos Orb can take a desecrated modifier is not known.
   Options that are equally good both say so. One line on the overlay and in
   the craft window tells you which to take and why. When no option is a target
   and the step uses Omen of Abyssal Echoes, it tells you to reroll if the omen
   is active, and what to take if it is not.
 - **When it is not sure, it says so.** If it cannot read an option, if an
-  option does not fit the item you grabbed, or if it may not see every option,
+  option does not fit the item as you last grabbed or hovered it, or if it may
+  not see every option,
   it marks no best and says why. The tiers it did read stay.
 - **What you do.** The choice, the reroll and *Confirm* are yours: the helper
   clicks nothing and cannot see which option you took, so hover the item after
   the reveal, as after any step.
-- **No grab after the reveal, nor after a bone whose side is known.** With
-  *Read the item from the screen* on, hovering the item without Alt is enough
-  after the reveal. It
-  is enough after the bone too when the helper can tell on which side the new
-  modifier is: the step uses Omen of Sinistral or Dextral Necromancy, or only
-  one side has room. Otherwise it says `Can't tell what the bone did` and asks
-  for a grab, as it does when the bone replaced a modifier. An item with a
-  fractured modifier, a Forgemark or a Bloodmark still needs a grab after each
-  step. If you used the bone without the omen the step shows, grab the item.
-  This is read from screenshots and not yet tried in the game.
+- **A hover can do after the reveal, and after a bone whose side is known.**
+  Both used to need a grab. Now, with *Read the item from the screen* on, hover
+  the item without Alt. After the bone that is enough when the helper can tell
+  on which side the new modifier is: the step uses Omen of Sinistral or Dextral
+  Necromancy, or only one side has room. Otherwise it says `Can't tell what the
+  bone did` and asks for a grab, as it does when the bone replaced a modifier.
+  After the reveal some items still need a grab, when the lines of the tooltip
+  read more than one way; the helper says so. An item with a fractured modifier,
+  a Forgemark or a Bloodmark still needs a grab after each step. If you used the
+  bone without the omen the step shows, grab the item.
+- **A steadier hover.** The helper now tells what the game shows below a
+  tooltip, the gold in your inventory for one, from the lines of the item. And
+  one failed read between good ones no longer makes the line flicker: `Can't
+  read the item` shows only when it lasts.
+- **How far the hover is tried.** An earlier build of this version was tried in
+  the game on one helmet. After the bone it read the hover and went on without a
+  grab, but its line flickered; before the first step and after the reveal it
+  refused the item. What it takes for a line of the item, when it says that it
+  can't read one, and how it reads an item after the reveal were changed for
+  that. The changed build reads that session's screenshots right and is not yet
+  tried in the game. When a hover is refused, a grab works as before.
 - **Nothing new is saved or sent.** The helper looks for that window only at a
   guided craft's reveal step, with the game in front and *Read the item from
-  the screen* on. The copy of the screen stays in memory, as before, and
-  `diag.log` gets option numbers and tiers, never a modifier. To turn the
-  labels off, use *Label the reveal options* in Settings, *Overlay*.
+  the screen* on. The copy of the screen stays in memory, as before.
+  `diag.log` gets option numbers and tiers, and of a tooltip that could not be
+  read the reason, in counts and the helper's own ids, never its text. To turn
+  the labels off, use *Label the reveal options* in Settings, *Overlay*.
 - **Tried in the game, on two items.** On gloves at 2560 x 1440 and on a
   helmet in a window of 3440 x 1417, each of the three options got its tier,
   and the tier of the option taken was the one the item's copied text then
   gave. On the gloves no option was a target, and the helper marked none and
   said why; on the helmet it marked the target `Best`. The labels went away
-  after *Confirm*, and with the switch off there were none. Two things changed
-  after that session: the helmet's labels stood on the options and now go
-  beside the panel, and hovering either item after its reveal was not read.
+  after *Confirm*, and with the switch off there were none. Three things were
+  changed after that session. The labels go beside the panel where there is
+  room; the helmet's had stood on the options, and in a second session, on
+  another helmet, they stood beside it. A hover after the reveal, which was
+  refused for both items, can be read (see above). And where no option is a
+  target the helper names a best all the same, which by its rules it now would
+  on those gloves; that is not yet tried in the game.
 - **Not certain.** A reroll was not tried. The labels were measured at those
   two sizes and in a 1920 x 1080 window; on another screen shape, 16:10 for
   example, they may not show.

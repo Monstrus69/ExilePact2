@@ -171,7 +171,8 @@ change.
   `catalyst-quality-per-use` (all simulator).
   `greater-one-each-side` (not established, added 2026-12-26) follows
   `greater-needs-two-free`: that a slam with Omen of Greater Exaltation puts
-  one modifier on each side is inferred, not measured in game.
+  one modifier on each side is inferred from the slot limits; it was seen once
+  in the game, which does not prove it.
   Among 1.0.2's additions, `ancient-bone-reveal-level` comes last and no
   blueprint names it: a reveal's estimate does.
 - **Readings, not measurements**: which group Sceptres, Foci and Bucklers

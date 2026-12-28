@@ -1120,7 +1120,8 @@ shot, gave three causes, one behind the other:
    about 970. The lines tell the two apart: a tooltip that goes on below the
    edge has a line close to it. So a box that reaches the bottom is cut only when its
    last line ends within 120 pixels of it at 1440 high (`CUT_MARGIN`), well
-   over the widest gap above. That the game always keeps a tooltip inside the
+   over the widest gap above (since shot 29, below: and no line has a wider gap
+   under it, whatever the scene shows further down). That the game always keeps a tooltip inside the
    window is not established, so the check stays.
 2. **OCR read the class line short**, `HELM` for `HELMET`, also with the box
    ended in the right place. With the header left out of the crop it reads the
@@ -1137,7 +1138,89 @@ the plain form, against the item before the bone as the change to their copy
 (`the_unrevealed_gloves_shot_reads_after_the_bone`); with Alt held OCR loses a
 value and they stay refused. With shot 28, 9 of the 11 plain-form equipment
 shots read as their copy, and the control, OCR of the whole image, found 4 of 4
-modifier lines on it. Neither read has been tried in the game.
+modifier lines on it. Live 3 then tried both hovers in the game, on another
+helmet: the one after the bone was read, with a flicker, and the one after the
+reveal was refused, for other causes than these three. They come next.
+
+**Shots 29 to 32: why Live 3's hovers were refused** (2026-12-27). In Live 3 the
+build of commit `93057ac` refused a rare helmet (a Cryptic Helm) at three points
+of one craft. Four of the owner's screenshots of that session joined the set, all
+of a client of 3440 x 1417, plain form: `29-rare-helmet-before-plain.png` before
+any step, `30-rare-helmet-unrevealed-plain.png` after the bone,
+`31-rare-helmet-revealed-well-plain.png` after the reveal with the item still in
+the Well of Souls, and `32-rare-helmet-revealed-inventory-plain.png` after it in
+the inventory. The copies beside 29, 31 and 32 are the item's own; 30's is
+constructed, 29's with the unrevealed prefix added as the game copies one. The
+app's own reader, Windows' OCR and the matcher were run on them against the
+item as it was before each step.
+
+1. **Before any step** (shot 29): **measured**. OCR reads every line of the
+   tooltip right. But the tooltip has no lower border and lies over the dark
+   inventory, so the located box runs on from its last line (its bottom at y 832
+   of the client) to the bottom of the copy (1417), and in that stretch OCR reads
+   the inventory's gold count, at y 1147. It crosses the box's middle column, so
+   the reader hands it over as a line of the tooltip. No modifier has it, and the
+   whole read is refused, at every step: `a line it does not know`.
+2. **The flicker after the bone**: **reproduced in a simulation only**. Which
+   line caused each refusal in the session is not established: no screenshot
+   shows one, and the log of that build names no cause. Shot 30 itself reads
+   right; the gold count is there too, and OCR did not return it in that frame.
+   In a scratch run before the change, with slow waves of brightness added below
+   the tooltip, as the panel's animated ground might give, 14 of 60 frames were
+   refused with the session's reason, 11 for the gold count and 3 for the
+   helmet's own icon read as a word, only about 50 pixels under the last line. So 1 and 2 are most likely one cause, text of
+   the scene now and then counted as the tooltip's; the refusal's log line, which
+   names its cause since, has yet to show it in the game.
+3. **After the reveal** (shots 31 and 32): **measured**. OCR reads every line
+   right, and against the copy taken afterwards both read as unchanged. Against
+   the item that waited for its reveal the matcher's guard for a summed hybrid
+   refused them: `the lines read more than one way`. The base can roll a hybrid
+   of Armour and Evasion with Mana. The helmet held another hybrid,
+   `prefix-increased-armour-and-evasion-2`, whose first line has the same words
+   and a value the first one could have, and the revealed plain Mana carries the
+   second line. It cannot hide there: a reveal removes nothing, the held modifier
+   was read with exactly its old values, and a hybrid under it would have changed
+   them. That takes the tooltip to show a shared line as one sum, which is not
+   established (question 3 above); if it shows both lines, the hybrid is read as
+   itself unless OCR loses the one it shares.
+
+**The gaps, measured on every equipment shot** (OCR's boxes, pixels at 1440;
+`a_tooltips_lines_stand_as_close_as_measured` prints and holds them): two lines
+of one tooltip are at most 24 apart, but for a line OCR does not read between
+them: 66 over the note of an unrevealed modifier (09 and 30) and 52 where the Alt
+form of 09 lost a value line. From the last line to the scene's first: 92, 102,
+127 and 201 to the key hints, 320 to the gold count of 29.
+
+**What changed.** The lines from one that stands clear of the line above it to
+the last are the scene's when none of them could be the tooltip's own (a line of
+a modifier the base can roll, a header, one of the item's own lines, or the
+unrevealed note): with a gap over 120 always, with one from 40 to 120 only when
+what is left holds every modifier the item held, with its tier and values. After
+a step that can remove nothing, with every held modifier read as it was, the
+hybrid's guard no longer refuses beside a held line that the hybrid could not
+leave as it is. Each of the four shots then reads right at the steps it was
+hovered at (`the_live_3_helmet_shots_read_at_their_steps`). In the committed form
+of the simulation (`the_live_3_helmet_reads_whatever_shines_below_it`, 20 waves
+on each of shots 29, 30 and 32) 21 of the 60 frames held text of the scene that
+would have been refused before, 20 far below the tooltip and one near, and all 60
+read right. With these shots 12 of the 15 plain-form equipment shots read as
+their copy. **None of this has been tried in the game**: shots and a simulation
+show it.
+
+What the rule can hide is in the guide ([`README.md`](README.md#known-limitations),
+*What the watch cannot read*).
+
+**Tried and left** (negative results):
+
+- *Finding the tooltip's lower edge in the pixels.* Tried on all shots: over the
+  inventory the lines of its grid score as high as the edge does.
+- *Keeping only lines centred in the box.* The item's icon is centred too.
+- *Dropping every line nobody knows.* A modifier the data lacks would vanish, and
+  the item would read as another one.
+- *Dropping every far line in the reader.* The reader does not know the item, so
+  it cannot tell the end of the tooltip from a line OCR lost in its middle.
+- *Noise as the cause of the flicker.* Random noise in place of the waves changed
+  no read, 40 of 40 frames.
 
 Not observed in the shots: a black copy, a tooltip cut by the window's
 edge, a tooltip over a bright scene (every body ended over the dark stash
@@ -1533,8 +1616,8 @@ The checks, each against the capture's `## Checks`:
   gloves' longest option reached 9 pixels into the room a label needs there,
   while the helmet's options were shorter. Beside the panel comes first since
   (`labels_stand_beside_the_panel_when_there_is_room`, on the places measured
-  in the wide window and the panel's at 2560 x 1440); it has not been seen in
-  the game at 3440 x 1417.
+  in the wide window and the panel's at 2560 x 1440). Live 3, later the same
+  day, showed it so in the game at 3440 x 1417.
 - **hides-after**: pass. `reveal: badges hidden (window gone)` after the
   Confirm, and the owner saw them go.
 - **tier-matches-grab**: pass. The option taken on the gloves was labelled `T3
@@ -1609,7 +1692,8 @@ these to a pixel. The options' texts lie between x 1078 and 1490.
   tooltip stood whole on the screen, well clear of every edge
   (`28-rare-helmet-revealed-plain.png`). The log does not say what the reader
   saw; run on that screenshot the same day it gave the three causes of § "Item
-  tooltip on screen", "Shot 28", since changed. A grab of the helmet was taken, and the guide went
+  tooltip on screen", "Shot 28", since changed (and in Live 3 the hover after a
+  reveal was refused again, for another cause: "Shots 29 to 32" there). A grab of the helmet was taken, and the guide went
   on: `craft: miss at
   reveal`, since the option taken was a target, but not the one the step had
   aimed at.
