@@ -1,7 +1,7 @@
-# The owner's tooltip screenshots (2026-10-29, 28 to 32: 2026-12-27), read by
-# tests/shots.rs from the folder CH_TOOLTIP_SHOTS names. The images and the item
-# copies are never
-# committed; this file holds only their names and what was measured on them.
+# The owner's tooltip screenshots (2026-10-29, 28 to 32: 2026-12-27, 33:
+# 2026-12-28), read by tests/shots.rs from the folder CH_TOOLTIP_SHOTS names.
+# The images and the item copies are never committed; this file holds only their
+# names and what was measured on them.
 #
 # One line per shot:
 #   file  kind  client  box...
@@ -10,7 +10,7 @@
 #         Exalted Orb hovered).
 # client: the game's client inside the image, pixels: left top right bottom
 #         (12a and 12b are windowed captures with the Windows title bar; 28
-#         to 32 hold two monitors, the game maximised on the left one).
+#         to 33 hold two monitors, the game maximised on the left one).
 # box:    each tooltip, hand-measured, as fractions of the client: left top
 #         right bottom. Top is the header's top frame line; the other edges
 #         are where the body stops darkening the scene (against shot 10, the
@@ -27,6 +27,9 @@
 # in the inventory. 30's item copy is constructed: 29's with the unrevealed prefix
 # as the game copies one. Boxes: the rows and columns where the brightness steps
 # most (the top: the first row of the frame line).
+# 33: the same client; the helmet of Live procedure 4 before the bone, whose
+# Rarity reads as a prefix and as a suffix. Its item copy is partly constructed:
+# the lines above the modifiers are written from the picture. Box: as 29 to 32.
 01-rare-amulet-plain.png                      plain    0 0 2560 1440    0.00000 0.10833 0.29844 0.33611
 02-rare-amulet-alt.png                        alt      0 0 2560 1440    0.00000 0.10833 0.29844 0.33611
 03-rare-gloves-rune-stash-plain.png           plain    0 0 2560 1440    0.00000 0.00625 0.31133 0.26319
@@ -47,3 +50,4 @@
 30-rare-helmet-unrevealed-plain.png           plain    0 23 3440 1440   0.63983 0.28723 0.89448 0.59492
 31-rare-helmet-revealed-well-plain.png        plain    0 23 3440 1440   0.14535 0.00000 0.35291 0.26958
 32-rare-helmet-revealed-inventory-plain.png   plain    0 23 3440 1440   0.68343 0.37474 0.89099 0.64361
+33-rare-helmet-rarity-before-plain.png        plain    0 23 3440 1440   0.70174 0.33945 0.91279 0.54693

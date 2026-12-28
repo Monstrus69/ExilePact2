@@ -21,7 +21,8 @@
 //!   ([`StepChange`]): only so is an item with an unrevealed modifier read,
 //!   at the step that leaves it and at the reveal ([`UnrevealedChange`]).
 //!   [`classify_step_detailed`] adds what a log line can say of a refusal
-//!   ([`RefusalDetail`]): ids, counts and places, never what OCR read.
+//!   ([`RefusalDetail`]): ids, counts and places, never what OCR read; and
+//!   [`judge_step`] whether text below the tooltip was left out ([`Judged`]).
 //! - [`item_key`]: an item's rarity and explicit modifiers as (data id,
 //!   tier), and the side of an unrevealed one: what "the same item" means for
 //!   the guide.
@@ -65,8 +66,9 @@ use qt_screen::{PixelLine, PixelRect};
 
 pub use locator::{locate, Located};
 pub use matcher::{
-    classify, classify_step, classify_step_detailed, item_key, ItemKey, MostChange, ReadKind,
-    RefusalDetail, StepChange, Unreadable, UnrevealedChange, INTERFACE_STRINGS, LINE_THRESHOLD,
+    classify, classify_step, classify_step_detailed, item_key, judge_step, ItemKey, Judged,
+    MostChange, ReadKind, RefusalDetail, StepChange, Unreadable, UnrevealedChange,
+    INTERFACE_STRINGS, LINE_THRESHOLD,
 };
 pub use reader::{ReadCalls, ReadCounts, Reader};
 pub use reveal::{Offer, OptionRead, RevealPool, UnreadOption};

@@ -1160,14 +1160,19 @@ impl App {
             Report::Minute {
                 counts,
                 busy_ms,
+                left_out,
                 looks,
             } => {
                 // The looks of a craft that ended since are said all the same.
                 let looked = looks.as_ref().is_some_and(LookCounts::any);
                 if looked || self.lock().guiding() {
                     let looks = looks.map_or_else(String::new, |l| l.diag_part());
+                    let left_out = match left_out {
+                        0 => String::new(),
+                        n => format!(", {n} reads left out text below the tooltip"),
+                    };
                     self.diag(&format!(
-                        "watch: minute: {} copies, {} tooltips, {} OCR reads, busy {busy_ms} ms{looks}",
+                        "watch: minute: {} copies, {} tooltips, {} OCR reads, busy {busy_ms} ms{left_out}{looks}",
                         counts.copies, counts.tooltips, counts.ocr_reads
                     ));
                 }

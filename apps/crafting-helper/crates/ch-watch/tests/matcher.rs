@@ -4,12 +4,12 @@
 
 mod common;
 
-use ch_engine::ch_data::{self, Kind};
+use ch_engine::ch_data::{self, ClassData, DataMod, Kind, Section, Tier};
 use ch_engine::ch_item::{Item, ItemClass, ModKind, Rarity};
 use ch_watch::{
-    classify, classify_step, classify_step_detailed, item_key, ItemKey, MostChange, OptionBox,
-    OptionRead, ReadKind, RefusalDetail, RevealPool, StepChange, TooltipBox, TooltipRead,
-    Unreadable, UnrevealedChange,
+    classify, classify_step, classify_step_detailed, item_key, judge_step, ItemKey, MostChange,
+    OptionBox, OptionRead, ReadKind, RefusalDetail, RevealPool, StepChange, TooltipBox,
+    TooltipRead, Unreadable, UnrevealedChange,
 };
 use common::{as_read, parse, ring, ring_text, tooltip, Tip};
 use qt_screen::{PixelLine, PixelRect};
@@ -912,6 +912,7 @@ const MARKS_OR_FORGES: StepChange = StepChange {
     most: None,
     marks_or_forges: true,
     unrevealed: UnrevealedChange::Nothing,
+    essence: false,
 };
 
 /// A plain Evasion prefix with the value of the hybrid's Evasion line.
@@ -1316,6 +1317,7 @@ const REVEALS: StepChange = StepChange {
     most: None,
     marks_or_forges: false,
     unrevealed: UnrevealedChange::Reveals,
+    essence: false,
 };
 
 /// A step that leaves an unrevealed modifier, with the omen's side.
@@ -2106,9 +2108,10 @@ fn scene_text_just_below_is_dropped_only_beside_every_held_modifier() {
 fn a_tail_with_one_explained_line_is_kept_whole() {
     let item = parse(HELMET);
     let tip = tooltip(HELMET, false);
-    // OCR lost the line before the last: 52 below the one above it, as in the
-    // Alt form of the gloves, or further. The last is still the tooltip's, so
-    // the lost one is missed, not both.
+    // OCR lost the line before the last: the last is 52 below the line that is
+    // left, as below the glyphs of the gloves' unrevealed modifier with Alt
+    // held, or further. It is still the tooltip's, so the lost one is missed,
+    // not both.
     let without_cold = HELMET.replace(
         "{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n\
          +39(36-40)% to Cold Resistance\n",
@@ -2332,6 +2335,1116 @@ fn a_refusal_names_its_line_or_readings_and_no_text() {
     let read = one(tip.boxed());
     let unchanged = classify_step_detailed(&read, &item, any);
     assert_eq!(unchanged, (ReadKind::Unchanged, None));
+}
+
+// ---------------------------------------------------------------------------
+// The item as the craft holds it, at every step, and what only an essence or an
+// alloy adds. Every item here is made up.
+
+/// A step whose currency is an essence, an alloy or a liquid emotion.
+fn by_an_essence(adds: usize, removes: usize) -> StepChange {
+    StepChange {
+        essence: true,
+        ..at_most(adds, removes)
+    }
+}
+
+/// The steps a craft may be at with an item no modifier of which is
+/// unrevealed: nothing known of the step; one on; one off; one off and one on,
+/// by an orb and by an essence; an essence that only adds; values rerolled; and
+/// the bone, whose note does not show yet.
+fn steps() -> [StepChange; 10] {
+    [
+        StepChange::default(),
+        at_most(1, 0),
+        at_most(0, 1),
+        at_most(1, 1),
+        by_an_essence(1, 1),
+        by_an_essence(1, 0),
+        at_most(0, 0),
+        leaves(None),
+        leaves(Some(Kind::Prefix)),
+        leaves(Some(Kind::Suffix)),
+    ]
+}
+
+/// The data modifier `m` at its tier `t` as an item's copy writes it, each
+/// value at one `end` (0 or 1) of its range.
+fn written(m: &DataMod, t: &Tier, end: usize) -> String {
+    let mark = match m.section {
+        Section::Normal => "",
+        Section::Desecrated => "Desecrated ",
+        Section::Essence => "Crafted ",
+    };
+    let side = match m.kind {
+        Kind::Prefix => "Prefix",
+        Kind::Suffix => "Suffix",
+    };
+    let mut values = t.values.iter().map(|range| range[end].to_string());
+    let mut text = format!(
+        "{{ {mark}{side} Modifier \"{}\" (Tier: {}) }}\n",
+        t.name, t.tier
+    );
+    for line in &m.lines {
+        for (n, part) in line.split('#').enumerate() {
+            if n > 0 {
+                text.push_str(&values.next().expect("a value for each #"));
+            }
+            text.push_str(part);
+        }
+        text.push('\n');
+    }
+    text
+}
+
+/// A made-up item of the class, on the first base of `variant`.
+fn made_up(data: &ClassData, variant: &str, rarity: &str, mods: &str) -> String {
+    let base = data.bases.iter().find(|b| b.variant == variant);
+    let base = &base.expect("a base of the variant").name;
+    let names = match rarity {
+        "Rare" => format!("Grim Shard\n{base}"),
+        _ => base.clone(),
+    };
+    format!(
+        "Item Class: {}\nRarity: {rarity}\n{names}\n--------\nItem Level: 86\n--------\n{mods}",
+        data.class
+    )
+}
+
+fn class(name: &str) -> &'static ClassData {
+    ch_data::class_data_by_name(name).expect("a class of the data")
+}
+
+/// The first variant that has both the modifier and a base.
+fn a_variant<'d>(data: &'d ClassData, m: &DataMod) -> &'d str {
+    let on = |b: &&ch_data::Base| !m.tiers_on(&b.variant).is_empty();
+    &data.bases.iter().find(on).expect("a base for it").variant
+}
+
+/// Whether the two are worded the same.
+fn same_words(a: &DataMod, b: &DataMod) -> bool {
+    a.id != b.id && ch_data::same_lines(&a.lines, &b.lines)
+}
+
+/// An ordinary modifier of one line on `side` of `variant`, for a made-up item
+/// that has `beside`: of no family of it, worded like no other modifier of the
+/// class, no line of it and part of no hybrid with one, and with a value of its
+/// best tier alone.
+fn ordinary(data: &'static ClassData, variant: &str, side: Kind, beside: &DataMod) -> String {
+    let alone = |m: &DataMod| {
+        let tiers = m.tiers_on(variant);
+        let value = |t: &Tier| t.values.iter().map(|r| r[0]).collect::<Vec<f64>>();
+        let holds = |t: &Tier, values: &[f64]| {
+            let within = |(r, v): (&[f64; 2], &f64)| {
+                let (low, high) = ch_data::low_high(*r);
+                (low..=high).contains(v)
+            };
+            t.values.iter().zip(values).all(within)
+        };
+        let has = |o: &DataMod, line: &String| o.lines.iter().any(|l| l.eq_ignore_ascii_case(line));
+        !tiers.is_empty()
+            && tiers[1..].iter().all(|t| !holds(t, &value(&tiers[0])))
+            && !data.mods.iter().any(|o| same_words(o, m))
+            && !has(beside, &m.lines[0])
+            && !data
+                .mods
+                .iter()
+                .any(|o| has(o, &m.lines[0]) && beside.lines.iter().any(|l| has(o, l)))
+    };
+    let fits = |m: &&DataMod| {
+        m.section == Section::Normal
+            && m.kind == side
+            && m.lines.len() == 1
+            && m.lines[0].contains('#')
+            && !m.shares_family(&beside.family)
+            && alone(m)
+    };
+    let found = data.mods.iter().find(fits);
+    let m = found.unwrap_or_else(|| panic!("{} {variant}: no ordinary {side:?}", data.class));
+    written(m, &m.tiers_on(variant)[0], 0)
+}
+
+/// Where the untouched item of `text` does not read as held: at every step a
+/// craft may be at, under the bone's note, waiting, and with one of `news` (a
+/// prefix and a suffix) revealed beside it. After a bone an item with a
+/// desecrated modifier is refused: a second one is no bone's work.
+fn not_as_held(text: &str, news: [&str; 2]) -> Vec<String> {
+    let item = parse(text);
+    if item_key(&item).is_none() {
+        return vec!["it has no key".to_string()];
+    }
+    let mut wrong = Vec::new();
+    let mut see = |what: &str, right: bool, read: &ReadKind| {
+        if !right {
+            wrong.push(format!("{what}: {}", said(read)));
+        }
+    };
+    let changed_to = |read: &ReadKind, text: &str| match read {
+        ReadKind::Changed(read) => item_key(read) == item_key(&parse(text)),
+        _ => false,
+    };
+    let tip = tooltip(text, false);
+    for step in steps() {
+        let read = classed(&tip, &item, step);
+        see(&format!("{step:?}"), read == ReadKind::Unchanged, &read);
+    }
+    for (side, new) in [Kind::Prefix, Kind::Suffix].into_iter().zip(news) {
+        let with_one = unrevealed(text, side);
+        let waiting = parse(&with_one);
+        let read = classed(&noted(text), &item, leaves(Some(side)));
+        let right = if item.has_desecrated() {
+            read == ReadKind::Unreadable(Unreadable::NotEstablished)
+        } else {
+            changed_to(&read, &with_one)
+        };
+        see("after the bone", right, &read);
+        let read = classed(&noted(text), &waiting, REVEALS);
+        see("waiting", read == ReadKind::Unchanged, &read);
+        let after = format!("{text}{new}");
+        let read = classed(&tooltip(&after, false), &waiting, REVEALS);
+        see("after the reveal", changed_to(&read, &after), &read);
+    }
+    wrong
+}
+
+/// A read in words: its state, or its reason.
+fn said(read: &ReadKind) -> String {
+    match read {
+        ReadKind::Unreadable(why) => why.as_str().to_string(),
+        ReadKind::Changed(read) => format!("changed to {:?}", item_key(read)),
+        other => other.state().to_string(),
+    }
+}
+
+/// Runs `check` over every class of the data, shared among threads, and gives
+/// back what it finds.
+fn over_every_class(check: fn(&'static ClassData) -> Vec<String>) -> Vec<String> {
+    let count = ch_data::index().classes.len();
+    let threads = std::thread::available_parallelism().map_or(4, usize::from);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let run = || {
+            let mut found = Vec::new();
+            loop {
+                let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if at >= count {
+                    return found;
+                }
+                found.extend(check(ch_data::embedded_class(at)));
+            }
+        };
+        let runs: Vec<_> = (0..threads).map(|_| scope.spawn(run)).collect();
+        runs.into_iter()
+            .flat_map(|r| r.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    })
+}
+
+/// `text`'s tooltip as the game draws it: the class first, with the item level
+/// beside it when Alt is held, and no line of the item level's own. With Alt
+/// the ranges show; the side and the tier stand at the box's edges, where the
+/// reader drops them.
+fn as_drawn(text: &str, class: &str, alt: bool) -> Tip {
+    let mut tip = tooltip(text, alt);
+    tip.lines.retain(|l| !l.contains("Modifier \""));
+    let at = tip.lines.iter().position(|l| l.starts_with("Item Level"));
+    let level = tip.lines.remove(at.expect("the item level"));
+    let first = if alt {
+        format!("{class}: {level}")
+    } else {
+        class.to_string()
+    };
+    tip.lines.insert(0, first);
+    tip
+}
+
+/// A made-up helmet whose Rarity, at a value of both its best tiers, is a
+/// suffix, beside an ordinary prefix and an ordinary suffix.
+const RARE_HELMET: &str = "Item Class: Helmets\nRarity: Rare\nDusk Brow\nHunter Hood\n--------\n\
+    Evasion Rating: 388 (augmented)\n--------\nRequires: Level 52, 71 Dex\n--------\n\
+    Item Level: 79\n--------\n\
+    { Prefix Modifier \"Vaporous\" (Tier: 2) — Evasion }\n+163(147-176) to Evasion Rating\n\
+    { Suffix Modifier \"of Archaeology\" (Tier: 1) }\n17(15-18)% increased Rarity of Items found\n\
+    { Crafted Suffix Modifier \"of the Jaguar\" (Tier: 2) — Attribute }\n+29(28-30) to Dexterity\n";
+const RARITY_SUFFIX: &str =
+    "{ Suffix Modifier \"of Archaeology\" (Tier: 1) }\n17(15-18)% increased Rarity of Items found\n";
+const RARITY_PREFIX: &str =
+    "{ Prefix Modifier \"Hoarder's\" (Tier: 1) }\n17(16-19)% increased Rarity of Items found\n";
+const CRAFTED: &str =
+    "{ Crafted Suffix Modifier \"of the Jaguar\" (Tier: 2) — Attribute }\n+29(28-30) to Dexterity\n";
+const LIFE: &str = "{ Prefix Modifier \"Stout\" (Tier: 6) — Life }\n+75(60-79) to maximum Life\n";
+const COLD_SUFFIX: &str =
+    "{ Suffix Modifier \"of the Ice\" (Tier: 2) — Elemental, Cold, Resistance }\n\
+    +39(36-40)% to Cold Resistance\n";
+
+const RARITY_P: &str = "prefix-increased-rarity-of-items-found";
+const RARITY_S: &str = "suffix-increased-rarity-of-items-found";
+
+#[test]
+fn the_item_as_held_reads_at_every_step() {
+    let as_a_prefix = RARE_HELMET.replace(RARITY_SUFFIX, RARITY_PREFIX);
+    let both = RARE_HELMET.replace(RARITY_SUFFIX, &format!("{RARITY_PREFIX}{RARITY_SUFFIX}"));
+    for (what, text) in [
+        ("a suffix", RARE_HELMET),
+        ("a prefix", &as_a_prefix),
+        ("both, at one value", &both),
+    ] {
+        // Of a pair that shares a line a reveal is refused, as ever: one line
+        // of a tooltip may be the sum of the two.
+        let refused: &[&str] = match text == both {
+            true => &["after the reveal: the lines read more than one way"; 2],
+            false => &[],
+        };
+        assert_eq!(not_as_held(text, [LIFE, FIRE_SUFFIX]), refused, "{what}");
+        // As the game draws it, and with the headers that settle it alone.
+        let item = parse(text);
+        for step in steps() {
+            for tip in [
+                as_drawn(text, "Helmet", false),
+                as_drawn(text, "Helmet", true),
+                tooltip(text, true),
+            ] {
+                let read = classed(&tip, &item, step);
+                assert_eq!(read, ReadKind::Unchanged, "{what}, {step:?}");
+            }
+        }
+    }
+    // The control: the held lines in another order are the same item, and the
+    // held one gone is no longer it.
+    let item = parse(RARE_HELMET);
+    let mut turned = tooltip(RARE_HELMET, false);
+    turned.lines.reverse();
+    let gone = tooltip(&RARE_HELMET.replace(RARITY_SUFFIX, ""), false);
+    for step in [StepChange::default(), at_most(1, 1), at_most(0, 1)] {
+        assert_eq!(classed(&turned, &item, step), ReadKind::Unchanged);
+        let read = changed(classed(&gone, &item, step));
+        assert_eq!(key(&read).mods.len(), 2, "{step:?}");
+    }
+}
+
+#[test]
+fn every_modifier_only_an_essence_adds_or_worded_twice_reads_as_held() {
+    fn check(data: &'static ClassData) -> Vec<String> {
+        let mut found = Vec::new();
+        for m in &data.mods {
+            let twice = data.mods.iter().any(|o| same_words(m, o));
+            if m.section != Section::Essence && !twice {
+                continue;
+            }
+            let variant = a_variant(data, m);
+            let news = [Kind::Prefix, Kind::Suffix].map(|side| ordinary(data, variant, side, m));
+            // Its best tier at the one end, its worst at the other.
+            let tiers = m.tiers_on(variant);
+            let mut texts = vec![
+                written(m, &tiers[0], 0),
+                written(m, &tiers[tiers.len() - 1], 1),
+            ];
+            texts.dedup();
+            for text in &texts {
+                let text = made_up(data, variant, "Rare", text);
+                let wrong = not_as_held(&text, [&news[0], &news[1]]);
+                found.push(format!("{} {}: {wrong:?}", data.class, m.id));
+            }
+        }
+        found
+    }
+    let found = over_every_class(check);
+    let wrong: Vec<&String> = found.iter().filter(|f| !f.ends_with(": []")).collect();
+    assert!(
+        wrong.is_empty(),
+        "{} of {}: {wrong:#?}",
+        wrong.len(),
+        found.len()
+    );
+    // 215 only an essence or an alloy adds and the two each of 18 wordings.
+    assert!(found.len() >= 215 + 36, "{}", found.len());
+}
+
+#[test]
+fn a_new_modifier_worded_alike_on_both_sides_is_still_refused() {
+    let before = RARE_HELMET.replace(RARITY_SUFFIX, "");
+    let item = parse(&before);
+    let after = format!("{before}{RARITY_SUFFIX}");
+    for step in steps() {
+        for (what, text) in [
+            ("beside the held ones", &after),
+            ("for a held one", &after.replace(CRAFTED, "")),
+        ] {
+            let read = classed(&tooltip(text, false), &item, step);
+            assert_eq!(
+                read,
+                ReadKind::Unreadable(Unreadable::Ambiguous),
+                "{what}, {step:?}"
+            );
+        }
+    }
+    // Under the note it is no bone's work, whichever side it is on.
+    for side in [Kind::Prefix, Kind::Suffix] {
+        let waiting = parse(&unrevealed(&before, side));
+        assert_eq!(
+            classed(&noted(&after), &item, leaves(Some(side))),
+            UNACCOUNTED
+        );
+        assert_eq!(classed(&noted(&after), &waiting, REVEALS), UNACCOUNTED);
+        // The reveal: the side that waited tells it.
+        let read = changed(classed(&tooltip(&after, false), &waiting, REVEALS));
+        let id = if side == Kind::Prefix {
+            RARITY_P
+        } else {
+            RARITY_S
+        };
+        assert!(has(&key(&read), id, 1), "{side:?}");
+    }
+
+    // The held one with another value: rerolled, or gone and its twin landed.
+    let held = parse(RARE_HELMET);
+    let other = RARE_HELMET.replace("17(15-18)%", "16(15-18)%");
+    let refused = |read: ReadKind, what: &dyn std::fmt::Debug| {
+        assert!(
+            matches!(read, ReadKind::Unreadable(_)),
+            "{what:?}: {}",
+            said(&read)
+        );
+    };
+    for step in steps() {
+        refused(classed(&tooltip(&other, false), &held, step), &step);
+    }
+    for side in [Kind::Prefix, Kind::Suffix] {
+        let waiting = parse(&unrevealed(RARE_HELMET, side));
+        refused(
+            classed(&noted(&other), &held, leaves(Some(side))),
+            &"the bone",
+        );
+        refused(classed(&noted(&other), &waiting, REVEALS), &"waiting");
+        let revealed = format!("{other}{}", [LIFE, FIRE_SUFFIX][side as usize]);
+        refused(
+            classed(&tooltip(&revealed, false), &waiting, REVEALS),
+            &"the reveal",
+        );
+    }
+}
+
+#[test]
+fn a_second_rarity_beside_the_held_one_is_read() {
+    let suffix = |value: u32| RARITY_SUFFIX.replace("17(", &format!("{value}("));
+    let bare = RARE_HELMET.replace(RARITY_SUFFIX, "");
+    for (what, held, new, lands) in [
+        ("a suffix", RARITY_PREFIX.to_string(), suffix(15), RARITY_S),
+        (
+            "a suffix, either's value",
+            RARITY_PREFIX.to_string(),
+            suffix(18),
+            RARITY_S,
+        ),
+        (
+            "a suffix, the held value",
+            RARITY_PREFIX.to_string(),
+            suffix(17),
+            RARITY_S,
+        ),
+        ("a prefix", suffix(18), RARITY_PREFIX.to_string(), RARITY_P),
+    ] {
+        let before = format!("{bare}{held}");
+        let item = parse(&before);
+        // Whichever of the two the tooltip draws first.
+        for after in [format!("{before}{new}"), format!("{bare}{new}{held}")] {
+            for step in [
+                StepChange::default(),
+                at_most(1, 0),
+                at_most(1, 1),
+                by_an_essence(1, 0),
+                by_an_essence(1, 1),
+            ] {
+                let read = changed(classed(&tooltip(&after, false), &item, step));
+                assert_eq!(key(&read), key(&parse(&after)), "{what}, {step:?}");
+                assert!(has(&key(&read), lands, 1), "{what}, {step:?}");
+            }
+        }
+        // An orb that takes another one for it.
+        let swapped = format!("{before}{new}").replace(CRAFTED, "");
+        let read = changed(classed(&tooltip(&swapped, false), &item, at_most(1, 1)));
+        assert_eq!(key(&read), key(&parse(&swapped)), "{what}");
+    }
+}
+
+#[test]
+fn a_full_side_tells_a_new_modifiers_side() {
+    let bare = RARE_HELMET.replace(RARITY_SUFFIX, "");
+    let steps = [
+        StepChange::default(),
+        at_most(1, 0),
+        at_most(1, 1),
+        by_an_essence(1, 0),
+    ];
+    let two_suffixes = format!("{bare}{COLD_SUFFIX}");
+    let mana = MANA.replace("(Tier: 5)", "(Tier: 3)");
+    let two_prefixes = format!("{bare}{LIFE}");
+    for (one_free, full, lands, twin) in [
+        (
+            &two_suffixes,
+            format!("{two_suffixes}{FIRE_SUFFIX}"),
+            RARITY_PREFIX,
+            RARITY_P,
+        ),
+        (
+            &two_prefixes,
+            format!("{two_prefixes}{mana}"),
+            RARITY_SUFFIX,
+            RARITY_S,
+        ),
+    ] {
+        for step in steps {
+            let land = |before: &str| {
+                let after = tooltip(&format!("{before}{lands}"), false);
+                classed(&after, &parse(before), step)
+            };
+            let read = changed(land(&full));
+            assert_eq!(key(&read), key(&parse(&format!("{full}{lands}"))));
+            assert!(has(&key(&read), twin, 1), "{step:?}");
+            // The control: with a place free on it, both sides are possible.
+            let refused = ReadKind::Unreadable(Unreadable::Ambiguous);
+            assert_eq!(land(one_free), refused, "{twin}, {step:?}");
+        }
+    }
+    // An orb that may have made the place itself does not tell it.
+    let full = format!("{two_suffixes}{FIRE_SUFFIX}");
+    let after = format!("{full}{RARITY_PREFIX}").replace(COLD_SUFFIX, "");
+    assert_eq!(
+        classed(&tooltip(&after, false), &parse(&full), at_most(1, 1)),
+        ReadKind::Unreadable(Unreadable::Ambiguous)
+    );
+
+    // A magic item holds one of each.
+    let magic = |mods: &str| {
+        let head = "Item Class: Helmets\nRarity: Magic\nHunter Hood\n--------\nItem Level: 79\n--------\n";
+        format!("{head}{mods}")
+    };
+    for (held, lands) in [(CRAFTED, RARITY_PREFIX), (LIFE, RARITY_SUFFIX)] {
+        let after = magic(&format!("{held}{lands}"));
+        let read = classed(&tooltip(&after, false), &parse(&magic(held)), at_most(1, 0));
+        assert_eq!(key(&changed(read)), key(&parse(&after)), "{lands}");
+    }
+
+    // How many a jewel holds of a side is not established: two of one side and
+    // a third of its words are not told from the other side's.
+    let jewels = class("Jewels");
+    let twin = |id: &str| jewels.find_mod(id).unwrap();
+    let ours =
+        twin("suffix-notable-passive-skills-in-radius-also-grant-of-damage-taken-recouped-as-life");
+    let theirs = twin("desecrated-prefix-notable-passive-skills-in-radius-also-grant-of-damage-taken-recouped-as-life");
+    assert!(same_words(ours, theirs) && ours.kind != theirs.kind);
+    let variant = a_variant(jewels, ours);
+    let mut suffixes = jewels.mods.iter().filter(|m| {
+        m.section == Section::Normal
+            && m.kind == Kind::Suffix
+            && m.lines.len() == 1
+            && !m.shares_family(&ours.family)
+            && m.tiers_on(variant).len() == 1
+    });
+    let held: String = (0..2)
+        .map(|_| suffixes.next().expect("a suffix"))
+        .map(|m| written(m, &m.tiers_on(variant)[0], 0))
+        .collect();
+    let (before, new) = (
+        made_up(jewels, variant, "Rare", &held),
+        &ours.tiers_on(variant)[0],
+    );
+    let value = theirs.tiers_on(variant)[0].values[0];
+    let shared = (0..2).find(|end| {
+        let (low, high) = ch_data::low_high(value);
+        (low..=high).contains(&new.values[0][*end])
+    });
+    let after = format!(
+        "{before}{}",
+        written(ours, new, shared.expect("a value of both"))
+    );
+    assert_eq!(
+        classed(
+            &tooltip(&after, false),
+            &parse(&before),
+            StepChange::default()
+        ),
+        ReadKind::Unreadable(Unreadable::Ambiguous)
+    );
+}
+
+#[test]
+fn an_exalt_never_lands_a_twin_only_a_desecration_adds() {
+    fn check(data: &'static ClassData) -> Vec<String> {
+        let mut found = Vec::new();
+        for theirs in data
+            .mods
+            .iter()
+            .filter(|m| m.section == Section::Desecrated)
+        {
+            let same = |m: &&DataMod| m.section == Section::Normal && same_words(m, theirs);
+            let Some(ours) = data.mods.iter().find(same) else {
+                continue;
+            };
+            let variant = a_variant(data, theirs);
+            let other = ordinary(data, variant, ours.kind.other(), ours);
+            let before = made_up(data, variant, "Rare", &other);
+            let item = parse(&before);
+            for (tier, end) in ours.tiers_on(variant).iter().flat_map(|t| [(t, 0), (t, 1)]) {
+                let after = format!("{before}{}", written(ours, tier, end));
+                let tip = tooltip(&after, false);
+                for step in [
+                    at_most(1, 0),
+                    at_most(1, 1),
+                    by_an_essence(1, 1),
+                    at_most(2, 0),
+                ] {
+                    let read = classed(&tip, &item, step);
+                    let theirs = |i: &Item| key(i).mods.iter().any(|(id, _)| *id == theirs.id);
+                    let right = match &read {
+                        ReadKind::Changed(i) => !theirs(i) && key(i) == key(&parse(&after)),
+                        // Its values are of two of its own tiers.
+                        ReadKind::Unreadable(why) => *why == Unreadable::AmbiguousTier,
+                        _ => false,
+                    };
+                    let kind = if !right {
+                        "wrong"
+                    } else if matches!(read, ReadKind::Changed(_)) {
+                        "read"
+                    } else {
+                        "open"
+                    };
+                    let what = format!("{} {} T{} {step:?}", data.class, ours.id, tier.tier);
+                    found.push(format!("{kind} {what}: {}", said(&read)));
+                }
+            }
+        }
+        found
+    }
+    let found = over_every_class(check);
+    let of = |kind: &str| found.iter().filter(|f| f.starts_with(kind)).count();
+    let wrong: Vec<&String> = found.iter().filter(|f| f.starts_with("wrong")).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    assert!(
+        of("read") > 5 * of("open").max(1),
+        "{} {}",
+        of("read"),
+        of("open")
+    );
+
+    // The controls: where nothing is known of the step, and at the reveal of an
+    // item that waits on both twins' side, it may be either.
+    let traps = class("Traps");
+    let ours = traps.find_mod("suffix-to-trap-limit").unwrap();
+    let variant = a_variant(traps, ours);
+    let before = made_up(
+        traps,
+        variant,
+        "Rare",
+        &ordinary(traps, variant, Kind::Prefix, ours),
+    );
+    let after = format!("{before}{}", written(ours, &ours.tiers_on(variant)[1], 0));
+    let refused = ReadKind::Unreadable(Unreadable::Ambiguous);
+    let tip = tooltip(&after, false);
+    assert_eq!(
+        classed(&tip, &parse(&before), StepChange::default()),
+        refused
+    );
+    let waiting = parse(&unrevealed(&before, Kind::Suffix));
+    assert_eq!(classed(&tip, &waiting, REVEALS), refused);
+}
+
+/// The Celestial Alloy of a wand: two lines, each also an ordinary modifier's.
+const CELESTIAL: &str = "essence-prefix-celestial-alloy";
+
+/// A made-up wand with `mods`, and Celestial Alloy's modifier as a copy.
+fn wand(mods: &str) -> String {
+    made_up(class("Wands"), "all", "Rare", mods)
+}
+
+fn celestial() -> String {
+    let alloy = class("Wands")
+        .find_mod(CELESTIAL)
+        .expect("the alloy's modifier");
+    assert_eq!((alloy.lines.len(), alloy.section), (2, Section::Essence));
+    written(alloy, &alloy.tiers_on("all")[0], 0)
+}
+
+const CAST_SPEED: &str =
+    "{ Suffix Modifier \"of Expertise\" (Tier: 5) — Caster, Speed }\n17(16-18)% increased Cast Speed\n";
+
+#[test]
+fn a_held_line_without_its_number_is_refused_at_every_step() {
+    let alloyed = wand(&format!("{}{CAST_SPEED}", celestial()));
+    for (text, line) in [
+        (RARE_HELMET, "17% increased Rarity of Items found"),
+        (RARE_HELMET, "+163 to Evasion Rating"),
+        (HELMET, "42% increased Armour and Evasion"),
+        (HELMET, "+42 to maximum Life"),
+        (&alloyed, "+142 to maximum Mana"),
+        (&alloyed, "17% increased Cast Speed"),
+    ] {
+        let item = parse(text);
+        let lost: String = line.chars().filter(|c| !c.is_ascii_digit()).collect();
+        assert!(lost.len() < line.len());
+        for step in steps() {
+            let read = classed(&tooltip(text, false).replace(line, &lost), &item, step);
+            assert_eq!(read, UNACCOUNTED, "{line}, {step:?}");
+        }
+        for side in [Kind::Prefix, Kind::Suffix] {
+            let waiting = parse(&unrevealed(text, side));
+            let tip = noted(text).replace(line, &lost);
+            assert_eq!(
+                classed(&tip, &item, leaves(Some(side))),
+                UNACCOUNTED,
+                "{line}"
+            );
+            assert_eq!(classed(&tip, &waiting, REVEALS), UNACCOUNTED, "{line}");
+            let mut tip = tooltip(text, false).replace(line, &lost);
+            tip.lines.push("+25% to Fire Resistance".to_string());
+            assert_eq!(classed(&tip, &waiting, REVEALS), UNACCOUNTED, "{line}");
+        }
+    }
+}
+
+#[test]
+fn a_modifier_that_starts_with_the_class_name_is_read() {
+    for (class_name, one, id) in [
+        (
+            "Bows",
+            "Bow",
+            "suffix-bow-attacks-have-surpassing-chance-to-fire-an-additional-projectile",
+        ),
+        (
+            "Daggers",
+            "Dagger",
+            "desecrated-prefix-dagger-skills-have-chance-to-double-number-of-projectiles-fired",
+        ),
+        (
+            "Traps",
+            "Trap",
+            "desecrated-prefix-traps-have-surpassing-chance-to-rearm",
+        ),
+    ] {
+        let data = class(class_name);
+        let m = data.find_mod(id).expect("the modifier");
+        let variant = a_variant(data, m);
+        let news = [Kind::Prefix, Kind::Suffix].map(|side| ordinary(data, variant, side, m));
+        let theirs = written(m, &m.tiers_on(variant)[0], 0);
+        let bare = made_up(
+            data,
+            variant,
+            "Rare",
+            &news[(m.kind == Kind::Prefix) as usize],
+        );
+        let text = format!("{bare}{theirs}");
+        let alone = made_up(data, variant, "Rare", &theirs);
+        assert_eq!(not_as_held(&alone, [&news[0], &news[1]]), [""; 0], "{one}");
+        let (item, before) = (parse(&text), parse(&bare));
+        let number = |line: &str| line.chars().any(|c| c.is_ascii_digit());
+        for alt in [false, true] {
+            let tip = as_drawn(&text, one, alt);
+            for step in steps() {
+                assert_eq!(
+                    classed(&tip, &item, step),
+                    ReadKind::Unchanged,
+                    "{one} {step:?}"
+                );
+            }
+            // It lands, and it goes.
+            let any = StepChange::default();
+            assert_eq!(
+                key(&changed(classed(&tip, &before, any))),
+                key(&item),
+                "{one}"
+            );
+            let gone = as_drawn(&bare, one, alt);
+            assert_eq!(
+                key(&changed(classed(&gone, &item, any))),
+                key(&before),
+                "{one}"
+            );
+
+            // With its number lost it is refused, also where the class line
+            // should stand: it is not taken for that one.
+            let mut lost = tip.clone();
+            let line = lost.lines.iter_mut().rfind(|l| l.starts_with(one)).unwrap();
+            assert!(number(line));
+            line.retain(|c| !c.is_ascii_digit());
+            assert_eq!(classed(&lost, &item, any), UNACCOUNTED, "{one}");
+            lost.lines.remove(0);
+            lost.lines.rotate_right(1);
+            assert!(lost.lines[0].starts_with(one) && !number(&lost.lines[0]));
+            assert_eq!(classed(&lost, &item, any), UNACCOUNTED, "{one}");
+            // With its number it is read there.
+            let mut first = tip.clone();
+            first.lines.remove(0);
+            first.lines.rotate_right(1);
+            assert_eq!(classed(&first, &item, any), ReadKind::Unchanged, "{one}");
+        }
+        // The first line may hold more than the class; another line may not.
+        let mut more = as_drawn(&text, one, false);
+        more.lines[0].push_str(" Equipped");
+        assert_eq!(
+            classed(&more, &item, StepChange::default()),
+            ReadKind::Unchanged
+        );
+        more.lines.rotate_left(1);
+        assert_eq!(classed(&more, &item, StepChange::default()), UNACCOUNTED);
+    }
+}
+
+#[test]
+fn an_alloys_modifier_reads_when_held_and_when_it_lands() {
+    let mana_wand =
+        wand(&format!("{MANA}{CAST_SPEED}").replace("(Tier: 5) — Mana", "(Tier: 4) — Mana"));
+    let after = wand(&format!("{}{CAST_SPEED}", celestial()));
+    let held = parse(&after);
+    let news = [Kind::Prefix, Kind::Suffix].map(ordinary_of_a_wand);
+    assert_eq!(not_as_held(&after, [&news[0], &news[1]]), [""; 0]);
+    let new = &news[1];
+    assert_eq!(
+        classed(&as_drawn(&after, "Wand", true), &held, at_most(1, 1)),
+        ReadKind::Unchanged
+    );
+
+    // It lands by an alloy, which takes one off: a prefix, and the suffix beside
+    // the held ones.
+    let tip = tooltip(&after, false);
+    let before = parse(&mana_wand);
+    let swap = by_an_essence(1, 1);
+    let read = changed(classed(&tip, &before, swap));
+    assert!(has(&key(&read), CELESTIAL, 1));
+    assert_as_grabbed(read, &after);
+    // At any other step nothing adds it: its lines are never it.
+    for step in steps().into_iter().filter(|s| *s != swap) {
+        if let ReadKind::Changed(read) = classed(&tip, &before, step) {
+            assert!(!has(&key(&read), CELESTIAL, 1), "{step:?}");
+        }
+    }
+    let waiting = parse(&unrevealed(&mana_wand, Kind::Prefix));
+    let read = classed(
+        &tooltip(&format!("{mana_wand}{}", celestial()), false),
+        &waiting,
+        REVEALS,
+    );
+    assert!(matches!(read, ReadKind::Unreadable(_)), "{}", said(&read));
+
+    // An item that holds it goes on: its craft's next steps change others.
+    for (step, text) in [
+        (at_most(1, 0), format!("{after}{new}")),
+        (
+            at_most(1, 1),
+            format!("{after}{new}").replace(CAST_SPEED, ""),
+        ),
+        (at_most(0, 1), after.replace(CAST_SPEED, "")),
+        (at_most(0, 1), after.replace(&celestial(), "")),
+    ] {
+        let read = changed(classed(&tooltip(&text, false), &held, step));
+        assert_eq!(key(&read), key(&parse(&text)), "{step:?}");
+        assert_as_grabbed(read, &text);
+    }
+
+    // Two ordinary modifiers with its two lines: beside a swap by an alloy, or
+    // on an item that holds it, they may be it summed into one of them. An orb
+    // on an item without it cannot bring it.
+    let level =
+        "{ Prefix Modifier \"Mage's\" (Tier: 3) — Caster }\n+1 to Level of all Spell Skills\n";
+    let plain = parse(&wand(&format!("{level}{CAST_SPEED}")));
+    let mana = "{ Prefix Modifier \"Blue\" (Tier: 1) — Mana }\n+155(150-164) to maximum Mana\n";
+    let pair = tooltip(&wand(&format!("{level}{mana}")), false);
+    let hidden = |step| {
+        let read = one(pair.boxed());
+        classify_step_detailed(&read, &plain, step)
+    };
+    let (read, detail) = hidden(swap);
+    assert_eq!(read, ReadKind::Unreadable(Unreadable::Ambiguous));
+    let Some(RefusalDetail::Hybrid { hybrid, .. }) = detail else {
+        panic!("{detail:?}");
+    };
+    assert_eq!(hybrid, CELESTIAL);
+    changed(hidden(at_most(1, 1)).0);
+}
+
+/// An ordinary modifier of a wand to stand beside Celestial Alloy's.
+fn ordinary_of_a_wand(side: Kind) -> String {
+    let wands = class("Wands");
+    ordinary(wands, "all", side, wands.find_mod(CELESTIAL).unwrap())
+}
+
+#[test]
+fn a_line_only_an_essence_adds_is_not_read_as_another() {
+    fn check(data: &'static ClassData) -> Vec<String> {
+        let mut found = Vec::new();
+        for m in data.mods.iter().filter(|m| m.section == Section::Essence) {
+            // With the words of an ordinary one, or in each of its lines with
+            // those of one, it is that where nothing adds it.
+            let alike = |line: &String| {
+                let one = |o: &DataMod| o.lines.len() == 1 && o.lines[0].eq_ignore_ascii_case(line);
+                data.mods.iter().any(|o| o.id != m.id && one(o))
+            };
+            let twin = m.lines.iter().all(alike);
+            let variant = a_variant(data, m);
+            let other = ordinary(data, variant, m.kind.other(), m);
+            let before = made_up(data, variant, "Rare", &other);
+            let item = parse(&before);
+            let after = format!("{before}{}", written(m, &m.tiers_on(variant)[0], 0));
+            let tip = tooltip(&after, false);
+            for step in steps() {
+                let read = classed(&tip, &item, step);
+                let right = match &read {
+                    ReadKind::Changed(i) if step == by_an_essence(1, 1) => {
+                        key(i) == key(&parse(&after))
+                    }
+                    ReadKind::Unreadable(_) => {
+                        step != by_an_essence(1, 1) || (twin && m.lines.len() == 1)
+                    }
+                    ReadKind::Changed(_) => twin,
+                    _ => false,
+                };
+                let kind = if right { "right" } else { "wrong" };
+                let what = format!("{} {} {step:?}", data.class, m.id);
+                found.push(format!("{kind} {twin} {what}: {}", said(&read)));
+            }
+        }
+        found
+    }
+    let found = over_every_class(check);
+    let wrong: Vec<&String> = found.iter().filter(|f| f.starts_with("wrong")).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    assert_eq!(found.len(), 215 * steps().len());
+    // Adaptive Alloy on Sceptres and the alloys of two lines, few of the 215.
+    let twins = found.iter().filter(|f| f.starts_with("right true")).count();
+    assert!(
+        twins > 0 && twins < found.len() / 10,
+        "{twins} of {}",
+        found.len()
+    );
+
+    // The one the owner may meet: "Magnitude of Ailments" of a Prismatic Alloy
+    // beside the ordinary "Magnitude of Damaging Ailments".
+    let bows = class("Bows");
+    let ordinary_one = bows
+        .find_mod("suffix-increased-magnitude-of-damaging-ailments-you-inflict")
+        .unwrap();
+    let theirs = ordinary_one
+        .tiers_on("all")
+        .iter()
+        .find(|t| t.values == [[20.0, 30.0]]);
+    let before = made_up(bows, "all", "Rare", "");
+    let after = format!("{before}{}", written(ordinary_one, theirs.unwrap(), 0));
+    let read = changed(classed(
+        &tooltip(&after, false),
+        &parse(&before),
+        at_most(1, 0),
+    ));
+    assert_eq!(key(&read), key(&parse(&after)), "the control");
+}
+
+#[test]
+fn the_item_read_after_an_essence_equals_the_grab() {
+    /// What each essence, alloy or liquid emotion of the class leaves on an
+    /// item, on the first variant it gives a modifier of the data.
+    fn check(data: &'static ClassData) -> Vec<String> {
+        let mut found = Vec::new();
+        for e in data.essences.iter().chain(&data.liquid) {
+            let known = |b: &&ch_data::Base| e.matches.get(&b.variant).is_some_and(Option::is_some);
+            let Some(variant) = data.bases.iter().find(known).map(|b| b.variant.as_str()) else {
+                continue;
+            };
+            let matched = e.matches[variant].as_ref().unwrap();
+            let m = data.find_mod(&matched.mod_id).expect("its modifier");
+            let tier = m
+                .tiers_on(variant)
+                .iter()
+                .find(|t| t.tier == matched.tier)
+                .unwrap();
+            // Words of two modifiers are refused with neither held.
+            if data.mods.iter().any(|o| same_words(m, o)) {
+                continue;
+            }
+            let removes = e.removes == Some(true) || !data.liquid.is_empty();
+            let beside = ordinary(data, variant, m.kind.other(), m);
+            let taken = ordinary(data, variant, m.kind, m);
+            let new = written(m, tier, 0)
+                .replace("Crafted ", "")
+                .replacen("{ ", "{ Crafted ", 1);
+            let after = made_up(data, variant, "Rare", &format!("{beside}{new}"));
+            // One that only adds makes a magic item rare.
+            let (before, step) = if removes {
+                let before = made_up(data, variant, "Rare", &format!("{beside}{taken}"));
+                (before, by_an_essence(1, 1))
+            } else {
+                (
+                    made_up(data, variant, "Magic", &beside),
+                    by_an_essence(1, 0),
+                )
+            };
+            let read = classed(&tooltip(&after, false), &parse(&before), step);
+            let grabbed = parse(&after);
+            assert!(grabbed.modifiers.iter().any(|m| m.crafted), "{after}");
+            let what = format!("{} {}", data.class, e.name);
+            found.push(match read {
+                ReadKind::Changed(read) => {
+                    assert_eq!(ch_data::join(&read), ch_data::join(&grabbed), "{what}");
+                    let read = as_read(*read);
+                    assert_eq!(read.modifiers, as_read(grabbed.clone()).modifiers, "{what}");
+                    // The name of an item that became rare is not read.
+                    assert!(!removes || read == as_read(grabbed), "{what}");
+                    "read".to_string()
+                }
+                // Values of two tiers: refused, as after any step.
+                ReadKind::Unreadable(Unreadable::AmbiguousTier) => "open".to_string(),
+                other => format!("{what}: {}", said(&other)),
+            });
+        }
+        found
+    }
+    let found = over_every_class(check);
+    let of = |kind: &str| found.iter().filter(|f| *f == kind).count();
+    let mut rest: Vec<&String> = found
+        .iter()
+        .filter(|f| !["read", "open"].contains(&f.as_str()))
+        .collect();
+    rest.sort();
+    // Long lines all but a word alike, refused after any step: `Chaos Damage`
+    // and `Cold Damage`, and `Armour` and `Break Armour`.
+    let near = ["Greed", "Guilt", "Ire"]
+        .map(|l| format!("Jewels Ancient Diluted Liquid {l}: the lines read more than one way"));
+    assert_eq!(rest, near.iter().collect::<Vec<_>>(), "of {}", found.len());
+    assert!(
+        of("read") > 400 && of("open") * 10 < of("read"),
+        "{} {}",
+        of("read"),
+        of("open")
+    );
+
+    // An essence's modifier in the place of a revealed one of the same words is
+    // a new one: crafted, no longer desecrated.
+    let life = |mark: &str, name: &str, tier: u32, value: u32| {
+        format!("{{ {mark}Prefix Modifier \"{name}\" (Tier: {tier}) }}\n+{value} to maximum Life\n")
+    };
+    let bare = RARE_HELMET.replace("Crafted ", "");
+    let before = parse(&format!("{bare}{}", life("Desecrated ", "Stout", 6, 75)));
+    assert!(before.has_desecrated());
+    let after = format!("{bare}{}", life("Crafted ", "Rotund", 4, 104));
+    let tip = tooltip(&after, false);
+    assert_as_grabbed(changed(classed(&tip, &before, by_an_essence(1, 1))), &after);
+    // The controls: an orb's is not crafted, and at an essence's step neither
+    // is one of a tier no essence gives, nor one the item held.
+    let read = changed(classed(&tip, &before, at_most(1, 1)));
+    assert!(!read.modifiers.iter().any(|m| m.crafted));
+    let tip = tooltip(&format!("{bare}{}", life("", "Fecund", 1, 165)), false);
+    let read = changed(classed(&tip, &parse(&bare), by_an_essence(1, 1)));
+    assert!(!read.modifiers.iter().any(|m| m.crafted));
+}
+
+#[test]
+fn a_held_pair_that_shares_a_line_is_named() {
+    let pair =
+        "prefix-increased-physical-damage and prefix-increased-physical-damage-2 share a line";
+    let calamity = "\n{ Suffix Modifier \"of Calamity\" (Tier: 3) — Attack, Critical }\n40(37-46)% increased Critical Hit Chance";
+    let after = hybrid_crossbow_text();
+    let before = after.replace(calamity, "");
+    let waiting = parse(&unrevealed(&before, Kind::Suffix));
+    // At a step that removes one, and after a reveal.
+    for (tip, item, step) in [
+        (tooltip(&before, false), &parse(&after), at_most(0, 1)),
+        (tooltip(&after, false), &waiting, REVEALS),
+    ] {
+        let detail = refusal(tip.boxed(), item, step, Unreadable::Ambiguous).unwrap();
+        assert_eq!(detail.to_string(), pair, "{step:?}");
+    }
+}
+
+#[test]
+fn a_refusals_detail_names_the_last_header_a_held_modifier_and_the_alt_form() {
+    let item = parse(HELMET);
+    let any = StepChange::default();
+    let detail = |read: TooltipBox| {
+        let detail = refusal(read, &item, any, Unreadable::UnaccountedLine);
+        detail.expect("a line").to_string()
+    };
+    // A header with nothing under it at the tooltip's end is the line named.
+    let mut tip = tooltip(HELMET, true);
+    tip.lines
+        .push("Prefix Modifier \"Beryl\" (Tier: 10)".to_string());
+    let n = tip.lines.len();
+    let said = detail(over_a_scene(&tip, 1440, &[]));
+    assert!(
+        said.starts_with(&format!("line {n} of {n}, 24 px")),
+        "{said}"
+    );
+
+    // Several of the helmet's modifiers have the words of the hybrid's line;
+    // the one named is the one it holds.
+    let line = "42% increased Armour and Evasion";
+    let lost = |tip: Tip| {
+        let mut tip = tip;
+        let at = tip.lines.iter().position(|l| l.starts_with("42")).unwrap();
+        tip.lines[at] = "% increased Armour and Evasion".to_string();
+        tip
+    };
+    let same: Vec<&str> = class("Helmets")
+        .mods
+        .iter()
+        .filter(|m| !m.tiers_on("str_dex").is_empty())
+        .filter(|m| m.lines.iter().any(|l| l.replace('#', "42") == line))
+        .map(|m| m.id.as_str())
+        .collect();
+    assert!(same.len() > 2 && same.contains(&HYBRID), "{same:?}");
+    let nearest = format!(", words 4, numbers 0, nearest {HYBRID} at 100 of 100");
+    let plain = detail(over_a_scene(
+        &lost(as_drawn(HELMET, "Helmet", false)),
+        1440,
+        &[],
+    ));
+    assert!(plain.ends_with(&nearest), "{plain}");
+    let alt = detail(over_a_scene(
+        &lost(as_drawn(HELMET, "Helmet", true)),
+        1440,
+        &[],
+    ));
+    assert!(alt.ends_with(&format!("{nearest}, Alt form")), "{alt}");
+
+    // No word and no number of the tooltip is in any of it.
+    let mut odd = as_drawn(HELMET, "Helmet", true);
+    odd.lines.push("Qworvex 7731 zintle 88".to_string());
+    let said = detail(over_a_scene(&odd, 1440, &[]));
+    for private in [
+        "Qworvex", "7731", "zintle", "88", "Grim", "Visor", "Cryptic", "267",
+    ] {
+        assert!(!said.contains(private), "{private}: {said}");
+    }
+}
+
+#[test]
+fn a_read_says_when_it_left_out_the_scenes_text() {
+    let item = parse(HELMET);
+    let any = StepChange::default();
+    let left_out = |tip: &Tip, scene: &[(i32, &str)], step: StepChange| {
+        let read = one(over_a_scene(tip, 1440, scene));
+        let judged = judge_step(&read, &item, step);
+        let detailed = classify_step_detailed(&read, &item, step);
+        assert_eq!((judged.kind, judged.detail), detailed);
+        judged.left_out
+    };
+    let tip = tooltip(HELMET, false);
+    for (scene, want) in [
+        (&[][..], false),
+        (&[GOLD], true),
+        (&[ICON], true),
+        // Refused with it: nothing was left out.
+        (&[(24, GOLD.1)], false),
+        // An interface string is no text of the scene.
+        (&[(24, "Alt Inspect")], false),
+    ] {
+        assert_eq!(left_out(&tip, scene, any), want, "{scene:?}");
+    }
+    // The near text beside a held modifier too few is kept, and refused; the
+    // far one is left out of a refused read too.
+    let less = tooltip(&HELMET.replace(DEXTERITY, ""), false);
+    assert!(!left_out(&less, &[ICON], any));
+    let mut odd = tip.clone();
+    odd.lines.push("zorb".to_string());
+    assert!(left_out(&odd, &[GOLD], any));
+    // No tooltip of the item, no text of its scene.
+    assert!(!judge_step(&TooltipRead::NoTooltip, &item, any).left_out);
 }
 
 // ---------------------------------------------------------------------------

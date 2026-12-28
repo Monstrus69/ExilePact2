@@ -729,6 +729,70 @@ fn black_copies_and_the_minute_line_are_logged() {
     assert!(minute[0].ends_with(" ms"));
 }
 
+/// `text`'s tooltip where it stands on the game's client, its lines a line
+/// apart, with `below` far under the last: text of the scene.
+fn over_a_scene(text: &str, below: Option<&str>) -> TooltipRead {
+    let TooltipRead::Boxes(mut boxes) = tooltip_of(text) else {
+        panic!("no tooltip");
+    };
+    let tip = &mut boxes[0];
+    tip.copy_height = 1440;
+    let own = tip.lines.len();
+    if let Some(below) = below {
+        let mut line = tip.lines[0].clone();
+        line.text = below.to_string();
+        tip.lines.push(line);
+    }
+    for (n, line) in tip.lines.iter_mut().enumerate() {
+        let top = 200 + 34 * n as i32 + if n < own { 0 } else { 300 };
+        (line.bbox.left, line.bbox.right) = (900, 1300);
+        (line.bbox.top, line.bbox.bottom) = (top, top + 20);
+    }
+    TooltipRead::Boxes(boxes)
+}
+
+/// The minute line says in how many reads text below the tooltip was left out,
+/// how often and never what, and nothing in a minute without one.
+#[test]
+fn text_left_out_below_a_tooltip_is_counted_in_the_minute() {
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = guiding(tmp.path(), &shell, &screen);
+    let start = ring("01-start");
+    let (clean, shining) = (
+        over_a_scene(&start, None),
+        over_a_scene(&start, Some("Zqxj 7741")),
+    );
+    // Two such reads, then the three of the next minutes: one, none, one.
+    for (reads, after) in [
+        (&[&shining, &clean, &shining][..], 500),
+        (&[&shining], 60_000),
+        (&[&clean], 60_000),
+        (&[&shining], 60_000),
+    ] {
+        for read in reads {
+            screen.show((*read).clone());
+            later(&ms, after);
+            app.tick_watch();
+            assert_eq!(watch(&app).text, "Watching: the item has not changed yet.");
+        }
+    }
+    app.shutdown();
+    let log = watch_log(tmp.path());
+    let minutes: Vec<&str> = log
+        .iter()
+        .filter(|l| l.starts_with("watch: minute: "))
+        .map(|l| l.split_once(" ms").expect("the busy time").1)
+        .collect();
+    let left_out = |n: u32| format!(", {n} reads left out text below the tooltip");
+    assert_eq!(minutes, [&left_out(3), "", &left_out(1)], "{log:?}");
+    // The state line does not say it, and no line says what it was.
+    assert_eq!(count(&log, "watch: tooltip unchanged"), 1, "{log:?}");
+    let all = diag_lines(tmp.path()).join("\n");
+    assert!(!all.contains("Zqxj") && !all.contains("7741"), "{all}");
+}
+
 /// A backend call that failed with the system's error.
 fn failure(call: &str) -> WatchFailure {
     WatchFailure {
@@ -1605,6 +1669,66 @@ fn a_hover_after_the_reveal_advances_the_guide() {
     }
 }
 
+/// Live 4 (2026-12-28) refused the untouched item at its bone, as reading more
+/// than one way: its Rarity is worded alike as a prefix and as a suffix. A ring
+/// that holds one reads at every step of its craft, before the step and after.
+#[test]
+fn a_held_rarity_reads_at_the_bone_and_at_a_chaos_orb() {
+    let bare = without_mod(&ring("01-start"), "to maximum Mana");
+    let bare = without_mod(&bare, "to Strength");
+    let rarity =
+        "{ Prefix Modifier \"Hoarder's\" (Tier: 1) }\n17(16-19)% increased Rarity of Items found\n";
+    let strength =
+        "{ Suffix Modifier \"of the Lion\" (Tier: 5) — Attribute }\n+18(17-20) to Strength\n";
+    let dexterity =
+        "{ Suffix Modifier \"of the Lynx\" (Tier: 7) — Attribute }\n+10(9-12) to Dexterity\n";
+    let resistance = |mark: &str, name: &str, of: &str| {
+        format!("{{ {mark}Suffix Modifier \"{name}\" (Tier: 3) — Elemental, {of}, Resistance }}\n+34(31-35)% to {of} Resistance\n")
+    };
+    let (fire, cold) = (
+        resistance("", "of the Volcano", "Fire"),
+        resistance("", "of the Polar Bear", "Cold"),
+    );
+    let lightning = resistance("Desecrated ", "of the Maelstrom", "Lightning");
+    let with = |mods: &[&str]| format!("{}\n{rarity}{}", bare.trim_end(), mods.concat());
+
+    let tmp = tempfile::tempdir().unwrap();
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    let (app, ms) = start_watching(tmp.path(), &shell, &screen);
+    let mut held = with(&[strength, dexterity]);
+    app.grab_text(Some(&held));
+    app.set_targets(&ring_targets());
+    app.choose_route(WHITTLE);
+    let view = app.accept_craft();
+    assert_eq!(view.craft.mode, CraftMode::Guiding, "{:?}", view.status);
+
+    let both = with(&[&fire, &cold]);
+    for (n, (at, after)) in [
+        ("chaos", with(&[dexterity, &fire])),
+        ("whittle", both.clone()),
+        ("desecrate", boned(&both, "Suffix")),
+        ("reveal", with(&[&fire, &cold, &lightning])),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(step(&app).0, at);
+        screen.show(tooltip_of(&held));
+        read_twice(&app, &ms);
+        assert_eq!(watch(&app), says(UNCHANGED), "{at}");
+        assert_eq!(outcomes(&app).len(), n, "{at}");
+        screen.show(tooltip_of(&after));
+        read_twice(&app, &ms);
+        let last = outcomes(&app).pop();
+        let hit = (at.to_string(), OutcomeWord::Hit, OutcomeSource::Screen);
+        assert_eq!(last, Some(hit));
+        held = after;
+    }
+    app.shutdown();
+    assert_eq!(refusals(tmp.path()), [""; 0]);
+}
+
 /// Where nothing says on which side the bone left its modifier the line asks
 /// for a grab, before any hover and after one; so it does where the bone took a
 /// modifier of a full item, and where one is gone from the tooltip. Told by the
@@ -1637,7 +1761,7 @@ fn a_bone_on_an_unknown_side_asks_for_a_grab() {
     );
     let add = |text: String, m: (&str, &str)| with_mod(&text, m.0, m.1);
     // What the wand holds more than the walk's, and the modifier that stands in
-    // for the alloy's own, which no hover reads. The filler is taken for it.
+    // for the alloy's own. The filler is taken for it.
     for (what, more, alloy, told) in [
         ("both sides free", vec![], INTELLIGENCE, false),
         ("full", vec![COLD, MANA, CRITICAL, INTELLIGENCE], LIGHTNING, false),

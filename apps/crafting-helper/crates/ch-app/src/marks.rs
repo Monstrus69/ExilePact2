@@ -31,7 +31,9 @@
 //!   guide itself expects them (`ch-engine`'s `effect_misfit`), so a hover
 //!   whose lines read more than one way is settled by what the step can do;
 //!   and that the step reveals the item's unrevealed modifier, or leaves one,
-//!   with the side its Necromancy omen names, since the tooltip shows no side.
+//!   with the side its Necromancy omen names, since the tooltip shows no side;
+//!   and that its currency is an essence, an alloy or a liquid emotion, which
+//!   lands modifiers nothing else does, and marks what it lands as crafted.
 //!   A hover settled so assumes the player took the step shown; a grab
 //!   always reads the item itself.
 
@@ -617,12 +619,15 @@ pub(crate) fn marks_or_forges(step: &StepView) -> bool {
 /// transmutation, an alchemy, a desecration, a reveal, a fracture, a manual
 /// step, or one that leaves or finishes a Forgemark or Bloodmark. What it does
 /// with an unrevealed modifier is said for a desecration and a reveal alone.
+/// That its currency is an essence, an alloy or a liquid emotion is said
+/// whether it takes a modifier off or only adds one.
 pub(crate) fn step_change(step: &StepView) -> StepChange {
     let action = step.action.as_ref();
     StepChange {
         most: action.and_then(most_change),
         marks_or_forges: marks_or_forges(step),
         unrevealed: action.map(unrevealed_change).unwrap_or_default(),
+        essence: action.is_some_and(|a| a.data_backed),
     }
 }
 
@@ -918,6 +923,47 @@ mod tests {
             forged_line(&forged),
             "Forgemark on a prefix (Bloodvial of Rithva): one of 23 modifiers, likeliest +# to maximum Mana ~12% (as if forged alone)."
         );
+    }
+
+    /// The watch is told of a step whose currency is an essence, an alloy or a
+    /// liquid emotion, and of what else it can do as ever.
+    #[test]
+    fn an_essence_or_an_alloy_step_says_so() {
+        let engine = Engine::shipped().unwrap();
+        let list = targets(&[(MANA, Some(2))]);
+        let started = engine
+            .start("rare-clean-then-slam", &rare(&[P_ACCURACY]), &list, &[])
+            .unwrap();
+        let step = first(&started);
+        let change = |adds, removes, essence| StepChange {
+            most: Some(MostChange { adds, removes }),
+            essence,
+            ..StepChange::default()
+        };
+        for (id, want) in [
+            // An essence that removes, and one that only adds.
+            ("perfect-essence-of-the-body", change(1, 1, true)),
+            ("essence-of-hysteria", change(1, 1, true)),
+            ("greater-essence-of-the-body", change(1, 0, true)),
+            ("celestial-alloy", change(1, 1, true)),
+            ("concentrated-liquid-fear", change(1, 1, true)),
+            // No such currency.
+            ("chaos-orb", change(1, 1, false)),
+            ("exalted-orb", change(1, 0, false)),
+        ] {
+            let used = catalogue_item(id).unwrap_or_else(|| panic!("no {id}"));
+            let mut step = step.clone();
+            let action = step.action.as_mut().unwrap();
+            action.currency = used.id.clone();
+            action.uses = used.id.clone();
+            action.effect = used.effect;
+            action.data_backed = used.data_backed;
+            action.omens = Vec::new();
+            assert_eq!(step_change(&step), want, "{id}");
+        }
+        let mut no_action = step.clone();
+        no_action.action = None;
+        assert_eq!(step_change(&no_action), StepChange::default());
     }
 
     /// What the watch is told matches what the guide accepts of each action.

@@ -26,10 +26,11 @@
 //! window every [`WINDOW_EVERY`]; while it should read and the game is in
 //! front, it reads the tooltips at most every [`READ_EVERY`] (asking once
 //! whether the OCR reads English first), runs the matcher
-//! ([`ch_watch::classify_step_detailed`]) on the demand's copy of the item
+//! ([`ch_watch::judge_step`]) on the demand's copy of the item
 //! with what the current step can add to it and remove from it, and reports
-//! what it saw. That bound settles a hover whose lines read more than one way, a
-//! hybrid modifier a step has just landed above all; a hover settled so
+//! what it saw. A hover whose lines read more than one way is the item as the
+//! craft holds it when they can say that; else that bound settles it, a
+//! hybrid modifier a step has just landed above all. A hover settled so
 //! assumes the player took the step shown, while a grab reads the item
 //! itself. After a step that leaves or finishes a Forgemark or Bloodmark,
 //! and on an item that holds one, no read is a change: the watch line asks
@@ -54,7 +55,8 @@
 //! ([`RefusalDetail`]), a new one for each change of either. All this changes
 //! only what is said; what confirms a change does not depend on it.
 //!
-//! Once a minute while guiding it reports its counts and its busy time, and
+//! Once a minute while guiding it reports its counts and its busy time, in how
+//! many reads text below the tooltip was left out as the scene's, and
 //! for a minute in which the reveal window was wanted (below) how many looks
 //! a reader answered, how many found it and how far the others got. A minute
 //! cut short by the end of the guiding is reported then, if it had such looks.
@@ -100,8 +102,8 @@ use std::time::{Duration, Instant};
 use ch_engine::ch_item::Item;
 use ch_engine::{RevealOption, RevealSet};
 use ch_watch::{
-    classify_step_detailed, item_key, ItemKey, OptionRead, ReadCounts, ReadKind, RefusalDetail,
-    RevealPool, StepChange, TooltipRead, Unreadable, UnrevealedChange,
+    item_key, judge_step, ItemKey, OptionRead, ReadCounts, ReadKind, RefusalDetail, RevealPool,
+    StepChange, TooltipRead, Unreadable, UnrevealedChange,
 };
 
 use crate::app::App;
@@ -427,11 +429,13 @@ pub(crate) enum Report {
     Reveal(RevealReport),
     /// The read's call failed.
     ReadFailed(WatchFailure),
-    /// A minute's counts while guiding, with the looks for the reveal window
-    /// when it was wanted at any time in it.
+    /// A minute's counts while guiding, with the reads that left out text below
+    /// the tooltip, and the looks for the reveal window when it was wanted at
+    /// any time in it.
     Minute {
         counts: ReadCounts,
         busy_ms: u64,
+        left_out: u32,
         looks: Option<LookCounts>,
     },
 }
@@ -483,6 +487,7 @@ fn run(app: Weak<App>, rx: Receiver<WatchMsg>, setup: ScreenSetup) {
         last_read: None,
         minute: None,
         busy: Duration::ZERO,
+        left_out: 0,
         counted: None,
         tracker: Tracker::default(),
         pool: None,
@@ -555,6 +560,8 @@ struct Watcher {
     minute: Option<u64>,
     /// Time spent in backend calls and the matcher this minute.
     busy: Duration,
+    /// This minute's reads that left out text below the tooltip.
+    left_out: u32,
     /// This minute's looks for the reveal window; `None` while it was not
     /// wanted in it.
     counted: Option<LookCounts>,
@@ -638,10 +645,12 @@ impl Watcher {
     fn say_minute(&mut self) -> bool {
         let counts = self.backend.take_counts();
         let busy_ms = ms(std::mem::take(&mut self.busy));
+        let left_out = std::mem::take(&mut self.left_out);
         let looks = self.counted.take();
         self.report(Report::Minute {
             counts,
             busy_ms,
+            left_out,
             looks,
         })
     }
@@ -655,6 +664,7 @@ impl Watcher {
             // The counts of an earlier craft are not this minute's.
             let _ = self.backend.take_counts();
             self.busy = Duration::ZERO;
+            self.left_out = 0;
             self.minute = Some(now);
         }
         let started = Instant::now();
@@ -758,14 +768,15 @@ impl Watcher {
             return true;
         };
         let started = Instant::now();
-        let (kind, detail) = classify_step_detailed(&read, item, self.demand.step);
+        let judged = judge_step(&read, item, self.demand.step);
         drop(read);
-        let (seen, confirmed) = self.judge(kind, now);
+        self.left_out += u32::from(judged.left_out);
+        let (seen, confirmed) = self.judge(judged.kind, now);
         let off_the_line = self.keeps_off(&seen, now);
         self.busy += started.elapsed();
         self.report(Report::Read {
             seen,
-            detail,
+            detail: judged.detail,
             off_the_line,
             confirmed,
         })

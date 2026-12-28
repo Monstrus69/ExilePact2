@@ -35,7 +35,7 @@ use qt_screen::{
 };
 
 const EXPECTED: &str = include_str!("reveal_shots.txt");
-/// The twenty shots without a reveal window.
+/// The twenty-one shots without a reveal window.
 const TOOLTIP_SHOTS: &str = include_str!("shots.txt");
 
 // ---------------------------------------------------------------------------
@@ -482,7 +482,7 @@ fn reveal_window_found_in_every_reveal_shot() {
     }
 }
 
-/// None of the twenty tooltip shots reads as a reveal window, nor does the
+/// None of the twenty-one tooltip shots reads as a reveal window, nor does the
 /// window before its reveal; and each such look brings the tooltips of the
 /// same copy as a read without the look does.
 #[test]
@@ -497,10 +497,10 @@ fn no_reveal_window_in_the_other_shots() {
             (words[0].to_string(), rect(&words[2..6]))
         })
         .collect();
-    assert_eq!(others.len(), 20);
+    assert_eq!(others.len(), 21);
     let closed = all_shots().into_iter().filter(|s| s.state == State::Closed);
     others.extend(closed.map(|s| (s.file, s.client)));
-    assert_eq!(others.len(), 21);
+    assert_eq!(others.len(), 22);
     let mut tooltips_seen = 0;
     for (file, client) in others {
         let mut calls = ShotCalls::new(client_image(&file, client));

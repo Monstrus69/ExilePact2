@@ -24,8 +24,9 @@ use std::path::PathBuf;
 use ch_engine::ch_data::Kind as Side;
 use ch_engine::ch_item::{Item, ModKind};
 use ch_watch::{
-    classify, classify_step, item_key, locate, ReadCalls, ReadKind, Reader, StepChange, TooltipBox,
-    TooltipRead, Unreadable, UnrevealedChange,
+    classify, classify_step, classify_step_detailed, item_key, locate, MostChange, ReadCalls,
+    ReadKind, Reader, RefusalDetail, StepChange, TooltipBox, TooltipRead, Unreadable,
+    UnrevealedChange,
 };
 use qt_capture::WindowsBackend;
 use qt_screen::{
@@ -223,7 +224,7 @@ fn shots_folder_holds_the_set() {
         "missing from {}: {missing:?}",
         dir.display()
     );
-    assert_eq!(shots().len(), 20);
+    assert_eq!(shots().len(), 21);
 }
 
 /// The positive control: OCR of each whole equipment shot, no locator,
@@ -568,6 +569,73 @@ fn own_lines(tip: &TooltipBox, shot: &Shot) -> usize {
     last.expect("a line of the item") + 1
 }
 
+/// The steps of a craft, by what they add and remove, whether their currency is
+/// an essence or an alloy, and what they do with an unrevealed modifier.
+fn steps() -> Vec<StepChange> {
+    let bounds = [(1, 0), (0, 1), (1, 1), (0, 0)];
+    let most = bounds.map(|(adds, removes)| Some(MostChange { adds, removes }));
+    let mut steps = vec![StepChange::default()];
+    for most in most {
+        steps.extend([false, true].map(|essence| StepChange {
+            most,
+            essence,
+            ..StepChange::default()
+        }));
+    }
+    let sides = [None, Some(Side::Prefix), Some(Side::Suffix)];
+    steps.extend(sides.map(|side| StepChange {
+        unrevealed: UnrevealedChange::Leaves(side),
+        ..StepChange::default()
+    }));
+    steps
+}
+
+/// The owner's helmet at Live 4's first step (2026-12-28), which the watch
+/// refused as reading more than one way: its Rarity is worded alike as a prefix
+/// and as a suffix. It reads as its own copy at every kind of step.
+#[test]
+#[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
+fn the_live_4_helmet_reads_before_the_bone() {
+    let (read, copy) = read_with_copy("33-rare-helmet-rarity-before-plain.png");
+    for step in steps() {
+        let kind = classify_step(&read, &copy, step);
+        assert_kind(&kind, &ReadKind::Unchanged, &format!("{step:?}"));
+    }
+    // The control: with the copy's last modifier gone from the item, the same
+    // tooltip is not it.
+    let mut other = copy.clone();
+    other.modifiers.pop();
+    let kind = classify(&read, &other);
+    assert_changed_to(&kind, &copy, "an item with one modifier less");
+}
+
+/// The Alt form shows more and OCR loses more of it: the percentages of the
+/// gloves' lines. Such a line is refused at every step, held or not: what it
+/// said is not known.
+#[test]
+#[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
+fn the_alt_form_loses_its_percentages() {
+    let (read, copy) = read_with_copy("04-rare-gloves-rune-stash-alt.png");
+    for step in steps() {
+        let (kind, detail) = classify_step_detailed(&read, &copy, step);
+        let refused = ReadKind::Unreadable(Unreadable::UnaccountedLine);
+        assert_kind(&kind, &refused, &format!("{step:?}"));
+        let Some(RefusalDetail::Line {
+            words,
+            numbers,
+            alt,
+            ..
+        }) = detail
+        else {
+            panic!("{step:?}: no line named");
+        };
+        assert!(
+            words > 0 && numbers == 0 && alt,
+            "{words} words, {numbers} numbers"
+        );
+    }
+}
+
 /// The box of a read that shows the shot's item.
 fn own_box<'r>(read: &'r TooltipRead, shot: &Shot) -> &'r TooltipBox {
     let TooltipRead::Boxes(boxes) = read else {
@@ -585,8 +653,8 @@ fn own_box<'r>(read: &'r TooltipRead, shot: &Shot) -> &'r TooltipBox {
 #[test]
 #[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
 fn a_tooltips_lines_stand_as_close_as_measured() {
-    // The glyphs of an unrevealed modifier over the note, and a value line of
-    // an Alt form.
+    // The row of glyphs of an unrevealed modifier: over the note, and among the
+    // prefixes with Alt held.
     let unread = [
         ("09-rare-gloves-desecrated-plain.png", 66),
         ("09-rare-gloves-desecrated-alt.png", 52),

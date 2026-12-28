@@ -62,9 +62,10 @@
 //!   and the game is in front, it reads the hovered item's tooltip at most
 //!   every [`READ_EVERY`], matches it against the item the step was shown
 //!   on ([`ch_watch`]) and reports a change read twice alike, at least
-//!   [`CONFIRM_AFTER`] apart. A read it refuses is said once it lasted
-//!   ([`REFUSED_FOR`], [`REFUSED_FOR_IF_READ`]). No copy, crop or OCR line
-//!   leaves the read.
+//!   [`CONFIRM_AFTER`] apart. A read refused for what the copy showed is said
+//!   once such reads lasted ([`REFUSED_FOR`], [`REFUSED_FOR_IF_READ`]); one
+//!   refused for a reason of the item itself, or for a bone's work nobody can
+//!   tell, at once. No copy, crop or OCR line leaves the read.
 //! - [`reveal`]: at a guided craft's reveal step, with the `reveal_overlay`
 //!   setting on, what the looks for the game's reveal window come to: a set
 //!   of options read twice alike, when another set takes its place, the
