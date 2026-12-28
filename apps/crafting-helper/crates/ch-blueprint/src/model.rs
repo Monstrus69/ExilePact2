@@ -440,6 +440,11 @@ pub struct Condition {
     /// Step conditions only: exactly this many targets are still missing.
     #[serde(default)]
     pub wanted_remaining_exactly: Option<Spanned<u32>>,
+    /// Step conditions only, and state order only: exactly one prefix slot
+    /// and exactly one suffix slot are free. On an `add-wanted` step, `true`
+    /// makes it the two-sided slam (the spec's "The two-sided slam").
+    #[serde(default)]
+    pub one_free_each_side: Option<Spanned<bool>>,
 }
 
 impl Condition {
@@ -462,7 +467,8 @@ impl Condition {
         "fracture_fits",
     ];
     /// The keys a blueprint may use only with `order = "state"`.
-    pub const STATE_ONLY_KEYS: &'static [&'static str] = &["fractured", "fracture_fits"];
+    pub const STATE_ONLY_KEYS: &'static [&'static str] =
+        &["fractured", "fracture_fits", "one_free_each_side"];
     /// The keys only a step's `requires`, `until` and `guard` may use.
     pub const STEP_ONLY_KEYS: &'static [&'static str] = &[
         "free_prefixes_at_least",
@@ -471,6 +477,7 @@ impl Condition {
         "unrevealed",
         "wanted_remaining_at_most",
         "wanted_remaining_exactly",
+        "one_free_each_side",
     ];
 }
 

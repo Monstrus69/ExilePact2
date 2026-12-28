@@ -204,6 +204,7 @@ const ON: Switches = Switches {
     marks: false,
     last_resort: true,
     catalysing: None,
+    two_sided: false,
 };
 
 fn ring_at(level: u32, mods: &[&str]) -> Item {

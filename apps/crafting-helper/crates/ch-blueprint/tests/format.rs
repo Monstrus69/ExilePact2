@@ -511,7 +511,7 @@ fn a_state_ordered_blueprint_with_every_new_key_is_valid() {
     assert_eq!(flag(&start.desecrated_unwanted), Some(false));
 
     let ids: Vec<&str> = b.steps.iter().map(|s| s.get_ref().id.get_ref().as_str()).collect();
-    assert_eq!(ids, ["unseal", "clean", "essence", "close", "slam", "last"]);
+    assert_eq!(ids, ["unseal", "clean", "essence", "close", "slam", "last", "both-sides"]);
     let step = |i: usize| b.steps[i].get_ref();
     let guard = |i: usize| step(i).guard.as_ref().unwrap().get_ref().clone();
     assert_eq!(flag(&guard(0).desecrated_unwanted), Some(true));
@@ -520,6 +520,8 @@ fn a_state_ordered_blueprint_with_every_new_key_is_valid() {
     assert_eq!(flag(&guard(3).one_side_open), Some(false));
     assert_eq!(guard(4).free_prefixes_at_least.as_ref().map(|n| *n.get_ref()), Some(0));
     assert_eq!(flag(&guard(5).one_side_open), Some(true));
+    assert_eq!(flag(&guard(6).one_free_each_side), Some(true));
+    assert_eq!(flag(&guard(5).one_free_each_side), None);
 
     // `side` takes a side or a rule word; a step has at most one of the two.
     let sides: Vec<(Option<Side>, Option<SideRule>)> = b
@@ -539,6 +541,7 @@ fn a_state_ordered_blueprint_with_every_new_key_is_valid() {
             (None, Some(SideRule::Close)),
             (None, Some(SideRule::Target)),
             (Some(Side::Prefix), None),
+            (None, None),
         ]
     );
     // A rule word keeps its span, so the engine's errors can point at it.
@@ -555,6 +558,28 @@ fn a_state_ordered_blueprint_with_every_new_key_is_valid() {
     assert!(minimal.relies_on.is_none());
     assert!(minimal.steps[0].get_ref().guard.is_none());
     assert_eq!(valid("valid/every-key.toml").blueprint.order(), Order::Listed);
+}
+
+#[test]
+fn one_free_each_side_is_a_state_ordered_steps_alone() {
+    let (shown, list) = errors("invalid/one-free-each-side.toml");
+    assert_eq!(
+        list,
+        [
+            format!("{shown}:15:35: `one_free_each_side` needs `order = \"state\"`"),
+            format!("{shown}:16:32: `one_free_each_side` needs `order = \"state\"`"),
+        ]
+    );
+    // A start alternative has no such key, in either order.
+    for order in ["", "order = \"state\"\nrelies_on = []\n"] {
+        let text = one_step("id = \"s\"\nsay = \"Annul\"\ngoal = \"remove-unwanted\"\n\n[[step.action]]\ncurrency = \"orb-of-annulment\"")
+            .replace("source = \"roadmap\"\n", &format!("source = \"roadmap\"\n{order}"));
+        assert!(check("case.toml", &text).is_ok(), "{text}");
+        let start = text.replace("rarity = [\"rare\"]\n", "rarity = [\"rare\"]\none_free_each_side = true\n");
+        let said: Vec<String> = check("case.toml", &start).unwrap_err().iter().map(ToString::to_string).collect();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].contains("`one_free_each_side`"), "{said:?}");
+    }
 }
 
 #[test]

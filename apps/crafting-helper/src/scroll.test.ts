@@ -53,23 +53,46 @@ function matches(el: Element, selector: string): boolean {
   }
 }
 
+/** The properties the check reads. */
+const PROPERTIES = ['position', 'overflow', 'overflow-y', 'inset', 'top', 'left'] as const;
+type Property = (typeof PROPERTIES)[number];
+
+/** For each property, the rules that declare it, in order: the value, each selector with its specificity, and whether the rule is grouped. */
+type Styles = Record<Property, Array<{ value: string; selectors: Array<{ selector: string; spec: number }>; grouped: boolean }>>;
+
+/**
+ * The page's style rules as `declarations` needs them. Read once for a whole
+ * view, not per element and property: reading a rule through jsdom is slow,
+ * and that was most of this test's time.
+ */
+function readStyles(): Styles {
+  const styles: Styles = { position: [], overflow: [], 'overflow-y': [], inset: [], top: [], left: [] };
+  for (const { rule, grouped } of styleRules()) {
+    const selectors = rule.selectorText.split(',').map((selector) => ({ selector, spec: specificity(selector) }));
+    for (const property of PROPERTIES) {
+      const value = rule.style.getPropertyValue(property).trim();
+      if (value) styles[property].push({ value, selectors, grouped });
+    }
+  }
+  return styles;
+}
+
 /**
  * Every value of `property` a rule matching `el` declares, the winner of the
  * plain rules' cascade first (`undefined` when none declares it), then the
  * values of the rules inside `@media` and the like. An inline style wins.
  */
-function declarations(el: Element, property: string): { winner: string | undefined; grouped: string[] } {
+function declarations(styles: Styles, el: Element, property: Property): { winner: string | undefined; grouped: string[] } {
   const inline = (el as HTMLElement).style?.getPropertyValue(property).trim();
-  let best: { spec: number; order: number; value: string } | undefined;
+  let best: { spec: number; value: string } | undefined;
   const grouped: string[] = [];
-  styleRules().forEach(({ rule, grouped: inGroup }, order) => {
-    const value = rule.style.getPropertyValue(property).trim();
-    if (!value) return;
-    const spec = Math.max(-1, ...rule.selectorText.split(',').map((s) => (matches(el, s) ? specificity(s) : -1)));
-    if (spec < 0) return;
+  for (const { value, selectors, grouped: inGroup } of styles[property]) {
+    const spec = Math.max(-1, ...selectors.map((s) => (matches(el, s.selector) ? s.spec : -1)));
+    if (spec < 0) continue;
     if (inGroup) grouped.push(value);
-    else if (!best || spec > best.spec || (spec === best.spec && order >= best.order)) best = { spec, order, value };
-  });
+    // The rules come in order, so of two as specific the later one wins.
+    else if (!best || spec >= best.spec) best = { spec, value };
+  }
   return { winner: inline || best?.value, grouped };
 }
 
@@ -77,9 +100,9 @@ const OUT_OF_FLOW = new Set(['absolute', 'fixed']);
 const SCROLLS = /^(auto|scroll)$/;
 
 /** Whether any rule, at any width, lets `el` scroll vertically. */
-function isScrollPane(el: Element): boolean {
-  for (const property of ['overflow', 'overflow-y']) {
-    const { winner, grouped } = declarations(el, property);
+function isScrollPane(styles: Styles, el: Element): boolean {
+  for (const property of ['overflow', 'overflow-y'] as const) {
+    const { winner, grouped } = declarations(styles, el, property);
     // `overflow: hidden auto` scrolls on y, its second value.
     const values = [winner, ...grouped].filter((v): v is string => !!v).map((v) => v.split(/\s+/).at(-1) ?? v);
     if (values.some((v) => SCROLLS.test(v))) return true;
@@ -88,17 +111,17 @@ function isScrollPane(el: Element): boolean {
 }
 
 /** Whether a rule gives `el` a position other than static, so it is a containing block for absolute boxes. */
-function isPositioned(el: Element): boolean {
-  const position = declarations(el, 'position').winner;
+function isPositioned(styles: Styles, el: Element): boolean {
+  const position = declarations(styles, el, 'position').winner;
   return position !== undefined && position !== 'static';
 }
 
 /** Whether `el` is placed at its containing block's top left corner (`top` and `left`, or `inset`, of 0). */
-function isPinned(el: Element): boolean {
+function isPinned(styles: Styles, el: Element): boolean {
   const zero = (v: string | undefined) => v !== undefined && /^0(px)?$/.test(v);
-  const inset = declarations(el, 'inset').winner?.split(/\s+/);
+  const inset = declarations(styles, el, 'inset').winner?.split(/\s+/);
   if (inset && zero(inset[0]) && zero(inset[3] ?? inset[1] ?? inset[0])) return true;
-  return zero(declarations(el, 'top').winner) && zero(declarations(el, 'left').winner);
+  return zero(declarations(styles, el, 'top').winner) && zero(declarations(styles, el, 'left').winner);
 }
 
 /**
@@ -108,18 +131,19 @@ function isPinned(el: Element): boolean {
  * block's corner.
  */
 function escapes(root: Element): string[] {
+  const styles = readStyles();
   const problems: string[] = [];
   for (const el of Array.from(root.querySelectorAll('*'))) {
-    const position = declarations(el, 'position').winner;
+    const position = declarations(styles, el, 'position').winner;
     if (!position || !OUT_OF_FLOW.has(position)) continue;
-    if (isPinned(el)) continue;
+    if (isPinned(styles, el)) continue;
     let held = false;
     for (let at = el.parentElement; at && at !== root; at = at.parentElement) {
-      if (position === 'absolute' && isPositioned(at)) {
+      if (position === 'absolute' && isPositioned(styles, at)) {
         held = true;
         break;
       }
-      if (isScrollPane(at)) break;
+      if (isScrollPane(styles, at)) break;
     }
     if (!held) {
       const name = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}.${Array.from(el.classList).join('.')}`;
@@ -136,9 +160,10 @@ describe('the main view never scrolls past its content', () => {
     for (const el of Array.from(document.querySelectorAll('style[data-probe]'))) el.remove();
   });
 
-  // Measured at most 4898 ms with the suite run alone (2026-12-18).
-  // At the final gate, run beside other checks, tests of this kind timed out
-  // at vitest's default 5000 ms. Its own limit: five times the measured maximum.
+  // At a gate with the cargo suites beside it this took 36.3 s and failed this
+  // limit, when it read the style sheets again for every element. Measured
+  // 2026-12-28 with one reading per view: under 1 s run alone, 11.4 s beside
+  // 40 busy processes on 12 cores.
   it('no_positioned_element_escapes_its_scroll_pane', { timeout: 25_000 }, async () => {
     // The views with the longest lists: the ring's and the belt's target
     // choices, and the trade panel's modifier lists.

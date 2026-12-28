@@ -8,6 +8,7 @@ import {
   alphaMask,
   artPadding,
   artPixels,
+  badgeReasons,
   clipRect,
   clippedArt,
   containsRect,
@@ -180,6 +181,44 @@ describe('the readability check', () => {
     expect(worstContrast(fg, image, [{ left: 0, top: 0, right: 1, bottom: 1 }])!).toBeGreaterThan(MIN_CONTRAST);
     expect(worstContrast(fg, image, [{ left: 0, top: 0, right: 2, bottom: 1 }])!).toBeLessThan(MIN_CONTRAST);
     expect(worstContrast(fg, image, [])).toBeNull();
+  });
+});
+
+describe("the reveal badges' check", () => {
+  const box = { left: 6, top: 0, right: 98, bottom: 46 };
+  /** A picked badge beside the panel, its words where the page puts them. */
+  const badge = (extra: Record<string, unknown> = {}) => ({
+    label: 'badge "Best"',
+    box,
+    drawn: { ...box, left: 0 },
+    edge: 3,
+    words: [{ left: 15, top: 5, right: 85, bottom: 41 }],
+    fontSize: 14,
+    fit: 1,
+    ...extra,
+  });
+  const window = { left: 0, top: 0, right: 98, bottom: 120 };
+
+  it('corner_safety_reports_words_that_leave_their_badge', () => {
+    expect(badgeReasons(window, [badge()], true)).toEqual([]);
+    // Over the edge counts, not only past the box.
+    expect(badgeReasons(window, [badge({ words: [{ left: 15, top: 5, right: 96, bottom: 41 }] })], true)).toEqual(['badge "Best" words leave the badge']);
+    expect(badgeReasons(window, [badge({ words: [badge().words[0], { left: 15, top: 1, right: 40, bottom: 20 }] })], true)).toEqual([
+      'badge "Best" words leave the badge',
+    ]);
+    // The notch is part of what must stay in the window.
+    expect(badgeReasons({ ...window, left: 2 }, [badge()], true)).toEqual(['badge "Best" leaves the window']);
+    const below = (top: number) => badge({ label: 'badge "T1 of 1"', box: { ...box, top, bottom: top + 46 }, drawn: { ...box, left: 0, top, bottom: top + 46 }, words: [] });
+    expect(badgeReasons(window, [badge(), below(50)], true)).toEqual([]);
+    expect(badgeReasons(window, [badge(), below(40)], true)).toEqual(['badge "T1 of 1" lies on another badge']);
+    expect(badgeReasons(window, [], true)).toEqual(['no badge drawn']);
+  });
+
+  it('corner_safety_holds_the_badges_to_their_designed_size', () => {
+    // At the ordinary text size a page that shrinks its words is wrong; at a larger one it is right, down to the floor.
+    expect(badgeReasons(window, [badge({ fit: 0.9 })], true)).toEqual(['badge "Best" words drawn at 90%']);
+    expect(badgeReasons(window, [badge({ fontSize: 28, fit: 0.5 })], false)).toEqual([]);
+    expect(badgeReasons(window, [badge({ fontSize: 28, fit: 0.4 })], false)).toEqual(['badge "Best" words at 11.2px < 12']);
   });
 });
 

@@ -1,6 +1,6 @@
 [package]
 name = "ch-watch"
-description = "The crafting helper's screen watch, pure part: finds the item tooltips in a copy of the game's window, reads them with the OCR it is given, and matches the lines to the item a craft step was shown on (no tooltip, covered, another item, unreadable, unchanged or changed)."
+description = "The crafting helper's screen watch, pure part: finds the item tooltips and the reveal window's options in a copy of the game's window, reads them with the OCR it is given, and matches the lines to the item a craft step was shown on (no tooltip, covered, another item, unreadable, unchanged or changed) or to the modifiers its reveal may offer."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

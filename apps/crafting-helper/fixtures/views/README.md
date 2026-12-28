@@ -298,6 +298,23 @@ Five views since 1.0.5, the first three on another constructed ring of
   mark in a wording the item reader does not know (`Grand Forgemark`, a made-up
   one): refused, the line quoted and where to report it.
 
+One view of the two-sided slam (since 1.0.8), a Perfect Exalted Orb with Omen
+of Greater Exaltation for a target on each side:
+
+- `craft-two-sided.json`: the owner's Vaal Mitts
+  (`crates/ch-engine/tests/items/slots/rare-one-free-each-side.txt`), one
+  prefix and one suffix slot free, with increased Armour and Leech at tier 1
+  and Fire Resistance at tier 2 or better missing, guided on
+  `rare-clean-then-slam`. *Show average cost* is on and its hour is the
+  `cost-*` views' (constructed: every item but the Chaos and the Divine Orb at
+  3 Exalted Orbs), in which the slam is the cheaper plan; it is the one
+  `craft-*` view with `prices`, because without them both plans finish for
+  certain, a tie, and the slam is not taken. The slam is the current step: its
+  instruction names both sides' targets, each with its side; `two_sided` holds
+  each target's chance, at least one (the step's `odds`), one on each side and
+  the sentence that this is inferred, not measured in game; the overlay's
+  `odds` give `any`, then `both`. No other view carries `two_sided`.
+
 Two views plan without an item (`plan_base`), nothing grabbed: a white
 Sapphire Ring at the default item level, 82. They and `trade-craft-start`,
 which opens the trade panel over such a craft, alone carry `imaginary`
@@ -363,6 +380,34 @@ screenshots):
   drive the guide as in M5.
 - `craft-watch-unavailable`: no English OCR: `Can't read the screen (no
   English OCR): …` (warning).
+
+The labels on the game's reveal window (`reveal`, absent in every other
+view): a guided craft on its reveal step, one of `ch-engine`'s constructed
+belts (`crates/ch-engine/tests/items/last-desecration/`) on the
+`rare-clean-then-slam` route, and the fake backend's reveal window read
+twice alike, 400 ms apart, its options' texts constructed too (where the
+game's own window stands and what it looks like is not established here).
+Each badge has its kind, its words and its place in the label window, and
+the watch line says the result:
+
+- `reveal-best`: the belt that waits for a prefix, Armour at T2 or better
+  its one missing target: option 2 is it, `Best` with `target`; the third
+  option's roll fits two tiers (`T1 or T2 of 2`), which decides nothing.
+  The options stand close to the client's left edge and the overlay is on
+  their right, so there is no room beside them: the badges are at the rows'
+  right ends (`row-right`), in this view alone.
+- `reveal-tie`: the belt that waits for a suffix, Cold Resistance missing,
+  with the Orb of Annulment, the Chaos Orb and Omen of Abyssal Echoes
+  blocked: options 1 and 3 keep out as much and are `Equal best`, and there
+  is no reroll. The badges stand to the right of the options' panel, the first
+  place there is (`panel-right`, with the notch on their left).
+- `reveal-reroll`: the same belt with the omen, none of the two options a
+  target: `Reroll if Abyssal Echoes is active, else take option 2: …`, the
+  badge `Best if no reroll`, on the wide box; `panel-right` too.
+- `reveal-unread`: the first belt, its second option not to be read: no
+  best on any badge, the target on offer still told, the line a warning.
+  The overlay at `top-right` takes the window's right, so the badges stand
+  on its left (`panel-left`).
 
 Every view carries the trade panel's part (`trade`), closed in all of them
 but the `trade-*` ones (a closed part carries the selection and the league
@@ -527,15 +572,18 @@ the orbs (`1 Divine, 5 Chaos, 4 Exalted`), its `amounts` the parts shown.
   Both alternatives are `Cheaper` and ranked by cost, the cheapest
   first: another route (`3 Chaos, 1 Exalted` to finish), marked
   `Cheapest` and named by the lead line `Best: Another route from this
-  item, 3 Chaos, 1 Exalted against 1 Divine, 7 Chaos, 1 Exalted per
+  item, 3 Chaos, 1 Exalted against 1 Divine, 10 Chaos per
   finished item.`, then
-  `"kind": "fracture"` (fracture Fire Resistance, `9 Chaos`, with the
-  gamble's `odds`, `text` and `detail`): three columns, every one always
+  `"kind": "fracture"` (fracture Fire Resistance, `11 Chaos, 6 Exalted`, with
+  the gamble's `odds`, `text` and `detail`): three columns, every one always
   finishing (`chance` `certain`, `chance_words` `always finishes (misses
   are retried)`; the Fracturing Orb cannot miss here, every modifier it
   may pick being a target). Their least is `3 Exalted`, `1 Chaos,
   1 Exalted` and `6 Exalted`, each below its average to finish: every route has
-  a step that can miss.
+  a step that can miss. Three omens have their own price in its hour
+  (`BOOTS_ONE_SIDE_AT_A_TIME` in `tests/common/mod.rs`), so that the reroll is
+  planned one side at a time and not with the two-sided slam, which adds two
+  modifiers and would be the cheaper plan with every item at 3 Exalted Orbs.
 - `cost-better-route-destructive` (since 1.0.2): a step whose miss ends
   the attempt, the cost on. Fracturing first (`chaos-reroll-fracture-first`)
   on `ch-engine`'s constructed `fracture/boots-four.txt` (Movement Speed,

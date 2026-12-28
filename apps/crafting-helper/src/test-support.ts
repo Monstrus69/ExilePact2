@@ -19,7 +19,7 @@ export const FIXTURES: Record<string, unknown> = byName(
   import.meta.glob('../fixtures/views/*.json', { eager: true, import: 'default' }) as Record<string, unknown>,
 );
 
-/** The craft window's states, one file each (`fixtures/views/README.md`). */
+/** The craft window's states, one file each (`fixtures/views/README.md`); `craft-two-sided` alone with *Show average cost* on. */
 export const CRAFT_FIXTURE_NAMES = [
   'craft-prefilled',
   'craft-planning',
@@ -57,6 +57,7 @@ export const CRAFT_FIXTURE_NAMES = [
   'craft-last-resort-step',
   'craft-forge-awaited',
   'craft-bloodforged-target',
+  'craft-two-sided',
   'craft-imaginary',
   'craft-imaginary-targets',
   'grab-unknown-mark',
@@ -80,14 +81,15 @@ export const TRADE_FIXTURE_NAMES = [
 
 /**
  * The prices' states with *Show average cost* on, one file each, nothing
- * grabbed (`fixtures/views/README.md`); every other view has no `prices`.
+ * grabbed (`fixtures/views/README.md`); of the others only the cost's and
+ * `craft-two-sided` have `prices`.
  */
 export const PRICES_FIXTURE_NAMES = ['prices-asking', 'prices-ready', 'prices-none'] as const;
 
 /**
  * The average cost with *Show average cost* on, one file each, an item
  * planned (`fixtures/views/README.md`); every other view has no `cost`,
- * `by_cost` or `base_price`.
+ * `by_cost` or `base_price`, but for the step's `cost` in `craft-two-sided`.
  */
 export const COST_FIXTURE_NAMES = [
   'cost-priced',
@@ -102,7 +104,10 @@ export const COST_FIXTURE_NAMES = [
   'cost-better-route-destructive',
 ] as const;
 
-/** Every main-view state, one file each: M3's, the overlay's two, the craft window's, the trade panel's, then the prices' and the cost's. */
+/** The labels on the game's reveal window, one file each, a guided craft on its reveal step (`fixtures/views/README.md`); no other view has `reveal`. */
+export const REVEAL_FIXTURE_NAMES = ['reveal-best', 'reveal-tie', 'reveal-reroll', 'reveal-unread'] as const;
+
+/** Every main-view state, one file each: M3's, the overlay's two, the craft window's, the trade panel's, the prices' and the cost's, then the reveal labels'. */
 export const FIXTURE_NAMES = [
   'empty',
   'grabbed-item',
@@ -115,7 +120,18 @@ export const FIXTURE_NAMES = [
   ...TRADE_FIXTURE_NAMES,
   ...PRICES_FIXTURE_NAMES,
   ...COST_FIXTURE_NAMES,
+  ...REVEAL_FIXTURE_NAMES,
 ] as const;
+
+/**
+ * The time limit, in ms, of a test that renders many whole windows, up to one
+ * per fixture and more. Its time is CPU spent rendering, so it grows with the
+ * machine's load. Measured 2026-12-28: 1.2 to 7.9 s with vitest alone running;
+ * 8 to 9 times as long at a gate with the cargo suites beside it, where limits
+ * of five times the time alone failed; at most 100 s beside 40 busy processes
+ * on 12 cores. The limit is only there to end a hang.
+ */
+export const RENDER_LIMIT_MS = 120_000;
 
 /** `fixtures/catalogue.json`: what `get_catalogue` answers, written by `ch-app`'s fixtures test. */
 export const CATALOGUE = Object.values(

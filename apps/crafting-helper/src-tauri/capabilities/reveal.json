@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "reveal",
+  "description": "The click-through labels on the game's reveal window: listen for ch:view. It sends no command but get_view; no window, http, shell, fs, websocket, upload, process, opener, clipboard or updater permission.",
+  "windows": ["reveal"],
+  "permissions": [
+    "core:event:default"
+  ]
+}

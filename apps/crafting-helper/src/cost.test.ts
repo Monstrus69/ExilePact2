@@ -11,6 +11,7 @@ import type { View } from './ipc';
 import {
   COST_FIXTURE_NAMES,
   FIXTURE_NAMES,
+  RENDER_LIMIT_MS,
   type Rendered,
   fakeBridge,
   fixtureView,
@@ -59,10 +60,7 @@ function isCarried(words: string): boolean {
 }
 
 describe('the average cost', () => {
-  // Measured at most 3302 ms with the suite run alone (2026-12-18).
-  // At the final gate, run beside other checks, tests of this kind timed out
-  // at vitest's default 5000 ms. Its own limit: five times the measured maximum.
-  it('cost_switch_off_draws_no_cost_baseline', { timeout: 20_000 }, async () => {
+  it('cost_switch_off_draws_no_cost_baseline', { timeout: RENDER_LIMIT_MS }, async () => {
     // With the switch off a view carries no `prices`, and the main window
     // draws what it drew before the cost: no element of it, no word of it.
     const off = FIXTURE_NAMES.filter((n) => fixtureView(n).prices === undefined);
@@ -74,12 +72,14 @@ describe('the average cost', () => {
       const { root } = await render(view);
       expect(root.querySelectorAll(COST_PARTS).length, name).toBe(0);
       expect(text(root), name).not.toMatch(COST_WORDS);
+      mounted.pop()?.destroy();
     }
     // The overlay shows no cost in any state, the cost's own included.
     for (const name of FIXTURE_NAMES) {
       const { root } = await renderOverlay(fixtureView(name));
       expect(root.querySelectorAll(COST_PARTS).length, name).toBe(0);
       expect(text(root), name).not.toMatch(COST_WORDS);
+      mounted.pop()?.destroy();
     }
     // Positive control: the words do occur in the views the cost draws from.
     expect(JSON.stringify(COST_FIXTURE_NAMES.map((n) => fixtureView(n)))).toMatch(COST_WORDS);

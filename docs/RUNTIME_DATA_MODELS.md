@@ -874,8 +874,8 @@ otherwise, and adds to the waystone text layout in § "Item search box
   (Tier 4) and the gloves' `of Exile` (Tier 2) join to modifiers in poe2db's
   normal section, not its desecrated one, at those tiers; test
   `desecrated_mods_join_to_normal_section` in the same file. So a reveal
-  may yield a normal-pool modifier; how many options a reveal offers is not
-  established.
+  may yield a normal-pool modifier; a reveal offered three options each time
+  it was seen (§ "Reveal window (Well of Souls)").
 - **A Bloodmark not yet forged** (measured, one item: the owner's Magic Jade
   Amulet of item level 79, 2026-12-22,
   `fixtures/real/amulets-magic-bloodmark-advanced.txt`; copy key not
@@ -984,14 +984,25 @@ medium), read with Windows' OCR (en-US). The images stay on the owner's
 machine; the method, the numbers per shot and the tests are in
 [`crafting-helper/crafting-helper-research.md`](crafting-helper/crafting-helper-research.md)
 § "Item tooltip on screen". Every fact below is measured from those
-screenshots and copies (2026-10-29) unless it says otherwise; the last
-bullet but one was measured in the game, in the crafting helper's Live 1.
+screenshots and copies (2026-10-29) unless it says otherwise; the bullet *In the
+game* was measured there, in the crafting helper's Live 1 and Live 4.
+"Shot 28" is a sixteenth screenshot, `28-rare-helmet-revealed-plain.png`
+(2026-12-27, the 1.0 game, a client of 3440 x 1417), of a rare helmet after its
+reveal at the Well of Souls, also with its copy. "Shots 29 to 32" are four more
+of the same day and client, of one other rare helmet: before a bone, with its
+prefix unrevealed, after its reveal still in the Well of Souls, and then in the
+inventory. The copy beside 30 is constructed (29's with the unrevealed prefix as
+the game copies one). "Shot 33" (`33-rare-helmet-rarity-before-plain.png`,
+2026-12-28, the same client) is a third rare helmet, the one of Live 4 before its
+bone; the modifiers in its copy are the item's own.
 Nothing here was read from the game's code.
 
 - **Placement**: the tooltip draws beside the hovered item. In ten of the
   15 measured tooltips it lay flush against the client's left edge and in
   five within ten pixels of its top, whole each time; a tooltip at the
   right or bottom edge, or one cut by the window's edge, was not observed.
+  That the game always keeps it inside the window is not established. Shot
+  28's stood over the inventory, 714 x 381 at 2420, 600, clear of every edge.
   Hovering a weapon once drew the
   equipped weapon's tooltip beside it as a second box; when the game does
   that is not established.
@@ -1010,6 +1021,30 @@ Nothing here was read from the game's code.
 - **Body**: no border; it darkens the scene behind it to about a fifth
   (median 0.19 against the same scene with no tooltip) and draws every line
   centred.
+- **Gaps** (measured on the boxes Windows' OCR gives the lines, all shots, 28
+  to 33 included): from the bottom of a line below the header to the top of the
+  next at most 24 pixels at 1440. With Alt held, a line under one that has a range
+  stands 6 to 7 pixels below it (measured on the shots). **A line OCR does not read
+  widens the gap** by
+  its own height and more. The one such line in the shots is the row of glyphs of
+  an unrevealed modifier: 66 over the line below it in the plain form (two items),
+  and 52 in the Alt form, which draws the row among the prefixes (one item;
+  corrected 2026-12-28, the 52 had been put down to a line of values OCR dropped).
+  So a gap over 24 does not by itself mean that the tooltip has ended; a reader that
+  cuts at 40, say, drops real lines. That a tooltip whose last line ends well above
+  the edge of a copy is whole is inferred from these gaps: no shot has a cut
+  one.
+- **Text of the scene below it** (measured, the same shots): the body has no
+  border and may lie on a scene as dark as itself (the inventory in shots 28,
+  29, 30 and 32), where the pixels alone do not show its end. Text of that scene
+  can then stand under the tooltip's middle, where every line of its own is. In
+  shot 29 it is the inventory's gold count, 320 pixels at 1440 below the last
+  line. The key hints of other shots stand 92 to 201 below it. An item's icon
+  that OCR reads as a word can stand nearer, 52 to 56 (seen only with the scene
+  below shots 29 to 32 made brighter and darker by a test, a simulation, not in
+  an untouched shot). So neither the pixels nor a line's place in the box's
+  middle tells the tooltip's text from the scene's; its distance and what it
+  says together did, on every shot.
 - **Plain lines**: the name lines; the item class in the singular
   (`Amulet`, `Quarterstaff`, `Two Hand Mace`); the properties; the
   requirements without `(unmet)`; a rune's line; the implicit; each
@@ -1017,15 +1052,52 @@ Nothing here was read from the game's code.
   level, no `Item Class:` or `Rarity:` line.
 - **Alt held**: the ranges appear, the class line becomes `Amulet: Item
   Level 12`, and the side (`Implicit`, `Prefix`, `Suffix`) and the tier
-  (`T12`) sit at the body's left and right edges. No header lines.
+  (`T12`) sit at the body's left and right edges. No header lines. Of the shots
+  only this form names the item level.
+- **The order of the modifiers** (measured): in the plain form the ordinary ones,
+  then a revealed desecrated one, then the crafted one (shots 28, 31 and 32), and
+  the glyphs of an unrevealed one after them all (two items). With Alt held they are
+  grouped by side, the glyphs among the prefixes (three items; one had such glyphs,
+  for a prefix). So the same line can stand at another place in the two forms.
+- **A plain tooltip cannot tell a prefix from a suffix worded the same** (measured,
+  shot 33): it names neither the side nor the tier. `#% increased Rarity of Items
+  found` is such a line on helmets, amulets and rings, an ordinary prefix and an
+  ordinary suffix of two families, so an item can hold both (static reading of the
+  crafting helper's class data, from poe2db). On shot 33 its 18% lies in T1 of both,
+  and only the copy says which it is. The class data has 18 cases of one wording for
+  two modifiers of a class (static reading): Rarity on helmets, amulets and rings,
+  and 15 on weapons, traps and jewels, each an ordinary modifier and one that only a
+  desecration gives.
 - **Key hints**: a small separate panel near the item, over the tooltip or
   below it: `Alt Inspect`, `Shift Compare`, `Ctrl Quick Move`, `Shift Alt
   Price Check`; `Use` on currency.
 - **An unrevealed desecrated modifier** shows as a row of green glyphs,
   then the line `Take this item to the Well of Souls to reveal the
   Desecrated Modifier`; its copy writes `{ Prefix Modifier "Veiled" }` then
-  `Desecrated Prefix` (no tier, no values). A fractured modifier: not
+  `Desecrated Prefix` (no tier, no values), a suffix `{ Suffix Modifier "of
+  the Veil" }` then `Desecrated Suffix`. On the plain tooltip (two items, both a
+  prefix) the glyphs stand last among the modifiers and the line comes last of all,
+  under a divider and in gray; it does not say prefix or suffix. An unrevealed
+  suffix's tooltip is not seen. A fractured modifier: not
   established.
+- **A revealed desecrated modifier** (measured, shot 28, one item, a prefix)
+  has its line among the others, in the same blue (135, 135, 254), over a dark
+  green bar 29 pixels high across the tooltip's whole width, clearest at its
+  two ends; no other line has a bar. The plain tooltip gives it neither side
+  nor tier; the copy has `{ Desecrated Prefix Modifier "…" (Tier: 3) }`. The
+  crafted suffix beside it is a paler blue (184, 218, 241), without a bar.
+- **What OCR loses** (measured, shot 28): it read the class line `HELMET` as
+  `HELM`, and whole when the header was left out of the crop; the cause is not
+  established. It read every other line right, the one over the green bar
+  included. So a reader cannot rely on the class line's end. A modifier can start
+  with the class's name (one each on bows, daggers and traps; static reading of the
+  class data), so a line that starts with it is not necessarily the class line.
+- **What OCR loses with Alt held** (measured, the three shots of that form): the
+  number of a line that starts with a percentage and its range. It gave none for 3
+  of 3 such lines, though the range is on the screen, and read the numbers of all 8
+  other lines with a range. Enlarging the picture 1.25 to 2.5 times brought none of
+  the three back. The 13 plain shots that the crafting helper reads as their copy
+  lost no value.
 - **A reducing modifier's range runs high to low** in the copy, best to
   worst: `12(15-10)% reduced Charm Charges used`. A suffix may copy with no
   `(Tier: n)`: `{ Suffix Modifier "of the Parasite" — Life, Physical, Attack
@@ -1054,7 +1126,109 @@ Nothing here was read from the game's code.
   19 OCR reads, or 73 and 13). A global `Ctrl+Alt+X` registered by another
   app reaches it with the game in front. Not observed: a black copy, and
   which tooltip state holds while Alt is held (no time was taken for Alt).
+  **Live 4** (measured 2026-12-28, a client of 3440 x 1417; research: § "Live 4: the
+  hover again, and a best without a target" there): a rare helmet hovered in the
+  inventory for about 37 seconds was read without a refusal, on a picture that kept
+  changing under the OCR (62 OCR reads for 62 tooltips in a minute). Four reads of
+  the session were refused, two for the Rarity line worded the same on both sides
+  and two for a line with a modifier's words and no number, and none for text of the
+  scene far below the tooltip. The place of that last line, fifth of nine and 6
+  pixels under the one above, fits the form with Alt held; that Alt was down is not
+  established.
 - Not established: whether the plain tooltip sums two modifiers' identical
   stat lines into one (no item in the shots had two), a unique's tooltip,
   how it draws a Forgemark or Bloodmark not yet forged, and how a tooltip
   looks over a bright scene.
+
+## Reveal window (Well of Souls)
+
+The window at the Well of Souls that offers the modifiers an unrevealed
+desecrated modifier can become. "Measured" is read off the pixels of the
+owner's screenshots of the installed game (2026-12-26: three reveals, at 2560 x
+1440 and in a 1920 x 1080 window) or off the item's copied text. "Measured,
+Live 2" is the same for the crafting helper's session of 2026-12-27: two more
+reveals, at 2560 x 1440 and in a wide window of 3440 x 1417. "Older exe" is
+a static reading of a `PathOfExile.exe` dated 2026-10-19, from before 1.0;
+"installed exe" is a static reading of names alone in the one dated 2026-12-24.
+How each was read, with the controls:
+[`crafting-helper/crafting-helper-research.md`](crafting-helper/crafting-helper-research.md)
+§ "Reveal window (Well of Souls)" and its "Live 2: the reveal labels in the
+game".
+
+- **Names**: the window is `UnveilingWindow`, with the parts
+  `mod_selection_frame`, `mod_selection_layout`, `unveiling_description` and
+  `item_popup_frame` (static reading, both exes).
+- **Layout** (measured, both sizes): the title, the item's picture, a framed
+  panel of options, a Confirm button under it. At 2560 x 1440 the frame is 699
+  x 340 outside and 7 thick, its top at 647; at 1920 x 1080 it is 523 x 255,
+  its top at 485. The window is centred, or further left with the inventory
+  open (the frame's left edge at 931 or 487 at 1440). At 3440 x 1417, with the
+  inventory open, the frame is 687 x 335 with its corner at 940, 637, the
+  title's plate 273 x 46 at 1147, 269 and the Confirm button 224 x 52 at 1172,
+  974 (measured, Live 2, `27-reveal-wide-options.png`).
+- **Scale**: on the clients measured, 16:9 and one wider, the height sets it.
+  The lengths at 1080 are three quarters of those at 1440 (measured; both sizes
+  are 16:9), and at 3440 x 1417 the frame is 1417/1440 of its size at 1440,
+  where the width would make it 939 x 457 (measured, Live 2, one wide window). How far left it stands of
+  the client's middle with the inventory open follows the height too: 444 at
+  1440, 437 at 1417. Not established on a client narrower than 16:9, 16:10
+  among them: none was measured, and one wide client does not tell "the height"
+  from "the smaller of the height and nine sixteenths of the width".
+- **Options** (measured): rows of equal height, 685 x 108 at 1440, 514 x
+  81 at 1080 and 673 x 106 or 107 at 3440 x 1417 (Live 2), that fill the panel
+  with nothing between them; three in each of
+  five reveals, two of them in Live 2, and in the one each of Live 3 and Live 4
+  (2026-12-27 and 2026-12-28, 3440 x 1417). The older exe makes one for each entry
+  of a list, with no number written in (static reading), and three are
+  documented
+  ([`models/crafting-slots-spec.md`](models/crafting-slots-spec.md),
+  `desecrate-adds-unrevealed`); that it is always three is not established.
+- **An option's text** (measured): the modifier's stat lines with their
+  values, centred, in small caps, one or two lines. The two are 22 pixels apart
+  at 1080, and 29 at 2560 x 1440 and at 3440 x 1417 (measured, Live 2).
+  No tier, level, range or other line on any of the options seen. The older
+  exe hands the text no tier, level or range either, but adds one extra line
+  for some modifiers and can put a wording around the whole text; the words
+  of neither were read (static reading), so both may still exist.
+- **Letters and words** (measured, on 75 lines of these options and of
+  tooltips' modifiers, which have the same letters): two words stand further
+  apart than any two letters. In pixels without a letter, at most 5 between
+  letters and at least 7 between words at 1440; at most 4 and at least 5 at
+  1080. So the words of a line can be counted on the pixels alone. At 1080 the
+  two differ by one pixel, and letters not among those seen may close it.
+- **Underlined words** (measured): names of game terms, some and not all. What
+  pointing at one shows is not established.
+- **Selecting** (measured): a click turns the row's ground, edges and text
+  green and the Confirm button gold. Pointing at a row lifts its gray, by at
+  most 12 of 255 on the belt and 13 on the body armour, and recolours nothing.
+  So a green row is the selected one.
+- **Alt held**: adds nothing visible (one screenshot, and the owner's word on
+  two items). The older exe switches a display mode of the text (static
+  reading); what that does is not established.
+- **Movement** (measured): none was seen behind the options once they are out.
+  Rows nobody touched were pixel for pixel the same in three shots of the belt
+  over three and a half minutes, but differed by at most 4 of 255 between the
+  two shots of the body armour, one of them with Alt held; the cause is not
+  established. So an equal picture is no test for an untouched row. While the
+  options appear, each plays a video (static reading, older exe; the installed
+  exe no longer names those files); not measured.
+- **Before the reveal** (measured): the same title, a line of instructions, a
+  `REVEAL` button, and no panel.
+- **Reopening** without a Confirm offered the same options once (the owner's
+  word, one item); that it always does is not established.
+- **Which modifiers** (measured, joined to the crafting helper's data): one
+  exclusive (desecrated) and two ordinary ones on gloves and on a belt, three
+  ordinary ones on a body armour. On the belt and the body armour, whose copies
+  name the hidden modifier's side, all were of that side; the gloves' were all
+  suffixes, their hidden side not recorded. Three ordinary ones, all of the
+  hidden modifier's side, on another pair of gloves and on a helmet (measured,
+  Live 2).
+- **The item's copy** (measured): a hidden prefix is `"Veiled"`, a hidden
+  suffix `"of the Veil"`. After the Confirm the option has a `Desecrated`
+  header with its tier, which was the tier the data gives for the value the
+  window showed (one item; two more, measured, Live 2).
+- **Reroll**: a part of its own with a button and a count (static reading,
+  older exe); none was visible without the Omen of Abyssal Echoes. How it
+  looks is not established: Live 2 had no such omen either.
+- Not established: a line too long for its row, window sizes and screen shapes
+  other than the three above, and other client languages.

@@ -81,11 +81,13 @@ the data, the join and the add and removal odds are `ch-data`'s
   `Guide::last_resort`** (1.0.5): all of the craft's switches at once.
   `Switches::marks` is the one above; `Switches::last_resort` lets the route
   mark a modifier no safe way is left to remove; `Switches::catalysing`
-  (1.0.7) names the orb grade the slams may use with catalysts, or none. Each
+  (1.0.7) names the orb grade the slams may use with catalysts, or none;
+  `Switches::two_sided` (since 1.0.8) lets the route take the two-sided slam.
+  Each
   is off by default and changes nothing about the others; `Guide::switches`
-  gives all three, and a guide saved without one loads with it off. See "The
+  gives all four, and a guide saved without one loads with it off. See "The
   last-resort mark" under "State order in brief" below, and
-  `src/catalysing.rs` further down.
+  `src/catalysing.rs` and `src/two_sided.rs` further down.
 - **`Engine::last_resort_offer(guide, item) ->
   Result<Option<LastResortOffer>, GuideError>`** (1.0.5): for a guide whose
   last-resort switch is off, the last-resort mark that turning it on would
@@ -185,6 +187,10 @@ the data, the join and the add and removal odds are `ch-data`'s
   Neither moves the guide: what to propose, and whether to change route,
   is the app's and the player's (docs/models/crafting-slots-spec.md § "A
   better route while guiding"). See `src/better_route.rs`.
+- **`Engine::reveal_pick(guide, item, set, cost) -> Result<RevealPick,
+  GuideError>`** (since 1.0.8): which of the modifiers a reveal offers is best
+  for the craft; see "The reveal pick in brief" below and
+  `src/reveal_pick.rs`.
 - **`cost::route_cost`, `cost::compare` and `cost::three_units`**: the
   average cost of `docs/models/crafting-cost-spec.md`. `three_units`
   (1.0.2) is the headline per finished item when the chance is known and
@@ -329,7 +335,8 @@ engine computes the same numbers and picks the same steps.
   **reserved** when every free slot is needed, **closable** when it needs
   nothing and the other side does, **open** with a free slot. The
   conditions `blocked_side`, `closable_side`, `one_side_open` and
-  `desecrated_unwanted` read these (in listed blueprints too).
+  `desecrated_unwanted` read these (in listed blueprints too), and so does
+  `one_free_each_side`, a state-ordered step's alone.
 - **Next step**: the first step in file order that is a candidate on the
   item as it stands: its `guard` holds, its binding is made, its goal is not
   met, its side rule (`target`, `close`, `blocked`) finds a side and an
@@ -491,7 +498,8 @@ engine computes the same numbers and picks the same steps.
   `crystallisation-special-essences` when a special essence goes with an
   omen.
 - **Fitting**: an Exalted Orb without a side omen is passed over while both
-  sides are open and one is reserved; a side Exaltation omen on an exalt
+  sides are open and one is reserved (but for the two-sided slam, below); a
+  side Exaltation omen on an exalt
   whose other side is full is left out rather than named (above), so a
   blocked one passes nothing over; `greater-omen` resolves to Omen of
   Greater Exaltation only where the side has two free slots the step can
@@ -730,6 +738,35 @@ draw the route chance follows read one pool.
 
 The engine does not read the quality an item already has.
 
+Since 1.0.8 (`src/two_sided.rs`; the slots spec's § "The two-sided slam"): on a
+rare with one free prefix and one free suffix, a target missing for each, a
+Perfect Exalted Orb with Omen of Greater Exaltation and no side omen may take
+both. An `add-wanted` step guarded by `one_free_each_side = true` is read as
+that slam.
+
+- **The switch.** `Switches::two_sided`, off by default. Off, the step is
+  silent: no candidate, no reason, no entry in `Route::skipped`, so every plan
+  is as before. On, `two_sided::problem` refuses it on a jewel, under item
+  level 50, beside an unrevealed modifier, and unless each side misses a target
+  and the orb can place every missing one.
+- **The figures.** `StepView::two_sided` (`TwoSided`): each target's chance,
+  at least one, which is what the step's `odds` say, and one on each side.
+  `two_draws` works them out from the two sides' pools: the first modifier from
+  both together, the second from the other side's less the first one's
+  families. The odds' basis names both pools, their weights, and that one
+  landing on each side is inferred, not measured in game
+  (`greater-one-each-side`).
+- **The choice.** `Engine::plan_priced`, once the Catalysing grade of a route
+  is settled, plans it once more with the switch on and keeps that plan where
+  `two_sided_is_better` says so: the lower cost per finished item where both
+  are fully priced, else the higher chance to finish, a tie staying one side at
+  a time. So it chooses without prices too. `Route::two_sided` says what was
+  taken; `Engine::start_with` starts the guide with it, and `Guide::two_sided`
+  keeps it to the craft's end. The second plan is not made where it cannot be
+  taken.
+- **A miss** needs no rule of its own: the route chance already draws twice for
+  Omen of Greater Exaltation, and the next step is picked from the item.
+
 Since 0.3.0 (issue #49): a reveal's odds are an estimate from the slot
 spec's § "Reveal odds", the same in both orders. On the side of the
 unrevealed modifier on the item as the step finds it (with none, the one
@@ -792,9 +829,10 @@ when a route exists.
 
 ## Blocker advice in brief
 
-Since 0.2.0. The app never reads the Well of Souls' offers
-(`desecrate-adds-unrevealed`), so a reveal step says up front which
-desecrated modifier to take if no target is offered. `Engine::blocker_advice`
+Since 0.2.0. Before the reveal nobody knows what the Well of Souls will
+offer (`desecrate-adds-unrevealed`), so a reveal step says up front which
+desecrated modifier to take if no target is offered. Of the modifiers read
+off the open window, `Engine::reveal_pick` names the best (next section). `Engine::blocker_advice`
 projects the route (state order only; `None` for a listed route, an
 unknown blueprint or a rejected one) and finds its first reveal; the
 desecration's side is the side of the modifier it reveals. The advice
@@ -813,6 +851,49 @@ On the relaxed magic belt (Fire Resistance T3, Cold and Lightning T2) the
 double slam's reveal names `desecrated-suffix-to-strength-and-dexterity`
 and `desecrated-suffix-to-strength-and-intelligence`, keeping
 `suffix-to-strength` out of the suffix exalt's pool.
+
+## The reveal pick in brief
+
+Since 1.0.8 (`src/reveal_pick.rs`; the slots spec's § "Reveal pick").
+`Engine::reveal_pick(guide, item, set, cost) -> Result<RevealPick,
+GuideError>` says which of the modifiers the reveal window offers is best for
+the craft, on the guide's reveal step.
+
+- **In.** A `RevealSet`: each option as the items revealing it may leave
+  (`RevealOption::Offers`; several when its values fit several tiers),
+  `Unread` or `NoFit`; whether the set is `complete`; whether an
+  `earlier_set` was seen while the window stayed open. `cost` maps what is
+  left of the route after an option to its cost per finished item, `None`
+  with prices off. `ch-watch`'s `RevealPool::revealed` builds the items.
+- **Out, per option** (`OptionWorth`, whatever the answer): for each tier it
+  may be, whether it is a target, a target's modifier below its floor or
+  neither (`OfferStanding`, by `observe` on a clone of the guide), and the
+  chance and cost of `remainder` from there, with its first step and that
+  step's chance (`next`), and how a whittle would take the modifier off again
+  (`whittle`: its level, and whether it is the item's lowest or only its
+  side's). An option the guide would call an unexpected change is a no fit.
+- **The answer** (`RevealAnswer`): `Best` or `Tie`, each with what decided
+  (`RevealRank`); or `NoPick` with its reason. Targets come before the rest,
+  then the lower cost where each has one, else the higher chance. Among
+  options that are no target, what those leave equal or unknown goes by two
+  keys more: `NextStep`, the next step hits more often, when it is the same
+  step after each and its chance is known; then `Removal`, the easiest to
+  remove, the lowest modifier level where Omen of Whittling takes it, without
+  an Erasure omen before with one (`lowest_level` says whether none on offer
+  is lower). That a Chaos Orb can take a desecrated modifier is not
+  established, so nothing here promises the removal. `reroll` goes
+  with it when the step uses Omen of Abyssal Echoes, no target is on offer and
+  no earlier set was seen: reroll if the omen is active, otherwise the answer.
+- **No pick** with a no fit, an unread option, a set that may be incomplete,
+  a tier not settled that would change the answer, or nothing to tell the
+  options apart by: no target, no known number, and the two keys equal or not
+  to be compared.
+
+The guide is not moved: it goes on from the item as the player hovers or grabs
+it next. On a route that always finishes every chance is 1, so with prices off
+the two keys choose among the options that are no target. They are read off the
+remainder each option already has and off the item: no route is planned for
+them.
 
 ## The essence swap's survival in brief
 
@@ -877,9 +958,12 @@ cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test essence_general
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test whittle_erasure
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test catalysing
+cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test two_sided
+cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test two_sided --release -- --ignored
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test seeds_guides
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test relax
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test blocker
+cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test reveal_pick
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test essence_swap
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test lord_omen
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked -p ch-engine --test seeds_codex
@@ -980,7 +1064,18 @@ relaxed magic belt in `tests/items/blocker/`: the double slam's reveal
 names both Strength-sharing desecrated suffixes, after above before
 (`blocker_advice_ranks_the_strength_blockers`), and
 `magic-augment-essence`, whose desecration is its last add, gets none
-(`no_blocker_advice_for_a_last_desecration`). `tests/essence_swap.rs`
+(`no_blocker_advice_for_a_last_desecration`). `tests/reveal_pick.rs` (since
+1.0.8) covers the reveal pick over the shipped blueprints and the items in
+`tests/items/last-desecration/`: the guide and the next grab's outcome are as
+without it (`reveal_pick_never_moves_the_guide_baseline`), a target at its
+floor leads, two targets go to the better finish, a cost ranks only when each
+has one, a blocker leads where no target is offered, and each case with a tie,
+a reroll or no pick; over the helmet of Live 3 beside them the two keys, what
+switches the second off, and that it takes the Mana
+(`the_live_3_helmet_takes_the_mana`), with what they must never overrule in
+`a_target_or_a_known_number_is_never_overruled_baseline`; unit tests in
+`src/reveal_pick.rs` hold the spans' and the dead ends' cases by their
+numbers. `tests/essence_swap.rs`
 (0.2.0) covers the essence swap's survival over the shipped
 `fractured-essence-swap` and the constructed items in
 `tests/items/essence-swap/` (its README lists them): the issue #28 ring
@@ -1044,6 +1139,16 @@ the shipped blueprints with copies without the three alternatives
 item level, the catalysts of every try, the choice by price, a jewel and a
 blocked omen, catalyst or orb. `tests/slots.rs` holds the picks to the slot
 model over `tests/items/slots/catalysing-cases.json`.
+`tests/two_sided.rs` (since 1.0.8) holds the two-sided slam to the slot model
+over `tests/items/slots/two-sided-cases.json` (when it is on offer, the figures
+and the choice), compares the shipped blueprints, the switch off, with copies
+without the step (`two_sided_off_plans_as_before_baseline`), gives the figures
+of the owner's gloves (`the_owners_mitts_give_the_four_figures`), follows each
+kind of miss and checks the choice by price and by chance. No test there shows
+that one modifier lands on each side: that is inferred. Its one ignored test is
+a time, for a release build: the gloves' whole plan with prices in under a
+second (`the_owners_mitts_plan_in_under_a_second`; 398 to 539 ms on
+2026-12-26, 99 ms without the step).
 `tests/reveal_odds.rs` (0.3.0) runs the slot model's reveal cases,
 `tests/items/slots/reveal-odds.json`, through `reveal_chance`
 (`reveal_chance_matches_the_model_cases`, with the equal-weight switch on

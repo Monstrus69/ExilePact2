@@ -544,6 +544,47 @@
         "unknown": null,
         "partial": null
       }
+    },
+    {
+      "id": "one-side-at-a-time",
+      "about": "Two free slots, one on each side, and a target missing for each: the suffix's lands 1 time in 4 and the prefix's 1 time in 2. Each side is slammed alone, the suffix first with its side omen while the prefix is open, and a filler is taken by one certain annulment. The suffix takes 4 tries, so 4 orbs, 4 omens and 3 annulments; the prefix 2 tries, 2 orbs and 1 annulment: 6 orbs, 4 omens, 4 annulments. Chance 1. The baseline 'two-sided-slam' is compared with.",
+      "start": "slam-suffix",
+      "states": [
+        {"id": "slam-suffix", "step": "add-wanted", "uses": {"perfect-exalted-orb": 1, "omen-of-dextral-exaltation": 1}, "label": "pre-1.0-weights", "outcomes": [{"to": "slam-prefix", "chance": 0.25}, {"to": "clean-suffix", "chance": 0.75}]},
+        {"id": "clean-suffix", "step": "remove-unwanted", "uses": {"orb-of-annulment": 1}, "outcomes": [{"to": "slam-suffix", "chance": 1.0}]},
+        {"id": "slam-prefix", "step": "add-wanted", "uses": {"perfect-exalted-orb": 1}, "label": "pre-1.0-weights", "outcomes": [{"to": "done", "chance": 0.5}, {"to": "clean-prefix", "chance": 0.5}]},
+        {"id": "clean-prefix", "step": "remove-unwanted", "uses": {"orb-of-annulment": 1}, "outcomes": [{"to": "slam-prefix", "chance": 1.0}]}
+      ],
+      "expect": {
+        "chance": 1.0,
+        "label": "pre-1.0-weights",
+        "uses": {"perfect-exalted-orb": 6.0, "omen-of-dextral-exaltation": 4.0, "orb-of-annulment": 4.0},
+        "tries": {"slam-suffix": 4.0, "clean-suffix": 4.0, "slam-prefix": 2.0, "clean-prefix": 2.0},
+        "unknown": null,
+        "partial": null
+      }
+    },
+    {
+      "id": "two-sided-slam",
+      "about": "The same two targets slammed at once ('The two-sided slam'): both land 1/8, the prefix's alone 3/8, the suffix's alone 1/8, neither 3/8. After a miss on one side its filler is annulled and that side slammed alone; after a miss on both, both are annulled and the slam comes again. So the slam is used 1 / (1 - 3/8) = 1.6 times; the suffix is left alone 1.6 x 3/8 = 0.6 of the time for 4 slams (2.4), the prefix 0.2 of the time for 2 (0.4): 4.4 orbs, 1.6 omens and 1.2 + 2.4 + 0.4 = 4 annulments. Chance 1. Against one side at a time it saves 1.6 orbs and 4 side omens for 1.6 Omens of Greater Exaltation.",
+      "start": "slam-both",
+      "states": [
+        {"id": "slam-both", "step": "add-wanted", "uses": {"perfect-exalted-orb": 1, "omen-of-greater-exaltation": 1}, "label": "pre-1.0-weights", "outcomes": [{"to": "done", "chance": 0.125}, {"to": "clean-suffix", "chance": 0.375}, {"to": "clean-prefix", "chance": 0.125}, {"to": "clean-one", "chance": 0.375}]},
+        {"id": "clean-one", "step": "remove-unwanted", "uses": {"orb-of-annulment": 1}, "outcomes": [{"to": "clean-other", "chance": 1.0}]},
+        {"id": "clean-other", "step": "remove-unwanted", "uses": {"orb-of-annulment": 1}, "outcomes": [{"to": "slam-both", "chance": 1.0}]},
+        {"id": "clean-suffix", "step": "remove-unwanted", "uses": {"orb-of-annulment": 1}, "outcomes": [{"to": "slam-suffix", "chance": 1.0}]},
+        {"id": "slam-suffix", "step": "add-wanted", "uses": {"perfect-exalted-orb": 1}, "label": "pre-1.0-weights", "outcomes": [{"to": "done", "chance": 0.25}, {"to": "clean-suffix", "chance": 0.75}]},
+        {"id": "clean-prefix", "step": "remove-unwanted", "uses": {"orb-of-annulment": 1}, "outcomes": [{"to": "slam-prefix", "chance": 1.0}]},
+        {"id": "slam-prefix", "step": "add-wanted", "uses": {"perfect-exalted-orb": 1}, "label": "pre-1.0-weights", "outcomes": [{"to": "done", "chance": 0.5}, {"to": "clean-prefix", "chance": 0.5}]}
+      ],
+      "expect": {
+        "chance": 1.0,
+        "label": "pre-1.0-weights",
+        "uses": {"perfect-exalted-orb": 4.4, "omen-of-greater-exaltation": 1.6, "orb-of-annulment": 4.0},
+        "tries": {"slam-both": 1.6, "clean-one": 1.6, "clean-other": 1.6, "clean-suffix": 4.0, "slam-suffix": 4.0, "clean-prefix": 2.0, "slam-prefix": 2.0},
+        "unknown": null,
+        "partial": null
+      }
     }
   ],
   "recommendations": [

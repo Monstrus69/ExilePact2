@@ -1,0 +1,52 @@
+/*
+ * The reveal badges' own rules, over the main page's base (`../app.css`):
+ * the page is transparent, so only the badges are drawn over the game, and
+ * nothing on it can be selected or clicked (the window ignores the cursor
+ * as well).
+ */
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The browser preview alone (`preview.ts`): the window's own size in a
+   dashed outline, with room around it for the stand-in rows, over a flat
+   stand-in for the scene the query asks for. */
+:root[data-reveal-preview] #app {
+  position: absolute;
+  top: 48px;
+  left: 256px;
+  height: auto;
+}
+
+:root[data-reveal-preview] .reveal[data-state='badges'] {
+  outline: 1px dashed var(--color-text-muted);
+}
+
+:root[data-reveal-preview='bright'] body {
+  background: #ffffff;
+}
+
+:root[data-reveal-preview='dark'] body {
+  background: #050506;
+}
+
+/* Something between the two, so the rows stand out from it. */
+:root[data-reveal-preview='rows'] body {
+  background: #4a4a48;
+}
+
+.scene-row {
+  position: absolute;
+  background: #0d0d0e;
+}
+
+.scene-row[data-lit='true'] {
+  background: #1f5c2e;
+}

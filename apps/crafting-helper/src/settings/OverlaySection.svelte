@@ -1,7 +1,10 @@
 <script lang="ts">
   // The Overlay section (`ui-design.md` § "Settings window"): where the step
-  // panel sits over the game, and whether the app reads the hovered item
-  // from the screen. Each control saves itself with one `update_settings`
+  // panel sits over the game, whether the app reads the hovered item from
+  // the screen, and whether it labels the options of the game's reveal
+  // window, which needs that reading and so comes last; it stays enabled
+  // when the reading is off, so the choice is kept.
+  // Each control saves itself with one `update_settings`
   // key and shows what the next `ch:app-settings` carries; the section keeps
   // no copy of its own. The select offers only the six places the app
   // takes.
@@ -48,9 +51,25 @@
     onchange={(e) => send('update_settings', { patch: { screen_watch: e.currentTarget.checked } })}
   />
 </label>
-<p class="help last" id="screen-watch-help">
+<p class="help" id="screen-watch-help">
   After each step, hover the item in the game and the helper reads it. Copies of the screen stay in memory; nothing is saved or sent. Off:
   grab the item after each step.
+</p>
+
+<label class="row switch-row">
+  <span class="label">Label the reveal options</span>
+  <input
+    type="checkbox"
+    class="toggle"
+    role="switch"
+    checked={view.reveal_overlay}
+    aria-describedby="reveal-overlay-help"
+    onchange={(e) => send('update_settings', { patch: { reveal_overlay: e.currentTarget.checked } })}
+  />
+</label>
+<p class="help last" id="reveal-overlay-help">
+  On a craft's reveal step, each option at the Well of Souls gets its tier, and the best one for your craft is marked. Works only with Read
+  the item from the screen on. Off: the options are not read.
 </p>
 
 <style>

@@ -303,6 +303,14 @@ grade is taken. There is no comparison by uses here: a stack of catalysts
 against one orb is no measure of which is dearer. The routes above are then
 compared each in the plan it took.
 
+That plan is then held against the same plan with the two-sided slam (added
+2026-12-26; the slot spec's "The two-sided slam", "The choice"): by cost per
+finished item, the base price counted when one is typed, where both are fully
+priced; otherwise, with *Show average cost* off or a price missing in either,
+by the chance to finish. The one without the slam is kept on a tie (the same
+1e-9) and wherever either chance is unknown. A plan that never finishes has no
+cost, so it is compared by its chance.
+
 ## The case files
 
 The three files live in

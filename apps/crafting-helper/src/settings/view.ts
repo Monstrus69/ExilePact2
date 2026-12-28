@@ -2,8 +2,8 @@
 // (`crates/ch-app/src/view.rs`): `ep-update`'s `AppSettingsView`
 // (`apps/shared/crates/ep-update/src/view.rs`) flattened in, then the
 // theme, the hotkey, what the last hotkey change said, the blocked currencies, the
-// overlay's position, the screen watch, the trade search's league with
-// the leagues offered for it, and *Show average cost*.
+// overlay's position, the screen watch, the reveal labels, the trade
+// search's league with the leagues offered for it, and *Show average cost*.
 // Field names are snake_case exactly as serde writes them in
 // `ch:app-settings` and the answer to `get_app_settings`. The window renders
 // these values; whether a check runs, what it found, which version is newer,
@@ -92,6 +92,11 @@ export interface SettingsView extends AppSettingsView {
   overlay_position: OverlayPosition;
   /** Whether the app reads the hovered item from the screen while a craft is guiding (on by default). */
   screen_watch: boolean;
+  /**
+   * *Label the reveal options*: whether it also reads the game's reveal window
+   * at a guided craft's reveal step and labels its options (on by default).
+   */
+  reveal_overlay: boolean;
   /** The league the trade search opens in. */
   trade_league: string;
   /**
@@ -138,6 +143,7 @@ const settings = record<SettingsView>({
   blocked_currencies: list(str),
   overlay_position: oneOf(OVERLAY_POSITIONS),
   screen_watch: bool,
+  reveal_overlay: bool,
   trade_league: str,
   trade_leagues: list(str),
   trade_leagues_refreshing: bool,

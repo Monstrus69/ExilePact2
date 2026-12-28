@@ -9,6 +9,7 @@ the engine (`ch-engine`) is held to the model through the shared case file
 beside it `reveal-odds.json` (§ "Reveal odds"), `reroll-cases.json`
 (§ "Chaos reroll"), `route-chance.json` (§ "Route chance and expected
 uses"), `catalysing-cases.json` (§ "Catalysing Exaltation in state order"),
+`two-sided-cases.json` (§ "The two-sided slam"),
 `marks-cases.json` (§ "Marks as recovery") and `last-resort-cases.json`
 (§ "The last-resort mark" and § "A Bloodforged target"). Why the design is
 shaped this way:
@@ -107,6 +108,7 @@ label to measured and names the session; it does not change the id.
 | `legacy-omens` | documented | Omen of Greater Annulment and the Sinistral and Dextral Coronation and Alchemy omens have been unobtainable since 0.3.0. The trade site's static item list of 2026-12-17 has an entry for none of the five (nor for Omen of Recombination), which fits but does not prove it: two ids that look like theirs still occur in the Currency Exchange's hourly data. | https://pathofexile2.wiki.fextralife.com/Patch_Notes_040, fetched 2026-10-29; https://www.pathofexile.com/api/trade2/data/static, fetched 2026-12-17 |
 | `greater-with-side-omen` | not established | Omen of Greater Exaltation together with a Sinistral or Dextral Exaltation omen on one Exalted Orb adds two modifiers, both on that side (maxroll's crafting guide, the domistae codex and a Mobalytics omen guide say so; GGG publishes no stacking rule). | https://maxroll.gg/poe2/resources/how-to-craft-in-path-of-exile-2 and https://domistae.github.io/poe2-leveling/poe2_crafting_codex.html, fetched 2026-10-29 |
 | `greater-needs-two-free` | not established | Omen of Greater Exaltation needs two free slots, on the restricted side when a side omen is active too (maxroll's crafting guide states the first half; no source states what happens with one). | https://maxroll.gg/poe2/resources/how-to-craft-in-path-of-exile-2, fetched 2026-10-29 |
+| `greater-one-each-side` | not established | An Exalted Orb with Omen of Greater Exaltation and no side omen, on a rare with exactly one free prefix and one free suffix, adds one modifier on each side. An inference from the slot limits: the omen adds two (`greater-exaltation-adds-two`) and a side holds three (`rare-slots`), so whichever side the first lands on is then full and leaves the second only the other. What no source states is that the second add neither fails nor replaces something once one side is left for it. That the omen adds both on two free slots is `greater-needs-two-free`, a fact of its own. Seen once in the game, Live 2 (2026-12-27): a Greater Exalted Orb with this omen as the only active one (the owner's word), on a rare helmet with two prefixes and two suffixes, added one prefix and one suffix and left the four others and their values as they were, by the item text copied before and after. One try supports the inference and does not prove it, so the label stays. What would measure it: three such tries with no exception. | No source states it. Inferred 2026-12-26 from `greater-exaltation-adds-two` (https://poe2db.tw/us/Omen_of_Greater_Exaltation, fetched 2026-10-29) and `rare-slots` (https://poe2db.tw/us/Greater_Exalted_Orb, fetched 2026-10-29); seen once, Live 2, 2026-12-27 ([research note](../crafting-helper/crafting-helper-research.md#live-2-the-reveal-labels-in-the-game)) |
 | `open-side-landing` | not established | An Exalted Orb or Orb of Augmentation with no side omen, on an item whose one side is full, adds to the other side (inferred from the slot limits; maxroll's crafting guide says a Sinistral exalt cannot add to three prefixes). | https://maxroll.gg/poe2/resources/how-to-craft-in-path-of-exile-2, fetched 2026-10-29 |
 | `whittling-mod-level` | simulator | The modifier Whittling takes is the one with the lowest modifier level (its required item level), not the lowest tier or value (until 2026-12-23 only the domistae codex and maxroll's crafting guide said so). Tried on 200 rings whose one lowest-level modifier was not their one worst-tier modifier: the lowest level went 197 times and the worst tier never; 3 tries were not readable as a single loss. In another 200 tries the lowest level went every time. What happens between equal levels is `whittling-tied-level`. simulator (Craft of Exile 2), not measured in game. | https://domistae.github.io/poe2-leveling/poe2_crafting_codex.html, fetched 2026-10-29; https://beta.craftofexile.com/?game=poe2, reviewed 2026-12-23 (its 1.0.0.5.2 data) |
 | `whittling-skips-fractured` | simulator | When the lowest-level modifier is fractured, Whittling leaves it and takes the next lowest: 200 of 200. simulator (Craft of Exile 2), not measured in game. | https://beta.craftofexile.com/?game=poe2, reviewed 2026-12-23 (its 1.0.0.5.2 data) |
@@ -175,6 +177,7 @@ still names it then describes its retired file.
 |---|---|---|
 | `greater-with-side-omen` | `close-a-side`, `essence-desecrate-double-slam`, `magic-augment-essence`, `rare-clean-then-slam`, `weapons-physical-generic`, `chaos-reroll`, `chaos-reroll-fracture-first` | The side slam (and `close-a-side`'s close) resolves `greater-omen` beside `side-omen`; `weapons-physical-generic`'s two suffixes come from Greater with Dextral Exaltation. The two chaos reroll blueprints end with the same side slam. |
 | `greater-needs-two-free` | `close-a-side`, `essence-desecrate-double-slam`, `magic-augment-essence`, `rare-clean-then-slam`, `weapons-physical-generic`, `body-armours-single-prefix`, `chaos-reroll`, `chaos-reroll-fracture-first` | `greater-omen` resolves only where two slots are free; the two listed blueprints name Omen of Greater Exaltation where two are. |
+| `greater-one-each-side` | `close-a-side`, `essence-desecrate-double-slam`, `magic-augment-essence`, `rare-clean-then-slam`, `weapons-physical-generic`, `body-armours-single-prefix`, `chaos-reroll`, `chaos-reroll-fracture-first` | The `two-sided-slam` step, only in a craft planned with it: one use is counted as one modifier on each side, in its odds, in the preview and in the route chance (§ "The two-sided slam"). |
 | `open-side-landing` | `close-a-side`, `magic-augment-essence`, `body-armours-single-prefix`, `weapons-physical-generic`, `amulets-resist-spirit`, `boots-runic-ward`, `caster-cast-speed`, `essence-desecrate-double-slam`, `fracture-first`, `gloves-crit-melee`, `jewellery-catalyst-exalt`, `rare-clean-then-slam`, `rings-flat-attack`, `chaos-reroll`, `chaos-reroll-fracture-first` | `close-a-side`'s slam on the one open side has no side omen; `magic-augment-essence`'s augment lands on the magic item's free side; `body-armours-single-prefix`'s Greater exalt with no side omen adds its two prefixes because the suffixes are full; `weapons-physical-generic`'s augment lands on the magic weapon's free side. Every blueprint whose Exalted Orb action carries a side Exaltation omen (`amulets-resist-spirit`, `boots-runic-ward`, `caster-cast-speed`, `essence-desecrate-double-slam`, `fracture-first`, `gloves-crit-melee`, `jewellery-catalyst-exalt`, `rare-clean-then-slam`, `rings-flat-attack`, the two chaos reroll blueprints, and `close-a-side`, `magic-augment-essence` and `weapons-physical-generic` beside them) leaves that omen out while the other side has no free slot (§ "A side Exaltation omen with the other side full"), so the exalt lands on the open side by this fact (added 2026-10-31, issue #42). |
 | `whittling-mod-level` | `close-a-side`, `essence-desecrate-double-slam`, `magic-augment-essence`, `rare-clean-then-slam`, `chaos-reroll`, `chaos-reroll-fracture-first` | The removal step's whittle alternative is certain only by this reading of "lowest level". |
 | `whittling-skips-fractured` | `chaos-reroll`, `chaos-reroll-fracture-first`, `close-a-side`, `essence-desecrate-double-slam`, `magic-augment-essence`, `rare-clean-then-slam` | A whittle, with an Erasure omen or without, is certain of the lowest modifier that is not fractured, a fractured one below it or not (§ "Removals"). |
@@ -338,7 +341,7 @@ of the rarity the item has after the currency.
 | `orb-of-alchemy` (state order since 1.0.2) | A normal item. On a magic item what it keeps is not stated, so the routes do not use it there. | The item turns rare with four modifiers; the routes count two on each side. | `alchemy-four-modifiers`, `alchemy-two-two` |
 | `exalted-orb`, Greater, Perfect | A rare item with a free slot. | One modifier on an open side; with one side full it lands on the other. | `exalt-adds-one`, `rare-slots`, `open-side-landing` |
 | + `omen-of-sinistral-exaltation` / `omen-of-dextral-exaltation` | A free slot on that side. Named only while the other side has a free slot too: with the other side full the exalt lands on the open side without it, so the routes leave it out (§ "A side Exaltation omen with the other side full"). | The modifier lands on that side. | `side-exaltation`, `open-side-landing` |
-| + `omen-of-greater-exaltation` | Two free slots (on the restricted side, with a side omen; on the open side when the other side is full and the side omen is left out). | Two modifiers instead of one. | `greater-exaltation-adds-two`, `greater-needs-two-free`, `greater-with-side-omen` |
+| + `omen-of-greater-exaltation` | Two free slots (on the restricted side, with a side omen; on the open side when the other side is full and the side omen is left out; one on each side for § "The two-sided slam"). | Two modifiers instead of one. | `greater-exaltation-adds-two`, `greater-needs-two-free`, `greater-with-side-omen`, `greater-one-each-side` |
 | + `omen-of-catalysing-exaltation` | A ring or an amulet at 20% quality of a catalyst whose tag a missing target has. | No slot changes: the added modifier is drawn with that tag's weights five times as high (§ "Catalysing Exaltation in state order"). | `catalysing-favour`, `catalysing-with-side-omen`, `catalyst-quality-per-use` |
 | Lesser, plain or Greater essence | A magic item with no crafted modifier. | The item turns rare with its modifiers kept, plus the essence's modifier on that modifier's side. | `essence-magic-to-rare`, `one-crafted-one-desecrated` |
 | `desecrate` (a bone that fits the class) | A rare item with no desecrated modifier. The routes also ask a free slot on the resolved side, so the game never removes a random modifier for it; a `last-remaining` desecration also asks the class's desecration pool on that side (§ "The last-target desecration"). | One unrevealed desecrated modifier, on the side its omen names. | `desecrate-adds-unrevealed`, `desecrate-no-free-slot`, `one-crafted-one-desecrated` |
@@ -517,7 +520,7 @@ order; a case whose route depends on it names it.
 
 ### Conditions
 
-The four new condition keys, each a bool, true when:
+The condition keys this spec adds, each a bool, true when:
 
 | Key | Holds when |
 |---|---|
@@ -525,6 +528,7 @@ The four new condition keys, each a bool, true when:
 | `closable_side` | some side is closable |
 | `one_side_open` | exactly one side is open |
 | `desecrated_unwanted` | a revealed desecrated modifier on the item is not a target |
+| `one_free_each_side` (added 2026-12-26; a step's `guard` only) | exactly one prefix slot and exactly one suffix slot are free |
 
 `false` asks for the opposite. The existing keys (`rarity`,
 `wanted_at_least`, `essence_binds` and the rest) keep their meaning. The
@@ -556,6 +560,14 @@ While two sides are open and one of them is reserved, an Exalted Orb of any
 grade without a side omen does not fit: the alternative is passed over as
 not fitting, and the step falls to its next alternative. An unrestricted
 exalt could take the slot the reserved side's target needs.
+
+One exception, added 2026-12-26: the two-sided slam (§ "The two-sided
+slam"). The rule was read again for it and stands everywhere else. It holds
+for every exalt that adds one modifier, and for one that adds two while a side
+has two or more free slots, since both may land there. With exactly one free
+slot on each side and two adds, whichever side the first lands on is full
+after it, so the second has only the other: each side gets one, and neither
+loses its slot to the other.
 
 ### A side Exaltation omen with the other side full
 
@@ -1051,6 +1063,113 @@ modifiers with that catalyst's tag.
   one grade for one slam and another for the next. Quality above 20% is a
   reading in `catalysing-favour`, not a count, and no route asks for it.
 
+### The two-sided slam
+
+Added 2026-12-26 (1.0.8; the owner's gloves). Our rule, on
+`greater-exaltation-adds-two` and `rare-slots` (both documented) and on
+`greater-needs-two-free` and `greater-one-each-side` (both not established:
+that one modifier lands on each side is inferred from the slot limits and was
+seen once in the game, which does not prove it). The model and the engine both
+implement it; the pools and the prices are the engine's.
+
+A *two-sided slam* is a Perfect Exalted Orb used with Omen of Greater
+Exaltation and no side omen, on a rare with exactly one free prefix and one
+free suffix and a target missing on each side: one add for each side, instead
+of two slams that each spend an orb and a side omen.
+
+- **Where it is listed.** As the step `two-sided-slam`, directly before
+  `side-slam`, on the eight state-ordered blueprints that have one
+  (`body-armours-single-prefix`, `chaos-reroll`,
+  `chaos-reroll-fracture-first`, `close-a-side`,
+  `essence-desecrate-double-slam`, `magic-augment-essence`,
+  `rare-clean-then-slam`, `weapons-physical-generic`). Its goal is
+  `add-wanted`, it names no `side`, its guard is `one_free_each_side = true`,
+  and its one alternative is `perfect-exalted-orb` with
+  `omen-of-greater-exaltation`. An `add-wanted` step with that guard is what
+  this section's rules read as the slam.
+- **The switch.** A craft is planned with `two_sided` off or on. Off is the
+  default. Off, the step counts as not listed: it is no candidate, it gives no
+  reason, it is not among the steps a route passes over, and no refusal's text
+  names it. So with the switch off every route is what it is without the step.
+- **When it is on offer.** With the switch on, all of these:
+  1. the item is rare and no jewel, exactly one prefix slot and one suffix
+     slot are free, and it holds no unrevealed modifier;
+  2. each side misses a target;
+  3. every missing target, on either side, is one this orb can place at its
+     floor or better on the item as it stands: of the ordinary pool, not
+     claimed by an essence step, not awaited by a mark (§ "The last-resort
+     mark"), not Bloodforged, with no modifier of its family on the item
+     (`family-excludes`), and at item level 50 or more (the orb's Minimum
+     Modifier Level). A desecrated-pool target or an essence's own owns its
+     side's slot, which the slam would fill;
+  4. neither the orb nor the omen is blocked.
+
+  Otherwise it is no candidate, and says why like any other step.
+- **The figures.** The two modifiers are drawn in order, never read as a
+  product of two chances: the first from both sides' pools together, by
+  weight; the second from the other side's pool, less every modifier that
+  shares a family with the first (`family-excludes`), by weight. Summed over
+  both orders and over every first modifier:
+  - *each target*: the chance that it lands, at its floor or better;
+  - *at least one*: one less the chance that no target lands;
+  - *both*: the chance that a target lands on each side, whichever ones where
+    a side misses several.
+
+  Where the other side's pool is left empty, the second draw adds nothing. In
+  the shipped data no class but Jewels has a family in the ordinary pool of
+  both sides, so there the two draws do not touch each other and the order
+  does not matter; the general form is kept so that a data refresh cannot make
+  it wrong in silence.
+- **The step's odds** are *at least one*. Their basis says that both draws
+  count, which weights, and that one landing on each side is inferred
+  (`greater-one-each-side`). They are not the single draw's chance, which an
+  add with Omen of Greater Exaltation otherwise shows "for each of the two
+  modifiers added".
+- **The owner's gloves**, worked out by hand from the pools (Vaal Mitts, item
+  level 81: `+# to Armour` and a crafted Life; Level of Melee Skills and a
+  desecrated Dexterity that is no target; missing increased Armour T1, Leech
+  T1 and Fire Resistance T2). The prefix pool weighs 15400, 1000 of it the
+  Armour; the suffix pool 24400, 1000 each the Leech and the Fire. Computed
+  chances, as good as those weights (poe2db's from before 1.0, fetched
+  2026-12-24, one of the 56 from Craft of Exile 2), not counted:
+
+  | Figure | Exactly | Percent |
+  |---|---|---|
+  | increased Armour | 5/77 | 6.4935 |
+  | Leech | 5/122 | 4.0984 |
+  | Fire Resistance | 5/122 | 4.0984 |
+  | at least one | 95/671 | 14.1580 |
+  | both | 25/4697 | 0.5323 |
+- **What follows a miss.** Nothing new: the item says what is next. A side
+  that got its target keeps it. A filler on the other side is removed and that
+  side is slammed alone; with a filler on each side both are removed and the
+  slam is on offer again. A removal that takes a target is followed as
+  everywhere (§ "Route chance and expected uses"), and so is a target with no
+  slot of its own yet. A use that adds one modifier or none is not what the
+  step does, and the guide reports it as unexpected.
+- **The choice.** Whether the slam is worth it is a question of price and
+  chance, which the route rules do not read. So each state-ordered route,
+  its Catalysing plan settled first, is planned once more with the slam on and
+  the same Catalysing grade:
+  - with both plans fully priced, the lower cost per finished item is taken
+    ([`crafting-cost-spec.md`](crafting-cost-spec.md) § "The cost per finished
+    item and the base price"), the typed base price counted;
+  - otherwise (no prices, or a price missing in either) the higher chance to
+    finish;
+  - a tie (§ "Comparing routes" there), an unknown chance on either plan, or a
+    second plan over the state cap keeps one side at a time.
+
+  The second plan is not made where it cannot be taken: a side misses no
+  target the orb could place, the orb or the omen is blocked, the item is a
+  jewel or under item level 50, the first plan's chance is unknown, or the
+  first plan has no cost to undercut and already finishes for certain. A craft
+  keeps the switch it started with to its end, whatever the prices do
+  meanwhile. The player never sets it.
+- **Not covered.** The Greater and the plain Exalted Orb, one free slot on one
+  side and several on the other, and a Catalysing omen beside it. Whether the
+  omen's two adds are drawn one after the other or at once is not stated
+  anywhere; with no family on both sides the figures are the same.
+
 ### The last-target desecration
 
 Added 2026-10-30 (issue #32). When the item is rare, carries no desecrated
@@ -1152,8 +1271,8 @@ in a state-ordered route, not only one the player chose on purpose
 (the owner's default, reversible). The existing `rare-wrong-reveal` case
 (its side full) keeps Light first.
 
-**The blocker advice** (engine only). Because the reveal's three offers
-are never read (`desecrate-adds-unrevealed`), the engine names, for a
+**The blocker advice** (engine only). Before the reveal nobody knows its
+three offers (`desecrate-adds-unrevealed`), so the engine names, for a
 reveal step whose desecration is followed later in the projection by an
 add on the same side with an Exalted Orb of any grade, which desecrated
 modifiers to take if no target is offered: the class variant's
@@ -1163,7 +1282,8 @@ candidate on the item (its families out of the pool), against the same
 exalt with the slot taken by a modifier that excludes nothing. Only those
 that raise the chance are named, at most three, best first. Ordinary
 modifiers a reveal may offer (`reveal-offers-base`) are left out: which
-ones is not known. The model has no pools and does not compute it.
+ones is not known. The model has no pools and does not compute it. Once
+the offers are on the screen, which of them to take is § "Reveal pick".
 
 ### Marks as recovery
 
@@ -1746,7 +1866,8 @@ takes if each one hits, starting from the item as it stands:
 3. Apply its hit to a copy of the item:
    - an add places the first missing target it can place on its resolved
      side, two with Greater, in target order (a transmute first makes the
-     item magic);
+     item magic); the two-sided slam places the first missing target of
+     each side (§ "The two-sided slam", added 2026-12-26);
    - a fill adds one filler (a non-target of unknown level) to its side,
      two with Greater;
    - an essence makes the item rare and places its bound target;
@@ -1963,6 +2084,189 @@ The model has no spawn weights, so no case records a chance at level 40:
 that number would be copied from the engine. The engine's
 `reveal_draw_level` reads the level from the bone's catalogue entry, and
 its test fails when a catalogued bone has no entry here.
+
+## Reveal pick
+
+Added 2026-12-26 (1.0.8); the choice among options that are no target,
+2026-12-27 (1.0.8, the owner's helmet). When the reveal window at the Well of
+Souls is open on a guided craft's reveal step, the app reads the offered
+modifiers and says which one is best for this craft. This section is that
+rule: a choice of ours over what the guide, the route chain and the item
+already say, not a mechanism of the game. It adds no row to § "Facts" and relabels none, and the Python
+model is not extended for it: the model has no pools, and the rule's numbers
+are the engine's chain's. The engine's `Engine::reveal_pick`
+(`src/reveal_pick.rs`) is its one home; reading the window is `ch-watch`'s,
+prices and words are the app's.
+
+**What it rests on in the game:**
+
+- A reveal offers several modifiers to choose one from
+  (`desecrate-adds-unrevealed`, documented: three). The rule works for any
+  number.
+- An ordinary modifier can be among them (`reveal-offers-base`,
+  documented), and the item's copy then marks it desecrated, as it marks an
+  exclusive one (measured: [`RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md)
+  § "Item text (Ctrl+Alt+C and Ctrl+C)").
+- Omen of Abyssal Echoes rerolls the offer once (`abyssal-echoes`,
+  documented). That it has to be active before the reveal is
+  `omens-active-before-use`, not established.
+- Whether opening the window again shows the same offer is not established.
+- Which omens are active, and which option the player takes, the app cannot
+  see. The item says what was taken, hovered or grabbed after the reveal, as
+  after every step.
+- What was revealed can come off again. Omen of Light's Orb of Annulment takes
+  the desecrated modifier whatever its level (`light-removes-desecrated`,
+  documented), so it tells no two options apart. The one removal here that
+  depends on a modifier's level is Omen of Whittling's: its Chaos Orb takes
+  the item's lowest (`whittling-lowest`, documented), by the modifier level,
+  not the tier (`whittling-mod-level`, simulator), a fractured one passed over
+  (`whittling-skips-fractured`, simulator), one of the tied at random
+  (`whittling-tied-level`, simulator), and with an Erasure omen beside it the
+  lowest of that omen's side (`whittling-with-erasure`, simulator). Beside a
+  Forgemark or Bloodmark what it takes is not established
+  (`whittling-beside-mark`).
+- Whether a Chaos Orb can take a *desecrated* modifier at all is not
+  established
+  ([`crafting-mechanics.md`](../crafting-helper/crafting-mechanics.md) has
+  only the owner's word for it, from play). So no route takes such a whittle,
+  and the app says "easiest to remove", never that the removal is certain.
+
+**In.** The guide, at a reveal step; the item that waits for the reveal;
+the options in the reader's order; whether the window shows that every
+option was found; whether a different set was read before while the window
+stayed open; and, for each option, a cost per finished item or none. An
+option is one of:
+
+- read: the item that revealing it would leave, the unrevealed modifier
+  replaced by the one offered, marked desecrated. One such item when the tier
+  is settled; one for each tier when the values fit several (a **span**);
+- unread: its text cannot be trusted;
+- no fit: clear text of no modifier this item's reveal can offer.
+
+**What an option is worth.** Two readings the guide already has, of the item
+it would leave:
+
+1. *Is it a target?* The outcome the guide would give the item read after the
+   reveal, asked of a copy of the guide. It is a target when it gains a
+   missing target, at its floor in force or better, and loses none, whether
+   or not the step was aiming at that one. A target's modifier below its
+   floor is not a target, and is told apart from a modifier no target names.
+   An outcome that is unexpected makes the option a no fit.
+2. *What is left?* The remainder from that item (§ "A better route while
+   guiding"): its chance to finish and, with prices on, its cost per finished
+   item. It plans with the guide's own targets, blocked list and switches, so
+   a craft that may take the two-sided slam counts it here; and its add odds
+   already leave out every family the revealed modifier keeps away
+   (§ "A wrong reveal waits for the same-side exalt"). A route that cannot go
+   on to the end from the item has chance 0. A listed route's chance is
+   unknown whatever is left, so its remainder is not asked for. Both numbers
+   are no better known than the remainder's own (§ "Route chance and expected
+   uses"). The remainder's first step is kept too: which step it is, what it
+   uses with which omens, and its odds.
+3. *How would it come off again?* Read off that item alone: the option's
+   modifier level, and whether a Chaos Orb with Omen of Whittling would take
+   it by the count of § "Removals" (the lowest level of all that is not
+   fractured, held by it alone), would take it only with its side's Erasure
+   omen beside it (the same, over its side), or by neither. That count's
+   condition that the modifier be a removable one is left out, since the
+   option is desecrated (see above). With that Erasure omen on the blocked
+   list the second is as the third. There is no such reading on an item that
+   is not Rare, holds a Forgemark or Bloodmark or an unfractured modifier
+   whose level is not known, nor with the Chaos Orb or Omen of Whittling on
+   the blocked list.
+
+**The order.** Targets come before the rest: with one on offer, only the
+targets are compared, and a lone one is the pick whatever its numbers. Within
+the group, by the rule of the fractured-base note's headline and of a better
+route's alternatives:
+
+- an option the route cannot finish from never leads one it may finish from;
+- of the others, the lowest cost per finished item, when every one of them
+  has a full cost;
+- otherwise the highest known chance to finish; an unknown chance never leads
+  a known one.
+
+Options within the tolerance of the best (1e-9, of the larger for a cost) are
+equal: a **tie**, given as one and never broken by order, tier or count of
+currencies. With no number known, several targets are a tie too.
+
+**When none is a target.** What the order above leaves equal, by a number or
+because none is known, is told apart by two keys more, in this order. They
+never overrule a target, or a cost or chance that names one option: they rank
+only the options still equal, and the second only those the first leaves
+equal. Both are our choice (the owner's wish of 2026-12-27), not a mechanism.
+
+1. **The next step hits more often**: the higher chance of the remainder's
+   first step, equal within the tolerance above. Used only when that step is
+   the same after every option compared (the step, what it uses and its omens)
+   and its chance is known after each. The chance counts what the revealed
+   modifier's family keeps out of that step's pool. It is as well known as
+   every step's odds, no better.
+2. **The easiest to remove**: first an option a whittle takes, then one it
+   takes only with its side's Erasure omen, then the rest; of two in the first
+   or in the second, the lower modifier level, since that one is the likelier
+   to stay the lowest when other modifiers land. Those in the rest are equal
+   whatever their levels: the whittle is not certain to take them. Used only
+   when every option compared has the reading. All options stand on one item
+   in one place, so a lower level is never in a later class. The answer says
+   whether the pick's level is the lowest of *all* on offer: an option an
+   earlier number or key put behind may have a lower one, and the words claim
+   "the lowest level" only when none has.
+
+The answer names the last of the numbers and keys that put an option behind,
+and the first key's chance goes with it. Options equal by everything compared
+stay a tie when a number called them equal or another option is behind them;
+where no number is known and nothing is behind, there is **no difference** to
+name.
+
+A state-ordered route that can take a miss off and try again always
+finishes. There every chance is 1, so with prices off the options that are no
+target are equal until these keys, and with prices on the cost usually tells
+them apart.
+
+*Example* (the owner's helmet, 2026-12-27; no option has a known chance, since
+a second reveal that misses would leave a modifier whose family the route
+cannot know, and the slam after it depends on that). Offered: Rarity of
+Items found T3 (modifier level 10), increased Armour and Evasion T5 (33) and
+maximum Mana T10 (1), beside modifiers of levels 78, 71 and 55. The next step
+is the same Perfect Exalted Orb with Omen of Sinistral Exaltation after each:
+29.85% after Rarity, whose tiers that orb cannot add anyway, 35.09% after the
+other two. Of those a whittle takes either, and Mana's level is the lower: the
+pick is Mana, by the second key.
+
+**No target on offer.** When the step uses Omen of Abyssal Echoes the advice
+has two parts: reroll if the omen is active, otherwise take the best of these
+(or any of a tie, or any at all where nothing sets them apart). That is
+§ "Reveal odds"'s own assumption, that the player rerolls exactly when the set
+holds no target. A different set read while the window stayed open means the
+one reroll is spent, and the first part is dropped; a window that closed and
+came back starts over. A target on offer is never advised away.
+
+**No pick.** What was read is still judged, and no best is named and no
+reroll advised, when:
+
+- an option is a no fit: the window may be another item's;
+- an option is unread: it may be the target;
+- the set may be incomplete, or holds nothing: the target may be the one
+  missed;
+- an option is a span and which tier it is changes the answer. The order is
+  taken once for every way the spans' tiers can fall, and an answer is given
+  only when all of them name the same option or tie and agree on the reroll.
+  Otherwise the spans that decide it are named. Where only the reason differs
+  the pick stands: as a target, when it is one in at least one of the ways
+  (its tiers say in which), and as the easiest to remove without "the lowest
+  level", when it has that in some of the ways only; a pick that is the
+  cheapest in one way and the likeliest in another has no one true reason, so
+  none is given. The two keys go through this like the numbers.
+
+With several of these at once the first in this list is the reason.
+
+**Not moved.** Ranking the options leaves the guide as it was, and the item
+read after the reveal, hovered or grabbed, is judged as if no option had been
+read (`reveal_pick_never_moves_the_guide_baseline`). No route is planned for
+the two keys: they are read off the one remainder each option already has, and
+off the item. Held by the engine's `tests/reveal_pick.rs`, over the constructed
+belts and the helmet of `tests/items/last-desecration/`.
 
 ## Swap currency and modifier conflicts
 
@@ -3189,7 +3493,8 @@ is a spec or model defect, never a reason to change the expectation.
 Invariants over every case and every route:
 
 - no Exalted Orb without a side omen while two sides are open and one is
-  reserved;
+  reserved, but for the two-sided slam (one free slot on each side, two
+  adds);
 - no side Exaltation omen on an Exalted Orb whose named side has a free
   slot while the other side has none (§ "A side Exaltation omen with the
   other side full");
@@ -3226,7 +3531,8 @@ Invariants over every case and every route:
   tests.
 - Floors and minimum modifier levels: the model treats a target as on the
   item or missing; checking floors and which currency grade meets them is
-  the engine's. The one grade rule the model has is the jewel's (§ "Chaos
+  the engine's. The two-sided slam's figures take the two pools as a case
+  gives them. The one grade rule the model has is the jewel's (§ "Chaos
   reroll", "Grades on a jewel").
 - A swap currency's own pool (which classes a swap aims at), Perfect Essence of the Infinite, and the base implicits
   and the Contempt liquid emotion that change a rare's limits: a case

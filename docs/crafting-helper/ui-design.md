@@ -1,7 +1,8 @@
 # Crafting Helper — UI Design
 
 The Crafting Helper is an ordinary desktop window (Tauri 2, Svelte 5,
-TypeScript) with a Settings window and a click-through overlay. The main
+TypeScript) with a Settings window, a click-through overlay and, since
+1.0.8, a click-through window of reveal labels. The main
 window is the craft window: the player copies an item in the game with
 `Ctrl+Alt+C` and grabs it with the app's hotkey (`Ctrl+Alt+X` by default) or
 `Ctrl+V` in the window; the window shows the parsed item, lets the player
@@ -11,7 +12,10 @@ because something is blocked), and once accepted guides the craft one step
 at a time, classifying each re-grab as a hit, a miss or unexpected. While
 a craft is guided, the app can also read the hovered item from the game's
 window (the screen watch, `screen_watch`) and advance the guide by itself,
-and a click-through overlay over the game shows the current step. A button
+and a click-through overlay over the game shows the current step. At a
+guided reveal step the watch also reads the options in the Well of Souls'
+reveal window, and the reveal labels show each one's tier and mark the best
+(§ "Reveal badges"). A button
 in every state opens Craft of Exile in the default browser, and another
 opens the *Find a base on trade* panel, which builds a trade site search
 for a base to start or finish a craft from (magic, rare with a fractured
@@ -35,7 +39,8 @@ contracts remain authoritative; the proposal is not a shipped restyle.
 ## Principles
 
 - **Rust decides, the UI renders.** The shell sends one `View` (event
-  `ch:view`, command `get_view`) to the main window and the overlay, and
+  `ch:view`, command `get_view`) to the main window, the overlay and the
+  reveal labels' window (label `reveal`, page `reveal.html`), and
   one `SettingsView` (event `ch:app-settings`) to the Settings window. A
   page shows what it was sent and sends commands; it never checks a grab,
   validates a hotkey, plans a route, judges an outcome or edits a list
@@ -81,8 +86,9 @@ Two themes, chosen in the Settings window's Appearance section (one select,
 (`exile` or `claude`). A missing, `null`, non-text or unknown saved value
 loads Exile; `update_settings` takes exactly `exile` or `claude` and refuses
 anything else whole. A change is saved by the debounced saver and reaches
-all three windows once: the main window and the overlay through `ch:view`
-(`View.theme`), the Settings window through `ch:app-settings`
+all four windows once: the main window, the overlay and the reveal labels'
+window through `ch:view` (`View.theme`), the Settings window through
+`ch:app-settings`
 (`SettingsView.theme`). Each page marks its document `data-theme` from the
 view it receives (`src/theme.ts`), Exile until the first view arrives; the
 browser previews take `theme=exile|claude` in the query, over the fixture's
@@ -324,7 +330,19 @@ the panel never grows past 168):
    removal or swap that may take a target, the risk is read where the
    player acts: Rust leads the odds with its short form, `takes a target 1
    in 3; ~33% (…)`, and the row takes `--color-warning` (the words carry
-   it; the colour repeats them). The overlay gains no row: the route's
+   it; the colour repeats them). On the two-sided slam (since 1.0.8) the
+   percent says what it is a chance of, and the chance of a target on each
+   side follows it, before the tries: `~14% any, <1% both, on average 1.2
+   tries` ("any": at least one target; "both": one on each side). The orb's
+   and the omen's names leave the odds 143 px of the row under Exile and
+   156 px under Claude, and the ellipsis takes 8 of them (measured in Edge
+   at 480 px, 2026-12-26). Up to "both" the row takes 111 px, so the
+   ellipsis cuts the tries and keeps both numbers with their words. That is
+   why this row alone writes `under 1%` as `<1%` (spelled out it takes 140,
+   and the ellipsis cuts into "both" under Exile) and says "any" for "at
+   least one" (184).
+   The chance of each target, and that one modifier landing on each side is
+   inferred, stay in the craft window. The overlay gains no row: the route's
    chance, the full risk and note lines and the average cost stay in the
    main window, and the panel keeps its seven rows in 168 px.
 4. `On a hit: <where it goes>`, as Rust sends it.
@@ -383,6 +401,246 @@ over the game), and exclusive fullscreen.
 The page is not a live region and has no accessible role beyond its
 text: the main window's status line already announces each outcome, and a
 second announcement from a window the player cannot focus would repeat it.
+
+### Reveal badges
+
+`reveal.html`, window label `reveal`: while a guided craft is on its reveal
+step and the game's reveal window ("The Well of Souls") is open, one small
+badge per offered modifier, beside its row, or on it where there is no room
+beside the options' panel. Its one question is
+*"which one do I take, and how good is each?"*. Why the pick is the pick is
+one sentence in the watch line (§ "The screen watch's line"), on the
+overlay and in the craft window. To the player these are "labels" (the
+Settings switch, the watch line); this document calls them badges. This
+direction was critiqued before the page was built:
+[`design/review-reveal-badges.md`](design/review-reveal-badges.md).
+
+**What it is drawn over.** Measured in the owner's screenshots (2026-12-26
+and 2026-12-27: five reveals, at 2560 x 1440, in a 1920 x 1080 window and in
+a wide one of 3440 x 1417): the options are
+rows of equal height in one panel, with nothing between them and a Confirm
+button under the panel; three rows each time, 685 x 108 pixels at 1440 high,
+514 x 81 at 1080 and 673 x 106 in the wide window, so the client's height
+sets the scale and not its width; each option's text centred in its row, on
+one line or two, grey on near-black; the row the player clicked green, its text too.
+**Not established:** whether there are always three, the rows' size in a
+client of another shape, and what an option too long for its row looks like. The
+rest, with how each was read:
+[`RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal window
+(Well of Souls)". This section gives the badge its own sizes and the rules
+for its place, and fixes no place, count or colour of the game's.
+
+**The window.** Transparent, undecorated, always on top, off the taskbar,
+not resizable, never focused, every click and the cursor let through, as
+the overlay: a badge in a row never stops the player choosing that row. It
+is as large as the box around the badges and no larger, never the client;
+the space between badges is empty.
+
+**The badge.** One to three lines, in this order, each left out when it has
+nothing to say:
+
+| Line | What it says | How it is drawn |
+|---|---|---|
+| The tag, on the pick alone (on each tied option of a tie) | `Best`, `Equal best`, `Best if no reroll`, `Equal if no reroll` | a filled plate, `--color-text-primary` with the words in `--color-panel-bg`, `--font-weight-title`; 16 px high in its 18 px line, 6 px at each side of the words |
+| The tier, on every badge; on an option that could not be read or placed, the words that say so | `T2 of 8` | `--color-text-primary`, 500 weight; the words of an unread or unplaced option in `--color-warning` |
+| The fact, when there is one | `target`, `below your T2 floor`, `target if T2 or better` | `target` in `--color-text-primary` at `--font-weight-title`; the other two in `--color-text-secondary` |
+
+- The tier always comes with its count, because nearly every exclusive
+  (desecrated) modifier has one tier: a bare `T1` on such an option would
+  read as a great roll.
+- An option that is no target and below no floor has no fact line. Its
+  tier alone is the whole answer.
+- All type is `--size-step` (14 px) on 18 px lines, in both themes: the
+  overlay's body size, and no caption text. Figures are lining and tabular
+  (`font-variant-numeric: lining-nums tabular-nums`): the face's default
+  figures are old-style, and its low `1` makes `T1 of 1` hard to tell.
+- **The box is fixed by the kind of words, not measured from them**, because
+  Rust places the badges before the page draws them. Height, at scale 1:
+  28 px for one line, 46 for two, 64 for three (10 px and 18 a line). Width:
+  one width for every badge of a set, 92 px, or 136 px when any badge of
+  the set holds `Best if no reroll`, `Equal if no reroll`, a floor fact,
+  `Can't read this one`, `Doesn't fit your item` or a span with a
+  two-digit tier. Measured in the theme's font, the widest words of each
+  group need 88 and 134 px with their padding. Rust scales the box by the
+  display's scale.
+- The words are never cut and never leave the box. Where a larger text
+  setting would outgrow it, the page draws them at the size that fits: the
+  box is what Rust kept off the game's text. The pick and its reason are in
+  the craft window, at the player's own text size.
+
+**The pick is not the game's highlight.** The game may light any row green,
+so green never means "best" here and is used on no badge (which rules out
+Claude's `--want`). The pick is told three ways that need no colour: its
+tag's words, the filled plate, and a 2 px edge in `--color-text-primary`
+where the others have 1 px in `--color-panel-border`. Around the pick's
+light edge runs 1 px of `--color-panel-bg`, inside the box, or the edge
+would vanish over a bright scene (1.2:1 against white). A row that is lit,
+or a light that moves, changes nothing on the badges, and is never read as
+the player's choice.
+
+**Both themes.** One design, each theme's tokens. The ground is
+`--color-panel-bg` at `--opacity-default` (0.92), so the words keep their
+contrast over a lit row, a dark one and the scene beside the panel alike.
+Computed, over white and over black: Claude's primary 12.1:1 and 15.1:1,
+secondary 7.4:1 and 9.3:1, warning 6.3:1 and 7.8:1; Exile's 13.1:1 and
+15.7:1, 7.4:1 and 8.9:1, 8.5:1 and 10.1:1; the tag's words on their plate
+14.8:1 and 15.6:1. Square corners, no shadow, no blur, no gradient. Exile
+draws no frame art and no masonry on a badge (the kit's frame needs 48 px a
+side, more than a one-line badge is high), and its words are in Alegreya
+Sans, never Cinzel. The page takes `View.theme` as the overlay does.
+
+**Where the badges sit.** Rust computes the places (a pure, tested
+`ch-app` function) from what the reader measured in this copy of the
+screen; the page only draws. One kind of place for the whole set, the first
+that holds every badge:
+
+1. **Beside the panel**, level with the row: on its right, else on its
+   left, 8 px clear of it. Here the badge carries a **notch**, a triangle
+   6 px deep on the edge facing the panel, at the height of the option's
+   middle, drawn as one shape with the badge (same ground, same edge), so it
+   points at its row.
+2. **In the option's row**, past the end of the text: at the right end of
+   the rows, else at the left end. Only when neither side of the panel has
+   room, the reader measured the row's
+   own bounds, and the badge fits between them with 8 px to any option's
+   text and 4 px to the row's edges.
+3. Neither: **no badges**, and the watch line says the result in words.
+
+Beside the panel comes first because the owner prefers it (2026-12-27, after
+the first session in the game: the labels looked better next to the panel).
+Until then the rows came first, and the place hung on how long the options'
+texts were: the gloves' left no room in their rows and were labelled beside
+the panel, the helmet's shorter ones on it. Now it hangs on the room beside
+the panel alone, so with the window in one place the badges are too.
+
+In every place:
+
+- a badge's middle is its option's middle, and the badges of a set start on
+  one line, so they read as a column beside the options;
+- the words sit against the edge nearest the option (left-aligned to its
+  right, right-aligned to its left);
+- two badges keep at least 4 px between them, so none stands between two
+  rows where it could belong to either;
+- no badge, notch included, covers any option's text, the Confirm button,
+  the window's title or its close button, or the guide overlay, or leaves
+  the game's client;
+- it is all of the set or none of it: a badge missing from one option would
+  read as "nothing to say about this one";
+- a set that may be incomplete is only ever labelled beside the panel, so
+  no badge can lie on an option the app did not see; with no room there it
+  gets none.
+
+The distances are at scale 1 and follow the display's scale. By the places
+measured in the screenshots, the panel's right side has room for the badges
+at all three sizes, with the overlay at its default place. Neither side has
+it when the window stands at the client's edge and the overlay is level with
+the options on the other side; how often that happens in play is not
+established.
+
+**When they show.** All of these hold: a craft is guided and active, its
+current step is the reveal, *Read the item from the screen* and *Label the
+reveal options* are on, the game is in front, the reveal window's options
+were read twice alike, the app could rank them, and a place holds every
+badge. They go when one of them stops holding. They appear, change and go
+in place, without a transition: nothing moves over the game.
+
+Six reads in a row with no two alike count too when they differ only in
+rows that some of them could not read (or in whether every option was
+found): each such row is then an option the app cannot read. Rows read as
+different things, or another number of rows, never count, however often. A
+row that turned unread keeps the place its text was last seen to take, so
+no badge moves onto text that is still on the screen.
+
+**Each state:**
+
+| State | The badges | The watch line |
+|---|---|---|
+| The options are on screen, not yet known | none | that it is reading |
+| The window stands open and its options show no text any more | the old badges go; new ones come when a set is read twice alike | that it is reading |
+| One best | every option's tier and fact; `Best` on the pick | take it, and why |
+| A tie | `Equal best` on each tied option | take any of those, and that they are equal |
+| No target offered, on a step with Omen of Abyssal Echoes | `Best if no reroll` on the pick (`Equal if no reroll` on each of a tie): the app cannot see whether the omen is active, and a bare `Best` would talk the player out of the reroll | reroll if the omen is active, else take the pick |
+| No target offered, on a step without that omen, or in a second, different set (the one reroll is spent) | `Best` (`Equal best`) | take it, and why |
+| No target offered, and the numbers leave options equal or are not known | the same tags, by the next step that hits more often, else by what is easiest to remove later | take it, and which of the two decided |
+| No target offered, and nothing the app compares sets the options apart | tiers and facts, no tag | take any |
+| An option it cannot read, or reads only now and then | that badge says only `Can't read this one`; the others keep their tier and fact; no tag anywhere | read that option yourself; no best is marked |
+| An option that does not fit the grabbed item | that badge says only `Doesn't fit your item`; the others keep theirs; no tag | check the item |
+| The set may be incomplete | the options that were read, beside the panel; no tag | compare them yourself |
+| A tier span that decides the pick | the span on its badge (`T2 or T3 of 9`); no tag | which option it is |
+| The app could not rank the options (no item is known to cause it) | none, until a change of the costs or another set is ranked | compare them yourself |
+| An option under the guide overlay | none | move the overlay |
+| No room | none | the state's own line, then `No room for the labels.` |
+| A row lights up, or the light moves | unchanged | unchanged |
+| Another offer (a reroll) | the old badges go with the first read that shows a different offer, so no `Best` stays on a row whose modifier changed; the new ones come when the new set is read twice alike | that it is reading, then the new state's |
+| Text running under a badge in a row (a longer option after a reroll): it is read up to the badge's edge, so text that reaches to within 3 px of a badge and did not before counts | the badges go, the options are read without them, and they are placed again | as above |
+| The reveal window closed, the step done, the game not in front, a switch off | none | the line the watch has without the reveal |
+
+The app cannot know which option the player took or which omens are active:
+after the reveal the player hovers the item, or grabs it, as after every
+step (what the hover can then tell: § "The screen watch's line").
+
+The page is not a live region, takes no focus and has no role beyond its
+text, as the overlay's. The pick and its reason, or why there is none, are
+also in the main window, in the watch line; the tiers of the options not
+picked are on the badges only.
+
+**Not in this version:** a badge outside a guided craft's reveal step, the
+odds or the cost on a badge (the watch line gives the number that decided),
+the option's number on its badge (beside `T2 of 8` it would be a third
+figure to tell apart), and motion of any kind.
+
+#### Rust-produced copy
+
+The page and the watch line render these as sent; `ch-app`'s tests pin each
+form. `<k>` and `<m>` are options counted from the top; `<name>` is the
+modifier as the target lists write it, from the app's data and never from
+the text read on the screen; `<tier>` is the words on its badge; `<p>` is a
+percent in the odds' short form (`~62%`, `certain`); `<amount>` is an
+amount as *Show average cost* writes it.
+
+| What | Form |
+|---|---|
+| Badge, tier | `T<n> of <count>`, the count being the modifier's tiers on the item's variant: `T2 of 8`, `T1 of 1` |
+| Badge, tier span | two tiers `T2 or T3 of 9`; more `T2 to T4 of 9` |
+| Badge, fact | `target`; `below your T<floor> floor` for a target's modifier under its floor; `target if T<floor> or better` when the span holds tiers on both sides of the floor; none otherwise |
+| Badge, tag | `Best`; `Equal best`; with the reroll advice `Best if no reroll`, `Equal if no reroll` |
+| Badge, unread | `Can't read this one`, alone |
+| Badge, no fit | `Doesn't fit your item`, alone |
+| Line, reading | `Reading the options: keep the window open.` |
+| Line, the only target, or the first by targets alone | `Take option <k>: <name> (<tier>), a target.` |
+| Line, the best of several targets | `Take option <k>: <name> (<tier>), the target with the cheapest finish (<amount> per finished item).` ranked by cost; `…, the target likeliest to finish (<p>).` ranked by chance |
+| Line, no target, one best | `Take option <k>: <name> (<tier>), not a target but the cheapest finish (<amount> per finished item).`; `…, not a target but the likeliest to finish (<p>).` |
+| Line, no target, the numbers equal or not known, the next step decides | `Take option <k>: <name> (<tier>), not a target but the next step hits more often (<p>).` |
+| Line, the same, the removal decides | `…, not a target but the easiest to remove later: the lowest level.`; `: the lowest level` is there only when no option on offer has a lower one, those already behind by a number or the next step included |
+| Line, a tie | `Take option <k> or <m>: equally good, both targets.`; three or more `Take option 1, 2 or 3: equally good, all targets.`; no target `…: equally good, none a target.`; no target, others behind by the next step or the removal `Take option <k> or <m>: none a target but the next step hits more often (<p>).`, `…: none a target but the easiest to remove later: the lowest level.` |
+| Line, a target only from its floor up, when the tier is not settled | `Take option <k>: <name> (<tier>), a target if T<floor> or better.`; the same words stand for `a target` in the two rows below |
+| Line, one best by the chance to finish, where another option's is not known | `Take option <k>: <name> (<tier>), not a target: <p> to finish; option <m>'s chance is unknown.` (`; options <m> and <n> have an unknown chance`); a target's `…, a target: <p> to finish; …` |
+| Line, one best whose chance is not known, where the route cannot finish from the others | `Take option <k>: <name> (<tier>), not a target; its chance is unknown, and this route can't finish from the others.`; a target's `…, a target; its chance …` |
+| Line, a tie of options whose chance is not known | `Take option <k> or <m>: both targets; this route's chance is unknown.`; where the route cannot finish from the others `Take option <k> or <m>: none a target; their chance is unknown, and this route can't finish from the others.` |
+| Line, a tie the route cannot finish from | `Take option 1, 2 or 3: equally good, none a target, and this route can't finish from them.` |
+| Line, a tie by the chance to finish, where another option's is not known | `Take option <k> or <m>: equally good, none a target; option <n>'s chance is unknown.` |
+| Line, the next step or the removal decides (one best or a tie), where the pick's chance to finish is known and another option's is not, or where the route cannot finish from the pick | before the full stop `; option <k>'s chance is unknown` (`; options <k> and <m> have an unknown chance`), or `; this route can't finish from it` (`from them` for a tie) |
+| Line, no target and nothing the app compares sets them apart | `Take any option: none is a target, and nothing the app compares sets them apart.` |
+| Line, no target, with the reroll advice | `Reroll if Abyssal Echoes is active, else ` and then the no-target line in its lower case: `Reroll if Abyssal Echoes is active, else take option 2: +# to Dexterity (T3 of 9), not a target but the likeliest to finish (~62%).` |
+| Line, an option unread | `Read option <k> yourself: the app can't, so no best is marked.`; several `Read options <k> and <m> yourself: …` |
+| Line, an option that does not fit | `Check the item: option <k> does not fit the one you grabbed, so no best is marked.`; several `…: options <k> and <m> do not fit …` |
+| Line, the set may be incomplete | `Compare them yourself: the app may not see every option, so no best is marked.` |
+| Line, a tier span that decides | `Compare them yourself: option <k> could be T2 or T3, so no best is marked.` |
+| Line, the options not ranked | `Compare them yourself: the app could not rank these options, so no best is marked.` |
+| Line, an option under the guide overlay | `The overlay covers the options: move it in Settings.` |
+| Line, no room for the badges | the state's line, then ` No room for the labels.` |
+
+Every line leads with what to do and names the option before the reason,
+because the overlay cuts it: Exile's Screen row, the narrower of the two
+themes', holds about 384 px of text at scale 1. The longest lead,
+`Reroll if Abyssal Echoes is active, else take option 1, 2 or 3`, takes 366
+(measured in the theme's font); with the omen's full name even one option's
+number would be cut, so the line says "Abyssal Echoes"; the step's
+instruction, on the same overlay, names the omen in full.
+
+"Easiest to remove later" is as far as the words go. Whether a Chaos Orb can
+take a desecrated modifier is not established ([`README.md`](README.md) §
+"Known limitations"), so no line calls the removal certain.
 
 ## Craft window
 
@@ -657,7 +915,7 @@ then:
   step's target modifiers, § "Rust-produced copy"), a "Targets" line with
   the target modifiers a hit of the step may place (left out for a step
   that places none, such as a quality or removal step; on a slam or a
-  desecration tied to one side, that side's targets alone, after 1.0.7), a
+  desecration tied to one side, that side's targets alone, since 1.0.8), a
   "Uses" line with
   the currency and omen names, its odds as sent (`~14% (9000 of 63700
   weight, pre-1.0 weights from poe2db fetched 2026-12-24)`, a reveal's
@@ -774,6 +1032,19 @@ the form they have today):
   to): Rust's `On average 7.1 tries.` in `--color-text-secondary`, with
   tabular figures. A step taken once, a certain step or one with unknown
   odds has none: an unknown never becomes a number.
+- the **two-sided line** (since 1.0.8), on the two-sided slam alone (one
+  Perfect Exalted Orb with Omen of Greater Exaltation for a target on each
+  side, [the slot spec](../models/crafting-slots-spec.md) § "The two-sided
+  slam"): right under the odds and their detail, before the average tries,
+  labelled "Chances" (small caps, as Fallback). First Rust's figures, in
+  `--color-text-primary` with tabular figures: each target the slam may land
+  with its side and its chance, then at least one, then one on each side.
+  The step's odds are the "at least one" of them, so the big number and its
+  parts stand together. Then Rust's sentence that one modifier landing on
+  each side is inferred from the slot limits, not measured in game, in
+  `--color-text-secondary`: always drawn, never only in the disclosure,
+  since every figure of the line rests on it. The words carry it, no colour
+  does. No other step has the line.
 - the **risk line**, on a removal or a swap that may take a target:
   labelled "Risk" (small caps, as Fallback), Rust's line in
   `--color-warning` with the chance in words and numbers and the targets
@@ -1120,7 +1391,9 @@ active and stuck, a sunken card with:
   of a listed route names Omen of Whittling or Orb of Annulment, as the app
   decided from the modifier levels, § "Rust-produced copy"); the "Targets" line
   (the target modifiers a hit may place, as in the route's step list); the
-  "Uses" line; the odds as sent; the blocker line when the current step
+  "Uses" line; the odds as sent; the two-sided line when the current step
+  is the two-sided slam (as in the route's step list; the overlay's odds
+  row carries its short form); the blocker line when the current step
   is a reveal that a same-side exalt follows (as in the route's step
   list; the overlay does not show it); the survival line when the
   current step is an essence or alloy swap that may take an unrevealed
@@ -1478,12 +1751,14 @@ Rust to take the warning colour. Rust's words; the
 | The watch | The line | Warning colour |
 |---|---|---|
 | Reading, no tooltip | `Watching: after the step, hover the item in the game.` | |
+| The same, on a reveal step with *Label the reveal options* on, while the app does not look for the reveal window: the item's text does not say what its reveal can offer, or the app has no reader for that window | `No labels for these options: after the step, hover the item in the game.` | |
 | The item unchanged | `Watching: the item has not changed yet.` | |
 | Another item hovered | `Watching: that is another item; hover the one you are crafting.` | |
 | A change, read once | `Checking the change: keep hovering the item.` | |
-| Unreadable | `Can't read the item (<reason>): hover it without Alt, or grab it.` | yes |
+| Unreadable, once that lasts (below) | `Can't read the item (<reason>): hover it without Alt, or grab it.` | yes |
 | Unreadable because of the item itself | `Can't read the item (<reason>): grab the item after each step.` | yes |
 | The item holds a Forgemark or Bloodmark, or the step leaves or finishes one (since 1.0.4): before any tooltip, and for one it cannot read | `Can't read the item (a Forgemark or Bloodmark): grab the item after each step.` | yes |
+| A bone whose work no hover can tell (since 1.0.8): at its step before any tooltip, when neither the step's omen nor the item's room says on which side the new modifier will be; and after it, then or when a modifier the item held is not in the tooltip, also once the tooltip is gone | `Can't tell what the bone did: grab the item after this step.` | yes |
 | Under the overlay | `The overlay covers the item: move it in Settings, or grab the item.` | yes |
 | An unexpected change | `The item changed in a way the guide did not expect: grab it to check.` | yes |
 | 10 black copies in a row | `Can't copy the game's window: grab the item after each step.` | yes |
@@ -1498,28 +1773,89 @@ Rust to take the warning colour. Rust's words; the
 | Replan or done | none: the row and the line are left out | |
 
 `<reason>` is the matcher's reason in words: `a line it does not know`,
-`two tiers fit`, `the rarity is unclear`, `the item has no base type`,
-`it may be cut off at the window's edge`, `a modifier it does not know`.
+`a line is missing`, `two tiers fit`, `the lines read more than one way`,
+`the rarity is unclear`, `the item has no base type`, `the item has no item
+level`, `it may be cut off at the window's edge`, `two tooltips show the
+item`, `an unrevealed or fractured modifier`, `a modifier it does not know`.
 The reason comes from the item itself, so hovering differently cannot
-help, when it is `a modifier it does not know`, or when the tier cannot be
-told and the crafted item's own copy has an unrevealed or a fractured
-modifier; then the line says to grab the item instead. Rust decides which
+help, when it is `a modifier it does not know`, or when it is `an unrevealed
+or fractured modifier` and the crafted item's own copy has a fractured one,
+or an unrevealed one at any step but its reveal; then the line says to grab
+the item instead. Rust decides which
 from the item it is guiding; a reason the read itself brought keeps the
 first form. Since 1.0.4 a Forgemark or Bloodmark on the item (since 1.0.5 one
 in an unknown wording too), or a step
 that leaves or finishes one, asks for the grab in the same words, and
 before the player hovers anything, since no hover can give that step's
 result.
+
+**A refusal waits before it shows** (since 1.0.8). In Live 3 the line went back
+and forth between `the item has not changed yet` and `Can't read the item`
+during one hover, in refusals of 0.5 to 3.7 s. So a refusal that another hover
+may help reaches the line only when refusals have followed each other without a
+break for 1 s, or for 5 s when the item read well at most 10 s before the first
+of them; until then the line stays as it was. A good read shows at once. No
+tooltip, another item, a covered one or a black copy shows at once too and
+begins the wait anew. What another hover cannot help is not held back: a reason
+of the item itself, a Forgemark or Bloodmark, and a bone whose work cannot be
+told. The three times are our choices, the 5 s taken to cover what Live 3
+showed. The log is not held back: each refusal's reason is in it. In Live 4 the
+log has four refusals and the line showed one, that of a hover refused from start
+to end (measured). A line that holds steady says nothing of whether the reads
+behind it were good; the log does.
+
 Since 1.0.4 a line that fits more than one modifier is settled, where it
-can be, by what the step shown can add and remove. A hover settled that
-way assumes the player took that step and no other; a grab reads the
+can be, by what the step shown can add and remove. Since 1.0.8 what the item held
+comes first: a tooltip that can be the item as the craft holds it reads `the item
+has not changed yet`, at every step. A hover settled by what the step can do
+assumes the player took that step and no other; a grab reads the
 item itself and assumes nothing.
+
+Since 1.0.8 an item with an unrevealed modifier is read by hovering at two
+steps, and at every other one the line asks for the grab as before. **After
+the bone** the tooltip shows that there is one and never on which side: the
+side is the one the step's Omen of Sinistral or Dextral Necromancy names, or
+without it the only one with room. That the omen was active is assumed, as
+the step itself is. **After the reveal** the item must hold everything it
+held and one modifier more, on the side that waited; where the lines read more
+than one way it asks for a grab all the same. The lines are the ones of
+any step (`Checking the change: …`, then the next step's); what the hover
+cannot tell after the bone has the line of its own above.
+
 `<call>` is the system call that failed, as the one-time `error: watch:
 <call> failed: <error>` line names it; the line stays until a call
 succeeds or the craft stops guiding. A failed window call never reads as
 `Paused: the game is not in front.`: whether the game is in front is not
 known. None of these lines, nor any other, carries OCR text, a pixel or
 a window title.
+
+**On a reveal step** with *Label the reveal options* on, the line also
+speaks for the reveal window, in the same two places, while that window
+shows options: it takes the place of `Watching: …`, and gives it back when
+the window closes. It is the only place that says why an option is the
+pick, and with no room for the badges the only place that names it. The
+full forms are § "Reveal badges" › "Rust-produced copy"; each leads with
+what to do:
+
+| The reveal window | The line begins | Warning colour |
+|---|---|---|
+| Its options not yet known: not read twice alike, nor settled after six reads, or showing no text any more | `Reading the options: …` | |
+| One best, a target or not | `Take option <k>: …` | |
+| A tie | `Take option <k> or <m>: …` | |
+| No target, the reroll perhaps unspent | `Reroll if Abyssal Echoes is active, else take …` | |
+| No target, nothing the app compares sets them apart | `Take any option: …` | |
+| An option unread | `Read option <k> yourself: …` | yes |
+| An option that does not fit the grabbed item | `Check the item: …` | yes |
+| The set may be incomplete, or a tier span decides the pick, or the app could not rank the options | `Compare them yourself: …` | yes |
+| An option under the guide overlay | `The overlay covers the options: …` | yes |
+| No room for the badges | the state's line, then ` No room for the labels.` | as the state's |
+
+A pick is a result, so it keeps the secondary colour; the warning colour is
+for the states where the app marks no best and the player has to look for
+themselves. With no reveal window open, with the switch off, or at any other
+step, the line is exactly what the first table gives. A state that stops the
+reading (paused, black copies, no English OCR, a failed call) speaks first,
+in its own words above.
 
 ### The currency picker
 
@@ -1553,6 +1889,7 @@ The page renders these as sent; `ch-app`'s tests pin each form.
 | An item nobody holds (`crafting-helper-imaginary-base`) | `planning.imaginary`: `routes_note`, `You do not hold this item. These routes start from a white one: a base you buy gets its own routes when you grab it.`, and `start_off`, `There is no item to guide yet: buy the base, then grab it.`; the status line `Planning without an item: Sapphire Ring, item level 82.`, and with a class alone `Rings: choose a base type.` |
 | Known odds | `~14% (9000 of 63700 weight, pre-1.0 weights from poe2db fetched 2026-12-24)`: the percent as an integer from 10 up, with one decimal from 1 to under 10, `under 1%` above 0 and under 1; then the basis in brackets. 100 % is `certain (<basis>)`. Since 1.0.1 a basis that counts poe2db's weights says they are from before 1.0 (since 1.0.7 not on a class 1.0 added: `weights from poe2db fetched <date>`) and when the page was fetched, and one that counts a weight from another source says `<n> of <m> tier weights from <source> read <date>` (`36 of 178 tier weights from Craft of Exile 2 read 2026-12-24`). A flux's and a Fracturing Orb's chance counts modifiers, not weights, and its basis says what it leaves out. Since 1.0.7 an exalt with Omen of Catalysing Exaltation counts the catalyst's favour, its basis naming the catalyst, the average count, the item level that count is from and the two simulator facts (`…, Tul's Catalyst to 20% quality, 16.8 on average (counted at item level 82, not at this item's 76), every modifier of its `cold` tag weighing 5 times (…)`); where no favour can be counted (a jewel, a target no usable catalyst favours) the plain slam's odds say `the catalyst's favour is not counted (Omen of Catalysing Exaltation)` and why. Since 0.3.0 a Well of Souls reveal shows an estimate in the same form, its basis saying so, naming the not-established facts it rests on and, when an ordinary target counts, also giving that Exalted Orb draw's weight count and where its weights come from (`~12% (an estimate: the first option one of 12 exclusive suffix modifiers; …, each a target 3.19% of the time (2000 of 62700 weight, pre-1.0 weights from poe2db fetched 2026-12-24); …; rests on the not-established reveal-exclusive-row, reveal-ordinary-exalt-weights)`); it is styled like any other known odds |
 | Average tries (since 1.0.1) | a step line's `tries`, on a step the route repeats until it lands: `On average <n> tries.`, `<n>` the solver's expected tries for the step, one decimal under 10, a whole number from 10 up with a thousands separator past 999 (`On average 8.3 tries.`, `On average 145 tries.`). Null on a step taken once, a certain step and a step with unknown odds |
+| Two-sided slam (since 1.0.8) | a step line's `two_sided`, on the two-sided slam alone and absent on every other step. `chances`: `<target> (<side>): <p>; … at least one target: <p>; one on each side: <p>.`, the targets in the step's order, every `<p>` in the odds' percent forms (`#% increased Armour (prefix): ~6.5%; Leech #% of Physical Attack Damage as Life (suffix): ~4.1%; +#% to Fire Resistance (suffix): ~4.1%; at least one target: ~14%; one on each side: under 1%.`); one on each side counts a target on each side, whichever ones where a side misses several. `inferred`: `That one modifier lands on each side is inferred from the slot limits, not measured in game.` `both`: the last `<p>` alone, for the overlay's odds row, `<odds> any, <both> both`, then the tries (`~14% any, <1% both, on average 1.2 tries`), short, with `<1%` for `under 1%`, so that both numbers and their words fit the row (§ "Overlay"). The tries are the solver's count of this step's own uses, as on every step: after a miss the route may go on with a clean-up and a slam on one side, so they are no measure of how long the targets take. The step's `odds` are at least one (`~14%`), its `odds_detail` the weights of both draws and the same inference, and its instruction names both sides' targets, each with its side |
 | Route chance (since 1.0.1) | the preview's `chance`: `~<p> that the craft finishes, misses and loops counted (<label>)`, `<p>` in the odds' percent forms (`certain` without `~`), `<label>` the weakest link of every chance it counts, in the odds' own words for their sources (as the Blocker line ends): `an estimate: <what>`, then weights from Craft of Exile 2 (with poe2db's own where both are counted, joined by `; `), then `pre-1.0 weights from poe2db fetched <date>` (`weights from poe2db fetched <date>` on a class 1.0 added). An estimate met only after a miss, on no step of the list, is `an estimate: a step reached after a miss has estimated odds`. Unknown: `unknown: step <n>, <instruction>, has odds unknown: <reason>. Up to step <n>, on average: <uses>.`; for a step of the list whose odds are known but whose chain is not (a loop that never ends), `unknown: step <n>, <instruction>: <reason>.`; for a step off the list, `unknown: a step off this list (<the blueprint's words>): <reason>.`; for a reason of the route's own (a listed route, more than <cap> states), `unknown: <reason>.` (`unknown: a listed route follows its blueprint's transitions, and the route chance is worked only for a route that picks its next step from the item.`). The route select's short form is `~<p>`, `certain` or `chance unknown`. Since 1.0.2 the line itself is that short form, and what followed it is the route's `chance_detail`, shown on demand; the line shows the route's `chance_words`, the short form but `always finishes (misses are retried)` for a certain route with a step that can miss its first try, `always finishes` for one with none |
 | Average uses (since 1.0.1) | `On average per attempt: <n> <name>, …` over every catalogue item one attempt spends (a reveal at the Well of Souls is no catalogue item and is not counted), omens counted once per use of their currency, in the route's order of first use, the numbers in the tries' form (`On average per attempt: 8.3 Chaos Orb, 2 Orb of Annulment, 1 Fracturing Orb.`); null with the chance unknown (the partial total says it) |
 | Recommendation (since 1.0.1) | the preview's `recommendation`, only with both reroll routes of an unfractured item offered: `Route <a>, <what it does>: on average <x> currency uses per finished item, against <y> for Route <b>, <what it does>. A failed attempt counts as starting again on a like item.`; with a number missing, the label "No recommendation" and `Route <a>'s chance is unknown (<why>). Route <b>: on average <y> currency uses per finished item.`; the route numbers are the select's. Both known and equal (no recommendation): `Route <a>, <what it does> and Route <b>, <what it does>: on average <x> currency uses per finished item each. …`. What each route does: `fracture a target first` for the one with a fracture step, else `annul down to one modifier` |
@@ -1586,7 +1923,7 @@ The page renders these as sent; `ch-app`'s tests pin each form.
 | Refusal, rejection, stuck and replan reasons, the status line | Rust's words. No status line names the blueprint (`Route chosen.`, `Craft started.`) |
 | Catalogue group labels and currency names | Rust's (English) |
 | The watch line (guiding card and overlay) | § "The screen watch's line", with whether it takes the warning colour |
-| The overlay's rows | the step number and try count, the instruction, the uses, the odds, both branch lines, the last outcome's word, source and summary, the stuck and replan reason and the watch line: Rust's, in the overlay part of the view; whether it shows and its position too. The blocker and survival lines are not among them. Since 1.0.1 the overlay's odds carry the average tries after the percent, `~12%, on average 8.3 tries (<basis>)`, on a step that has them, and a step with a risk leads them with `takes a target <h> in <n>; ` and the view marks the row for the warning colour; the full risk line, the note, the route chance and the cost lines are not among the rows |
+| The overlay's rows | the step number and try count, the instruction, the uses, the odds, both branch lines, the last outcome's word, source and summary, the stuck and replan reason and the watch line: Rust's, in the overlay part of the view; whether it shows and its position too. The blocker and survival lines are not among them. Since 1.0.1 the overlay's odds carry the average tries after the percent, `~12%, on average 8.3 tries (<basis>)`, on a step that has them, and a step with a risk leads them with `takes a target <h> in <n>; ` and the view marks the row for the warning colour; on the two-sided slam they say the chance of any target, then of both sides (the row "Two-sided slam"); the full risk line, the note, the route chance and the cost lines are not among the rows |
 
 ### UI-owned copy
 
@@ -1612,7 +1949,8 @@ base or item level", its labels "Item class", "Base type", "Filter base types",
 reason lines (§ "Mode none", § "Mode planning"), and the tag "Planned base".
 Since 1.0.5: the heading "Mark a modifier as a last
 resort", the labels "Chance", "Miss" and "Final" in both offers and on a mark
-step, and the group heading "Bloodforged".
+step, and the group heading "Bloodforged". Since 1.0.8: the label "Chances"
+on the two-sided slam.
 Labels: "Filter modifiers",
 "Filter currencies", "Blocked only", "Floor for <modifier text>", "Route",
 the route select's options "Route <n>" (`<n>` Rust's route number) with " · " and Rust's short chance after it and " · recommended" after the recommended one, "Uses", "Targets" (a step's line), "Blocker", "Survival", "Fallback", since 1.0.1 "Recommended", "No recommendation", "Chance", "Risk" and "Note", and with *Show average cost* on "Cost", "Base price (Exalted Orbs)" and its help line "What you paid for the base. Counted once per finished item.", "Last:", "best T<n>", "Step <n>", "try <n>", the tags "fractured", "desecrated",
@@ -2117,7 +2455,7 @@ From the top:
   status of the last change (`hotkey_status`, polite live region; an error
   starts with `!`). The field is cleared on Set; the hotkey shown is always
   the view's.
-- **Overlay**: two controls, each saving itself (one save model, as the
+- **Overlay**: three controls, each saving itself (one save model, as the
   rest of the window):
   - **Position**, a native select labelled "Position" with the six places
     in reading order, "Top left", "Top center", "Top right", "Bottom
@@ -2130,6 +2468,17 @@ From the top:
     "After each step, hover the item in the game and the helper reads it.
     Copies of the screen stay in memory; nothing is saved or sent. Off:
     grab the item after each step."
+  - **Label the reveal options**, the same switch, sending
+    `update_settings { reveal_overlay }`; on by default, because it reads
+    nothing outside a guided craft's reveal step. Help line: "On a craft's
+    reveal step, each option at the Well of Souls gets its tier, and the
+    best one for your craft is marked. Works only with Read the item from
+    the screen on. Off: the options are not read." It comes last because it
+    depends on the switch above it, and it stays enabled when that one is
+    off, so the player's choice is kept for when it is on again; the help
+    line says why nothing shows meanwhile. Off, the app is the app without
+    this feature: the reveal window is never looked for. What the labels
+    show is § "Reveal badges".
   The select offers only the six names the app takes, so the page cannot
   send a position the app refuses; should the shell refuse a change all the
   same, the saved value stays, the next view shows it and the bridge logs
@@ -2294,6 +2643,7 @@ pickers read is `fixtures/catalogue.json`, written by the same test.
 | `craft-mark-offer`, `craft-mark-step`, `craft-forge` (since 1.0.4) | A missed reveal with the offer to mark it (cost off); the offer taken, the mark step current and the history empty; the forge step with its final warning and one Bloodmark's outcome |
 | `craft-last-resort-offer`, `craft-last-resort-step`, `craft-forge-awaited` (since 1.0.5) | The prefixes full with a target missing, and the last-resort offer (cost off); the offer taken, the mark step current with its chance, miss and final warning; the Forgemark on the item, named, and the forge its target waits for, whose miss ends the craft |
 | `craft-bloodforged-target` (since 1.0.5) | An amulet with a Bloodforged modifier chosen: the picker's last group with its note, every other row disabled with its reason, `odds unknown` for it in the picker, the chosen list, the route's target list and its mark and forge steps |
+| `craft-two-sided` (since 1.0.8) | The owner's Vaal Mitts, one prefix and one suffix slot free, guided with the cost on at prices under which the two-sided slam is the cheaper plan: the slam as the current step, naming both sides' targets, its odds, its Chances line with the inference, its average tries and cost; on the overlay, the odds row's `any` and `both`. The one `craft-*` view with prices: with none both plans finish for certain, a tie, and the slam is not taken |
 | `craft-imaginary` (`crafting-helper-imaginary-base`) | A white Sapphire Ring at item level 82 planned without an item, no target yet: "Planned base" and the note under its facts, the picker folded under it, *Find a base on trade* the main button, Start crafting disabled with Rust's reason |
 | `craft-imaginary-targets` (`crafting-helper-imaginary-base`) | The same with the three resistances as targets: the route, chance and tries a white ring has; Start crafting still disabled |
 | `grab-unknown-mark` (since 1.0.5) | A mark in a wording the helper does not know: the item refused, the line quoted and where to report it |
@@ -2350,7 +2700,10 @@ view fixture's name works, `craft-done` for instance, and `scene=bright` or
 `scene=dark` paints a flat white or near-black stand-in for the game behind
 the panel, in the preview only, so its legibility over both can be
 checked; the preview draws the page at the window's 480 × 168 inside a
-dashed outline, so the panel's height and anchoring show), and
+dashed outline, so the panel's height and anchoring show),
+`http://127.0.0.1:1422/reveal.html?state=reveal-best` (the default; the
+others are `reveal-tie`, `reveal-reroll` and `reveal-unread`, and a view
+with no badges, any other fixture's, shows an empty page; below), and
 `http://127.0.0.1:1422/settings.html?state=install-downloading&scale=2`
 (default `idle`; `scale` zooms the page as the webview's scale would). The
 pickers read `fixtures/catalogue.json`. Commands are logged, not acted on: a
@@ -2384,9 +2737,22 @@ mark step after it and `?state=craft-forge` the forge step; since 1.0.5
 `?state=craft-last-resort-offer`, `?state=craft-last-resort-step` and
 `?state=craft-forge-awaited` the last resort's three,
 `?state=craft-bloodforged-target` the picker's Bloodforged group and
-`?state=grab-unknown-mark` the refusal of an unknown mark. The
+`?state=grab-unknown-mark` the refusal of an unknown mark. Since 1.0.8
+`?state=craft-two-sided` shows the two-sided slam in the guide's card, and
+the overlay page its odds row. The
 fixtures are reached only on the dev server, so the release bundle carries
 none.
+
+The badges' page (`reveal.html`) is drawn inside a dashed outline of the
+window's own size, the box around the badges, and takes the overlay's
+`scene=bright` and `scene=dark`, in both themes. `scene=rows` paints a
+stand-in for the options behind the badges, the one thing neither flat
+scene can show: a dark band centred on each badge's middle, running from
+the badge toward the panel's side, the first band green as a row the game
+lights. The bands are plain rectangles the page draws; no game art and no
+text from the game is in the preview. With them one look answers the two
+questions the badges live by: which row is this badge for, and is the pick
+still the pick when another row is green?
 
 ## Accessibility
 
@@ -2522,6 +2888,7 @@ on, the Exile theme's well texture counted as its `--color-panel-bg`):
 | `craft/BetterRoute.svelte` | `.column-first-step .line` | `--color-text-primary` | `--color-panel-bg` |
 | `craft/BetterRoute.svelte` | `.gamble-odds` | `--color-text-primary` | `--color-panel-bg` |
 | `craft/StepFacts.svelte` | `.forge-outcomes ul` | `--color-text-primary` | `--color-panel-bg`, `--color-panel-sunken` |
+| `craft/StepFacts.svelte` | `.two-sided .chances` | `--color-text-primary` | `--color-panel-bg`, `--color-panel-sunken` |
 | `craft/StepFacts.svelte` | `.last-chance .line` | `--color-text-primary` | `--color-panel-bg`, `--color-panel-sunken` |
 | `craft/MarkOffer.svelte` | `.mark-lead` | `--color-text-primary` | `--color-panel-bg` |
 | `craft/MarkOffer.svelte` | `.line` | `--color-text-primary` | `--color-panel-bg` |

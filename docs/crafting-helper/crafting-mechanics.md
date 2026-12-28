@@ -1062,7 +1062,12 @@ https://pathofexile2.wiki.fextralife.com/Patch_Notes_040, fetched 2026-10-29
 The next Exalted Orb adds two random modifiers instead of one. Whether it
 needs two free slots, and whether with a Sinistral or Dextral Exaltation omen
 both modifiers land on that side, are not established; both are labelled in
-`docs/models/crafting-slots-spec.md`.
+`docs/models/crafting-slots-spec.md`. With exactly one prefix and one suffix
+slot free and no side omen, the two modifiers land one on each side: inferred
+from the slot limits (the first fills its side, so only the other is left for
+the second). It was seen once in the game, with a Greater Exalted Orb
+(2026-12-27), which does not prove it, so it stays not established
+(`greater-one-each-side` there). The helper's two-sided slam rests on it.
 
 Source: https://poe2db.tw/us/Omen, fetched 2026-10-28
 
@@ -2322,11 +2327,12 @@ a better source or measures it in the game.
   gives the split. See Item basics.
 - **Omen stacking and slot edge cases.** Whether Omen of Greater Exaltation
   with a Sinistral or Dextral Exaltation omen adds two modifiers of that
-  side, whether Greater Exaltation needs two free slots, and whether an
-  Exalted Orb lands on the open side when the other is full are not
-  established (community guides or inference
-  only). They are labelled, with their sources, in
-  `docs/models/crafting-slots-spec.md`. That Whittling picks by modifier level
+  side, whether Greater Exaltation needs two free slots, whether with one
+  slot free on each side its two modifiers land one on each side (seen once in
+  the game, 2026-12-27, which does not prove it), and whether an Exalted Orb
+  lands on the open side when the other is full are not established (community
+  guides, inference or that one sighting only). They are labelled, with their
+  sources, in `docs/models/crafting-slots-spec.md`. That Whittling picks by modifier level
   was answered in the simulator on 2026-12-23 (see Omen of Whittling). That a
   fractured modifier is never
   removed is documented since 1.0 (https://poe2db.tw/us/Keywords, fetched

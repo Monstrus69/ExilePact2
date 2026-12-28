@@ -9,6 +9,7 @@
     "text": ""
   },
   "overlay_position": "top-center",
+  "reveal_overlay": true,
   "screen_watch": true,
   "show_cost": true,
   "show_cost_note": null,

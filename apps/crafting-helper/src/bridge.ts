@@ -1,7 +1,8 @@
 // The one door between a page and the Rust shell. Rust decides, the page
-// renders: the shell pushes a fresh `View` on `ch:view`, to the main window
-// and the overlay, after every change; the page sends a command and waits
-// for the next `ch:view`, never patching its copy of the view. A page's
+// renders: the shell pushes a fresh `View` on `ch:view`, to the main window,
+// the overlay and the reveal badges, after every change; the page sends a
+// command and waits for the next `ch:view`, never patching its copy of the
+// view. A page's
 // start-up commands are asked again while the shell has not finished its
 // setup (`untilManaged`), so no window stays blank on a slow start.
 //
@@ -10,6 +11,7 @@
 //
 //   http://127.0.0.1:1422/?state=grabbed-item
 //   http://127.0.0.1:1422/overlay.html?state=overlay-active&scene=bright
+//   http://127.0.0.1:1422/reveal.html?state=reveal-best&scene=rows
 //   http://127.0.0.1:1422/?state=craft-planning&theme=claude
 //
 // `theme` (`exile` or `claude`) overrides the fixture's own theme, as the
@@ -121,6 +123,8 @@ export interface SettingsPatch {
   blocked_currencies?: string[];
   overlay_position?: OverlayPosition;
   screen_watch?: boolean;
+  /** *Label the reveal options*; off, the app never looks for the reveal window. */
+  reveal_overlay?: boolean;
   /** The league the trade search opens in; the app trims it and refuses an empty, overlong or control-character name. */
   trade_league?: string;
   /** The look every window draws; the app refuses anything but `exile` or `claude`. */
@@ -236,7 +240,7 @@ export async function previewCatalogue(): Promise<CatalogueGroup[]> {
   return JSON.parse(JSON.stringify(await load())) as CatalogueGroup[];
 }
 
-/** The bridge inside the Tauri app, for the main window and the overlay alike. */
+/** The bridge inside the Tauri app, for the main window, the overlay and the reveal badges alike. */
 export function tauriBridge(): Bridge {
   return {
     kind: 'tauri',
@@ -273,6 +277,8 @@ const PREVIEW_FIXTURES: Record<string, Loader> = import.meta.env.DEV
 export const DEFAULT_PREVIEW_VIEW = 'grabbed-item';
 /** The fixture the overlay's preview shows with no `state` in the query. */
 export const DEFAULT_OVERLAY_PREVIEW_VIEW = 'overlay-active';
+/** The fixture the reveal badges' preview shows with no `state` in the query. */
+export const DEFAULT_REVEAL_PREVIEW_VIEW = 'reveal-best';
 
 /** The fixture a query's `state` names, or `fallback` for none or an unknown one. */
 export function previewViewName(search: string, fallback: string = DEFAULT_PREVIEW_VIEW): string {

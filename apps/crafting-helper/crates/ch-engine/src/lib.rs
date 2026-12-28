@@ -104,6 +104,13 @@
 //!   if the target is not offered, each with the exalt's chance of a target
 //!   before and after ([`BlockerAdvice`]); the route keeps that modifier
 //!   through the exalt (Omen of Light waits for it).
+//! - [`Engine::reveal_pick`] (docs/models/crafting-slots-spec.md, "Reveal
+//!   pick"): of the modifiers a reveal offers ([`RevealSet`]), the one that is
+//!   best for the craft, a tie, the advice to reroll first or why none is
+//!   named ([`RevealPick`]): a missing target first, then the lower cost or
+//!   the higher chance of what [`Engine::remainder`] leaves, and where none is
+//!   a target and those are equal or unknown, the better next step, then the
+//!   easiest to remove. The guide is not moved.
 //! - State order's essence or alloy swap: a [`StepView`] whose action is a
 //!   Perfect or special essence, or an alloy, carries its removal
 //!   ([`EssenceSwap`]): what it may take
@@ -146,6 +153,14 @@
 //!   route by the lowest cost per finished item. Such a step names its
 //!   catalyst and the average count ([`CatalystUse`]), and its odds count
 //!   the favour, `catalysing-favour`, a simulator reading.
+//! - The two-sided slam (the same spec, "The two-sided slam"): with
+//!   [`Switches::two_sided`] on, off by default, a rare with one free prefix
+//!   and one free suffix may take both a missing prefix and a missing suffix
+//!   in one Perfect Exalted Orb with Omen of Greater Exaltation. Such a step
+//!   carries its chances ([`TwoSided`]), and [`Engine::plan_priced`] turns it
+//!   on per route where that is cheaper, or without full prices likelier. That
+//!   one modifier lands on each side is inferred, not measured
+//!   (`greater-one-each-side`).
 //!
 //! Every type M5 renders derives `Serialize`; the guide's state ([`Guide`])
 //! derives `Deserialize` too. `ch_data`, `ch_blueprint` and `ch_item` are
@@ -211,10 +226,12 @@ mod odds;
 mod planned_item;
 mod relax;
 mod reroll;
+mod reveal_pick;
 mod route;
 mod slots;
 mod state_order;
 mod swap;
+mod two_sided;
 
 pub use better_route::{windfalls_of, Weighed, Windfall, WindfallWhy};
 pub use blocker::{BlockerAdvice, BlockerMod, BlockerPick, BLOCKER_LIMIT};
@@ -245,9 +262,16 @@ pub use planned_item::{
     default_item_level, planned_item, CarriedMod, StartKinds, StartRoutes, WeakMagicPick,
 };
 pub use relax::Relaxation;
+pub use reveal_pick::{
+    NextUse, NoPick, OfferStanding, OfferWorth, OptionWorth, RevealAnswer, RevealOption,
+    RevealPick, RevealRank, RevealSet, Whittle, WhittleReach,
+};
 pub use route::{
     BenchMark, ChosenAction, Leaves, MarkLoss, Placed, Plan, Rejected, Rejection, Route, RouteChance, Skipped,
     SplitOutcome, Stall, StepHit, StepMiss, StepRisk, StepView, UnknownStep, WaitingLordOmen,
 };
 pub use state_order::STEP_CAP;
 pub use swap::{EssenceSwap, Survival, SwapMod};
+pub use two_sided::{
+    two_draws, two_sided_is_better, PlanWorth, PoolMod, TargetChance, TwoDraws, TwoSided,
+};

@@ -9,6 +9,7 @@
     "text": ""
   },
   "overlay_position": "top-center",
+  "reveal_overlay": true,
   "screen_watch": true,
   "show_cost": true,
   "show_cost_note": "Prices are asked for the next time the helper opens.",

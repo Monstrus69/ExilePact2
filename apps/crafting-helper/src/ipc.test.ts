@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catalogueProblems, viewProblems } from './ipc';
-import { CATALOGUE, FIXTURES, FIXTURE_NAMES, fixtureView } from './test-support';
+import { CATALOGUE, FIXTURES, FIXTURE_NAMES, REVEAL_FIXTURE_NAMES, fixtureView } from './test-support';
 
 describe('the TypeScript IPC types', () => {
   it('view_problems_catch_drift', () => {
@@ -64,6 +64,7 @@ describe('the TypeScript IPC types', () => {
       'craft-last-resort-step': ['paste', true, 'info', false, 'guiding', false],
       'craft-forge-awaited': ['paste', true, 'info', false, 'guiding', false],
       'craft-bloodforged-target': ['paste', true, 'info', false, 'planning', false],
+      'craft-two-sided': ['paste', true, 'info', false, 'guiding', false],
       'craft-imaginary': [null, null, 'info', false, 'planning', false],
       'craft-imaginary-targets': [null, null, 'info', false, 'planning', false],
       'grab-unknown-mark': ['paste', true, 'info', false, 'refused', false],
@@ -92,9 +93,15 @@ describe('the TypeScript IPC types', () => {
       'cost-better-route': ['paste', true, 'info', false, 'guiding', false],
       'cost-better-route-fracture': ['paste', true, 'info', false, 'guiding', false],
       'cost-better-route-destructive': ['paste', true, 'info', false, 'guiding', false],
+      'reveal-best': ['paste', true, 'info', true, 'guiding', false],
+      'reveal-tie': ['paste', true, 'info', true, 'guiding', false],
+      'reveal-reroll': ['paste', true, 'info', true, 'guiding', false],
+      'reveal-unread': ['paste', true, 'info', true, 'guiding', false],
     });
-    // The prices are there only in their own three states and the cost's, each its own.
+    // The prices are there only in their own three states, the two-sided
+    // slam's and the cost's, each its own.
     const pricesState: Record<string, string> = {
+      'craft-two-sided': 'ready',
       'prices-asking': 'asking',
       'prices-ready': 'ready',
       'prices-none': 'none',
@@ -196,6 +203,40 @@ describe('the TypeScript IPC types', () => {
       'view.craft.guiding.item.modifiers[0].mark.text: missing',
       'view.craft.guiding.step.step.last_resort.miss: expected a string',
     ]);
+    // After 1.0.7: the two-sided slam's line, in its own view alone, and
+    // checked as deep.
+    expect(FIXTURE_NAMES.filter((n) => step(n)?.two_sided !== undefined)).toEqual(['craft-two-sided']);
+    expect(FIXTURE_NAMES.filter((n) => JSON.stringify(FIXTURES[n]).includes('"two_sided"'))).toEqual(['craft-two-sided']);
+    const deepSlam = fixtureView('craft-two-sided');
+    const slam = deepSlam.craft.guiding!.step!.step.two_sided as unknown as Record<string, unknown>;
+    slam.both = 0.5;
+    delete slam.inferred;
+    expect(viewProblems(deepSlam)).toEqual([
+      'view.craft.guiding.step.step.two_sided.inferred: missing',
+      'view.craft.guiding.step.step.two_sided.both: expected a string',
+    ]);
+    // The reveal window's badges: in their own views alone, absent and not
+    // null elsewhere, and checked as deep.
+    expect(FIXTURE_NAMES.filter((n) => 'reveal' in (FIXTURES[n] as object))).toEqual([...REVEAL_FIXTURE_NAMES]);
+    const deepReveal = fixtureView('reveal-tie');
+    const badges = deepReveal.reveal!.badges as unknown as Record<string, unknown>[];
+    badges[0].kind = 'worst';
+    badges[1].tag = 3;
+    badges[2].left = -6;
+    delete badges[2].target;
+    (deepReveal.reveal as unknown as Record<string, unknown>).place = 'below';
+    (deepReveal.reveal as unknown as Record<string, unknown>).notch = 2.5;
+    (deepReveal.reveal as unknown as Record<string, unknown>).line = 'Take option 1 or 3';
+    expect(viewProblems(deepReveal)).toEqual([
+      'view.reveal.place: "below" is not one of row_right|row_left|panel_right|panel_left',
+      'view.reveal.notch: expected an unsigned integer',
+      'view.reveal.badges[0].kind: "worst" is not one of best|tied|plain|unread|no_fit',
+      'view.reveal.badges[1].tag: expected a string',
+      'view.reveal.badges[2].target: missing',
+      'view.reveal.badges[2].left: expected an unsigned integer',
+      'view.reveal.line: not in the TypeScript types',
+    ]);
+    expect(viewProblems({ ...fixtureView('empty'), reveal: null })).toEqual(['view.reveal: expected an object']);
     const deepBlood = fixtureView('craft-bloodforged-target');
     (deepBlood.craft.planning!.choices.bloodforged!.choices[0] as unknown as Record<string, unknown>).best_tier = 1;
     (deepBlood.craft.planning!.targets[1] as unknown as Record<string, unknown>).odds = 3;

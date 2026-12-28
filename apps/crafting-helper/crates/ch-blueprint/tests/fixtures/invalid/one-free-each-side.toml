@@ -1,0 +1,20 @@
+# `one_free_each_side` is state order's: a listed blueprint's guide never
+# asks it, in a `requires` as in an `until`.
+id = "one-free-each-side"
+name = "Listed order with the two-sided slam's condition"
+classes = ["Gloves"]
+source = "roadmap"
+
+[[start]]
+rarity = ["rare"]
+
+[[step]]
+id = "slam"
+say = "Omen of Greater Exaltation with a Perfect Exalted Orb"
+goal = "add-wanted"
+requires = { one_free_each_side = true }
+until = { one_free_each_side = false }
+
+[[step.action]]
+currency = "perfect-exalted-orb"
+omens = ["omen-of-greater-exaltation"]

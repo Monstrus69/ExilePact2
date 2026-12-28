@@ -17,7 +17,8 @@ use std::sync::atomic::Ordering;
 
 use ch_app::{
     CatalogueGroup, CraftMode, GameWindow, GuideStatusView, InstallState, OcrReadiness,
-    OutcomeSource, OutcomeWord, OverlayPosition, PricesState, SettingsView, StatusKind,
+    OutcomeSource, OutcomeWord, OverlayPosition, PricesState, RevealPlace, SettingsView,
+    StatusKind,
     TradePickChoice, TradeSearchFor, SHOW_COST_NOTE,
     TradeSelection, TradeWeightSource, Version, View, DEFAULT_TRADE_LEAGUE, SHIPPED_TRADE_LEAGUES,
 };
@@ -103,14 +104,18 @@ fn app_settings_views() -> Vec<(&'static str, SettingsView)> {
     ));
     h.app.shutdown();
 
-    // The overlay's position other than the default, and the screen watch
-    // off.
+    // The overlay's position other than the default, the screen watch and the
+    // reveal window's labels off.
     let h = harness(Setup::default());
     h.app.start();
     out.push((
         "overlay-settings",
         h.app
-            .update_settings(&json!({ "overlay_position": "bottom-right", "screen_watch": false }))
+            .update_settings(&json!({
+                "overlay_position": "bottom-right",
+                "screen_watch": false,
+                "reveal_overlay": false,
+            }))
             .unwrap(),
     ));
     h.app.shutdown();
@@ -723,6 +728,101 @@ fn main_views() -> Vec<(&'static str, View)> {
         watching("watch-unavailable", &screen, None, 1),
     ));
 
+    // The reveal window's labels: a guided belt on its reveal step, the
+    // window's options (constructed texts) read twice alike. The first belt
+    // waits for a prefix, Armour its one missing target; the second for a
+    // suffix, Cold Resistance missing, with nothing left to take a missed
+    // modifier off, so its options differ in their chance to finish.
+    let reveal = |dir: &str,
+                  item: &str,
+                  missing: (&str, u32),
+                  block: &[&str],
+                  position: &str,
+                  window: FakeReveal| {
+        let shell = FakeShell::default();
+        let screen = FakeScreen::in_front();
+        screen.sees(&shell);
+        let (app, ms) = start_watching(&tmp.path().join(dir), &shell, &screen);
+        app.update_settings(&json!({ "overlay_position": position }))
+            .unwrap();
+        app.grab_text(Some(item));
+        app.set_targets(&[
+            ch_app::ch_engine::Target::new("prefix-to-maximum-life", Some(3)),
+            ch_app::ch_engine::Target::new("suffix-to-fire-resistance", Some(3)),
+            ch_app::ch_engine::Target::new(missing.0, Some(missing.1)),
+        ]);
+        app.choose_route("rare-clean-then-slam");
+        let block: Vec<String> = block.iter().map(|b| b.to_string()).collect();
+        app.set_craft_blocked(&block);
+        app.accept_craft();
+        screen.open(Some(window));
+        for _ in 0..2 {
+            app.tick_watch();
+            ms.fetch_add(400, Ordering::SeqCst);
+        }
+        let view = app.get_view();
+        app.shutdown();
+        view
+    };
+    let prefix = reveal_belt("belt-unrevealed");
+    let suffix = format!(
+        "{}\n{{ Unrevealed Desecrated Suffix Modifier }}\n",
+        reveal_belt("belt-2p1s").trim_end()
+    );
+    let (armour, cold) = (("prefix-to-armour", 2), ("suffix-to-cold-resistance", 2));
+    let charms = "14% chance for Charms you use to not consume Charges";
+    let ignite = "25% reduced Ignite Duration on you";
+    let dexterity = "+12 to Strength and Dexterity";
+    let intelligence = "+12 to Strength and Intelligence";
+    out.push((
+        "reveal-best",
+        reveal(
+            "reveal-best",
+            &prefix,
+            armour,
+            &[],
+            "top-center",
+            // No room on either side of the window: the labels stand in the
+            // options' rows.
+            FakeReveal::of(&[
+                charms,
+                "+290 to Armour",
+                "12% chance for Flasks you use to not consume Charges",
+            ])
+            .no_room_beside(),
+        ),
+    ));
+    // The other three beside the window: on its right, or on its left with
+    // the overlay in the way.
+    out.push((
+        "reveal-tie",
+        reveal(
+            "reveal-tie",
+            &suffix,
+            cold,
+            &["orb-of-annulment", "chaos-orb", "omen-of-abyssal-echoes"],
+            "top-center",
+            FakeReveal::of(&[dexterity, ignite, intelligence]),
+        ),
+    ));
+    out.push((
+        "reveal-reroll",
+        reveal(
+            "reveal-reroll",
+            &suffix,
+            cold,
+            &["orb-of-annulment", "chaos-orb"],
+            "top-center",
+            FakeReveal::of(&[ignite, dexterity]),
+        ),
+    ));
+    let mut right = FakeReveal::of(&["+290 to Armour", "l2lo qv", charms]);
+    right.at = (1480, 100);
+    out.push((
+        "reveal-unread",
+        reveal("reveal-unread", &prefix, armour, &[], "top-right", right),
+    ));
+
     // The trade panel opened over the planning ring craft fills from it
     // (since 1.0.2): its class, base type and targets at their floors, the
     // craft's targets a list of their own.
@@ -1063,9 +1163,13 @@ fn main_views() -> Vec<(&'static str, View)> {
     // Chaos reroll landed Fire Resistance, a target the Fracturing Orb can
     // pick on them now, and fracturing first is cheaper per finished item
     // than finishing the reroll (`tests/better_route.rs`
-    // `a_cheaper_fracture_is_proposed_with_its_gamble`).
+    // `a_cheaper_fracture_is_proposed_with_its_gamble`). The boots have one
+    // free slot on each side, so their hour keeps the craft to one side at a
+    // time: the slam followed lands one modifier.
     let shell = FakeShell::default();
-    shell.answer_feed(Ok(priced()));
+    let orbs = [("chaos-orb", CHAOS_RATE), ("divine-orb", DIVINE_RATE)];
+    let rates = [&orbs[..], &BOOTS_ONE_SIDE_AT_A_TIME].concat();
+    shell.answer_feed(Ok(hour_at(&rates, &[], &[])));
     let app = cost_app(&tmp.path().join("cost-better-route-fracture"), &shell);
     wait_until("the prices", || {
         app.get_view()
@@ -1105,7 +1209,41 @@ fn main_views() -> Vec<(&'static str, View)> {
         app.grab_text(Some(&destructive_boots_after())),
     ));
     app.shutdown();
+    // The two-sided slam (after 1.0.7): the owner's gloves, one prefix and one
+    // suffix slot free and a target missing on each side, in the same hour
+    // (every omen and every orb but the Chaos and the Divine at one price), where
+    // the slam is the cheaper plan. With no prices both plans finish for
+    // certain, a tie, and it is not taken, so this view has prices.
+    let shell = FakeShell::default();
+    shell.answer_feed(Ok(priced()));
+    let app = cost_app(&tmp.path().join("two-sided"), &shell);
+    wait_until("the prices", || {
+        app.get_view()
+            .prices
+            .is_some_and(|p| p.state != PricesState::Asking)
+    });
+    app.grab_text(Some(&slots_item("rare-one-free-each-side")));
+    app.set_targets(&two_sided_targets());
+    app.choose_route("rare-clean-then-slam");
+    out.push(("craft-two-sided", app.accept_craft()));
+    app.shutdown();
     out
+}
+
+/// The gloves' targets in `craft-two-sided`, at the floors the slots spec's
+/// figures are worked for (§ "The two-sided slam", `tests/two_sided.rs`).
+fn two_sided_targets() -> Vec<ch_app::ch_engine::Target> {
+    [
+        ("prefix-to-armour", None),
+        ("prefix-to-maximum-life", Some(3)),
+        ("suffix-to-level-of-all-melee-skills", None),
+        ("prefix-increased-armour", Some(1)),
+        ("suffix-leech-of-physical-attack-damage-as-life", Some(1)),
+        ("suffix-to-fire-resistance", Some(2)),
+    ]
+    .iter()
+    .map(|(id, floor)| ch_app::ch_engine::Target::new(*id, *floor))
+    .collect()
 }
 
 /// The boots `cost-better-route-fracture` guides the Chaos reroll on after
@@ -1225,7 +1363,9 @@ fn is_percent(s: &str) -> bool {
 }
 
 /// The step odds' short form: `[takes a target N in M; ](~N% | ~N.N% |
-/// under 1% | certain | no chance | odds unknown)[, on average N tries]`.
+/// under 1% | certain | no chance | odds unknown)[, on average N tries]`; on
+/// the overlay, the two-sided slam's `<odds> any, <odds> both` in the odds'
+/// place, with `<1%` for `under 1%`.
 fn is_short_odds(s: &str) -> bool {
     let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
     let number = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',');
@@ -1249,7 +1389,11 @@ fn is_short_odds(s: &str) -> bool {
         }
         rest = odds;
     }
-    is_percent(rest) || ["under 1%", "certain", "no chance", "odds unknown"].contains(&rest)
+    let short = |t: &str| is_percent(t) || ["under 1%", "certain", "no chance", "odds unknown"].contains(&t);
+    match rest.strip_suffix(" both").and_then(|r| r.split_once(" any, ")) {
+        Some((one, both)) => [one, both].iter().all(|t| *t == "<1%" || (short(t) && *t != "under 1%")),
+        None => short(rest),
+    }
 }
 
 /// The marks views' route and targets, the first one held by every ring.
@@ -1446,10 +1590,13 @@ fn fixtures_are_current() {
         OverlayPosition::BottomRight
     );
     assert!(!by("overlay-settings").screen_watch);
+    assert!(!by("overlay-settings").reveal_overlay);
     assert!(settings
         .iter()
         .filter(|(n, _)| *n != "overlay-settings")
-        .all(|(_, v)| v.screen_watch && v.overlay_position == OverlayPosition::TopCenter));
+        .all(|(_, v)| v.screen_watch
+            && v.reveal_overlay
+            && v.overlay_position == OverlayPosition::TopCenter));
     // The Trade section: the default league and the shipped list everywhere
     // but its own states.
     assert_eq!(
@@ -1531,8 +1678,9 @@ fn fixtures_are_current() {
     assert_eq!(imagined.targets.len(), 3);
     assert!(imagined.preview.as_ref().unwrap().route.is_some());
     assert!(!imagined.can_accept);
-    // The prices: in their three states alone; every other view, made
-    // with the switch off, carries no field of them.
+    // The prices: in their three states, the cost's and the two-sided slam's
+    // alone; every other view, made with the switch off, carries no field of
+    // them.
     for (name, state) in [
         ("prices-asking", PricesState::Asking),
         ("prices-ready", PricesState::Ready),
@@ -1549,7 +1697,7 @@ fn fixtures_are_current() {
         "No prices: the request timed out. They are asked for again the next time the helper opens."
     );
     for (name, v) in &views {
-        if !name.starts_with("prices-") && !name.starts_with("cost-") {
+        if !name.starts_with("prices-") && !name.starts_with("cost-") && *name != "craft-two-sided" {
             assert!(v.prices.is_none(), "{name}");
             let value = serde_json::to_value(v).unwrap();
             assert!(value.get("prices").is_none(), "{name}");
@@ -1700,13 +1848,17 @@ fn fixtures_are_current() {
     );
     // The overlay shows in the views with the game in front: the active
     // overlay and the screen watch's.
-    const IN_FRONT: [&str; 6] = [
+    const IN_FRONT: [&str; 10] = [
         "overlay-active",
         "craft-watching",
         "craft-screen-hit",
         "craft-screen-unexpected",
         "craft-watch-off",
         "craft-watch-unavailable",
+        "reveal-best",
+        "reveal-tie",
+        "reveal-reroll",
+        "reveal-unread",
     ];
     for (name, v) in &views {
         assert_eq!(v.overlay.visible, IN_FRONT.contains(name), "{name}");
@@ -1760,6 +1912,17 @@ fn fixtures_are_current() {
     assert_eq!(bloodforged.targets[1].odds.as_deref(), Some("odds unknown"));
     assert_eq!(bloodforged.choices.bloodforged.as_ref().unwrap().choices.len(), 9);
     assert_eq!(view("grab-unknown-mark").craft.mode, CraftMode::Refused);
+    // The two-sided slam: its figures in its own view alone, the step the guide
+    // starts on, its odds at least one and the overlay's row both.
+    assert_eq!(with("\"two_sided\""), ["craft-two-sided"]);
+    let slam = current("craft-two-sided");
+    let line = slam.two_sided.as_ref().unwrap();
+    let odds = slam.odds.as_deref().unwrap();
+    assert!(line.chances.contains(&format!("; at least one target: {odds}; one on each side: {}.", line.both)), "{line:?}");
+    let row = view("craft-two-sided").overlay.guide.as_ref().unwrap().odds.clone().unwrap();
+    assert_eq!((odds, line.both.as_str()), ("~14%", "under 1%"));
+    assert!(row.starts_with("~14% any, <1% both, on average "), "{row}");
+    assert!(slam.cost.is_some(), "{slam:?}");
 
     // Each craft view is the mode and state it is named for.
     assert_eq!(view("empty").craft.mode, CraftMode::None);
@@ -1983,6 +2146,68 @@ fn fixtures_are_current() {
         .starts_with("Screen reading is not available"));
     assert_eq!(guide("craft-replan").watch, None);
     assert_eq!(guide("craft-done").watch, None);
+    // The reveal window's labels: in their four views alone, in the others
+    // absent rather than null, each badge with its words and the watch line
+    // with the result.
+    for (name, v) in &views {
+        let value = serde_json::to_value(v).unwrap();
+        assert_eq!(v.reveal.is_some(), name.starts_with("reveal-"), "{name}");
+        assert_eq!(value.get("reveal").is_some(), v.reveal.is_some(), "{name}");
+        if v.reveal.is_some() {
+            let mut extra = value.clone();
+            extra["reveal"]["badges"][0]["extra"] = Value::Bool(true);
+            assert!(serde_json::from_value::<View>(extra).is_err(), "{name}");
+        }
+    }
+    let badges = |n: &str| {
+        let reveal = view(n).reveal.as_ref().unwrap();
+        let words = reveal.badges.iter().map(|b| {
+            let parts = [b.tag.as_deref(), Some(b.tier.as_str()), b.fact.as_deref()];
+            parts.into_iter().flatten().collect::<Vec<_>>().join(" | ")
+        });
+        (reveal.place, words.collect::<Vec<_>>())
+    };
+    let words = |w: &[&str]| w.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+    assert_eq!(
+        badges("reveal-best"),
+        (
+            RevealPlace::RowRight,
+            words(&["T1 of 1", "Best | T2 of 10 | target", "T1 or T2 of 2"])
+        )
+    );
+    assert_eq!(
+        line("reveal-best").text,
+        "Take option 2: +# to Armour (T2 of 10), a target."
+    );
+    assert_eq!(
+        badges("reveal-tie"),
+        (
+            RevealPlace::PanelRight,
+            words(&["Equal best | T1 of 1", "T1 of 1", "Equal best | T1 of 1"])
+        )
+    );
+    assert_eq!(
+        line("reveal-tie").text,
+        "Take option 1 or 3: equally good, none a target."
+    );
+    assert_eq!(
+        badges("reveal-reroll"),
+        (
+            RevealPlace::PanelRight,
+            words(&["T1 of 1", "Best if no reroll | T1 of 1"])
+        )
+    );
+    assert!(line("reveal-reroll").text.starts_with(
+        "Reroll if Abyssal Echoes is active, else take option 2: +# to Strength and Dexterity"
+    ));
+    assert_eq!(
+        badges("reveal-unread"),
+        (
+            RevealPlace::PanelLeft,
+            words(&["T2 of 10 | target", "Can't read this one", "T1 of 1"])
+        )
+    );
+    assert!(line("reveal-unread").warning);
     // A better route (since 1.0.2): in its four views alone, each with at
     // least one better alternative, a cost in every column with the cost
     // on and none with it off; the guide never switched by itself.
@@ -2339,7 +2564,7 @@ fn fixtures_are_current() {
         .map(|(n, v)| (*n, serde_json::to_value(v).unwrap()))
         .collect();
     assert_eq!(settings.len(), 20);
-    assert_eq!(views.len(), 71);
+    assert_eq!(views.len(), 76);
     let mut stale = compare(&fixture_dir("app-settings"), &settings);
     stale.extend(compare(&fixture_dir("views"), &views));
     assert!(

@@ -15,7 +15,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.0.7"
+version = "1.0.8"
 edition = "2021"
 publish = false
 
@@ -65,3 +65,21 @@ strip = true
 # (issue #38); this workspace's own crates keep full debuginfo.
 [profile.dev.package."*"]
 debug = "line-tables-only"
+
+# Debug builds and tests: the crates that plan a craft and price it are
+# optimised, with debug assertions and overflow checks still on. Unoptimised,
+# ch-app's tests took 685 s alone, near the 900 s a gate gives a command, and
+# 984 s beside the other suites. Measured 2026-12-28 on 12 cores, before and
+# after: `better_route` 132 and 16 s, `fixtures` 274 and 38 s. The four go
+# together: the engine alone gave 62 s for `better_route`, ch-app no more.
+[profile.dev.package.ch-engine]
+opt-level = 2
+
+[profile.dev.package.ch-data]
+opt-level = 2
+
+[profile.dev.package.ch-item]
+opt-level = 2
+
+[profile.dev.package.ch-blueprint]
+opt-level = 2

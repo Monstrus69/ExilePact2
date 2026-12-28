@@ -27,11 +27,13 @@ const ON: Switches = Switches {
     marks: false,
     last_resort: true,
     catalysing: None,
+    two_sided: false,
 };
 const OFF: Switches = Switches {
     marks: false,
     last_resort: false,
     catalysing: None,
+    two_sided: false,
 };
 
 const RITHVA: &str = "bloodvial-of-rithva";

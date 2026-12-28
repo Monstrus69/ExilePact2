@@ -249,6 +249,9 @@ pub struct Switches {
     /// "Catalysing Exaltation in state order"); `None` is off. Not the
     /// player's to set: [`crate::Engine::plan_priced`] chooses it.
     pub catalysing: Option<ExaltGrade>,
+    /// The route may take the two-sided slam (the same spec, "The two-sided
+    /// slam"). Not the player's to set either: the same call chooses it.
+    pub two_sided: bool,
 }
 
 /// An item that passed the refusals, its class data and its targets.
@@ -273,6 +276,9 @@ pub(crate) struct Ctx<'a> {
     /// The craft's Catalysing switch ([`Switches::catalysing`]): off, no
     /// state-ordered step takes a slam with that omen.
     pub catalysing: Option<ExaltGrade>,
+    /// The craft's two-sided switch ([`Switches::two_sided`]): off, the
+    /// two-sided slam counts as not listed.
+    pub two_sided: bool,
 }
 
 impl<'a> Ctx<'a> {
@@ -283,6 +289,7 @@ impl<'a> Ctx<'a> {
             marks: switches.marks,
             last_resort: switches.last_resort,
             catalysing: switches.catalysing,
+            two_sided: switches.two_sided,
             ..self
         }
     }
@@ -412,6 +419,7 @@ impl<'a> Ctx<'a> {
             marks: false,
             last_resort: false,
             catalysing: None,
+            two_sided: false,
         })
     }
 
@@ -856,7 +864,7 @@ pub(crate) fn condition_failures(cond: &Condition, ctx: &Ctx, st: &State) -> Vec
     let slots = Slots::new(st, ctx);
     let open = slots.open_count();
     let one_open = format!("{open} sides are open, not one");
-    let checks: [(&Option<ch_blueprint::Spanned<bool>>, bool, &str, &str); 4] = [
+    let checks: [(&Option<ch_blueprint::Spanned<bool>>, bool, &str, &str); 5] = [
         (
             &cond.blocked_side,
             slots.any(|s| s.blocked),
@@ -874,6 +882,12 @@ pub(crate) fn condition_failures(cond: &Condition, ctx: &Ctx, st: &State) -> Vec
             open == 1,
             &one_open,
             "exactly one side is open",
+        ),
+        (
+            &cond.one_free_each_side,
+            slots.one_free_each_side(),
+            "not exactly one free slot on each side",
+            "exactly one slot is free on each side",
         ),
         (
             &cond.desecrated_unwanted,

@@ -92,3 +92,13 @@ guard = { one_side_open = true }
 
 [[step.action]]
 currency = "exalted-orb"
+
+[[step]]
+id = "both-sides"
+say = "Perfect Exalted Orb with Omen of Greater Exaltation: a target on each side"
+goal = "add-wanted"
+guard = { one_free_each_side = true }
+
+[[step.action]]
+currency = "perfect-exalted-orb"
+omens = ["omen-of-greater-exaltation"]

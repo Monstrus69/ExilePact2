@@ -35,10 +35,10 @@
 //!   active guide: classified the same way; a hit or a miss is kept with
 //!   the screen as its source and the read item (which has no copied text)
 //!   as the item now; an unexpected change keeps nothing. A grab after it
-//!   whose rarity and explicit modifiers (ids and tiers) are the read
-//!   item's is not an outcome and replaces it. When either item came from
-//!   the screen, both are compared with their explicit lines written from
-//!   template and values, since only a grab's lines carry ranges.
+//!   whose rarity and explicit modifiers (ids and tiers, an unrevealed one's
+//!   side) are the read item's is not an outcome and replaces it. When either
+//!   item came from the screen, both are compared with their explicit lines
+//!   written from template and values, since only a grab's lines carry ranges.
 //! - **The targets** (`set_targets`): the whole list, each a modifier the
 //!   base can roll at the item level with no floor ("as high as possible")
 //!   or one of the tiers it reaches; anything else refuses the list whole.
@@ -188,6 +188,14 @@
 //!   and Omen of Catalysing Exaltation; the guide holds the choice to the
 //!   craft's end. The step is one: a grab after the catalysts and before the
 //!   orb, whose modifiers are all as they were, changes nothing.
+//! - **The two-sided slam** (1.0.8; the same spec § "The two-sided
+//!   slam"): the same call then plans each route once more with one Perfect
+//!   Exalted Orb and Omen of Greater Exaltation for a target on each side,
+//!   and keeps the cheaper plan, or the likelier one without prices. The
+//!   guide holds that choice too. The step says what it may land
+//!   ([`two_sided_line`]) and that one modifier on each side is inferred; the
+//!   overlay's odds lead with at least one (`any`), then both
+//!   ([`overlay_odds`]).
 //! - **The offer to mark a modifier** (1.0.4, and 1.0.5 for the last
 //!   resort; [`crate::marks`], docs/models/crafting-slots-spec.md § "Marks
 //!   as recovery" and § "The last-resort mark"): after a kept outcome that
@@ -233,7 +241,7 @@ use ch_engine::{
     EssenceSwap, FractureGamble, GambleTarget, Guide, Next, Outcome, OutcomeKind, Placed, Plan, Recommendation, Refusal, Route,
     Started, Status, StepMiss, StepView, SwapMod, SwapRefusal, Switches, Target, WantedMod, Windfall, WindfallWhy,
 };
-use ch_watch::StepChange;
+use ch_watch::{StepChange, UnrevealedChange};
 
 use crate::marks::{self, Offered};
 use crate::prices::{NoPrice, Prices};
@@ -246,7 +254,7 @@ use crate::view::{
     FracturedBaseEntry, FracturedBaseView, ImaginaryView, ItemModView, ModSide, NoticeView, OutcomeSource, OutcomeView, OutcomeWord, PlanBaseView, PlanningView,
     PreviewView, ProposalAlternativeView, ProposalColumnView, ProposalGainedView, ProposalKind,
     ProposalCostLineView, ProposalUseView, RecommendationView, RejectedLine, RelaxationView, RouteChoice, RouteCostView, RouteProposalView,
-    RouteView, StepLineView, TargetChoice, TargetChoices,
+    RouteView, StepLineView, TargetChoice, TargetChoices, TwoSidedStepView,
 };
 
 /// Craft of Exile's Path of Exile 2 calculator, opened in the default
@@ -502,7 +510,7 @@ impl Costing {
     /// prices (`ch_engine::cost::carried`): the one way a cost of the view
     /// is written, so every amount of a view uses the same rates. `None`
     /// with no prices, and for an amount of 0, which is no cost line.
-    fn carried(&self, exalted: f64) -> Option<Carried> {
+    pub(crate) fn carried(&self, exalted: f64) -> Option<Carried> {
         let book = self.book.as_ref()?;
         cost::carried(exalted, book.get(cost::CHAOS_ORB), book.get(cost::DIVINE_ORB))
     }
@@ -1280,7 +1288,8 @@ impl Craft {
     /// `accept_craft`: starts the guide on the previewed route; refused on
     /// an item nobody holds, which cannot be watched or grabbed. `costing` is
     /// what the preview read, so the guide starts with that route's own choice
-    /// about catalysts and keeps it (`Guide::catalysing`).
+    /// about catalysts and the two-sided slam and keeps it
+    /// (`Guide::catalysing`, `Guide::two_sided`).
     pub(crate) fn accept(
         &mut self,
         engine: Option<&Engine>,
@@ -1380,6 +1389,23 @@ impl Craft {
         }
     }
 
+    /// While guiding, the current step is a reveal.
+    pub(crate) fn at_reveal(&self) -> bool {
+        let Mode::Guiding(g) = &self.mode else {
+            return false;
+        };
+        matches!(&g.next, Next::Step { step } if step.goal == Goal::Reveal)
+    }
+
+    /// At a reveal step: a copy of the guide and of the item that waits for
+    /// the reveal, to rank what it offers with no lock held.
+    pub(crate) fn reveal_copy(&self) -> Option<(Guide, Item)> {
+        match &self.mode {
+            Mode::Guiding(g) if self.at_reveal() => Some((g.guide.clone(), g.item.item.clone())),
+            _ => None,
+        }
+    }
+
     /// While guiding, no hover can give the current step's result: the item
     /// holds a Forgemark or Bloodmark, or the step leaves or finishes one.
     pub(crate) fn grab_only(&self) -> bool {
@@ -1391,6 +1417,37 @@ impl Craft {
             _ => false,
         };
         step || g.item.item.has_bench_mark()
+    }
+
+    /// While guiding a bone's step, no hover can tell its result: the game's
+    /// tooltip never says on which side an unrevealed modifier is, and neither
+    /// the step's omen nor the item's room does. The rule is the one the
+    /// matcher reads a bone's result by (`ch_watch::UnrevealedChange::Leaves`).
+    pub(crate) fn bone_unclear(&self) -> bool {
+        let Mode::Guiding(g) = &self.mode else {
+            return false;
+        };
+        let Next::Step { step } = &g.next else {
+            return false;
+        };
+        let UnrevealedChange::Leaves(omen) = marks::step_change(step).unrevealed else {
+            return false;
+        };
+        let item = &g.item.item;
+        let Some(limits) = ch_data::item_affix_limits(item, &item.rarity) else {
+            return false;
+        };
+        let held = |side: Kind| {
+            let on_side = |m: &&ch_item::Modifier| Kind::from_item(m.kind) == Some(side);
+            item.modifiers.iter().filter(on_side).count()
+        };
+        let prefix = held(Kind::Prefix) < limits.prefixes;
+        let suffix = held(Kind::Suffix) < limits.suffixes;
+        match omen {
+            Some(Kind::Prefix) => !prefix,
+            Some(Kind::Suffix) => !suffix,
+            None => prefix == suffix,
+        }
     }
 
     /// `switch_route`: only while a proposal is shown, to one of its
@@ -1708,9 +1765,9 @@ fn bloodforged_group(
 /// While guiding, a grab is the result of the current step. A grab whose
 /// text equals the grabbed item's the step was shown on is not an outcome;
 /// nor is one of the item the screen watch read (no text to compare), when
-/// its rarity and explicit modifiers (ids and tiers) are the read item's:
-/// the grab then replaces the read item. While the step is a slam with
-/// catalysts, an item with the same modifiers is one before the slam: the
+/// its rarity and explicit modifiers (ids and tiers, an unrevealed one's side)
+/// are the read item's: the grab then replaces the read item. While the step is
+/// a slam with catalysts, an item with the same modifiers is one before the slam: the
 /// catalysts are on it, or some of them are, and the exalt is still to come.
 /// The item the step was shown on is then kept as it was, since the omen
 /// spends the quality and the slam's result has none.
@@ -2012,8 +2069,10 @@ fn previewed<'a>(routes: &'a [Route], chosen: Option<&str>) -> Option<&'a Route>
 
 /// The craft's plan as the preview shows it and as it is started: each route
 /// with catalysts where the prices *Show average cost* reads make that
-/// cheaper (`Engine::plan_priced`), the typed base price counted. With the
-/// cost off, or with no prices, no route takes any.
+/// cheaper (`Engine::plan_priced`), the typed base price counted, and then
+/// with the two-sided slam where that is cheaper. With the cost off, or with
+/// no prices, no route takes catalysts, and the slam only where it makes a
+/// finish likelier.
 fn priced_plan(
     engine: &Engine,
     item: &Item,
@@ -2029,10 +2088,12 @@ fn priced_plan(
     engine.plan_priced(item, targets, blocked, on, prices, base)
 }
 
-/// `on` with the orb `route` takes catalysts with, if it does.
+/// `on` with what the plan chose for `route`: the orb it takes catalysts
+/// with, if it does, and whether it may take the two-sided slam.
 fn on_route(on: Switches, route: &Route) -> Switches {
     Switches {
         catalysing: route.catalysing,
+        two_sided: route.two_sided,
         ..on
     }
 }
@@ -2091,8 +2152,8 @@ fn preview(
             fracture_offer: None,
         };
     };
-    // The route's own choice about catalysts, for all that is planned again
-    // beside it.
+    // The route's own choice about catalysts and the two-sided slam, for all
+    // that is planned again beside it.
     let on = on_route(on, route);
     let blueprint = engine.blueprint(&route.blueprint).map(|r| r.blueprint());
     // The same blueprint's route with Omen of Whittling added to the list,
@@ -2591,6 +2652,7 @@ fn guiding_view(engine: Option<&Engine>, g: &Guiding, costing: Option<&Costing>)
                     reach: None,
                     outcomes: Vec::new(),
                     cost: None,
+                    two_sided: None,
                     mark_loss: None,
                     mark_warning: None,
                     last_resort: None,
@@ -2835,7 +2897,7 @@ fn windfall_sources(own: &WeightSources, than: &WeightSources) -> String {
 /// A route's cost per finished item in Exalted Orbs, with no base price,
 /// where it is a full number: nothing left out and a known chance above 0
 /// (as the fractured-base note counts it). `None` with the cost off.
-fn per_item_cost(route: &Route, costing: Option<&Costing>) -> Option<f64> {
+pub(crate) fn per_item_cost(route: &Route, costing: Option<&Costing>) -> Option<f64> {
     let book = costing?.book.as_ref()?;
     let u = cost::three_units(&route.chance, book, None)?;
     (!u.at_least && route.chance.chance.is_some_and(|p| p > 0.0)).then_some(u.exalted)
@@ -3432,6 +3494,7 @@ fn step_line(
         // The caller's: only the preview's projection and the guide's
         // current step know their expected uses.
         cost: None,
+        two_sided: two_sided_line(step, item),
         mark_loss: marks::mark_loss_line(step),
         mark_warning: marks::mark_warning(step),
         last_resort: marks::last_resort_step(step, targets),
@@ -3561,7 +3624,7 @@ pub(crate) fn mod_text(lines: &[String]) -> String {
 }
 
 /// A modifier id's text on the item's class, or the id.
-fn mod_text_of(item: &Item, id: &str) -> String {
+pub(crate) fn mod_text_of(item: &Item, id: &str) -> String {
     ch_data::variant_of(item)
         .ok()
         .and_then(|(data, _)| {
@@ -3782,11 +3845,7 @@ pub fn step_instruction(step: &StepView, item: &Item, wanted: &[Target]) -> Stri
         None => {
             let each: Vec<String> = step_target_ids(step, item)
                 .into_iter()
-                .zip(&targets)
-                .map(|(id, text)| match target_kind(item, id) {
-                    Some(kind) => format!("{text} ({})", side_word(kind)),
-                    None => text.clone(),
-                })
+                .map(|id| text_with_side(item, id))
                 .collect();
             format!("{uses} for {}", word_list(&each, "or"))
         }
@@ -3794,6 +3853,16 @@ pub fn step_instruction(step: &StepView, item: &Item, wanted: &[Target]) -> Stri
     match step.swap.as_ref().and_then(|swap| swap_words(swap, step, item)) {
         Some(swap) => format!("{said}; {swap}"),
         None => said,
+    }
+}
+
+/// A target's text with its side, where a step is tied to neither:
+/// `+#% to Fire Resistance (suffix)`.
+fn text_with_side(item: &Item, id: &str) -> String {
+    let text = mod_text_of(item, id);
+    match target_kind(item, id) {
+        Some(kind) => format!("{text} ({})", side_word(kind)),
+        None => text,
     }
 }
 
@@ -4896,7 +4965,7 @@ pub fn outcome_title(word: OutcomeWord) -> &'static str {
 /// but `over 99%` for one short of certain that would round to `~100%`: a
 /// route whose tries can still end without the item (a fractured
 /// non-target that leaves a target no room) never reads as a sure thing.
-fn chance_percent(chance: f64) -> String {
+pub(crate) fn chance_percent(chance: f64) -> String {
     if chance >= 1.0 - 1e-9 {
         "certain".to_string()
     } else if chance >= 0.995 {
@@ -4933,6 +5002,37 @@ pub fn tries_line(step: &StepView) -> Option<String> {
     let tries = step.tries?;
     let uncertain = matches!(step.odds, Some(Odds::Known { percent, .. }) if percent < 100.0);
     (uncertain && tries > 1.0 + 1e-9).then(|| format!("On average {} tries.", count_form(tries)))
+}
+
+/// That the two-sided slam's figures rest on one modifier landing on each
+/// side, and how that is known (`greater-one-each-side`,
+/// docs/models/crafting-slots-spec.md): not from the game.
+pub const TWO_SIDED_INFERRED: &str =
+    "That one modifier lands on each side is inferred from the slot limits, not measured in game.";
+
+/// What the two-sided slam may land ([`ch_engine::TwoSided`]): each target
+/// with its side and its chance, in the step's order, then at least one, which
+/// is the step's odds, then one on each side, whichever ones where a side
+/// misses several; in [`odds_percent`]'s forms. `None` on every other step,
+/// and where the engine gave no figures.
+///
+/// - `#% increased Armour (prefix): ~6.5%; +#% to Fire Resistance (suffix):
+///   ~4.1%; at least one target: ~10%; one on each side: under 1%.`
+pub fn two_sided_line(step: &StepView, item: &Item) -> Option<TwoSidedStepView> {
+    let figures = step.two_sided.as_ref()?;
+    let both = percent_words(figures.both);
+    let mut chances: Vec<String> = figures
+        .each
+        .iter()
+        .map(|t| format!("{}: {}", text_with_side(item, &t.target), percent_words(t.percent)))
+        .collect();
+    chances.push(format!("at least one target: {}", percent_words(figures.at_least_one)));
+    chances.push(format!("one on each side: {both}"));
+    Some(TwoSidedStepView {
+        chances: format!("{}.", chances.join("; ")),
+        inferred: TWO_SIDED_INFERRED.to_string(),
+        both,
+    })
 }
 
 /// A removal's or a swap's risk: `Takes a target <h> in <n>: <targets>.`,
@@ -5440,7 +5540,7 @@ fn left_out_lines(carried: &Carried, costing: &Costing) -> Vec<String> {
 /// cost, and `at least less than 1` reads as a small one
 /// (docs/models/crafting-cost-spec.md § "The cost as one carried amount",
 /// "At least").
-fn carried_words(carried: &Carried, at_least: bool) -> String {
+pub(crate) fn carried_words(carried: &Carried, at_least: bool) -> String {
     let words = carried.to_string();
     match words.strip_prefix("less than 1 ") {
         Some(orb) if at_least => format!("a fraction of 1 {orb}"),
@@ -6039,9 +6139,17 @@ fn fractured_notice(item: &Item, targets: &[Target]) -> Option<NoticeView> {
 /// its average tries after the percent (`~12%, on average 8.3 tries`) and
 /// its risk's short form before it (`takes a target 1 in 3; ~33%`). A
 /// basis still found after the percent (an odds line in words) stays
-/// after the tries.
+/// after the tries. On the two-sided slam the percent is named (`any`: at
+/// least one target) and followed by the chance of one on each side, the tries
+/// last, where the row's ellipsis cuts (`~14% any, <1% both, on average 1.2
+/// tries`). `under 1%` is `<1%` there: spelled out, the ellipsis would cut
+/// into "both" (`ui-design.md` § "Overlay").
 pub fn overlay_odds(step: &StepLineView) -> Option<String> {
     let odds = step.odds.clone()?;
+    let odds = match &step.two_sided {
+        Some(slam) => format!("{odds} any, {} both", slam.both).replace("under 1%", "<1%"),
+        None => odds,
+    };
     let mut odds = match step
         .tries
         .as_deref()

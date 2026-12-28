@@ -31,9 +31,13 @@
 //!   ornaments reach a little further, a quarter of the header's height.
 //! - **The rarity** is the colour of the name lines: the one of
 //!   [`RARITY_COLOURS`] most of the header band's bright pixels lie near.
-//! - **The window's edge.** The game keeps a tooltip inside the window: in
-//!   the shots it lies flush against the client's top or left edge, whole.
-//!   A box whose body runs to the bottom of the copy may be cut.
+//! - **The window's edge.** In every shot the tooltip lies whole inside the
+//!   window, flush against the client's top or left edge in some. That the
+//!   game always keeps it so is not established. A box whose body runs to the
+//!   bottom of the copy may be cut, or lie whole over a dark scene (the shots
+//!   of 2026-12-27): the pixels do not tell the two apart, the reader's lines
+//!   do (`reader.rs`), and text of the scene in it is told from the
+//!   tooltip's own by the matcher (`matcher.rs`).
 
 use ch_engine::ch_item::Rarity;
 use qt_screen::{Image, PixelRect};
@@ -46,7 +50,7 @@ pub struct Located {
     pub header_bottom: i32,
     /// The rarity the name lines' colour says, when it is near one.
     pub rarity: Option<Rarity>,
-    /// The box touches the copy's edge where the tooltip may be cut.
+    /// The box runs to the copy's bottom, where the tooltip may be cut.
     pub touches_edge: bool,
 }
 
@@ -138,14 +142,14 @@ pub fn locate(image: &Image) -> Vec<Located> {
     found
 }
 
-struct Pixels<'a> {
+pub(crate) struct Pixels<'a> {
     image: &'a Image,
-    w: i32,
-    h: i32,
+    pub(crate) w: i32,
+    pub(crate) h: i32,
 }
 
 impl<'a> Pixels<'a> {
-    fn new(image: &'a Image) -> Self {
+    pub(crate) fn new(image: &'a Image) -> Self {
         let complete = image.bgra.len() >= (image.width as usize) * (image.height as usize) * 4;
         let (w, h) = if complete {
             (image.width as i32, image.height as i32)
@@ -162,7 +166,7 @@ impl<'a> Pixels<'a> {
         [p[0] as u32, p[1] as u32, p[2] as u32]
     }
 
-    fn luma(&self, x: i32, y: i32) -> u32 {
+    pub(crate) fn luma(&self, x: i32, y: i32) -> u32 {
         let p = self.at(x, y);
         (114 * p[0] + 587 * p[1] + 299 * p[2]) / 1000
     }

@@ -217,8 +217,12 @@ describe('the overlay', () => {
   it('overlay_odds_are_short', async () => {
     // Since 1.0.2 the overlay's odds are the short form with the average
     // tries, the basis left in the craft window: no bracket, no source, and
-    // no disclosure on a click-through window.
-    const short = /^(takes a target \d+ in \d+; )?(~\d+(\.\d)?%|under 1%|certain|no chance|odds unknown)(, on average [\d.,]+ tries)?$/;
+    // no disclosure on a click-through window. The two-sided slam's (after
+    // 1.0.7) say any, then both, before the tries, with `<1%` for `under 1%`
+    // so that the ellipsis never reaches "both".
+    const one = String.raw`(~\d+(\.\d)?%|under 1%|certain|no chance|odds unknown)`;
+    const slam = String.raw`(~\d+(\.\d)?%|<1%|certain|no chance)`;
+    const short = new RegExp(String.raw`^(takes a target \d+ in \d+; )?(${one}|${slam} any, ${slam} both)(, on average [\d.,]+ tries)?$`);
     let seen = 0;
     for (const name of FIXTURE_NAMES) {
       const view = fixtureView(name);
@@ -235,8 +239,12 @@ describe('the overlay', () => {
     const active = fixtureView('overlay-active');
     expect(active.craft.guiding!.step!.step.odds_detail).not.toBeNull();
     expect(active.overlay.guide!.odds).not.toContain(active.craft.guiding!.step!.step.odds_detail!);
-    // Negative control: the 1.0.1 form fails the pattern.
+    expect(fixtureView('craft-two-sided').overlay.guide!.odds).toMatch(/ any, .+ both, on average /);
+    // Negative controls: the 1.0.1 form, one of the slam's two alone, and
+    // its second spelled out.
     expect('~12%, on average 8.3 tries (4000 of 138350 weight)').not.toMatch(short);
+    expect('~14% any, on average 1.2 tries').not.toMatch(short);
+    expect('~14% any, under 1% both, on average 1.2 tries').not.toMatch(short);
   });
 
   it('overlay_renders_stuck_replan_and_done', async () => {

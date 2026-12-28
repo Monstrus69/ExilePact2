@@ -42,6 +42,7 @@ use crate::slots::{
     at_risk, removable, take_rank, whittle_certain, Slots, Takes, SIDES, TAKE_RANKS,
 };
 use crate::swap;
+use crate::two_sided;
 
 /// A projection that reaches this many steps without finishing is looping
 /// (the spec's "Step cap").
@@ -860,6 +861,7 @@ fn fit(
             if chosen.effect == Effect::Add
                 && chosen.side.is_none()
                 && slots.two_open_one_reserved()
+                && !two_sided::adds_one_each_side(step, &chosen, slots)
             {
                 return unfit("an exalt without a side omen could take the reserved side's slot");
             }
@@ -1035,6 +1037,13 @@ fn step_open(
         return Err("its binding is not made".to_string());
     }
     goal_open(ctx, st, slots, step, steps, bindings)?;
+    // The two-sided slam, which not every item it is guarded for is right for.
+    if two_sided::is_slam(step) {
+        let can = placeable(ctx, st, step, steps, bindings);
+        if let Some(why) = two_sided::problem(ctx, st, &can) {
+            return Err(why);
+        }
+    }
     Ok(target)
 }
 
@@ -1546,7 +1555,9 @@ pub(crate) fn swap_spot(
 /// odds are read off it and say "if the earlier steps hit". Taken in place
 /// of the last-target desecration, it carries why; an essence's or alloy's
 /// swap carries its removal and, when that may take an unrevealed modifier, the step
-/// taken next on each outcome ([`swap::essence_swap`]).
+/// taken next on each outcome ([`swap::essence_swap`]). The two-sided slam's
+/// odds are at least one of its targets, its figures beside them
+/// ([`two_sided::figures`]).
 pub(crate) fn view(
     ctx: &Ctx,
     st: &State,
@@ -1571,9 +1582,12 @@ pub(crate) fn view_with(
     let step = steps[pick.index].get_ref();
     let goal = *step.goal.get_ref();
     let safe_swap = is_swap_step(step).then_some(pick.target).flatten();
-    let odds = match safe_swap {
-        Some(t) => Some(reroll::swap_odds(ctx, st, &pick.action, t)),
-        None => step_odds(ctx, st, goal, &pick.aims, &pick.action),
+    let slam = two_sided::is_slam(step)
+        .then(|| two_sided::figures(ctx, st, &pick.aims, &pick.action));
+    let (odds, slam) = match (safe_swap, slam) {
+        (Some(t), _) => (Some(reroll::swap_odds(ctx, st, &pick.action, t)), None),
+        (None, Some((odds, figures))) => (Some(odds), figures),
+        (None, None) => (step_odds(ctx, st, goal, &pick.aims, &pick.action), None),
     };
     let on_projection = |o: Odds| {
         if st.projected {
@@ -1639,6 +1653,7 @@ pub(crate) fn view_with(
         mark_loss,
         marking,
         forge,
+        two_sided: slam,
         tries: None,
         expected_uses: BTreeMap::new(),
     }

@@ -5,41 +5,110 @@
 //! unreadable: the matcher prefers unreadable to a guess. A line is
 //! accounted for when it is
 //!
-//! - one of the item's own non-explicit lines: the item class as the
-//!   tooltip names it (`Amulet`; `Amulet: Item Level 12` with Alt held), a
-//!   property, the requirements, the item level, quality or sockets by the
-//!   name before the colon (their values may change, and quality and sockets
-//!   may be new since the grab); the requirement line
-//!   also by what follows its colon, `Level` and attributes with their
-//!   values, whatever OCR made of the word before it; an implicit, rune,
-//!   enchant or corruption line by its template, a piece of a description
-//!   line (the tooltip wraps a long one) or a flag. They are matched first,
-//!   each template line once, and every implicit line must be found;
-//! - alone or with the next lines, an explicit template the base can roll
-//!   (`valid_mods` for its variant and item level, normal and desecrated,
-//!   both sides), numbers read as values, its tier read as [`tier_of`] says
-//!   (an unchanged modifier keeps its tier; else the one tier of any item
-//!   level whose ranges hold the values);
+//! - the class line (below);
+//! - one of the item's own non-explicit lines: a property, the requirements,
+//!   the item level, quality or sockets by the name before the colon (their
+//!   values may change, and quality and sockets may be new since the grab);
+//!   the requirement line also by what follows its colon, `Level` and
+//!   attributes with their values, whatever OCR made of the word before it; an
+//!   implicit, rune, enchant or corruption line by its template, a piece of a
+//!   description line (the tooltip wraps a long one) or a flag. They are
+//!   matched first, each template line once, and every implicit line must be
+//!   found;
+//! - alone or with the next lines, the template of an explicit modifier that
+//!   may be on the item ([`candidates`]): one the base can roll at the item's
+//!   level, ordinary or desecrated, or one only an essence or an alloy adds,
+//!   where the item holds it or the step can land it. Its numbers are read as
+//!   values and its tier as [`tier_of`] says (an unchanged modifier keeps its
+//!   tier; else the one tier of any item level whose ranges hold the values);
 //! - an advanced-form header (`Prefix` or `Suffix Modifier`, a name, `Tier:
 //!   n`), which gives the next modifier's side and tier;
 //! - one of the fixed interface strings ([`INTERFACE_STRINGS`]), after its
 //!   key caps.
 //!
-//! When more than one reading of the lines accounts for all of them and the
-//! readings differ, the read is unreadable, except that a hybrid the item
-//! already holds with the read values is that hybrid and not the plain
-//! modifiers of its lines ([`splits_a_held_hybrid`]). A hybrid a step newly
-//! lands reads both ways, and the caller can settle it: told the most
-//! modifiers the current step can add and remove ([`StepChange::most`]), the
-//! matcher drops the readings of several that differ from the item before
-//! the step by more, and one left alone is the read. That assumes the player
-//! took the step shown, and it lifts none of the refusals below.
+//! The class line is the class as the tooltip names it, alone (`Amulet`) or
+//! with the item level (`Amulet: Item Level 12`, with Alt held). A line that
+//! only starts with the class is a modifier's as well (`Bow Attacks have ...`):
+//! just the line directly under the name lines may be the class line with more
+//! after it, and not with a modifier's words, whatever numbers OCR read of it.
 //!
-//! An item with an unrevealed or a fractured modifier, or a tooltip showing
-//! the line under an unrevealed one ([`UNREVEALED_NOTE`]), is unreadable
-//! too: the tooltip draws an unrevealed modifier as glyphs OCR does not
-//! read, and what it draws of a fractured one is not established. Nor is how
-//! it draws a Forgemark or a Bloodmark not yet forged: an item that holds one,
+//! The class line may be read short: OCR read `HELM` of the owner's `Helmet`
+//! (2026-12-27). So the line directly under the name lines, without a number,
+//! is that line too when it is a beginning of the class's name of at least
+//! [`MIN_CLASS_LETTERS`] letters. The other way, reading the body apart from
+//! the header, reads that line whole, but it changes what OCR is given of
+//! every tooltip; this one leaves every other shot's read as it is.
+//!
+//! The box of a tooltip over a dark scene runs on below it, so its last lines
+//! may be the scene's: the inventory's gold count, an item's icon read as a
+//! word (2026-12-27). They are told from the tooltip's own by where they stand
+//! and what they say ([`own_lines_end`]). A line is *explained* when it could
+//! be the tooltip's, whatever the step did: a line of a modifier the base can
+//! roll, a header, one of the item's own lines, or the note under an
+//! unrevealed modifier. The interface strings are not: they are accounted for
+//! wherever they stand. None of the lines from one that stands clear of the
+//! line above it to the last being explained, they are left out
+//!
+//! - when the gap is wider than any a tooltip has inside ([`CUT_MARGIN`]). A
+//!   line of the tooltip OCR garbled, that far below several it lost, goes
+//!   with them: after a step that can remove modifiers the item may then read
+//!   as one that lost them;
+//! - with a narrower one, over [`CLEAR_GAP`], only when what is left holds
+//!   every modifier the item held, with its tier and values. The unreadable
+//!   line of a new modifier below a line OCR lost would go with them: the read
+//!   then says "unchanged" too long, never another item, and after a step that
+//!   removes a modifier it is refused as before.
+//!
+//! One explained line keeps the lines above it, so a line OCR lost in the
+//! middle of a tooltip never hides the ones after it.
+//!
+//! The lines may read more than one way: a modifier worded alike on both sides
+//! (Rarity on a helmet), a hybrid and the plain modifiers of its lines. Then
+//!
+//! - the reading in which less happened to the item wins ([`least_changed`]):
+//!   one goes when everything that is new or gone in another is so in it too,
+//!   and more. So the item as the craft holds it is what a tooltip that can
+//!   show it shows, at every step. The price: a step that takes a modifier and
+//!   lands its twin at the same value reads as the item unchanged. The same
+//!   modifiers given to the lines in another order are one reading;
+//! - of several left, those that cannot be the item after the step go
+//!   ([`can_be`]): more changes than the step can make ([`StepChange::most`]),
+//!   more on a side than the item can hold, a new modifier beside another of
+//!   its family, or one the step cannot add. That assumes the player took the
+//!   step shown. It lifts none of the refusals below, and a reading alone is
+//!   not held to it;
+//! - one left is the read, and with none or several it is unreadable.
+//!
+//! Some modifiers only an essence, an alloy or a liquid emotion adds. Their
+//! words count at every step, so that a line of one is not read as the ordinary
+//! modifier it resembles; a new one is read only at a step that can land it
+//! ([`StepChange::essence`]).
+//!
+//! An item with an unrevealed modifier, or a tooltip showing the line under
+//! one ([`UNREVEALED_NOTE`]), is unreadable too, at every step but the two
+//! that reveal or leave one ([`StepChange::unrevealed`]): the tooltip draws
+//! an unrevealed modifier as glyphs OCR does not read, so the note says that
+//! there is one, never which side it is on. At those two steps every modifier
+//! the item holds must be read as it is held, with its id, tier and values,
+//! and what is left is the step's work:
+//!
+//! - at a reveal, on an item with one unrevealed modifier of a known side:
+//!   the note and nothing else new is the item unchanged; no note and one
+//!   modifier more, on that side, is the item revealed;
+//! - at a desecration, on an item with no desecrated modifier: the note and
+//!   nothing else new is the item with an unrevealed modifier, on the only
+//!   side with room or on the one the step's omen names ([`bone_side`]);
+//!   without the note only the item unchanged is read.
+//!
+//! Anything else there is refused, a modifier missing among it: a bone that
+//! replaced one looks like a line OCR lost. That the player used the omen
+//! shown is assumed, as [`StepChange::most`] assumes the step; a wrong side
+//! shows at the reveal, whose options do not fit it, but for a modifier the
+//! base has in the same words on both sides.
+//!
+//! What the tooltip draws of a fractured modifier is not established, so an
+//! item that has one is unreadable. Nor is how it draws a Forgemark or a
+//! Bloodmark not yet forged: an item that holds one,
 //! or a mark in a wording the item reader does not know
 //! ([`Item::has_bench_mark`]), is unreadable, and after a
 //! step that leaves or forges one ([`StepChange::marks_or_forges`]) a read
@@ -47,13 +116,20 @@
 //! may read the marked modifier as simply gone.
 //!
 //! An item two of whose explicit modifiers share a line (a hybrid beside the
-//! plain modifier with that line) reads unchanged or not at all: if the tooltip shows the two as one line of their sum
-//! (not measured), that line can fit a tier of the plain modifier and the
-//! hybrid's other line one of its own, a different item. For the same
-//! reason a read that is not the item, two of whose modifiers carry two
+//! plain modifier with that line) reads unchanged or not at all: if the
+//! tooltip shows the two as one line of their sum (not measured), that line
+//! can fit a tier of the plain modifier and the hybrid's other line one of its
+//! own, a different item. For the same reason a read that is not the item, two of whose modifiers carry two
 //! lines of one hybrid the base can roll (the plain Physical Damage and the
 //! plain Accuracy prefix, on a weapon that can roll their hybrid), is
-//! unreadable: it may be a step landing the hybrid beside the plain one.
+//! unreadable: it may be a step landing the hybrid beside the plain one. It is
+//! read when the step can remove nothing and every modifier the item held is
+//! there as it was, one of the two among them: the hybrid under that one's
+//! line would have changed its value ([`splits_a_hybrid`]).
+//!
+//! A refusal comes with what a log line can say of it beside the reason
+//! ([`RefusalDetail`], [`classify_step_detailed`]), and a read with whether the
+//! scene's text was left out of it ([`judge_step`]).
 //!
 //! What the shots measured (2026-10-29) and the tests pin: the plain
 //! tooltip shows each modifier's line with its value and without its header
@@ -64,10 +140,13 @@
 //! other, and a tier holds a value between its bounds in either order.
 
 use std::collections::BTreeMap;
+use std::fmt;
 
-use ch_engine::ch_data::{self, ClassData, DataMod, Kind, Section, Tier};
+use ch_engine::ch_data::{self, AffixLimits, ClassData, DataMod, Kind, Section, Tier};
 use ch_engine::ch_item::{Item, ItemClass, ModKind, ModLine, Modifier, Rarity, Value};
+use qt_screen::PixelLine;
 
+use crate::reader::CUT_MARGIN;
 use crate::text::{prepare, prepare_template, similarity, Prepared};
 use crate::{TooltipBox, TooltipRead};
 
@@ -93,7 +172,8 @@ pub const INTERFACE_STRINGS: &[&str] = &["Inspect", "Compare", "Quick Move", "Pr
 pub const KEY_CAPS: &[&str] = &["Alt", "Shift", "Ctrl"];
 
 /// The line the tooltip shows below an unrevealed desecrated modifier, whose
-/// own line is a row of glyphs OCR does not read (measured, 2026-10-29).
+/// own line is a row of glyphs OCR does not read (measured on a prefix,
+/// 2026-10-29; a suffix's tooltip was not seen).
 pub const UNREVEALED_NOTE: &str =
     "Take this item to the Well of Souls to reveal the Desecrated Modifier";
 
@@ -102,9 +182,30 @@ pub const UNREVEALED_NOTE: &str =
 /// each a piece of it, and a short piece is alike too many texts.
 const MIN_DESCRIPTION_PIECE: usize = 8;
 
+/// The fewest letters of the item class's name that stand for it when OCR
+/// drops the rest.
+const MIN_CLASS_LETTERS: usize = 4;
+
 /// Readings of one tooltip past which the matcher stops looking: the lines
 /// are too ambiguous to be worth reading.
 const MAX_READINGS: usize = 16;
+
+/// A line further than this (pixels at 1440) below the one above it may be
+/// the first of the scene's. Measured on the owner's shots (2026-12-27): two
+/// lines of one tooltip are at most 24 apart, and the nearest text of a scene,
+/// the helmet's icon read as a word, 52 to 56 below the last. The tooltip has
+/// wider gaps where OCR reads nothing of a line: the row of glyphs of an
+/// unrevealed modifier (66 over the note under it; 52 with Alt held, which
+/// draws it among the prefixes). So what the lines say decides as well
+/// ([`own_lines_end`]).
+const CLEAR_GAP: f64 = 40.0;
+
+/// The nearest modifier to a line nobody knows is named only when it is this
+/// alike: less is any two texts' likeness.
+const NEAREST: f64 = 0.5;
+
+/// The readings of one tooltip a [`RefusalDetail`] names at most.
+const READINGS_NAMED: usize = 3;
 
 /// What one read says of the item the step was shown on.
 #[derive(Clone, Debug, PartialEq)]
@@ -144,7 +245,9 @@ impl ReadKind {
 pub enum Unreadable {
     /// A line is not accounted for.
     UnaccountedLine,
-    /// One of the item's implicit lines was not read.
+    /// One of the item's implicit lines was not read; at a reveal or a
+    /// desecration, one of the modifiers it holds, or the
+    /// [`UNREVEALED_NOTE`] a desecration leaves.
     MissingLine,
     /// A modifier's values fit more than one tier.
     AmbiguousTier,
@@ -165,6 +268,12 @@ pub enum Unreadable {
     /// item or left or forged by the step, or a mark on the item in a wording
     /// the item reader does not know: what the tooltip shows of one is not
     /// established.
+    ///
+    /// On an item a reveal or a desecration can be read of
+    /// ([`StepChange::unrevealed`]) it says instead: at the reveal, that the
+    /// tooltip shows neither the note nor a new modifier; at the
+    /// desecration, that no other hover can tell what the bone did, because
+    /// the new modifier's side cannot be told or one the item held is gone.
     NotEstablished,
     /// One of the item's explicit modifiers is not in the data, so whether
     /// the read is the item unchanged or changed cannot be told.
@@ -176,7 +285,7 @@ impl Unreadable {
     pub fn as_str(self) -> &'static str {
         match self {
             Unreadable::UnaccountedLine => "a line is not accounted for",
-            Unreadable::MissingLine => "an implicit line is missing",
+            Unreadable::MissingLine => "a line is missing",
             Unreadable::AmbiguousTier => "a tier is ambiguous",
             Unreadable::Ambiguous => "the lines read more than one way",
             Unreadable::Rarity => "the rarity cannot be told",
@@ -192,28 +301,200 @@ impl Unreadable {
     }
 }
 
-/// An item's rarity and its explicit modifiers as (data id, tier), sorted:
-/// what decides whether two items are the same for the guide.
+/// What a log line can say of a refused read beside its [`Unreadable`]:
+/// counts, places and ids of the app's data. It never holds a word or a number
+/// OCR read, which are private.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RefusalDetail {
+    /// A line that is no line of the item, or of a modifier the step cannot
+    /// have left there.
+    Line {
+        /// Its place among the lines below the name lines, from 1.
+        line: usize,
+        /// How many of those there are.
+        of: usize,
+        /// The gap above it, in pixels at 1440.
+        gap: u32,
+        /// How many words and how many numbers it has.
+        words: usize,
+        numbers: usize,
+        /// The id of the modifier the base can roll with the most alike line,
+        /// and how alike it is, of 100; `None` when none is near. Of several
+        /// as near, one the item holds.
+        nearest: Option<(String, u32)>,
+        /// The tooltip shows the item level beside the class: the form it has
+        /// with Alt held, whose values OCR loses the most of.
+        alt: bool,
+    },
+    /// The readings, each its modifiers' ids with their tiers, a tier left
+    /// out when several fit.
+    Readings {
+        /// The first few.
+        named: Vec<Vec<(String, Option<u32>)>>,
+        /// How many there are.
+        of: usize,
+    },
+    /// The hybrid that may hide under the lines of two other modifiers, and
+    /// those two: their data ids.
+    Hybrid {
+        hybrid: String,
+        carriers: [String; 2],
+    },
+    /// The data ids of two modifiers the item holds that share a line.
+    SharedLine([String; 2]),
+    /// The data id of a modifier the item holds that was not read, or not
+    /// with its tier and values.
+    Held(String),
+}
+
+impl fmt::Display for RefusalDetail {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RefusalDetail::Line {
+                line,
+                of,
+                gap,
+                words,
+                numbers,
+                nearest,
+                alt,
+            } => {
+                write!(
+                    f,
+                    "line {line} of {of}, {gap} px below the one above, \
+                     words {words}, numbers {numbers}"
+                )?;
+                if let Some((id, score)) = nearest {
+                    write!(f, ", nearest {id} at {score} of 100")?;
+                }
+                match alt {
+                    true => f.write_str(", Alt form"),
+                    false => Ok(()),
+                }
+            }
+            RefusalDetail::Readings { named, of } => {
+                write!(f, "{of} readings: ")?;
+                for (n, reading) in named.iter().enumerate() {
+                    if n > 0 {
+                        f.write_str(" | ")?;
+                    }
+                    for (m, (id, tier)) in reading.iter().enumerate() {
+                        if m > 0 {
+                            f.write_str(" + ")?;
+                        }
+                        match tier {
+                            Some(tier) => write!(f, "{id} T{tier}")?,
+                            None => write!(f, "{id} T?")?,
+                        }
+                    }
+                }
+                Ok(())
+            }
+            RefusalDetail::Hybrid {
+                hybrid,
+                carriers: [a, b],
+            } => write!(f, "{hybrid} may hide under {a} and {b}"),
+            RefusalDetail::SharedLine([a, b]) => write!(f, "{a} and {b} share a line"),
+            RefusalDetail::Held(id) => write!(f, "held {id}"),
+        }
+    }
+}
+
+/// A read that is refused, and why.
+#[derive(Debug)]
+struct Refusal {
+    why: Unreadable,
+    detail: Option<RefusalDetail>,
+}
+
+impl From<Unreadable> for Refusal {
+    fn from(why: Unreadable) -> Self {
+        Refusal { why, detail: None }
+    }
+}
+
+impl Refusal {
+    fn new(why: Unreadable, detail: RefusalDetail) -> Self {
+        Refusal {
+            why,
+            detail: Some(detail),
+        }
+    }
+
+    /// A line of a modifier the item holds is missing, or reads otherwise.
+    fn held(why: Unreadable, (id, _, _): &Known) -> Self {
+        Refusal::new(why, RefusalDetail::Held(id.clone()))
+    }
+
+    /// The lines read as each of these.
+    fn ambiguous<'r>(readings: impl IntoIterator<Item = &'r Reading>) -> Self {
+        let all: Vec<Vec<(String, Option<u32>)>> = readings
+            .into_iter()
+            .map(|reading| {
+                let tier = |(r, open): &(ReadMod, bool)| (!open).then_some(r.tier.tier);
+                let ids = reading.iter().map(|m| (m.0.data.id.clone(), tier(m)));
+                ids.collect()
+            })
+            .collect();
+        Refusal::new(
+            Unreadable::Ambiguous,
+            RefusalDetail::Readings {
+                of: all.len(),
+                named: all.into_iter().take(READINGS_NAMED).collect(),
+            },
+        )
+    }
+}
+
+/// An item's rarity, its explicit modifiers as (data id, tier), sorted, and
+/// the side of the one it has yet to reveal: what decides whether two items
+/// are the same for the guide.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ItemKey {
     pub rarity: Rarity,
     pub mods: Vec<(String, u32)>,
+    /// The unrevealed modifier's side; it has no id and is not in `mods`.
+    pub unrevealed: Option<Kind>,
 }
 
 /// The item's key, from `ch_data::join`; `None` when an explicit modifier
-/// does not join (an unrevealed one, or a base the data does not hold).
+/// does not join (one of a base the data does not hold, say), when the item
+/// has several unrevealed ones, or one whose side its text does not give.
 pub fn item_key(item: &Item) -> Option<ItemKey> {
     let joined = ch_data::join(item);
+    let unrevealed = match unrevealed_one(item) {
+        Some(one) if joined.variant.is_ok() => Some(one),
+        _ if item.has_unrevealed() => return None,
+        _ => None,
+    };
     let mut mods = joined
         .mods
         .iter()
+        .filter(|m| !m.unrevealed)
         .map(|m| m.matched().map(|found| (found.mod_id.clone(), found.tier)))
         .collect::<Option<Vec<_>>>()?;
     mods.sort();
     Some(ItemKey {
         rarity: item.rarity.clone(),
         mods,
+        unrevealed: unrevealed.map(|(_, side)| side),
     })
+}
+
+/// The one modifier the item has yet to reveal: its place in
+/// [`Item::modifiers`] and its side. `None` when there is none or several,
+/// or when the text does not say on which side.
+pub(crate) fn unrevealed_one(item: &Item) -> Option<(usize, Kind)> {
+    let mut unrevealed = item
+        .modifiers
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.unrevealed);
+    let (at, waiting) = unrevealed.next()?;
+    if unrevealed.next().is_some() {
+        return None;
+    }
+    Some((at, Kind::from_item(waiting.kind)?))
 }
 
 /// What the current craft step can do to the item it was shown on, as far as
@@ -227,6 +508,27 @@ pub struct StepChange {
     /// The step leaves a Forgemark or a Bloodmark on the item, or forges
     /// one.
     pub marks_or_forges: bool,
+    /// What the step does with an unrevealed modifier.
+    pub unrevealed: UnrevealedChange,
+    /// The step's currency is an essence, an alloy or a liquid emotion. When
+    /// the step can remove a modifier too it may land one nothing else adds
+    /// ([`Section::Essence`]), and what it lands is crafted. False: no such
+    /// currency, as far as the caller knows.
+    pub essence: bool,
+}
+
+/// What a step does with an unrevealed desecrated modifier.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UnrevealedChange {
+    /// Nothing, as far as the caller knows: an item that has one, and a
+    /// tooltip that shows one, are not read.
+    #[default]
+    Nothing,
+    /// It reveals the one the item has.
+    Reveals,
+    /// It leaves one on the item, on the side a Necromancy omen of the step
+    /// names, if one does.
+    Leaves(Option<Kind>),
 }
 
 /// The most explicit modifiers a step can add to an item and remove from it.
@@ -245,42 +547,82 @@ pub fn classify(read: &TooltipRead, item: &Item) -> ReadKind {
 
 /// [`classify`], told what the current step can do.
 ///
-/// Among several readings that each account for every line, those that add or
-/// remove more than [`StepChange::most`] are dropped, and one left alone is
-/// the read. That takes the step shown for the one the player took. It lifts
-/// no other refusal, and a tooltip with one reading is not held to it.
+/// Among several readings that each account for every line, those with more of
+/// a change than another are dropped, then those the step cannot leave: with
+/// more added or removed than [`StepChange::most`], or with a new modifier it
+/// cannot add ([`StepChange::essence`]). One left alone is the read. That takes
+/// the step shown for the one the player took. It lifts no other refusal, and a
+/// tooltip with one reading is not held to it.
 ///
 /// After a step that leaves or forges a Forgemark or Bloodmark
 /// ([`StepChange::marks_or_forges`]) the item reads as unchanged or as
 /// [`Unreadable::NotEstablished`], never as a change: the tooltip may draw
 /// the mark in a way OCR reads as the modifier simply gone.
+///
+/// At a step that reveals an unrevealed modifier or leaves one
+/// ([`StepChange::unrevealed`]) the item reads as unchanged, as exactly that
+/// step's change, or as unreadable (the module's comment gives the rule).
 pub fn classify_step(read: &TooltipRead, item: &Item, step: StepChange) -> ReadKind {
-    let kind = match read {
-        TooltipRead::NoTooltip | TooltipRead::Black => ReadKind::NoTooltip,
-        TooltipRead::Covered => ReadKind::Covered,
-        TooltipRead::Boxes(boxes) => match classify_boxes(boxes, item, step.most) {
-            Ok(kind) => kind,
-            Err(why) => ReadKind::Unreadable(why),
+    classify_step_detailed(read, item, step).0
+}
+
+/// [`classify_step`], with what a log line can say of a refusal beside its
+/// reason. `None` when the read is not refused, or the reason says it all.
+pub fn classify_step_detailed(
+    read: &TooltipRead,
+    item: &Item,
+    step: StepChange,
+) -> (ReadKind, Option<RefusalDetail>) {
+    let judged = judge_step(read, item, step);
+    (judged.kind, judged.detail)
+}
+
+/// A read, judged: [`classify_step_detailed`], and what a count can say of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Judged {
+    pub kind: ReadKind,
+    /// What a log line can say of a refusal beside its reason.
+    pub detail: Option<RefusalDetail>,
+    /// Text below the item's tooltip was taken for the scene's and left out.
+    pub left_out: bool,
+}
+
+/// [`classify_step_detailed`], and whether text below the tooltip was left out.
+pub fn judge_step(read: &TooltipRead, item: &Item, step: StepChange) -> Judged {
+    let (read, left_out) = match read {
+        TooltipRead::NoTooltip | TooltipRead::Black => (Ok(ReadKind::NoTooltip), false),
+        TooltipRead::Covered => (Ok(ReadKind::Covered), false),
+        TooltipRead::Boxes(boxes) => match the_items_box(boxes, item) {
+            Ok(None) => (Ok(ReadKind::AnotherItem), false),
+            Ok(Some((tip, data, variant))) => classify_tooltip(tip, item, step, data, variant),
+            Err(why) => (Err(why.into()), false),
         },
     };
-    match kind {
-        ReadKind::Changed(_) | ReadKind::Unreadable(_) if step.marks_or_forges => {
-            ReadKind::Unreadable(Unreadable::NotEstablished)
+    let (kind, detail) = match read {
+        Ok(ReadKind::Changed(_)) | Err(_) if step.marks_or_forges => {
+            (ReadKind::Unreadable(Unreadable::NotEstablished), None)
         }
-        kind => kind,
+        Ok(kind) => (kind, None),
+        Err(refused) => (ReadKind::Unreadable(refused.why), refused.detail),
+    };
+    Judged {
+        kind,
+        detail,
+        left_out,
     }
 }
 
-fn classify_boxes(
-    boxes: &[TooltipBox],
+/// The one tooltip that carries the item's base type, whole, with the item's
+/// class data and variant; `None` when none carries it.
+fn the_items_box<'b>(
+    boxes: &'b [TooltipBox],
     item: &Item,
-    most: Option<MostChange>,
-) -> Result<ReadKind, Unreadable> {
+) -> Result<Option<(&'b TooltipBox, &'static ClassData, &'static str)>, Unreadable> {
     let base = item.base_type.as_deref().ok_or(Unreadable::NoBaseType)?;
     let base = prepare(base).masked;
     let carrying: Vec<&TooltipBox> = boxes.iter().filter(|b| carries(b, &base)).collect();
     let tip = match carrying.as_slice() {
-        [] => return Ok(ReadKind::AnotherItem),
+        [] => return Ok(None),
         [one] => *one,
         _ => return Err(Unreadable::SeveralTooltips),
     };
@@ -288,6 +630,46 @@ fn classify_boxes(
         return Err(Unreadable::Cut);
     }
     let (data, variant) = ch_data::variant_of(item).map_err(|_| Unreadable::NoBaseType)?;
+    Ok(Some((tip, data, variant)))
+}
+
+/// The item's one tooltip, without the text of the scene below it
+/// ([`own_lines_end`]), and whether any was left out.
+fn classify_tooltip(
+    tip: &TooltipBox,
+    item: &Item,
+    step: StepChange,
+    data: &'static ClassData,
+    variant: &str,
+) -> (Result<ReadKind, Refusal>, bool) {
+    let read = |end: usize, all_held: bool| {
+        let lines = &tip.lines[..end];
+        classify_lines(tip, lines, item, step, data, variant, all_held)
+    };
+    let OwnEnd { surely, perhaps } = own_lines_end(tip, item, data, variant);
+    let far = surely < tip.lines.len();
+    match read(surely, false) {
+        Err(refused) if refused.why == Unreadable::UnaccountedLine && perhaps < surely => {
+            match read(perhaps, true) {
+                Ok(kind) => (Ok(kind), true),
+                Err(_) => (Err(refused), far),
+            }
+        }
+        read => (read, far),
+    }
+}
+
+/// `lines`, the first of the tooltip's. With `all_held` they are read only
+/// when they hold every modifier the item held, with its tier and values.
+fn classify_lines(
+    tip: &TooltipBox,
+    raw: &[PixelLine],
+    item: &Item,
+    step: StepChange,
+    data: &'static ClassData,
+    variant: &str,
+    all_held: bool,
+) -> Result<ReadKind, Refusal> {
     let item_level = item
         .item_level
         .as_ref()
@@ -295,42 +677,113 @@ fn classify_boxes(
         .value;
     let rarity = read_rarity(tip)?;
 
-    let lines: Vec<Prepared> = tip.lines.iter().map(|l| prepare(&l.text)).collect();
+    let lines: Vec<Prepared> = raw.iter().map(|l| prepare(&l.text)).collect();
     let headers: Vec<Option<Header>> = lines.iter().map(header_of).collect();
-    // The requirement line is told from its raw text, by its colon.
-    let requirement: Vec<bool> = tip
-        .lines
+    let words: Vec<Counted> = lines.iter().map(Counted::of).collect();
+    let note = Counted::new(prepare(UNREVEALED_NOTE).masked);
+    let notes: Vec<bool> = words
         .iter()
-        .map(|l| item.requirements.is_some() && is_requirement_line(&l.text))
+        .map(|l| l.alike(&note, LINE_THRESHOLD).is_some())
         .collect();
-    // An unrevealed modifier shows as glyphs OCR does not read, so neither
-    // an item that has one nor a tooltip that shows one can be read; what a
-    // fractured modifier, a Forgemark, a Bloodmark or an unknown mark looks
-    // like is not established.
-    let note = prepare(UNREVEALED_NOTE).masked;
+    let noted = notes.contains(&true);
+    let class = prepare(&class_name(&item.class)).masked;
+    let is_class = |at: usize| {
+        let opens = || {
+            is_short_class_line(&lines[at], &class) || {
+                starts_with_key(&lines[at].masked, &class)
+                    && !is_of_a_mod(&words[at], data, variant)
+            }
+        };
+        is_class_line(&lines[at], &class) || (at == 0 && opens())
+    };
+    // The requirement line is told from its raw text, by its colon; the note
+    // under an unrevealed modifier says nothing of the others.
+    let is_required = |at: usize| item.requirements.is_some() && is_requirement_line(&raw[at].text);
+    let accounted: Vec<bool> = (0..lines.len())
+        .map(|at| notes[at] || is_class(at) || is_required(at))
+        .collect();
+    // What a fractured modifier, a Forgemark, a Bloodmark or an unknown mark
+    // looks like is not established. An unrevealed modifier shows as glyphs
+    // OCR does not read, so an item that has one, or a tooltip that shows
+    // one, is read only against what the step does with it.
+    let expected = expected(item, step.unrevealed, noted);
     if headers.iter().flatten().any(|h| h.not_established)
-        || item.has_unrevealed()
         || item.has_fractured()
         || item.has_bench_mark()
-        || lines
-            .iter()
-            .any(|l| similarity(&l.masked, &note) >= LINE_THRESHOLD)
+        || expected.is_none()
     {
-        return Err(Unreadable::NotEstablished);
+        return Err(Unreadable::NotEstablished.into());
     }
     // With no key of its own the item is neither unchanged nor changed: a
     // read of it is never an outcome.
     let own = item_key(item).ok_or(Unreadable::UnknownModifier)?;
+    let known = known_mods(item);
+    let unknown = |at: usize| {
+        let mut detail = unknown_line(tip, at, data, variant, &known);
+        if let RefusalDetail::Line { alt, .. } = &mut detail {
+            *alt = lines.iter().any(|l| is_alt_class_line(l, &class));
+        }
+        Refusal::new(Unreadable::UnaccountedLine, detail)
+    };
+    let candidates = candidates(data, variant, item_level, &known, step);
     let readings = read_mods(
         &lines,
+        &words,
         &headers,
-        &requirement,
+        &accounted,
         item,
-        data,
-        variant,
-        item_level,
-    )?;
-    let reads = one_reading(readings, &known_mods(item), most)?;
+        &candidates,
+        &known,
+    )
+    .map_err(|unread| match unread {
+        Unread::Line(at) => unknown(at),
+        Unread::Implicit => Unreadable::MissingLine.into(),
+        Unread::TooMany(readings) => Refusal::ambiguous(&readings),
+    })?;
+    let reads = match expected {
+        Some(Expected::Waiting) => {
+            all_as_held(&readings, &known, rarity == item.rarity, unknown)?;
+            return Ok(ReadKind::Unchanged);
+        }
+        Some(Expected::Desecrated(omen)) => {
+            // The bone replaced a modifier, or OCR lost its line: the same
+            // tooltip either way.
+            all_as_held(&readings, &known, rarity == item.rarity, unknown).map_err(|refused| {
+                match refused.why {
+                    Unreadable::MissingLine => Refusal {
+                        why: Unreadable::NotEstablished,
+                        ..refused
+                    },
+                    _ => refused,
+                }
+            })?;
+            let side = bone_side(item, omen).ok_or(Unreadable::NotEstablished)?;
+            return Ok(ReadKind::Changed(Box::new(with_unrevealed(item, side))));
+        }
+        Some(Expected::Revealed(at, side)) => {
+            let same_rarity = rarity == item.rarity;
+            let (reading, new) = one_more(&readings, &known, side, same_rarity, unknown)?;
+            if let Some(shared) = shared_line(item) {
+                return Err(Refusal::new(Unreadable::Ambiguous, shared));
+            }
+            // A reveal removes nothing, and `one_more` found every held
+            // modifier as it was.
+            let reads = reads_of(reading);
+            if let Some(hidden) = splits_a_hybrid(&reads, &known, true, &candidates) {
+                return Err(Refusal::new(Unreadable::Ambiguous, hidden));
+            }
+            let item = with_revealed(item, at, new.data, new.tier, &new.values);
+            return Ok(ReadKind::Changed(Box::new(item)));
+        }
+        _ => {
+            // How many a jewel holds of a side is not established.
+            let limits = match item.class {
+                ItemClass::Jewels => None,
+                _ => ch_data::item_affix_limits(item, &rarity),
+            };
+            reads_of(one_reading(&readings, &known, limits, step)?)
+        }
+    };
 
     let prefixes = reads.iter().filter(|r| r.data.kind == Kind::Prefix).count();
     let suffixes = reads.len() - prefixes;
@@ -340,9 +793,16 @@ fn classify_boxes(
         _ => true,
     };
     if !fits {
-        return Err(Unreadable::Rarity);
+        return Err(Unreadable::Rarity.into());
     }
 
+    // A held modifier that is not there, or not with its tier and values.
+    let lost = known
+        .iter()
+        .find(|held| !reads.iter().any(|r| is_held(r, held)));
+    if let Some(lost) = lost.filter(|_| all_held) {
+        return Err(Refusal::held(Unreadable::MissingLine, lost));
+    }
     let mut read_key: Vec<(String, u32)> = reads
         .iter()
         .map(|r| (r.data.id.clone(), r.tier.tier))
@@ -351,16 +811,25 @@ fn classify_boxes(
     let key = ItemKey {
         rarity: rarity.clone(),
         mods: read_key,
+        unrevealed: None,
     };
     if own == key {
         return Ok(ReadKind::Unchanged);
+    }
+    // A bone leaves the note: without it the read is no bone's work, or OCR
+    // lost the note.
+    if matches!(step.unrevealed, UnrevealedChange::Leaves(_)) {
+        return Err(match lost {
+            Some(lost) => Refusal::held(Unreadable::MissingLine, lost),
+            None => Unreadable::MissingLine.into(),
+        });
     }
     // Two of the item's modifiers with the same line (a hybrid beside the
     // plain modifier it shares a line with): a tooltip that shows them as
     // one line of their sum reads as other modifiers, so a read that is not
     // the item is not trusted.
-    if shares_a_line(item) {
-        return Err(Unreadable::Ambiguous);
+    if let Some(shared) = shared_line(item) {
+        return Err(Refusal::new(Unreadable::Ambiguous, shared));
     }
     // The same from the read's side, for a step that lands a hybrid beside
     // the plain modifier (the item before it has no shared line): a read
@@ -370,18 +839,327 @@ fn classify_boxes(
     // carrier the item before the step does not hold with the same values
     // (a hybrid adds a value to each of its lines; the crossbow's least is
     // 15% and +16), so a pair the item already held, at the same tiers and
-    // with the same values, is read as it is.
-    if splits_a_hybrid(&reads, &known_mods(item), data, variant, item_level) {
-        return Err(Unreadable::Ambiguous);
+    // with the same values, is read as it is. So is one with a held carrier
+    // when the step can remove nothing and every held modifier is there.
+    let removed_nothing = lost.is_none() && step.most.is_some_and(|most| most.removes == 0);
+    if let Some(hidden) = splits_a_hybrid(&reads, &known, removed_nothing, &candidates) {
+        return Err(Refusal::new(Unreadable::Ambiguous, hidden));
     }
-    Ok(ReadKind::Changed(Box::new(read_item(item, rarity, &reads))))
+    // What an essence's step landed: no modifier of the item before it, even in
+    // the place of one with the same words.
+    let landed = |read: &ReadMod| {
+        step.essence
+            && !known.iter().any(|held| is_held(read, held))
+            && an_essence_gives(data, variant, read)
+    };
+    let read = read_item(item, rarity, &reads, landed);
+    Ok(ReadKind::Changed(Box::new(read)))
 }
 
-/// Whether the base can roll, at this variant and item level (normal and
-/// desecrated, as [`read_mods`] reads), a modifier of several lines two of
-/// whose line templates are carried by two different read modifiers, both
-/// other than it: the plain `#% increased Physical Damage` and the plain
-/// Accuracy prefix, where the Physical Damage and Accuracy hybrid exists.
+/// Whether an essence, an alloy or a liquid emotion of the class gives this
+/// modifier, at its tier, on the variant.
+fn an_essence_gives(data: &ClassData, variant: &str, read: &ReadMod) -> bool {
+    let mut entries = data.essences.iter().chain(&data.liquid);
+    entries.any(|e| {
+        let gives = e.matches.get(variant).and_then(Option::as_ref);
+        gives.is_some_and(|g| g.mod_id == read.data.id && g.tier == read.tier.tier)
+    })
+}
+
+/// How many of a tooltip's lines are its own, before the scene's begin.
+struct OwnEnd {
+    /// The ones after these are the scene's.
+    surely: usize,
+    /// The ones after these may be, when what is left holds every modifier
+    /// the item held. Never more than `surely`.
+    perhaps: usize,
+}
+
+/// Where the scene's text begins among the lines of a tooltip: after the last
+/// line that could be the tooltip's own ([`ItemWords::explain`]), at the first
+/// that stands clear of the line above it, surely so by more than
+/// [`CUT_MARGIN`], perhaps by more than [`CLEAR_GAP`]. Never at the first
+/// line: with nothing of its own read the tooltip is not read.
+fn own_lines_end(tip: &TooltipBox, item: &Item, data: &'static ClassData, variant: &str) -> OwnEnd {
+    let end = tip.lines.len();
+    if !(1..end).any(|n| tip.gap_above(n) > CLEAR_GAP) {
+        return OwnEnd {
+            surely: end,
+            perhaps: end,
+        };
+    }
+    let words = ItemWords::of(item, data, variant);
+    let explained = tip.lines.iter().rposition(|l| words.explain(&l.text));
+    let after = explained.map_or(1, |last| last + 1);
+    let clear = |gap: f64, end: usize| {
+        let mut lines = after..end;
+        lines.find(|&n| tip.gap_above(n) > gap).unwrap_or(end)
+    };
+    let surely = clear(CUT_MARGIN, end);
+    OwnEnd {
+        surely,
+        perhaps: clear(CLEAR_GAP, surely),
+    }
+}
+
+/// What the lines of the item's tooltip can say, whatever a step did to it.
+struct ItemWords {
+    class: String,
+    own: Own,
+    /// Masked: the unrevealed note, the item's name lines, its explicit
+    /// modifiers' lines, and every line of a modifier its base can roll, at
+    /// any item level and from any source.
+    lines: Vec<Counted>,
+}
+
+impl ItemWords {
+    fn of(item: &Item, data: &'static ClassData, variant: &str) -> ItemWords {
+        let mut lines = vec![prepare(UNREVEALED_NOTE).masked];
+        let names = item.name.iter().chain(&item.base_type);
+        lines.extend(names.map(|name| prepare(name).masked));
+        let held = item.modifiers.iter().filter(|m| !m.unrevealed);
+        lines.extend(held.flat_map(|m| m.lines.iter().map(|l| prepare_template(&l.template).0)));
+        lines.extend(mod_lines(data, variant).map(|(_, line)| prepare_template(line).0));
+        ItemWords {
+            class: prepare(&class_name(&item.class)).masked,
+            own: own_lines(item),
+            lines: lines.into_iter().map(Counted::new).collect(),
+        }
+    }
+
+    /// Whether a line could be the tooltip's own. How many numbers it has is
+    /// not looked at, nor its tier: one read badly is the tooltip's all the
+    /// same.
+    fn explain(&self, raw: &str) -> bool {
+        let line = prepare(raw);
+        let alike = |want: &String| similarity(&line.masked, want) >= LINE_THRESHOLD;
+        let own = &self.own;
+        let counted = Counted::of(&line);
+        header_of(&line).is_some()
+            || is_requirement_line(raw)
+            || starts_with_key(&line.masked, &self.class)
+            || own.keys.iter().any(|k| starts_with_key(&line.masked, k))
+            || own.templates.iter().any(|(template, _)| alike(template))
+            || in_description(&line.masked, &own.description)
+            || self
+                .lines
+                .iter()
+                .any(|l| counted.alike(l, LINE_THRESHOLD).is_some())
+    }
+}
+
+/// Every line of every modifier the variant can have, at any item level and
+/// from any source, with its modifier's id.
+fn mod_lines<'v>(
+    data: &'static ClassData,
+    variant: &'v str,
+) -> impl Iterator<Item = (&'static String, &'static String)> + 'v {
+    data.mods
+        .iter()
+        .filter(move |m| !m.tiers_on(variant).is_empty())
+        .flat_map(|m| m.lines.iter().map(move |line| (&m.id, line)))
+}
+
+/// What can be said of the tooltip's line `at`, which is not accounted for. Of
+/// the modifiers equally near one the item holds is named: the line is likely
+/// that one's own, read badly.
+fn unknown_line(
+    tip: &TooltipBox,
+    at: usize,
+    data: &'static ClassData,
+    variant: &str,
+    known: &[Known],
+) -> RefusalDetail {
+    let line = prepare(&tip.lines[at].text);
+    let words = Counted::of(&line);
+    // The nearest so far: how alike of 100, whether held, how alike, its id.
+    let mut nearest: Option<(u32, bool, f64, &String)> = None;
+    for (id, l) in mod_lines(data, variant) {
+        // One that rounds to less than the nearest so far need not be compared.
+        let least = nearest.map_or(0.0, |(_, _, best, _)| best - 0.01);
+        let template = Counted::new(prepare_template(l).0);
+        let Some(score) = words.alike(&template, least.max(NEAREST)) else {
+            continue;
+        };
+        let hundredths = (score * 100.0).round() as u32;
+        let held = known.iter().any(|(held, _, _)| held == id);
+        let nearer = nearest.is_none_or(|(best, best_held, best_score, _)| {
+            let by_held = (hundredths, held).cmp(&(best, best_held));
+            by_held.then(score.total_cmp(&best_score)).is_ge()
+        });
+        if nearer {
+            nearest = Some((hundredths, held, score, id));
+        }
+    }
+    let nearest = nearest.map(|(hundredths, _, _, id)| (id.clone(), hundredths));
+    RefusalDetail::Line {
+        line: at + 1,
+        of: tip.lines.len(),
+        gap: tip.gap_above(at).round() as u32,
+        words: line.masked.split(' ').filter(|w| !w.is_empty()).count(),
+        numbers: line.values.len(),
+        nearest,
+        alt: false,
+    }
+}
+
+/// What the tooltip can be of, by what the step does with an unrevealed
+/// modifier and by whether the tooltip shows the [`UNREVEALED_NOTE`].
+#[derive(Clone, Copy)]
+enum Expected {
+    /// The item without an unrevealed modifier: any the lines read as.
+    Plain,
+    /// The item as it is, its unrevealed modifier waiting.
+    Waiting,
+    /// The item with its unrevealed modifier, at this place and on this
+    /// side, revealed.
+    Revealed(usize, Kind),
+    /// The item with an unrevealed modifier more; with the side the step's
+    /// omen names.
+    Desecrated(Option<Kind>),
+}
+
+/// `None` when the item, or the tooltip, shows an unrevealed modifier the
+/// step does not account for.
+fn expected(item: &Item, step: UnrevealedChange, noted: bool) -> Option<Expected> {
+    match step {
+        UnrevealedChange::Reveals if item.has_unrevealed() => {
+            let (at, side) = unrevealed_one(item)?;
+            Some(if noted {
+                Expected::Waiting
+            } else {
+                Expected::Revealed(at, side)
+            })
+        }
+        UnrevealedChange::Leaves(omen) if noted && !item.has_desecrated() => {
+            Some(Expected::Desecrated(omen))
+        }
+        _ => (!noted && !item.has_unrevealed()).then_some(Expected::Plain),
+    }
+}
+
+/// Some reading has every modifier the item holds, as it holds it, and no
+/// other, on an item of the read rarity. `unknown` refuses the modifier read
+/// at a line.
+fn all_as_held(
+    readings: &[Reading],
+    known: &[Known],
+    same_rarity: bool,
+    unknown: impl Fn(usize) -> Refusal,
+) -> Result<(), Refusal> {
+    if !same_rarity {
+        return Err(Unreadable::Rarity.into());
+    }
+    let mut compared: Vec<_> = readings.iter().map(|r| differences(r, known)).collect();
+    // The nearest to the item first.
+    compared.sort_by_key(|(new, gone)| new.len() + gone.len());
+    if compared
+        .iter()
+        .any(|(new, gone)| new.is_empty() && gone.is_empty())
+    {
+        return Ok(());
+    }
+    if let Some((_, gone)) = compared.iter().find(|(new, _)| new.is_empty()) {
+        return Err(Refusal::held(Unreadable::MissingLine, gone[0]));
+    }
+    // Every reading has a modifier the item does not hold so: another value
+    // of one it does, or one more.
+    let (new, gone) = &compared[0];
+    let new = &new[0].0;
+    Err(match gone.iter().find(|(id, _, _)| *id == new.data.id) {
+        Some(held) => Refusal::held(Unreadable::UnaccountedLine, held),
+        None => unknown(new.at),
+    })
+}
+
+/// The one reading with every modifier the item holds, as it holds it, and
+/// exactly one more, on `side`, on an item of the read rarity; and that one.
+/// `unknown` refuses the modifier read at a line.
+fn one_more<'r>(
+    readings: &'r [Reading],
+    known: &[Known],
+    side: Kind,
+    same_rarity: bool,
+    unknown: impl Fn(usize) -> Refusal,
+) -> Result<(&'r Reading, &'r ReadMod), Refusal> {
+    if !same_rarity {
+        return Err(Unreadable::Rarity.into());
+    }
+    // For each reading in which no held modifier is missing, the new ones.
+    let kept: Vec<(&Reading, Vec<&(ReadMod, bool)>)> = readings
+        .iter()
+        .filter_map(|r| match differences(r, known) {
+            (new, gone) if gone.is_empty() => Some((r, new)),
+            _ => None,
+        })
+        .collect();
+    let fitting: Vec<(&Reading, &(ReadMod, bool))> = kept
+        .iter()
+        .filter_map(|(reading, new)| match new[..] {
+            [one] if one.0.data.kind == side => Some((*reading, one)),
+            _ => None,
+        })
+        .collect();
+    match fitting[..] {
+        [(_, (_, true))] => Err(Unreadable::AmbiguousTier.into()),
+        [(reading, (new, false))] => Ok((reading, new)),
+        [] => Err(match kept.iter().min_by_key(|(_, new)| new.len()) {
+            None => {
+                let gone = readings.iter().map(|r| differences(r, known).1);
+                match gone.min_by_key(Vec::len) {
+                    Some(gone) => Refusal::held(Unreadable::MissingLine, gone[0]),
+                    None => Unreadable::MissingLine.into(),
+                }
+            }
+            Some((_, new)) => match new.last() {
+                None => Unreadable::NotEstablished.into(),
+                Some((new, _)) => unknown(new.at),
+            },
+        }),
+        _ => Err(Refusal::ambiguous(fitting.iter().map(|(r, _)| *r))),
+    }
+}
+
+/// The reading's modifiers.
+fn reads_of(reading: &Reading) -> Vec<ReadMod> {
+    reading.iter().map(|(r, _)| r.clone()).collect()
+}
+
+/// The side of the unrevealed modifier a bone left on `item`, which it took
+/// nothing from: the one the step's omen names, or without an omen the only
+/// side with room. `None` when that does not tell it: both sides have room
+/// and no omen names one, or the one named, or either, has none, so that the
+/// bone must have replaced a modifier.
+fn bone_side(item: &Item, omen: Option<Kind>) -> Option<Kind> {
+    let limits = ch_data::item_affix_limits(item, &item.rarity)?;
+    let held = |side: Kind| {
+        item.modifiers
+            .iter()
+            .filter(|m| Kind::from_item(m.kind) == Some(side))
+            .count()
+    };
+    let room = |side: Kind| {
+        let most = match side {
+            Kind::Prefix => limits.prefixes,
+            Kind::Suffix => limits.suffixes,
+        };
+        held(side) < most
+    };
+    match omen {
+        Some(side) => room(side).then_some(side),
+        None => match (room(Kind::Prefix), room(Kind::Suffix)) {
+            (true, false) => Some(Kind::Prefix),
+            (false, true) => Some(Kind::Suffix),
+            _ => None,
+        },
+    }
+}
+
+/// Whether a modifier of several lines may be on the item ([`candidates`], at
+/// a tier the item's level reaches) two of whose line templates are carried by
+/// two different read modifiers, both other than it: the plain `#% increased
+/// Physical Damage` and the plain Accuracy prefix, where the Physical Damage
+/// and Accuracy hybrid exists.
 /// Only when at least one of the two is a modifier (id, tier and values) that
 /// `known`, the item before the step, does not hold: a pair it already held
 /// with the same values cannot hide a hybrid summed into either line, while
@@ -395,20 +1173,26 @@ fn classify_boxes(
 /// hybrid's own line alone. So a desecration revealed as plain `+# to maximum
 /// Life` beside a held 105% `increased Armour` (the body-armour hybrid's
 /// Armour tops at 42%) reads, while a held 40% beside it does not.
+///
+/// With `removed_nothing` it reads too: the step can remove no modifier, and
+/// every one `known` holds is among `reads` with its tier and values. The
+/// held carrier is then still there, so its line is not the hybrid's own, and
+/// a sum would have changed it: only a hybrid that may add zero to that line
+/// can hide. The owner's helmet (2026-12-27): 42% increased Armour and Evasion
+/// held in one hybrid, plain Mana revealed, and a hybrid of those two lines.
+/// This takes the tooltip to show a shared line as one sum, which is not
+/// established. If it shows two lines, both are read and the hybrid with them,
+/// unless OCR loses the hybrid's line beside the held one: its other line then
+/// reads as the plain modifier.
+///
+/// The answer names the hybrid and the two carriers.
 fn splits_a_hybrid(
     reads: &[ReadMod],
     known: &[Known],
-    data: &'static ClassData,
-    variant: &str,
-    item_level: u32,
-) -> bool {
-    let held = |n: usize| {
-        let r = &reads[n];
-        known.iter().any(|(id, tier, values)| {
-            *id == r.data.id && *tier == r.tier.tier && same_values(values, &r.values)
-        })
-    };
-    let valid = data.valid_mods(variant, item_level);
+    removed_nothing: bool,
+    candidates: &[Candidate],
+) -> Option<RefusalDetail> {
+    let held = |n: usize| known.iter().any(|k| is_held(&reads[n], k));
     let carriers = |hybrid: &DataMod, line: &String| -> Vec<usize> {
         reads
             .iter()
@@ -417,13 +1201,11 @@ fn splits_a_hybrid(
             .map(|(n, _)| n)
             .collect()
     };
-    valid
-        .normal
+    candidates
         .iter()
-        .chain(&valid.desecrated)
-        .filter_map(|v| data.find_mod(v.id).map(|hybrid| (v, hybrid)))
-        .filter(|(_, hybrid)| hybrid.lines.len() > 1)
-        .any(|(v, hybrid)| {
+        .filter(|c| c.stands && !c.reached.is_empty() && c.data.lines.len() > 1)
+        .find_map(|c| {
+            let hybrid = c.data;
             // A held carrier of the hybrid's line `k` whose unchanged values
             // neither a sum with the hybrid nor the hybrid alone can make.
             let ruled_out = |n: usize, k: usize| {
@@ -434,12 +1216,11 @@ fn splits_a_hybrid(
                 let read = line_values(&r.data.lines, &r.values, at);
                 held(n)
                     && !read.is_empty()
-                    && !v.tiers.is_empty()
-                    && v.tiers.iter().all(|t| {
+                    && c.reached.iter().all(|t| {
                         let ranges = line_values(&hybrid.lines, &t.values, k);
                         let zero = vec![0.0; ranges.len()];
                         ranges.len() == read.len()
-                            && !ranges_hold(ranges, read)
+                            && (removed_nothing || !ranges_hold(ranges, read))
                             && !ranges_hold(ranges, &zero)
                     })
             };
@@ -448,15 +1229,20 @@ fn splits_a_hybrid(
                 .iter()
                 .map(|line| carriers(hybrid, line))
                 .collect();
-            by_line.iter().enumerate().any(|(i, a)| {
-                by_line[i + 1..].iter().enumerate().any(|(j, b)| {
-                    let j = i + 1 + j;
-                    a.iter().any(|&x| {
-                        b.iter().any(|&y| {
-                            x != y && !(held(x) && held(y)) && !ruled_out(x, i) && !ruled_out(y, j)
-                        })
+            let hides = |i: usize, x: usize, j: usize, y: usize| {
+                x != y && !(held(x) && held(y)) && !ruled_out(x, i) && !ruled_out(y, j)
+            };
+            let (x, y) = by_line.iter().enumerate().find_map(|(i, a)| {
+                by_line.iter().enumerate().skip(i + 1).find_map(|(j, b)| {
+                    a.iter().find_map(|&x| {
+                        let y = b.iter().find(|&&y| hides(i, x, j, y))?;
+                        Some((x, *y))
                     })
                 })
+            })?;
+            Some(RefusalDetail::Hybrid {
+                hybrid: hybrid.id.clone(),
+                carriers: [x, y].map(|n| reads[n].data.id.clone()),
             })
         })
 }
@@ -471,7 +1257,7 @@ fn line_values<'a, T>(lines: &[String], values: &'a [T], k: usize) -> &'a [T] {
 }
 
 /// Every value lies within its range (either bound order).
-fn ranges_hold(ranges: &[[f64; 2]], values: &[f64]) -> bool {
+pub(crate) fn ranges_hold(ranges: &[[f64; 2]], values: &[f64]) -> bool {
     const EPSILON: f64 = 1e-6;
     ranges.len() == values.len()
         && ranges.iter().zip(values).all(|([a, b], v)| {
@@ -480,20 +1266,24 @@ fn ranges_hold(ranges: &[[f64; 2]], values: &[f64]) -> bool {
         })
 }
 
-/// Whether two of the item's prefixes and suffixes carry the same line
-/// template.
-fn shares_a_line(item: &Item) -> bool {
-    let explicit: Vec<&Modifier> = item
-        .modifiers
+/// The first two of the item's prefixes and suffixes that carry the same line
+/// template, by their data ids.
+fn shared_line(item: &Item) -> Option<RefusalDetail> {
+    let joined = ch_data::join(item).mods;
+    let explicit: Vec<(&String, &Modifier)> = joined
         .iter()
-        .filter(|m| Kind::from_item(m.kind).is_some())
+        .filter_map(|m| Some((&m.matched()?.mod_id, &item.modifiers[m.index])))
         .collect();
-    explicit.iter().enumerate().any(|(i, a)| {
-        explicit[i + 1..].iter().any(|b| {
-            a.lines
-                .iter()
-                .any(|la| b.lines.iter().any(|lb| la.template == lb.template))
-        })
+    explicit.iter().enumerate().find_map(|(i, (id, a))| {
+        let shares = |b: &Modifier| {
+            let mut lines = a.lines.iter();
+            lines.any(|la| b.lines.iter().any(|lb| la.template == lb.template))
+        };
+        let (other, _) = explicit[i + 1..].iter().find(|(_, b)| shares(b))?;
+        Some(RefusalDetail::SharedLine([
+            id.to_string(),
+            other.to_string(),
+        ]))
     })
 }
 
@@ -598,8 +1388,8 @@ fn header_of(line: &Prepared) -> Option<Header> {
 }
 
 /// A non-explicit line of the item: a keyed line (`Requires`, `Item
-/// Level`, a property, the item class), a whole template line, or a piece
-/// of the description.
+/// Level`, a property), a whole template line, or a piece of the description.
+/// The class line is told apart ([`is_class_line`]).
 struct Own {
     keys: Vec<String>,
     /// Masked templates, with whether each must be found (implicit lines).
@@ -666,9 +1456,8 @@ fn is_interface(line: &str) -> bool {
 const INTERFACE_THRESHOLD: f64 = 0.8;
 
 fn own_lines(item: &Item) -> Own {
-    let mut keys: Vec<String> = Vec::new();
+    let mut keys = Vec::new();
     let mut key = |k: &str| keys.push(prepare(k).masked);
-    key(&class_name(&item.class));
     if item.requirements.is_some() {
         for k in ["Requires", "Requirements", "Level", "Str", "Dex", "Int"] {
             key(k);
@@ -745,6 +1534,39 @@ fn is_requirement_line(text: &str) -> bool {
         && after.values.len() == words.len()
 }
 
+/// Whether the line is the class line: the class's name alone, or with the item
+/// level after it ([`is_alt_class_line`]). Not every line that starts with the
+/// name: `Bow Attacks have ...` is a bow's modifier.
+fn is_class_line(line: &Prepared, class: &str) -> bool {
+    (line.values.is_empty() && similarity(&line.masked, class) >= LINE_THRESHOLD)
+        || is_alt_class_line(line, class)
+}
+
+/// Whether the line is the class line of a tooltip with Alt held, which names
+/// the item level beside the class (`Amulet: Item Level 12`). The plain form
+/// names it nowhere.
+fn is_alt_class_line(line: &Prepared, class: &str) -> bool {
+    similarity(&line.masked, &format!("{class} item level")) >= LINE_THRESHOLD
+}
+
+/// Whether the line has the words of a modifier of the variant, whatever
+/// numbers OCR read of it.
+fn is_of_a_mod(line: &Counted, data: &'static ClassData, variant: &str) -> bool {
+    mod_lines(data, variant).any(|(_, words)| {
+        let words = Counted::new(prepare_template(words).0);
+        line.alike(&words, LINE_THRESHOLD).is_some()
+    })
+}
+
+/// Whether the line, the first under the name lines, is the class line
+/// `class` with its end lost: a beginning of it of [`MIN_CLASS_LETTERS`]
+/// letters or more, and no number.
+fn is_short_class_line(line: &Prepared, class: &str) -> bool {
+    line.values.is_empty()
+        && line.masked.chars().filter(|c| c.is_alphabetic()).count() >= MIN_CLASS_LETTERS
+        && class.starts_with(&line.masked)
+}
+
 /// Whether the line's first words are `key`.
 fn starts_with_key(line: &str, key: &str) -> bool {
     let n = key.split(' ').count();
@@ -755,6 +1577,8 @@ fn starts_with_key(line: &str, key: &str) -> bool {
 /// One explicit modifier as read.
 #[derive(Clone, Debug)]
 struct ReadMod {
+    /// The line it starts at.
+    at: usize,
     data: &'static DataMod,
     tier: &'static Tier,
     values: Vec<f64>,
@@ -768,11 +1592,18 @@ struct Span {
     len: usize,
     values: Vec<f64>,
     tiers: Vec<&'static Tier>,
+    /// [`Candidate::stands`].
+    stands: bool,
 }
 
 /// One of the item's explicit modifiers as the data joins it: its id, its
 /// tier and its values.
 type Known = (String, u32, Vec<f64>);
+
+/// The read modifier is the held one: its id, its tier and its values.
+fn is_held(read: &ReadMod, (id, tier, values): &Known) -> bool {
+    *id == read.data.id && *tier == read.tier.tier && same_values(values, &read.values)
+}
 
 /// The item's explicit modifiers the data joins, as [`Known`].
 fn known_mods(item: &Item) -> Vec<Known> {
@@ -862,9 +1693,96 @@ fn holds(t: &Tier, values: &[f64]) -> bool {
 /// ambiguous.
 type Reading = Vec<(ReadMod, bool)>;
 
-/// A modifier the base can roll: its data, each line's masked template and
-/// value count, and every tier it has on the variant.
-type Template = (&'static DataMod, Vec<(String, usize)>, Vec<&'static Tier>);
+/// A modifier whose words a line of the tooltip may have.
+struct Candidate {
+    data: &'static DataMod,
+    /// Every tier it has on the variant.
+    tiers: Vec<&'static Tier>,
+    /// Those the item's level reaches; all of one only an essence adds.
+    reached: Vec<&'static Tier>,
+    /// It may be on the item. The words of one that may not still count: a line
+    /// nearest to it is not read as another that it resembles.
+    stands: bool,
+}
+
+/// Whether the step can land a modifier only an essence, an alloy or a liquid
+/// emotion adds ([`Section::Essence`]): each of those takes one off for it.
+fn lands_essence_only(step: StepChange) -> bool {
+    step.essence && step.most.is_some_and(|m| m.adds > 0 && m.removes > 0)
+}
+
+/// The modifiers a line may be of: every one the item level reaches, ordinary
+/// or desecrated, the ones only an essence or an alloy adds, and whatever the
+/// item holds. One only an essence adds may be on the item when the item holds
+/// it, with whatever values, or when the step can land it.
+fn candidates(
+    data: &'static ClassData,
+    variant: &str,
+    item_level: u32,
+    known: &[Known],
+    step: StepChange,
+) -> Vec<Candidate> {
+    let lands = lands_essence_only(step);
+    let of = |m: &'static DataMod| {
+        let tiers: Vec<&Tier> = m.tiers_on(variant).iter().collect();
+        let only = m.section == Section::Essence;
+        let reached = tiers.iter().copied();
+        let reached = reached.filter(|t| only || t.ilvl <= item_level).collect();
+        let held = known.iter().any(|(id, _, _)| *id == m.id);
+        Candidate {
+            data: m,
+            tiers,
+            reached,
+            stands: !only || held || lands,
+        }
+    };
+    let all = data.mods.iter().map(|m| (of(m), m));
+    let may = |c: &Candidate, id: &String| {
+        !c.reached.is_empty() || (!c.tiers.is_empty() && known.iter().any(|k| k.0 == *id))
+    };
+    all.filter(|(c, m)| may(c, &m.id)).map(|(c, _)| c).collect()
+}
+
+/// A masked text and how often it has each letter, so that most of the class's
+/// lines are ruled out for a line of the tooltip without comparing them.
+struct Counted {
+    text: String,
+    /// `a` to `z`, then every other character.
+    letters: [u16; 27],
+    len: u16,
+}
+
+impl Counted {
+    fn of(line: &Prepared) -> Counted {
+        Counted::new(line.masked.clone())
+    }
+
+    fn new(text: String) -> Counted {
+        let (mut letters, mut len) = ([0; 27], 0);
+        for c in text.chars() {
+            let at = match c {
+                'a'..='z' => c as usize - 'a' as usize,
+                _ => 26,
+            };
+            letters[at] += 1;
+            len += 1;
+        }
+        Counted { text, letters, len }
+    }
+
+    /// The [`similarity`] of the two when it is `least` or more. It is twice the
+    /// characters two texts match on, of the characters of both, so it is never
+    /// more than the letters they share allow against the longer one.
+    fn alike(&self, other: &Counted, least: f64) -> Option<f64> {
+        let pairs = self.letters.iter().zip(&other.letters);
+        let shared: u16 = pairs.map(|(a, b)| a.min(b)).sum();
+        let longer = f64::from(self.len.max(other.len));
+        if f64::from(shared) * (2.0 - least) < least * longer - 1e-6 {
+            return None;
+        }
+        Some(similarity(&self.text, &other.text)).filter(|score| *score >= least)
+    }
+}
 
 /// One way of reading every line, as it is built.
 #[derive(Clone)]
@@ -876,67 +1794,94 @@ struct Walk {
 struct Search<'a> {
     lines: &'a [Prepared],
     headers: &'a [Option<Header>],
-    /// For each line, whether it is the item's requirement line
-    /// ([`is_requirement_line`]).
-    requirement: &'a [bool],
+    /// For each line, whether it is accounted for before the walk: the class
+    /// line, the item's requirement line ([`is_requirement_line`]) and the
+    /// [`UNREVEALED_NOTE`].
+    accounted: &'a [bool],
     own: Own,
     /// For each line, the modifiers that may start there.
     spans: Vec<Vec<Span>>,
     /// The item's explicit modifiers, for [`tier_of`].
-    known: Vec<Known>,
+    known: &'a [Known],
     readings: Vec<Reading>,
+    /// The furthest line nothing accounted for.
+    stuck: usize,
     missing: bool,
     overflow: bool,
 }
 
-/// Every reading that accounts for all the lines, never none; a reading that
-/// only splits a hybrid the item holds is left out.
+/// Why no reading was found.
+enum Unread {
+    /// Nothing accounts for this line.
+    Line(usize),
+    /// An implicit line of the item was not read.
+    Implicit,
+    /// There are more than [`MAX_READINGS`]: these, and maybe more.
+    TooMany(Vec<Reading>),
+}
+
+/// The readings that account for all the lines, never none, without those in
+/// which more happened to the item than in another ([`least_changed`]): one that
+/// has it as the craft holds it is the only one.
 fn read_mods(
     lines: &[Prepared],
+    words: &[Counted],
     headers: &[Option<Header>],
-    requirement: &[bool],
+    accounted: &[bool],
     item: &Item,
-    data: &'static ClassData,
-    variant: &str,
-    item_level: u32,
-) -> Result<Vec<Reading>, Unreadable> {
-    let valid = data.valid_mods(variant, item_level);
-    let templates: Vec<Template> = valid
-        .normal
+    candidates: &[Candidate],
+    known: &[Known],
+) -> Result<Vec<Reading>, Unread> {
+    // Each candidate with its lines' masked templates and value counts.
+    let templates: Vec<(&Candidate, Vec<(Counted, usize)>)> = candidates
         .iter()
-        .chain(&valid.desecrated)
-        .filter_map(|v| {
-            let data_mod = data.find_mod(v.id)?;
-            let masked = data_mod.lines.iter().map(|l| prepare_template(l)).collect();
-            Some((
-                data_mod,
-                masked,
-                data_mod.tiers_on(variant).iter().collect(),
-            ))
+        .map(|c| {
+            let masked = c.data.lines.iter().map(|l| {
+                let (text, n) = prepare_template(l);
+                (Counted::new(text), n)
+            });
+            (c, masked.collect())
         })
         .collect();
     let spans = (0..lines.len())
         .map(|i| {
+            // The lines a template would take from here, when each has as many
+            // values as the template's.
+            let taken = |masked: &[(Counted, usize)]| {
+                let rest = lines.get(i..i + masked.len())?;
+                let same = |(line, (_, n)): (&Prepared, &(Counted, usize))| line.values.len() == *n;
+                rest.iter().zip(masked).all(same).then_some(rest)
+            };
+            // Beside a template read exactly the ones less alike than
+            // `BEST_MARGIN` go below: they need no comparing.
+            let exact: Vec<usize> = templates
+                .iter()
+                .filter(|(_, masked)| {
+                    let mut pairs = words[i..].iter().zip(masked);
+                    taken(masked).is_some() && pairs.all(|(line, (t, _))| line.text == t.text)
+                })
+                .map(|(_, masked)| masked.len())
+                .collect();
             let scored: Vec<(f64, Span)> = templates
                 .iter()
-                .filter_map(|(data_mod, masked, tiers)| {
-                    let rest = lines.get(i..i + masked.len())?;
+                .filter_map(|(candidate, masked)| {
+                    let rest = taken(masked)?;
+                    let least = match exact.contains(&masked.len()) {
+                        true => 1.0 - BEST_MARGIN,
+                        false => LINE_THRESHOLD,
+                    };
                     let mut score = 1.0_f64;
-                    for (line, (template, n)) in rest.iter().zip(masked) {
-                        if line.values.len() != *n {
-                            return None;
-                        }
-                        score = score.min(similarity(&line.masked, template));
+                    for (line, (template, _)) in words[i..].iter().zip(masked) {
+                        score = score.min(line.alike(template, least)?);
                     }
-                    (score >= LINE_THRESHOLD).then(|| {
-                        let span = Span {
-                            data: data_mod,
-                            len: masked.len(),
-                            values: rest.iter().flat_map(|l| l.values.clone()).collect(),
-                            tiers: tiers.clone(),
-                        };
-                        (score, span)
-                    })
+                    let span = Span {
+                        data: candidate.data,
+                        len: masked.len(),
+                        values: rest.iter().flat_map(|l| l.values.clone()).collect(),
+                        tiers: candidate.tiers.clone(),
+                        stands: candidate.stands,
+                    };
+                    Some((score, span))
                 })
                 .collect();
             // Of the templates of one length, only those as alike as the
@@ -956,20 +1901,21 @@ fn read_mods(
                 .zip(bests)
                 .filter(|((score, _), (_, best))| *score >= best - BEST_MARGIN)
                 .map(|((_, span), _)| span)
+                .filter(|span| span.stands)
                 .collect()
         })
         .collect();
     let own = own_lines(item);
     let used = vec![false; own.templates.len()];
-    let known = known_mods(item);
     let mut search = Search {
         lines,
         headers,
-        requirement,
+        accounted,
         own,
         spans,
         known,
         readings: Vec::new(),
+        stuck: 0,
         missing: false,
         overflow: false,
     };
@@ -982,107 +1928,149 @@ fn read_mods(
         },
     );
 
-    if search.overflow {
-        return Err(Unreadable::Ambiguous);
+    let as_held = |reading: &Reading| {
+        let (new, gone) = differences(reading, known);
+        new.is_empty() && gone.is_empty()
+    };
+    if search.overflow && !search.readings.iter().any(as_held) {
+        return Err(Unread::TooMany(search.readings));
     }
-    let mut distinct: BTreeMap<Vec<(String, Option<u32>)>, Reading> = BTreeMap::new();
+    if search.readings.is_empty() {
+        return Err(if search.missing {
+            Unread::Implicit
+        } else {
+            Unread::Line(search.stuck)
+        });
+    }
+    // The same modifiers given to other lines are one reading.
+    let mut distinct: BTreeMap<Vec<ReadKey>, Reading> = BTreeMap::new();
     for reading in search.readings {
-        let key = reading
-            .iter()
-            .map(|(r, ambiguous)| (r.data.id.clone(), (!ambiguous).then_some(r.tier.tier)))
-            .collect();
+        let mut key: Vec<ReadKey> = reading.iter().map(read_key).collect();
+        key.sort();
         distinct.entry(key).or_insert(reading);
     }
-    let distinct: Vec<Reading> = distinct.into_values().collect();
-    let kept: Vec<Reading> = distinct
+    Ok(least_changed(distinct.into_values().collect(), known))
+}
+
+/// What two read modifiers are the same by: the id, the tier (none while
+/// several fit) and the values' bits.
+type ReadKey = (String, Option<u32>, Vec<u64>);
+
+fn read_key((read, open): &(ReadMod, bool)) -> ReadKey {
+    let values = read.values.iter().map(|v| v.to_bits()).collect();
+    let tier = (!open).then_some(read.tier.tier);
+    (read.data.id.clone(), tier, values)
+}
+
+/// The readings without those in which everything happened to the item that
+/// happened in another one, and more: a modifier read as its twin of the other
+/// side, or a held hybrid as the two plain modifiers of its lines, when the held
+/// one explains the same lines. That would take a step that removes the one and
+/// lands the other on its very value, which reads as the item unchanged.
+fn least_changed(readings: Vec<Reading>, known: &[Known]) -> Vec<Reading> {
+    let changes: Vec<(Vec<ReadKey>, Vec<*const Known>)> = readings
         .iter()
-        .filter(|reading| {
-            !distinct
-                .iter()
-                .any(|other| splits_a_held_hybrid(reading, other, &search.known))
+        .map(|reading| {
+            let (new, gone) = differences(reading, known);
+            let gone = gone.into_iter().map(std::ptr::from_ref);
+            (new.into_iter().map(read_key).collect(), gone.collect())
         })
-        .cloned()
         .collect();
-    if kept.is_empty() {
-        return Err(if search.missing {
-            Unreadable::MissingLine
-        } else {
-            Unreadable::UnaccountedLine
-        });
-    }
-    Ok(kept)
-}
-
-/// The one reading of several: with `most` given, the only one the step can
-/// make of `known`, the item before it.
-fn one_reading(
-    mut readings: Vec<Reading>,
-    known: &[Known],
-    most: Option<MostChange>,
-) -> Result<Vec<ReadMod>, Unreadable> {
-    if let Some(most) = most.filter(|_| readings.len() > 1) {
-        readings.retain(|reading| within(reading, known, most));
-    }
-    let [reading] = readings.as_slice() else {
-        return Err(Unreadable::Ambiguous);
-    };
-    if reading.iter().any(|(_, ambiguous)| *ambiguous) {
-        return Err(Unreadable::AmbiguousTier);
-    }
-    Ok(reading.iter().map(|(r, _)| r.clone()).collect())
-}
-
-/// Whether `reading` differs from `known`, the item before the step, by no
-/// more modifiers (id, tier and values) than the step can add and remove.
-fn within(reading: &Reading, known: &[Known], most: MostChange) -> bool {
-    let mut removed: Vec<&Known> = known.iter().collect();
-    let mut adds = 0;
-    for (r, _) in reading {
-        let held = removed.iter().position(|(id, tier, values)| {
-            *id == r.data.id && *tier == r.tier.tier && same_values(values, &r.values)
-        });
-        match held {
+    let count = |n: usize| changes[n].0.len() + changes[n].1.len();
+    let among = |a: usize, b: usize| {
+        let mut left = changes[b].0.clone();
+        let take = |new: &ReadKey| match left.iter().position(|l| l == new) {
             Some(at) => {
-                removed.remove(at);
+                left.remove(at);
+                true
             }
-            None => adds += 1,
-        }
-    }
-    adds <= most.adds && removed.len() <= most.removes
+            None => false,
+        };
+        changes[a].0.iter().all(take) && changes[a].1.iter().all(|g| changes[b].1.contains(g))
+    };
+    let less = |n: usize| (0..changes.len()).any(|o| count(o) < count(n) && among(o, n));
+    let keep: Vec<bool> = (0..changes.len()).map(|n| !less(n)).collect();
+    let mut keep = keep.into_iter();
+    let mut readings = readings;
+    readings.retain(|_| keep.next().unwrap_or(true));
+    readings
 }
 
-/// Whether `reading` is `other` with one modifier of several lines that the
-/// item before the step holds, at the same tier and with the same values,
-/// read as modifiers of its own lines instead, none of them held: the
-/// `#% increased Evasion Rating` and `+# to maximum Life` hybrid read as the
-/// two plain prefixes. That would take a step that removes the hybrid and
-/// lands both plain modifiers on its very values, so `other`, in which the
-/// hybrid is unchanged, is the reading to keep. With one of the parts held
-/// both readings stay: the hybrid may have been swapped for the other part.
-fn splits_a_held_hybrid(reading: &Reading, other: &Reading, known: &[Known]) -> bool {
-    let same = |a: &ReadMod, b: &ReadMod| {
-        a.data.id == b.data.id && a.tier.tier == b.tier.tier && same_values(&a.values, &b.values)
-    };
-    let held = |r: &ReadMod| {
-        known.iter().any(|(id, tier, values)| {
-            *id == r.data.id && *tier == r.tier.tier && same_values(values, &r.values)
-        })
-    };
-    other.iter().enumerate().any(|(n, (hybrid, _))| {
-        if hybrid.data.lines.len() < 2 || !held(hybrid) {
-            return false;
+/// The one reading of several: the only one that can be of the item after the
+/// step ([`can_be`]). A reading alone is not held to it.
+fn one_reading<'r>(
+    readings: &'r [Reading],
+    known: &[Known],
+    limits: Option<AffixLimits>,
+    step: StepChange,
+) -> Result<&'r Reading, Refusal> {
+    let mut fitting: Vec<&Reading> = readings.iter().collect();
+    if readings.len() > 1 {
+        fitting.retain(|reading| can_be(reading, known, limits, step));
+    }
+    match fitting[..] {
+        [one] if one.iter().any(|(_, ambiguous)| *ambiguous) => {
+            Err(Unreadable::AmbiguousTier.into())
         }
-        // Take the rest of `other` out of `reading`: the hybrid's parts are
-        // left.
-        let mut parts: Vec<&ReadMod> = reading.iter().map(|(r, _)| r).collect();
-        for (_, (rest, _)) in other.iter().enumerate().filter(|(m, _)| *m != n) {
-            let Some(at) = parts.iter().position(|p| same(p, rest)) else {
-                return false;
-            };
-            parts.remove(at);
+        [one] => Ok(one),
+        [] => Err(Refusal::ambiguous(readings)),
+        _ => Err(Refusal::ambiguous(fitting)),
+    }
+}
+
+/// Whether the item can be as read after the step: with no more on a side than
+/// `limits`, no new modifier of a family another one of it has, and, when the
+/// step has a bound, no more changes than it can make and no new modifier it
+/// cannot add: one only a desecration adds, or one only an essence does where
+/// the step is none that lands it.
+fn can_be(
+    reading: &Reading,
+    known: &[Known],
+    limits: Option<AffixLimits>,
+    step: StepChange,
+) -> bool {
+    let (new, gone) = differences(reading, known);
+    let on = |side: Kind| reading.iter().filter(|(r, _)| r.data.kind == side).count();
+    let has_room = limits.is_none_or(|most| {
+        [Kind::Prefix, Kind::Suffix]
+            .iter()
+            .all(|side| on(*side) <= most.on(*side))
+    });
+    let clashes = |one: &(ReadMod, bool)| {
+        let others = reading.iter().filter(|other| !std::ptr::eq(*other, one));
+        others
+            .into_iter()
+            .any(|(r, _)| r.data.shares_family(&one.0.data.family))
+    };
+    let addable = |(read, _): &(ReadMod, bool)| match read.data.section {
+        Section::Normal => true,
+        Section::Desecrated => false,
+        Section::Essence => lands_essence_only(step),
+    };
+    let by_the_step = step.most.is_none_or(|most| {
+        new.len() <= most.adds && gone.len() <= most.removes && new.iter().all(|n| addable(n))
+    });
+    has_room && by_the_step && !new.iter().any(|n| clashes(n))
+}
+
+/// How `reading` differs from `known`, the item before the step, a modifier
+/// being the same with its id, tier and values: the ones only the reading
+/// has, and the ones only the item has.
+fn differences<'r, 'k>(
+    reading: &'r Reading,
+    known: &'k [Known],
+) -> (Vec<&'r (ReadMod, bool)>, Vec<&'k Known>) {
+    let mut gone: Vec<&Known> = known.iter().collect();
+    let mut new = Vec::new();
+    for read in reading {
+        match gone.iter().position(|held| is_held(&read.0, held)) {
+            Some(at) => {
+                gone.remove(at);
+            }
+            None => new.push(read),
         }
-        parts.len() > 1 && !parts.iter().any(|p| held(p))
-    })
+    }
+    (new, gone)
 }
 
 impl Search<'_> {
@@ -1091,7 +2079,10 @@ impl Search<'_> {
             return;
         }
         if i == self.lines.len() {
+            // A header with nothing under it: the last line is the one nobody
+            // knows.
             if pending.is_some_and(|h| h.side.is_some()) {
+                self.stuck = self.stuck.max(i - 1);
                 return;
             }
             let all_found = self
@@ -1119,6 +2110,8 @@ impl Search<'_> {
         if let Some(header) = &headers[i] {
             if explicit_pending.is_none() {
                 self.walk(i + 1, Some(header), walk);
+            } else {
+                self.stuck = self.stuck.max(i);
             }
             return;
         }
@@ -1143,7 +2136,7 @@ impl Search<'_> {
                 .keys
                 .iter()
                 .any(|k| starts_with_key(&line.masked, k))
-                || self.requirement[i]
+                || self.accounted[i]
                 || in_description(&line.masked, &self.own.description)
                 || is_interface(&line.masked)
             {
@@ -1158,7 +2151,7 @@ impl Search<'_> {
             if header.is_some_and(|h| h.side != Some(span.data.kind)) {
                 continue;
             }
-            let (tier, ambiguous) = match tier_of(span, header, &self.known) {
+            let (tier, ambiguous) = match tier_of(span, header, self.known) {
                 Ok(Some(t)) => (t, false),
                 Ok(None) => continue,
                 Err(()) => (span.tiers[0], true),
@@ -1168,6 +2161,7 @@ impl Search<'_> {
             options.push((
                 span.len,
                 ReadMod {
+                    at: i,
                     data: span.data,
                     tier,
                     values: span.values.clone(),
@@ -1176,6 +2170,11 @@ impl Search<'_> {
                 ambiguous,
             ));
         }
+        if options.is_empty() {
+            self.stuck = self.stuck.max(i);
+        }
+        // The held ones first: the item as held is among the first readings.
+        options.sort_by_key(|(_, read, _)| !self.known.iter().any(|held| is_held(read, held)));
         for (len, read, ambiguous) in options {
             let mut next = walk.clone();
             next.mods.push((read, ambiguous));
@@ -1187,8 +2186,15 @@ impl Search<'_> {
 /// The step's item with the read rarity and explicit modifiers: each built
 /// from its data template and the read values, with its tier's name and
 /// number, the tags and fractured and desecrated marks of the item's
-/// modifier with the same id. Every other field is the item's.
-fn read_item(item: &Item, rarity: Rarity, reads: &[ReadMod]) -> Item {
+/// modifier with the same id; but one an essence's step `landed` is a new one,
+/// marked crafted as its copy's header marks it. Every other field is the
+/// item's.
+fn read_item(
+    item: &Item,
+    rarity: Rarity,
+    reads: &[ReadMod],
+    landed: impl Fn(&ReadMod) -> bool,
+) -> Item {
     let joined = ch_data::join(item);
     let same_id = |id: &str| -> Option<&Modifier> {
         joined
@@ -1200,53 +2206,14 @@ fn read_item(item: &Item, rarity: Rarity, reads: &[ReadMod]) -> Item {
     let built: Vec<Modifier> = reads
         .iter()
         .map(|r| {
-            let before = same_id(&r.data.id);
-            let mut values = r.values.iter();
-            let lines = r
-                .data
-                .lines
-                .iter()
-                .map(|template| {
-                    let mut text = String::new();
-                    let mut line_values = Vec::new();
-                    for (n, part) in template.split('#').enumerate() {
-                        if n > 0 {
-                            let v = values.next().copied().unwrap_or_default();
-                            text.push_str(&format_value(v));
-                            line_values.push(Value {
-                                value: v,
-                                range: None,
-                            });
-                        }
-                        text.push_str(part);
-                    }
-                    ModLine {
-                        index: 0,
-                        text,
-                        template: template.clone(),
-                        values: line_values,
-                        unscalable: false,
-                        markers: Vec::new(),
-                    }
-                })
-                .collect();
+            let landed = landed(r);
+            let before = same_id(&r.data.id).filter(|_| !landed);
             Modifier {
-                kind: match r.data.kind {
-                    Kind::Prefix => ModKind::Prefix,
-                    Kind::Suffix => ModKind::Suffix,
-                },
-                affix_name: Some(r.tier.name.clone()),
-                tier: Some(r.tier.tier),
                 tags: before.map(|m| m.tags.clone()).unwrap_or_default(),
                 fractured: before.is_some_and(|m| m.fractured),
                 desecrated: before.map_or(r.desecrated, |m| m.desecrated),
-                unrevealed: false,
-                crafted: before.is_some_and(|m| m.crafted),
-                bloodmark: None,
-                forgemark: None,
-                unknown_mark: None,
-                header_line: None,
-                lines,
+                crafted: landed || before.is_some_and(|m| m.crafted),
+                ..built_modifier(r.data, r.tier, &r.values)
             }
         })
         .collect();
@@ -1264,6 +2231,117 @@ fn read_item(item: &Item, rarity: Rarity, reads: &[ReadMod]) -> Item {
         out.modifiers.insert(at + n, m);
     }
     out
+}
+
+/// `item` with the unrevealed modifier at `at` revealed as `data` at `tier`
+/// with `values`, as a grab after the reveal would parse it as far as the
+/// join and the engine read it: marked desecrated whichever section it is
+/// from, because the game's copy marks an ordinary one too.
+pub(crate) fn with_revealed(
+    item: &Item,
+    at: usize,
+    data: &DataMod,
+    tier: &Tier,
+    values: &[f64],
+) -> Item {
+    let mut out = item.clone();
+    out.modifiers[at] = Modifier {
+        desecrated: true,
+        ..built_modifier(data, tier, values)
+    };
+    out
+}
+
+/// `item` with an unrevealed modifier on `side` more, as a grab after the
+/// bone would parse it but for its line numbers: last among the prefixes and
+/// suffixes and with these words, as in the owner's copies (a prefix
+/// 2026-10-29, a suffix 2026-12-26).
+fn with_unrevealed(item: &Item, side: Kind) -> Item {
+    let (kind, name, line) = match side {
+        Kind::Prefix => (ModKind::Prefix, "Veiled", "Desecrated Prefix"),
+        Kind::Suffix => (ModKind::Suffix, "of the Veil", "Desecrated Suffix"),
+    };
+    let mut out = item.clone();
+    let at = out
+        .modifiers
+        .iter()
+        .rposition(|m| Kind::from_item(m.kind).is_some())
+        .map_or(out.modifiers.len(), |last| last + 1);
+    let unrevealed = Modifier {
+        kind,
+        affix_name: Some(name.to_string()),
+        tier: None,
+        tags: Vec::new(),
+        fractured: false,
+        desecrated: true,
+        unrevealed: true,
+        crafted: false,
+        bloodmark: None,
+        forgemark: None,
+        unknown_mark: None,
+        header_line: None,
+        lines: vec![ModLine {
+            index: 0,
+            text: line.to_string(),
+            template: line.to_string(),
+            values: Vec::new(),
+            unscalable: false,
+            markers: Vec::new(),
+        }],
+    };
+    out.modifiers.insert(at, unrevealed);
+    out
+}
+
+/// A modifier built from its data template, its tier's name and number and
+/// `values`, with no tags and no mark.
+pub(crate) fn built_modifier(data: &DataMod, tier: &Tier, values: &[f64]) -> Modifier {
+    let mut values = values.iter();
+    let lines = data
+        .lines
+        .iter()
+        .map(|template| {
+            let mut text = String::new();
+            let mut line_values = Vec::new();
+            for (n, part) in template.split('#').enumerate() {
+                if n > 0 {
+                    let v = values.next().copied().unwrap_or_default();
+                    text.push_str(&format_value(v));
+                    line_values.push(Value {
+                        value: v,
+                        range: None,
+                    });
+                }
+                text.push_str(part);
+            }
+            ModLine {
+                index: 0,
+                text,
+                template: template.clone(),
+                values: line_values,
+                unscalable: false,
+                markers: Vec::new(),
+            }
+        })
+        .collect();
+    Modifier {
+        kind: match data.kind {
+            Kind::Prefix => ModKind::Prefix,
+            Kind::Suffix => ModKind::Suffix,
+        },
+        affix_name: Some(tier.name.clone()),
+        tier: Some(tier.tier),
+        tags: Vec::new(),
+        fractured: false,
+        desecrated: false,
+        unrevealed: false,
+        crafted: false,
+        bloodmark: None,
+        forgemark: None,
+        unknown_mark: None,
+        header_line: None,
+        lines,
+    }
 }
 
 fn format_value(v: f64) -> String {
@@ -1296,6 +2374,10 @@ mod tests {
 
     fn parse(text: &str) -> Item {
         ch_item::parse(text).expect("item text")
+    }
+
+    fn shares_a_line(item: &Item) -> bool {
+        shared_line(item).is_some()
     }
 
     /// `text` with `from` replaced by `to`, which must be there.
@@ -1508,6 +2590,69 @@ mod tests {
                 ReadKind::Unreadable(Unreadable::Ambiguous),
                 "{sum}"
             );
+        }
+    }
+
+    #[test]
+    fn a_hybrid_that_can_add_zero_is_still_refused() {
+        // Live 3's helmet (constructed, 2026-12-27): the Armour and Evasion with
+        // Life hybrid held, plain Mana revealed or landed by an exalt, on a base
+        // that rolls Armour and Evasion with Mana. A sum would have changed the
+        // held line, unless that hybrid may add nothing to it. No hybrid of
+        // today's data can, so one is made to.
+        const HELMET: &str = "Item Class: Helmets\nRarity: Rare\nGrim Visor\nCryptic Helm\n\
+            --------\nItem Level: 82\n--------\n\
+            { Prefix Modifier \"Predator's\" (Tier: 1) — Life, Armour, Evasion }\n\
+            42(39-42)% increased Armour and Evasion\n+42(42-49) to maximum Life\n";
+        const VEILED: &str = "{ Prefix Modifier \"Veiled\" }\nDesecrated Prefix\n";
+        const MANA: &str =
+            "{ Prefix Modifier \"Beryl\" (Tier: 10) — Mana }\n+10(10-14) to maximum Mana\n";
+        let (data, variant) = ch_data::variant_of(&parse(HELMET)).expect("helmet data");
+        let with_armour_from = |low: f64| -> &'static ClassData {
+            let mut data = data.clone();
+            let hybrid = data
+                .mods
+                .iter_mut()
+                .find(|m| m.id == "prefix-increased-armour-and-evasion-3")
+                .expect("the hybrid with Mana");
+            assert_eq!(hybrid.lines.len(), 2);
+            let lowest = hybrid.tiers.get_mut(variant).and_then(|t| t.last_mut());
+            lowest.expect("its lowest tier").values[0][0] = low;
+            Box::leak(Box::new(data))
+        };
+        let TooltipRead::Boxes(boxes) = separate(&format!("{HELMET}{MANA}")) else {
+            unreachable!()
+        };
+        let reveal = StepChange {
+            unrevealed: UnrevealedChange::Reveals,
+            ..StepChange::default()
+        };
+        let exalt = StepChange {
+            most: Some(MostChange {
+                adds: 1,
+                removes: 0,
+            }),
+            ..StepChange::default()
+        };
+        let waiting = parse(&format!("{HELMET}{VEILED}"));
+        for (item, step) in [(&waiting, reveal), (&parse(HELMET), exalt)] {
+            let read = |data| classify_tooltip(&boxes[0], item, step, data, variant).0;
+            // The controls: the data as it is, and a hybrid that adds little.
+            for data in [data, with_armour_from(1.0)] {
+                match read(data) {
+                    Ok(ReadKind::Changed(read)) => {
+                        assert!(key_has(&read, "prefix-to-maximum-mana", 10));
+                    }
+                    other => panic!("{step:?}: {other:?}"),
+                }
+            }
+            let refused = read(with_armour_from(0.0)).expect_err("it may hide");
+            assert_eq!(refused.why, Unreadable::Ambiguous, "{step:?}");
+            assert!(matches!(
+                refused.detail,
+                Some(RefusalDetail::Hybrid { hybrid, .. })
+                    if hybrid == "prefix-increased-armour-and-evasion-3"
+            ));
         }
     }
 

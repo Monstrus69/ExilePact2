@@ -1,0 +1,3339 @@
+{
+  "spec": "docs/models/crafting-slots-spec.md",
+  "about": "The contract between the slot model (tools/crafting_helper/slot_model.py) and the engine's parity test (tests/two_sided.rs) for the spec's 'The two-sided slam', in the form of cases.json. 'cases': the item, its targets, the craft's switch ('two_sided', absent: off) and what each of six blueprints with a side slam previews; the test file keeps the real modifier behind each alias. 'figures': the two pools the slam draws from, a modifier's 'weight' at the levels the orb rolls, the part of it that is a missing target at its floor or better ('hits', absent: none) and its 'families' (absent: none shared), with the exact chance of each target, of at least one and of one on each side. 'choices': whether a route is planned with the slam, from the cost per finished item (null: not fully priced, or never finishing) and the chance to finish (null: unknown) of its plan with one side at a time and with the slam; no cost there is a market price. That one modifier lands on each side is inferred from the slot limits, not measured in game (greater-one-each-side). Never edit an expectation to match the engine: a difference is settled by the spec.",
+  "cases": [
+    {
+      "id": "two-sided-on-offer",
+      "about": "The owner's gloves (2026-12-26): one free slot on each side, increased Armour missing among the prefixes, Leech and Fire Resistance among the suffixes, and a desecrated Dexterity that is no target. The slam takes both slots at once: it places the first missing target of each side.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "j-s1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": true,
+          "unrevealed": false,
+          "level": 66
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s3",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null,
+          "resistance": "fire"
+        }
+      ],
+      "blocked": [],
+      "hardest": "s2",
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": null,
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": null,
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": null,
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        }
+      }
+    },
+    {
+      "id": "two-sided-switch-off",
+      "about": "The same gloves with the switch off: each side is slammed alone, with its own side omen while the other is open, as before the step existed.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": false,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "j-s1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": true,
+          "unrevealed": false,
+          "level": 66
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s3",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null,
+          "resistance": "fire"
+        }
+      ],
+      "blocked": [],
+      "hardest": "s2",
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        }
+      }
+    },
+    {
+      "id": "two-sided-after-a-certain-removal",
+      "about": "The same gloves with a third prefix that is no target: with the prefix side full the slam is not offered; the removal comes first, and leaves one free slot on each side.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        },
+        {
+          "alias": "j-p1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 58
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "j-s1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": true,
+          "unrevealed": false,
+          "level": 66
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s3",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null,
+          "resistance": "fire"
+        }
+      ],
+      "blocked": [],
+      "hardest": "s2",
+      "expect": {
+        "close-a-side": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "remove-unwanted",
+              "side": "prefix",
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-sinistral-annulment"
+              ],
+              "certain": false
+            },
+            {
+              "goal": "add-wanted",
+              "side": null,
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "remove-unwanted",
+              "side": "prefix",
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-sinistral-annulment"
+              ],
+              "certain": false
+            },
+            {
+              "goal": "add-wanted",
+              "side": null,
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "remove-unwanted",
+              "side": "prefix",
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-sinistral-annulment"
+              ],
+              "certain": false
+            },
+            {
+              "goal": "add-wanted",
+              "side": null,
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "remove-down",
+              "side": "prefix",
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-sinistral-annulment"
+              ],
+              "certain": false
+            },
+            {
+              "goal": "add-wanted",
+              "side": null,
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "fracture",
+              "side": null,
+              "currency": "fracturing-orb",
+              "omens": [],
+              "certain": false
+            },
+            {
+              "goal": "remove-down",
+              "side": "prefix",
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-sinistral-annulment"
+              ],
+              "certain": false
+            },
+            {
+              "goal": "add-wanted",
+              "side": null,
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "two-sided-two-free-suffixes",
+      "about": "The gloves without their Dexterity: two free suffixes, where both modifiers could land, so the two-sided slam is refused and the suffixes are slammed alone.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s3",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null,
+          "resistance": "fire"
+        }
+      ],
+      "blocked": [],
+      "hardest": "s2",
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": null,
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation"
+              ]
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation",
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation",
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        }
+      }
+    },
+    {
+      "id": "two-sided-one-side-full",
+      "about": "Every prefix a target: no prefix slot is free, so the one free suffix is slammed alone.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        },
+        {
+          "alias": "p3",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 65
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "j-s1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": true,
+          "unrevealed": false,
+          "level": 66
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s3",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null,
+          "resistance": "fire"
+        }
+      ],
+      "blocked": [],
+      "hardest": "s2",
+      "expect": {
+        "close-a-side": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "fracture",
+              "side": null,
+              "currency": "fracturing-orb",
+              "omens": [],
+              "certain": true
+            },
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "two-sided-no-target-missing-on-a-side",
+      "about": "The gloves with no prefix target missing: the free prefix is nobody's, and the slam is refused.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "j-s1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": true,
+          "unrevealed": false,
+          "level": 66
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        }
+      ],
+      "blocked": [],
+      "hardest": "s2",
+      "expect": {
+        "close-a-side": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "fill",
+              "side": "prefix",
+              "currency": "exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            }
+          ]
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        }
+      }
+    },
+    {
+      "id": "two-sided-unrevealed-modifier",
+      "about": "The gloves with an unrevealed desecrated suffix in the place of the Dexterity: what it becomes is not known, so the slam is refused.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "u-s1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": true,
+          "unrevealed": true,
+          "level": null
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s3",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null,
+          "resistance": "fire"
+        }
+      ],
+      "blocked": [],
+      "hardest": "s2",
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": null,
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-greater-exaltation"
+              ]
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        }
+      }
+    },
+    {
+      "id": "two-sided-desecrated-target-missing",
+      "about": "One free slot on each side, the missing suffix a desecrated-pool target: no exalt can add it, and the slam would fill the slot it needs.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "s2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 65
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "d1",
+          "side": "suffix",
+          "pool": "desecrated",
+          "essence": null
+        }
+      ],
+      "blocked": [],
+      "hardest": "d1",
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "fracture",
+              "side": null,
+              "currency": "fracturing-orb",
+              "omens": [],
+              "certain": true
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "two-sided-family-on-the-item",
+      "about": "The missing suffix is Strength, and a desecrated Strength and Dexterity that is no target holds its family: the orb cannot roll it on this item.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "w-s1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": true,
+          "unrevealed": false,
+          "level": 65,
+          "family": "strength"
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s4",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null,
+          "family": "strength"
+        }
+      ],
+      "blocked": [],
+      "hardest": "s4",
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        }
+      }
+    },
+    {
+      "id": "two-sided-awaited-target",
+      "about": "A Perfect Forgemark among the prefixes with last resort on: Life awaits it, so not every missing target still asks for a slot, and the slam is refused.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "mark-p1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": null,
+          "mark": "forgemark",
+          "grade": "perfect"
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "j-s1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": true,
+          "unrevealed": false,
+          "level": 66
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        }
+      ],
+      "blocked": [],
+      "hardest": "s2",
+      "last_resort": true,
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "forge",
+              "side": null,
+              "currency": "forge",
+              "omens": [],
+              "awaits": [
+                "p3"
+              ],
+              "miss": "failed"
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "forge",
+              "side": null,
+              "currency": "forge",
+              "omens": [],
+              "awaits": [
+                "p3"
+              ],
+              "miss": "failed"
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "forge",
+              "side": null,
+              "currency": "forge",
+              "omens": [],
+              "awaits": [
+                "p3"
+              ],
+              "miss": "failed"
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        }
+      }
+    },
+    {
+      "id": "two-sided-orb-blocked",
+      "about": "The owner's gloves with the Perfect Exalted Orb blocked.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "j-s1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": true,
+          "unrevealed": false,
+          "level": 66
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s3",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null,
+          "resistance": "fire"
+        }
+      ],
+      "blocked": [
+        "perfect-exalted-orb"
+      ],
+      "hardest": "s2",
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "greater-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "greater-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "greater-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "greater-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "greater-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "greater-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        }
+      }
+    },
+    {
+      "id": "two-sided-omen-blocked",
+      "about": "The owner's gloves with Omen of Greater Exaltation blocked.",
+      "class": "Gloves",
+      "item_level": 81,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [
+        "suffix"
+      ],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "j-s1",
+          "role": "junk",
+          "fractured": false,
+          "desecrated": true,
+          "unrevealed": false,
+          "level": 66
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s3",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null,
+          "resistance": "fire"
+        }
+      ],
+      "blocked": [
+        "omen-of-greater-exaltation"
+      ],
+      "hardest": "s2",
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-dextral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            },
+            {
+              "goal": "remove-desecrated",
+              "side": null,
+              "currency": "orb-of-annulment",
+              "omens": [
+                "omen-of-light"
+              ],
+              "certain": true
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        }
+      }
+    },
+    {
+      "id": "two-sided-item-level-49",
+      "about": "One free slot on each side at item level 49, under the Perfect Exalted Orb's Minimum Modifier Level.",
+      "class": "Gloves",
+      "item_level": 49,
+      "two_sided": true,
+      "rarity": "rare",
+      "desecration_pool": [],
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 54
+        },
+        {
+          "alias": "p2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 46,
+          "crafted": true
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 41
+        },
+        {
+          "alias": "s2",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 65
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p3",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s3",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null,
+          "resistance": "fire"
+        }
+      ],
+      "blocked": [],
+      "hardest": "s3",
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "fracture",
+              "side": null,
+              "currency": "fracturing-orb",
+              "omens": [],
+              "certain": true
+            },
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "perfect-exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "perfect-exalted-orb",
+              "omens": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "two-sided-jewel",
+      "about": "A rare Sapphire, two slots a side, one free on each and a target missing for it: never on a jewel.",
+      "class": "Jewels",
+      "item_level": 82,
+      "two_sided": true,
+      "rarity": "rare",
+      "prefixes": [
+        {
+          "alias": "p1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 1
+        }
+      ],
+      "suffixes": [
+        {
+          "alias": "s1",
+          "role": "target",
+          "fractured": false,
+          "desecrated": false,
+          "unrevealed": false,
+          "level": 1
+        }
+      ],
+      "targets": [
+        {
+          "alias": "p1",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s1",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "p2",
+          "side": "prefix",
+          "pool": "base",
+          "essence": null
+        },
+        {
+          "alias": "s2",
+          "side": "suffix",
+          "pool": "base",
+          "essence": null
+        }
+      ],
+      "blocked": [],
+      "hardest": "p2",
+      "limits": {
+        "prefix": 2,
+        "suffix": 2
+      },
+      "expect": {
+        "close-a-side": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "essence-desecrate-double-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "desecrate",
+              "side": "prefix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-sinistral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            },
+            {
+              "goal": "add-wanted",
+              "side": "suffix",
+              "currency": "exalted-orb",
+              "omens": []
+            }
+          ]
+        },
+        "magic-augment-essence": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        },
+        "rare-clean-then-slam": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll": {
+          "complete": true,
+          "steps": [
+            {
+              "goal": "add-wanted",
+              "side": "prefix",
+              "currency": "exalted-orb",
+              "omens": [
+                "omen-of-sinistral-exaltation"
+              ]
+            },
+            {
+              "goal": "desecrate",
+              "side": "suffix",
+              "currency": "desecrate",
+              "omens": [
+                "omen-of-dextral-necromancy"
+              ]
+            },
+            {
+              "goal": "reveal",
+              "side": null,
+              "currency": "reveal",
+              "omens": [
+                "omen-of-abyssal-echoes"
+              ]
+            }
+          ]
+        },
+        "chaos-reroll-fracture-first": {
+          "rejected": {
+            "kind": "no-start-fits"
+          }
+        }
+      }
+    }
+  ],
+  "figures": [
+    {
+      "id": "the-owners-gloves",
+      "about": "Vaal Mitts at item level 81 with the pools a Perfect Exalted Orb draws from there, the modifiers that are no missing target counted together (they share a family with none that is): increased Armour T1, 1000 of the modifier's 3000 in a prefix pool of 15400; Leech T1 and Fire Resistance T2, 1000 each of 2000 in a suffix pool of 24400.",
+      "prefixes": [
+        {
+          "id": "p3",
+          "weight": 3000,
+          "hits": 1000
+        },
+        {
+          "id": "other prefixes",
+          "weight": 12400
+        }
+      ],
+      "suffixes": [
+        {
+          "id": "s2",
+          "weight": 2000,
+          "hits": 1000
+        },
+        {
+          "id": "s3",
+          "weight": 2000,
+          "hits": 1000
+        },
+        {
+          "id": "other suffixes",
+          "weight": 20400
+        }
+      ],
+      "expect": {
+        "each": {
+          "p3": "5/77",
+          "s2": "5/122",
+          "s3": "5/122"
+        },
+        "at_least_one": "95/671",
+        "both": "25/4697"
+      }
+    },
+    {
+      "id": "a-family-on-both-sides",
+      "about": "Worked by hand. Prefixes A (weight 1, family F) and C (1); suffixes B (1, family G) and X (2, family F); A and B are wanted. First A (1/5): X is out, so B follows for certain. First C (1/5): B follows in one of three. First B (1/5): A follows in one of two. First X (2/5): A is out, C follows. So A 3/10, B 7/15, both 3/10 and at least one 7/15; read as a product of two draws both would be 1/6.",
+      "prefixes": [
+        {
+          "id": "A",
+          "weight": 1,
+          "hits": 1,
+          "families": [
+            "F"
+          ]
+        },
+        {
+          "id": "C",
+          "weight": 1
+        }
+      ],
+      "suffixes": [
+        {
+          "id": "B",
+          "weight": 1,
+          "hits": 1,
+          "families": [
+            "G"
+          ]
+        },
+        {
+          "id": "X",
+          "weight": 2,
+          "families": [
+            "F"
+          ]
+        }
+      ],
+      "expect": {
+        "each": {
+          "A": "3/10",
+          "B": "7/15"
+        },
+        "at_least_one": "7/15",
+        "both": "3/10"
+      }
+    },
+    {
+      "id": "nothing-left-for-the-second",
+      "about": "One modifier on each side, of one family: whichever comes first leaves the other side's pool empty, so the second draw adds nothing.",
+      "prefixes": [
+        {
+          "id": "A",
+          "weight": 1,
+          "hits": 1,
+          "families": [
+            "F"
+          ]
+        }
+      ],
+      "suffixes": [
+        {
+          "id": "B",
+          "weight": 3,
+          "hits": 3,
+          "families": [
+            "F"
+          ]
+        }
+      ],
+      "expect": {
+        "each": {
+          "A": "1/4",
+          "B": "3/4"
+        },
+        "at_least_one": "1",
+        "both": "0"
+      }
+    },
+    {
+      "id": "both-certain",
+      "about": "The one modifier of each side is its target: both land.",
+      "prefixes": [
+        {
+          "id": "A",
+          "weight": 5,
+          "hits": 5
+        }
+      ],
+      "suffixes": [
+        {
+          "id": "B",
+          "weight": 7,
+          "hits": 7
+        }
+      ],
+      "expect": {
+        "each": {
+          "A": "1",
+          "B": "1"
+        },
+        "at_least_one": "1",
+        "both": "1"
+      }
+    }
+  ],
+  "choices": [
+    {
+      "id": "two-sided-is-cheaper",
+      "one": {
+        "cost": 100.0,
+        "chance": 1.0
+      },
+      "two": {
+        "cost": 90.0,
+        "chance": 1.0
+      },
+      "expect": true
+    },
+    {
+      "id": "one-side-is-cheaper",
+      "one": {
+        "cost": 100.0,
+        "chance": 1.0
+      },
+      "two": {
+        "cost": 110.0,
+        "chance": 1.0
+      },
+      "expect": false
+    },
+    {
+      "id": "cheaper-though-less-likely",
+      "one": {
+        "cost": 100.0,
+        "chance": 0.9
+      },
+      "two": {
+        "cost": 90.0,
+        "chance": 0.5
+      },
+      "expect": true
+    },
+    {
+      "id": "a-cost-tie-stays-one-sided",
+      "one": {
+        "cost": 100.0,
+        "chance": 0.5
+      },
+      "two": {
+        "cost": 100.0,
+        "chance": 0.9
+      },
+      "expect": false
+    },
+    {
+      "id": "within-the-tolerance-is-a-tie",
+      "one": {
+        "cost": 100.0,
+        "chance": 1.0
+      },
+      "two": {
+        "cost": 99.99999999,
+        "chance": 1.0
+      },
+      "expect": false
+    },
+    {
+      "id": "no-costs-the-likelier",
+      "one": {
+        "cost": null,
+        "chance": 0.4
+      },
+      "two": {
+        "cost": null,
+        "chance": 0.5
+      },
+      "expect": true
+    },
+    {
+      "id": "no-costs-the-less-likely",
+      "one": {
+        "cost": null,
+        "chance": 0.5
+      },
+      "two": {
+        "cost": null,
+        "chance": 0.4
+      },
+      "expect": false
+    },
+    {
+      "id": "no-costs-a-tie-stays-one-sided",
+      "one": {
+        "cost": null,
+        "chance": 1.0
+      },
+      "two": {
+        "cost": null,
+        "chance": 1.0
+      },
+      "expect": false
+    },
+    {
+      "id": "one-side-not-priced-by-chance",
+      "one": {
+        "cost": null,
+        "chance": 0.4
+      },
+      "two": {
+        "cost": 10.0,
+        "chance": 0.5
+      },
+      "expect": true
+    },
+    {
+      "id": "two-sided-not-priced-by-chance",
+      "one": {
+        "cost": 10.0,
+        "chance": 1.0
+      },
+      "two": {
+        "cost": null,
+        "chance": 1.0
+      },
+      "expect": false
+    },
+    {
+      "id": "never-finishing-against-a-chance",
+      "one": {
+        "cost": null,
+        "chance": 0.0
+      },
+      "two": {
+        "cost": 90.0,
+        "chance": 0.5
+      },
+      "expect": true
+    },
+    {
+      "id": "one-side-chance-unknown",
+      "one": {
+        "cost": null,
+        "chance": null
+      },
+      "two": {
+        "cost": 90.0,
+        "chance": 1.0
+      },
+      "expect": false
+    },
+    {
+      "id": "two-sided-chance-unknown",
+      "one": {
+        "cost": null,
+        "chance": 0.4
+      },
+      "two": {
+        "cost": null,
+        "chance": null
+      },
+      "expect": false
+    }
+  ]
+}
