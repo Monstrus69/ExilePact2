@@ -7,6 +7,13 @@
 //! the other has reached. Anything else is another list, and the memory
 //! starts over with it.
 //!
+//! **One read alone can be wrong about an end**: in the moment the panel is
+//! drawn its rows may be there and its scrollbar not yet, as if they were all
+//! (not observed, and nothing rules it out). So the newest read that can tell
+//! has the last word on an end it touches, and one that sees a list go on
+//! undoes a read that showed the same list whole, both ends of it. An end that
+//! was scrolled out of view stays known.
+//!
 //! That the rows fit does not prove it is the same list: the end of one can be
 //! all of another. So the app also starts over ([`Memory::forget`]) whenever
 //! it may have missed a list closing: `eh-app`'s watch says when.
@@ -24,13 +31,11 @@ pub enum End {
 }
 
 impl End {
-    /// Of two that speak of the same row, what is known. That a list ends at a
-    /// row stays true once it was seen.
-    fn or(self, other: End) -> End {
-        match (self, other) {
-            (End::Reached, _) | (_, End::Reached) => End::Reached,
-            (End::MoreRows, _) | (_, End::MoreRows) => End::MoreRows,
-            _ => End::Unknown,
+    /// What is known once a `newer` read spoke of the same row.
+    fn then(self, newer: End) -> End {
+        match newer {
+            End::Unknown => self,
+            _ => newer,
         }
     }
 }
@@ -49,6 +54,8 @@ pub struct Stretch<'r> {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Memory<'r> {
     seen: Stretch<'r>,
+    /// One read alone showed the whole list, so it does not scroll.
+    whole: bool,
 }
 
 impl<'r> Memory<'r> {
@@ -73,8 +80,16 @@ impl<'r> Memory<'r> {
 
     /// Takes in a read, and says at which remembered row it starts.
     pub fn see(&mut self, read: Stretch<'r>) -> usize {
+        let ends = [read.above, read.below];
+        let whole = ends == [End::Reached; 2];
+        if self.whole && ends.contains(&End::MoreRows) {
+            // It scrolls after all: that read was wrong, and all that is
+            // remembered hangs on it.
+            self.forget();
+        }
+        self.whole |= whole;
         let Some(shift) = self.shift_of(&read) else {
-            self.seen = read;
+            *self = Memory { seen: read, whole };
             return 0;
         };
         let old = &self.seen;
@@ -84,7 +99,7 @@ impl<'r> Memory<'r> {
             .map(|at| row_at(old, at).or_else(|| row_at(&read, at - shift)))
             .collect();
         let end = |of_old: End, of_read: End, past_old: isize| match past_old {
-            0 => of_old.or(of_read),
+            0 => of_old.then(of_read),
             1.. => of_read,
             _ => of_old,
         };
@@ -296,5 +311,61 @@ mod tests {
         assert_eq!(m.rest(), End::Unknown, "one end is not both");
         m.see(read(&LONG[..5], (End::Unknown, End::Reached)));
         assert_eq!(m.rest(), End::Reached);
+    }
+
+    /// The first look at a long list fell into the moment the panel was drawn:
+    /// its rows were there, its scrollbar was not.
+    #[test]
+    fn a_read_without_the_scrollbar_does_not_end_the_list() {
+        let half_drawn = |from: usize, to: usize| Stretch {
+            above: End::Reached,
+            below: End::Reached,
+            ..long(from, to)
+        };
+        let mut m = Memory::default();
+        m.see(half_drawn(0, 7));
+        assert_eq!(m.rest(), End::Reached, "all that is known by then");
+        for _ in 0..3 {
+            assert_eq!(m.see(long(0, 7)), 0);
+            assert_eq!((names(&m).len(), m.rest()), (7, End::MoreRows));
+        }
+        // It is known in full once it was scrolled through, as always.
+        m.see(long(4, 11));
+        m.see(long(7, 14));
+        assert_eq!(names(&m), LONG);
+        assert_eq!(m.rest(), End::Reached);
+
+        // The next read stands elsewhere: neither end of the first holds, also
+        // the one that the next says nothing of.
+        for (from, to) in [(3, 9), (4, 10), (4, 9)] {
+            let mut m = Memory::default();
+            m.see(half_drawn(3, 10));
+            m.see(long(from, to));
+            m.see(long(0, 7));
+            assert_eq!(names(&m), LONG[..to]);
+            assert_eq!(m.rest(), End::MoreRows, "rows {from} to {to}");
+        }
+
+        // Nor does such a read end a list that is known to go on.
+        let mut m = Memory::default();
+        m.see(long(0, 7));
+        m.see(half_drawn(0, 7));
+        m.see(long(0, 7));
+        assert_eq!((names(&m).len(), m.rest()), (7, End::MoreRows));
+    }
+
+    #[test]
+    fn the_newest_read_that_can_tell_says_whether_a_list_ends() {
+        let ends = |reads: &[End]| {
+            let mut m = Memory::default();
+            for below in reads {
+                m.see(read(&LONG[..5], (End::MoreRows, *below)));
+            }
+            m.seen.below
+        };
+        assert_eq!(ends(&[End::Reached, End::MoreRows]), End::MoreRows);
+        assert_eq!(ends(&[End::MoreRows, End::Reached]), End::Reached);
+        assert_eq!(ends(&[End::Reached, End::Unknown]), End::Reached);
+        assert_eq!(ends(&[End::MoreRows, End::Unknown]), End::MoreRows);
     }
 }

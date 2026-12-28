@@ -18,7 +18,9 @@
 //!
 //! **Two reads alike** settle a list, and only a settled one gets labels. A
 //! look that shows the picture just read counts as the second: the same picture
-//! would read the same, so a still list is read once.
+//! would read the same, so a still list is read once. That leans on the
+//! reader's `same_list`: a scrollbar that came or moved has to make it another
+//! picture, or what the first read said of hidden rows is never asked again.
 //!
 //! **The labels** go on the first look that shows anything else, before that
 //! is read, and within [`POINTER_EVERY`] when the mouse pointer comes onto the
@@ -27,7 +29,8 @@
 //! both asked right before.
 //!
 //! **The memory** of a list that scrolls ([`eh_core::memory`]) takes in every
-//! read, settled or not, so that rows scrolled past count. It is lost with the
+//! read, settled or not, so that rows scrolled past count. What a read says of
+//! the list's ends holds until a later one says otherwise. It is lost with the
 //! list, and when [`NO_LOOK_FOR`] passed without a look that saw it: the list
 //! may have been closed and another one opened meanwhile.
 //!
