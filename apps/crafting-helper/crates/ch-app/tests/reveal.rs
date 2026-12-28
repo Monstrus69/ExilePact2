@@ -1817,41 +1817,46 @@ fn an_older_generation_reveal_read_is_dropped() {
 }
 
 /// A ranking in flight is of the item before the grab: its answer is not
-/// applied, and the options are read again. The grab falls while the engine
-/// ranks, since the set's line is written right before it does and a long
-/// list keeps it busy.
+/// applied, and the options are read again. The grab is sent once the set's
+/// line is written, right before the engine ranks, and a long list keeps the
+/// engine busy; a ranking may still end first, and then the grab clears its
+/// answer. So the rounds go on until the grab beat three of them, which shows
+/// as a set with no answer in the log.
 #[test]
 fn a_ranking_in_flight_is_dropped_by_a_grab() {
     let c = Craft::suffix(&NO_REMOVAL);
-    let options_lines = |c: &Craft| {
-        let log = c.log();
-        log.iter()
-            .filter(|l| l.starts_with("reveal: options"))
-            .count()
-    };
-    for round in 0..6 {
+    let count = |c: &Craft, what: &str| c.log().iter().filter(|l| l.contains(what)).count();
+    let mut dropped = 0;
+    for round in 0..24 {
         // Another list each time, so that its line is written.
         let mut list = [IGNITE; 24];
         list[round] = STRENGTH_DEXTERITY;
         c.open(&list);
         c.tick();
-        let before = options_lines(&c);
+        let sets = count(&c, "reveal: options");
+        let answers = count(&c, "unless rerolled");
         c.ms.fetch_add(500, Ordering::SeqCst);
         let ticker = {
             let app = Arc::clone(&c.app);
             std::thread::spawn(move || app.tick_watch())
         };
-        wait_until("the set's line", || options_lines(&c) > before);
+        wait_until("the set's line", || count(&c, "reveal: options") > sets);
         c.app.grab_text(Some(&suffix_belt()));
         ticker.join().unwrap();
         c.says(READING);
         assert_eq!(c.badges(), None, "{round}");
-        let answered = |l: &String| l.contains("rerolled") || l.contains("pick");
-        assert!(!c.log().iter().any(answered), "{round}: {:?}", c.log());
+        if count(&c, "unless rerolled") == answers {
+            dropped += 1;
+        }
+        if dropped == 3 {
+            break;
+        }
     }
+    assert_eq!(dropped, 3, "{:?}", c.log());
     // The control: with no grab the same two reads give the answer.
+    let answers = count(&c, "unless rerolled");
     c.ticks(2);
-    assert!(c.log().iter().any(|l| l.contains("unless rerolled")));
+    assert_eq!(count(&c, "unless rerolled"), answers + 1);
 }
 
 #[test]

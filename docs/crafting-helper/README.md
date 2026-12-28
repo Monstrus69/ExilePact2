@@ -2188,6 +2188,11 @@ cargo test --manifest-path apps/shared/Cargo.toml --locked --workspace          
 py -3 -m unittest tests.test_app_updates_guard                                          # the shared crates' guard
 ```
 
+Debug builds, these tests included, compile `ch-engine`, `ch-data`, `ch-item`
+and `ch-blueprint` optimised (`Cargo.toml`'s `[profile.dev.package.*]` tables),
+and the page tests run on at most three workers (`vite.config.ts`), so that both
+suites finish when they run beside each other.
+
 - `ch-app`'s `tests/grab.rs` counts the fake shell's clipboard reads: one
   per hotkey press (`grab_reads_the_clipboard_once_per_press`) and none for
   a paste (`grab_from_paste_reads_no_clipboard`). `tests/hotkey.rs` covers

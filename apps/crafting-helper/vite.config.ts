@@ -37,6 +37,12 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.ts'],
+    // Vitest starts one worker per core but one by default, each loading
+    // jsdom, and gives a worker 60 s to start (not configurable). At a gate
+    // with the cargo suites beside it, 11 of 14 missed that. Three take no
+    // longer: 26.3 s for the suite alone against 28.8 s with eleven (measured
+    // 2026-12-28, 12 cores).
+    maxWorkers: 3,
     // Vitest blanks CSS by default. The components' own `<style>` blocks
     // and the shared `app.css` are kept, so a page test reads the styles
     // jsdom resolves from what ships (`src/ui-spacing.test.ts`).
