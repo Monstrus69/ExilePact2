@@ -309,7 +309,8 @@ impl Engine {
     /// reveal step it is at, with `item` the one that waits for the reveal.
     /// `cost` gives the cost per finished item of what is left of the route
     /// after an option, `None` with prices off or where it has no full
-    /// number. The guide is not moved: the player's next grab does that.
+    /// number. The guide is not moved: the player's next hover or grab does
+    /// that.
     ///
     /// Refused as [`Engine::observe`] refuses the guide or the item, and with
     /// [`GuideError::StepNotTakeable`] when the guide's step is no reveal.

@@ -4678,7 +4678,9 @@ an item needs one more modifier on each side, it can go for both with one orb.
   Hover without Alt: with it, the reading loses the number of a line that starts
   with a percentage. You also need a grab:
   - for a new modifier worded the same as a prefix and as a suffix, when the item
-    had neither and has room on both sides, unless it comes from a reveal;
+    had neither and has room on both sides or the step may have made the room,
+    unless it comes from a reveal;
+  - when such a modifier the item already has changes its value;
   - for a few modifiers the helper's data does not hold, among them the mark of
     Essence of the Abyss, what Essence of the Breach, of Delirium and of Insanity
     add, and some liquid emotions' own;

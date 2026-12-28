@@ -1821,7 +1821,8 @@ fn an_older_generation_reveal_read_is_dropped() {
 /// line is written, right before the engine ranks, and a long list keeps the
 /// engine busy; a ranking may still end first, and then the grab clears its
 /// answer. So the rounds go on until the grab beat three of them, which shows
-/// as a set with no answer in the log.
+/// as a set with no answer in the log. A grab that lands before the ranking
+/// begins leaves the same log, so it counts as one of the three too.
 #[test]
 fn a_ranking_in_flight_is_dropped_by_a_grab() {
     let c = Craft::suffix(&NO_REMOVAL);

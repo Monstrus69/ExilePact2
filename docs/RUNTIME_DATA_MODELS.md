@@ -1062,7 +1062,10 @@ Nothing here was read from the game's code.
   found` is such a line on helmets, amulets and rings, an ordinary prefix and an
   ordinary suffix of two families, so an item can hold both (static reading of the
   crafting helper's class data, from poe2db). On shot 33 its 18% lies in T1 of both,
-  and only the copy says which it is.
+  and only the copy says which it is. The class data has 18 cases of one wording for
+  two modifiers of a class (static reading): Rarity on helmets, amulets and rings,
+  and 15 on weapons, traps and jewels, each an ordinary modifier and one that only a
+  desecration gives.
 - **Key hints**: a small separate panel near the item, over the tooltip or
   below it: `Alt Inspect`, `Shift Compare`, `Ctrl Quick Move`, `Shift Alt
   Price Check`; `Use` on currency.
@@ -1084,7 +1087,9 @@ Nothing here was read from the game's code.
 - **What OCR loses** (measured, shot 28): it read the class line `HELMET` as
   `HELM`, and whole when the header was left out of the crop; the cause is not
   established. It read every other line right, the one over the green bar
-  included. So a reader cannot rely on the class line's end.
+  included. So a reader cannot rely on the class line's end. A modifier can start
+  with the class's name (one each on bows, daggers and traps; static reading of the
+  class data), so a line that starts with it is not necessarily the class line.
 - **What OCR loses with Alt held** (measured, the three shots of that form): the
   number of a line that starts with a percentage and its range. It gave none for 3
   of 3 such lines, though the range is on the screen, and read the numbers of all 8
@@ -1207,8 +1212,8 @@ game".
   exe no longer names those files); not measured.
 - **Before the reveal** (measured): the same title, a line of instructions, a
   `REVEAL` button, and no panel.
-- **Reopening** without a Confirm offers the same options (the owner's word,
-  one item).
+- **Reopening** without a Confirm offered the same options once (the owner's
+  word, one item); that it always does is not established.
 - **Which modifiers** (measured, joined to the crafting helper's data): one
   exclusive (desecrated) and two ordinary ones on gloves and on a belt, three
   ordinary ones on a body armour. On the belt and the body armour, whose copies
