@@ -2,7 +2,9 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> Expedition Helper's product brief, tracked, written before the app was built.
+> Expedition Helper's product brief, tracked, written before the app was built
+> and brought in line with it on 2026-12-29. The app has not been tried in the
+> game yet.
 > Every fact below is taken from
 > [`docs/expedition-helper/ui-design.md`](../../docs/expedition-helper/ui-design.md)
 > and the owner's request of 2026-12-28. Where this brief and `ui-design.md`
@@ -45,16 +47,19 @@ player picked. A row that cannot be priced says why.
   hovered row's tooltip, so they step aside while the mouse is on the list.
 - Often one screen, the game in borderless fullscreen; with a second screen the
   main window can stay open beside the game.
-- What the panel looks like in the owner's client (sizes, colours, whether it
-  shows that all rows were seen) is **not established** until it is measured in
-  his screenshots.
+- What the panel looks like (sizes, colours, whether it shows that all rows
+  were seen) was measured in the owner's screenshots at three window sizes:
+  [`expedition-helper-research.md`](../../docs/expedition-helper/expedition-helper-research.md).
+  How the labels look over it is **not established** until they are seen there.
 
 ## Capabilities and Constraints
 
 - **Rust decides, the page renders**: every word on a label, a note and a line
   is Rust's.
-- **Reads the screen only.** One small spot is looked at twice a second while
-  the game is in front, the list only when it changes. The app also asks
+- **Reads the screen only.** While the game is in front, one small spot is
+  copied twice a second to see whether a list is open. While one is, the list's
+  own area is copied instead, as often, and its text is read only when the
+  picture changed. The app also asks
   Windows which window is in front and where the mouse pointer is. It reads no
   game memory and sends the game no key, click or movement.
 - **Network.** One request when the app starts, to GGG's public exchange data
@@ -64,8 +69,9 @@ player picked. A row that cannot be priced says why.
   its age; a price made from few trades says so.
 - **Not in this version**: updates, a hotkey, the hideout's Runeshape Tome,
   which runes a row needs, prices for uniques and gems.
-- **Sizes.** Label type 14 px, 12 px where rows are tight, never less; spacing
-  on the 4 px grid.
+- **Sizes.** Label type 14 px, 12 px where rows are tight, less only for an
+  amount of six figures there (`ui-design.md` § "Sizes"); spacing on the 4 px
+  grid.
 - **Motion.** None on the labels; 120 ms control transitions in the window,
   none under `prefers-reduced-motion`.
 
@@ -86,6 +92,10 @@ player picked. A row that cannot be priced says why.
   the direction every page follows, with each state and Rust's words.
 - [`docs/expedition-helper/design/review-direction.md`](../../docs/expedition-helper/design/review-direction.md),
   its critique and the decisions.
+- [`docs/expedition-helper/design/review-pages.md`](../../docs/expedition-helper/design/review-pages.md),
+  the audit of the built pages.
+- [`docs/expedition-helper/README.md`](../../docs/expedition-helper/README.md), the
+  guide: privacy, what a look costs, known limitations.
 - Crafting Helper's
   [`ui-design.md`](../../docs/crafting-helper/ui-design.md) § "Reveal badges",
   the pattern, tried in the game.
@@ -105,4 +115,4 @@ Nothing is told by colour alone: words, a filled or an outlined plate, a
 heavier edge. The last list in the main window says everything the labels say,
 in a native table that follows Windows' text size. Native controls with visible
 labels and a visible focus ring, contrast of 4.5:1 or more, no text under
-12 px, usable at text 200 %.
+12 px but for the one case above, usable at text 200 %.

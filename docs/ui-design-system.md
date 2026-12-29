@@ -1,6 +1,6 @@
 # ExilePact2 — Approved UI Design System
 
-**Latest status: all three apps open in the Exile theme of the neutral steel/masonry kit; Waystone Roller and Crafting Helper adopted it on 2026-11-02, each keeping its original look as the selectable Claude theme.**
+**Latest status: all three apps open in the Exile theme of the neutral steel/masonry kit; Waystone Roller and Crafting Helper adopted it on 2026-11-02, each keeping its original look as the selectable Claude theme. The fourth app, Expedition Helper, was built with both themes (2026-12-29, not released yet).**
 The [finished artwork, component sheets and handoff](quest-tracker/design/steel-masonry-kit/HANDOFF.md) are the source: the app uses the kit's two rasters unchanged and reproduces its vector diamonds and controls as live markup and CSS. The Quest Tracker's Exile theme is wired to this kit (2026-11-01/02, see [review-approved-ui](quest-tracker/design/review-approved-ui.md)); the kit's "design assets only / deferred wiring" status (HANDOFF.md and the kit README) and its next-session sections are kept unchanged as provenance. The rejected warm prototype palette is replaced, and the minimum-size corner overlap is fixed and measured by `npm --prefix apps/quest-tracker run corner-safety` ([rendered review](quest-tracker/design/review-approved-ui.md)). Earlier notes below that describe the warm prototype are history.
 Quest Tracker is the primary example in a shared family with Waystone Roller
 and Crafting Helper. Quest Tracker uses its selected theme consistently across
@@ -10,13 +10,15 @@ the original **Claude** theme selectable in both Settings surfaces. This is not
 a product rename. Waystone Roller and Crafting Helper follow the same pattern:
 Exile is their default in every window, and each app's earlier look is its
 **Claude** theme, chosen in its Settings window and drawn pixel-identical to
-before (§ "Adoption boundaries").
+before (§ "Adoption boundaries"). Expedition Helper opens in Exile too, with
+Claude selectable in its one window.
 
 The apps remain separate tools. Existing behavior, native window limits,
 backend-owned state and export contracts remain authoritative:
 [Quest Tracker design brief](quest-tracker/ui-design-brief.md),
-[Waystone Roller UI design](waystone-roller/ui-design.md) and
-[Crafting Helper UI design](crafting-helper/ui-design.md).
+[Waystone Roller UI design](waystone-roller/ui-design.md),
+[Crafting Helper UI design](crafting-helper/ui-design.md) and
+[Expedition Helper UI design](expedition-helper/ui-design.md).
 All numerical values below are proposed production metrics, not measurements
 or color samples from AI artwork or screenshot crops.
 Reference analysis distinguishes observed details from proposed decisions.
@@ -263,7 +265,7 @@ all22 existing feature groups and native window contracts remain covered by the
 [preservation map](quest-tracker/design/approved-ui-preservation.md).
 
 There is **no theme generator**. Baseline `theme/theme.json` and `tokens.css`
-retain Claude values; the CSS remains byte-identical in all three apps. QT-local
+retain Claude values; the CSS remains byte-identical in all four apps. QT-local
 `theme/exile.json` and root-scoped `exile.css` are maintained manually. Local Cinzel
 and its full license join the byte-identical font directories for parity.
 The concept PNG remains documentation only.
@@ -291,6 +293,15 @@ meets the readability floors, and compares Claude with a base tag pixel for
 pixel (`--legacy-base`): `npm --prefix apps/waystone-roller run corner-safety`
 and `npm --prefix apps/crafting-helper run corner-safety`, recorded in each
 app's `docs/<app>/design/review-steel-masonry.md`.
+
+**Expedition Helper** carries the same byte copies under
+`apps/expedition-helper/theme/` and its own steel rules in `src/steel.css`. Its
+main window is the one window with the frame and masonry; its labels over the
+game have neither, as Crafting Helper's reveal labels. Claude is chosen in the main
+window's foot. It had no look before these two, so there is no base to compare
+Claude with, and it asked for no art. `npm --prefix apps/expedition-helper run
+corner-safety` checks both windows; the audit is
+[`review-pages.md`](expedition-helper/design/review-pages.md).
 
 The [rendered review](quest-tracker/design/review-approved-ui.md) records actual
 screens, checks and limitations. Content/token tests establish their stated

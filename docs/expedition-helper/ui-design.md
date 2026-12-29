@@ -7,17 +7,20 @@ and the last list in words. The labels answer one question, *"which of these is
 worth the most, and how sure is that?"*; the main window answers *"is it
 working, with which prices, and what did the last list hold?"*.
 
-This is the direction the pages follow, written before any page exists. Its
+The direction was written before the pages, and the pages are built to it. Its
 critique, the alternatives and what was decided:
-[`design/review-direction.md`](design/review-direction.md). The product brief:
-[`PRODUCT.md`](../../apps/expedition-helper/PRODUCT.md). The labels start from
+[`design/review-direction.md`](design/review-direction.md); the audit of the built
+pages: [`design/review-pages.md`](design/review-pages.md). The product brief:
+[`PRODUCT.md`](../../apps/expedition-helper/PRODUCT.md); the guide:
+[`README.md`](README.md). The labels start from
 Crafting Helper's reveal badges
 ([its `ui-design.md`](../crafting-helper/ui-design.md) § "Reveal badges") and
 keep their shape, type and grounds, so the two apps read as one family.
 
-Every size below is the label's own. **No size, colour or place of the game's
-panel is established yet**: what is known was read off pictures, and nothing
-is coded from them (§ "Not established").
+Every size below is the label's own. The game's panel, its places, sizes and
+colours, was measured in the owner's screenshots
+([research](expedition-helper-research.md) § "The Runeshape Combinations panel").
+**The labels have not been seen over the game yet** (§ "Not established").
 
 ## Principles
 
@@ -86,6 +89,13 @@ One or two lines. The tag comes first when there is one, then the row's answer.
 | no row has a price | none | none when each label gives its own reason; else the reason |
 | the dearest row, and every row equal to it, scrolled out of view | none on any visible row | where it is, and its value |
 
+- **"Since the panel opened" starts over** whenever the app may have missed
+  another list: the panel closed, another window came to the front, the game's
+  window changed size, the switch moved, or no look saw the list for more than
+  2 seconds. It does so too when a read does not continue what is remembered as a
+  scroll would, with two known rows at least still in view. Rows read before
+  then no longer count, so `Best` can fall back to `Highest known` until the list
+  is scrolled through again.
 - **Equal means equal as written.** The row with the highest value leads; every
   row whose label would show the same amount shares its tag. Two labels reading
   `1.25 Divine` with `Best` on one of them would look like a mistake, and the
@@ -191,17 +201,21 @@ figures. At scale 1:
   group need 95 px, of the second 175 (`under 0.1 Exalted, few trades`), and
   the longest ordinary note 151. In a box of 160 px that ordinary cheap row
   would shrink the whole set, the 12 px one to less than 12 px. The built page
-  measures them again.
+  measures the same ([review](design/review-pages.md) § "The longest words").
 - The box is fixed by the kind of words, because Rust places the labels before
   the page draws them. Words that outgrow it all the same are drawn at the
   size that fits, one factor for the set, as on the reveal badges; `12500
-  Exalted, scroll down` needs 161 px and fits. Words are never cut.
+  Exalted, scroll down` needs 161 px and fits. Words are never cut. In the
+  12 px set that can mean less than 12 px, for an amount of six figures in
+  Exalted Orbs beside narrow labels only: `125000 Exalted`, in an hour without
+  a Divine Orb price, is drawn at 11.4 px.
 - Boxes follow the display's scale, not the client's height, and not Windows'
   text size setting; the main window is the place that grows with it.
 - **Rows closer together than the labels are high**: if two labels would stand
   less than 4 px apart, the whole set is drawn once smaller, at 12 px type
   (6/7 of every size: 24 and 40 px high). If that does not fit either, no label
-  is shown and the main window says so. No third layout, no text under 12 px.
+  is shown and the main window says so. There is no third layout, and no text
+  under 12 px but for the one case above.
 
 Contrast on the label's ground, `--color-panel-bg` at `--opacity-default`
 (0.92), computed over white and over black: Exile's primary 13.0:1 and 15.7:1,
@@ -217,7 +231,7 @@ game's tooltip.** The three places compared:
 | Place | For | Against | |
 |---|---|---|---|
 | Beside the panel, always | One column, level with the rows, whatever they hold. What the owner asked for ("next to them") and preferred for the reveal labels | The game opens a hovered row's tooltip in the same place, so the labels would cover its text | rejected |
-| Inside the row | Nearest to the reward; free of the tooltip | Free room in a row is not established, and it hangs on the number of tiles and the length of the name, so the tightest row would decide for the list and labels would change place from list to list, which the owner disliked in Crafting Helper. The labels would lie in the picture the app reads | rejected |
+| Inside the row | Nearest to the reward; free of the tooltip | Free room differs from row to row, with the number of tiles and the length of the name, so the tightest row would decide for the list and labels would change place from list to list, which the owner disliked in Crafting Helper. The labels would lie in the picture the app reads | rejected |
 | Beside the panel, giving way to the tooltip | As the first, and the tooltip is never covered | While the mouse is on the list, the values are only in the main window | **chosen** |
 
 The place:
@@ -231,9 +245,10 @@ The place:
   list's edge gets none until it is scrolled in.
 - It is all of the set or none of it. No room to the right of the panel inside
   the client: no labels, and the main window says so. There is no second place:
-  the panel is docked at the left edge.
+  the panel is docked at the left edge of the game's picture (measured:
+  [research](expedition-helper-research.md) § "Sizes, scale and the black bars").
 - Distances are at scale 1 and follow the display's scale. No label leaves the
-  game's client.
+  game's client, and none stands in what the app copies of it.
 
 **Giving way.** While the mouse pointer is on the list, all labels and the note
 are gone; they come back when it leaves.
@@ -259,24 +274,26 @@ are gone; they come back when it leaves.
 ### When they show
 
 All of these hold: the switch is on, the game is in front, the list of a
-Remnant is open, its rows were read twice alike, the pointer is not on the
-list, and every label has room. They go on the first look at which one of them
-stops holding: another list, a scrolled one, a closed panel. They appear,
+Remnant is open, its rows were read twice alike (a look that shows the picture
+just read counts as the second), the pointer is not on the list, and every label
+has room. They go on the first look at which one of them stops holding: another list, a scrolled one, a closed panel. They appear,
 change and go in place, with no fade and no motion. The list the hideout's
 Runeshape Tome opens gets no labels.
 
-**While labels are up, each look copies the list**, not only the small area
-that tells whether one is open. In the pictures of it that area shows the same
-art for every list, so a scroll changes nothing in it.
+**While a list is open, each look copies the list's area** and not the small one
+that tells whether one is open. The small one shows the same art for every list
+(measured), so a scroll changes nothing in it.
 
 ### Known limits
 
-Both are kept as they are.
+Both are kept as they are. The guide has the others
+([`README.md`](README.md) § "Known limitations").
 
 - **Windows' scale above 100 %.** The labels grow with it and the game's rows do
-  not. Two rows 47 px apart, as read off a picture of the list at 1920 × 1080,
-  have room for two-line labels at 100 % in the 12 px set only, and at 125 % not
-  at all: no label is shown then, and the main window says so.
+  not. The closest rows are 47 px apart at 1920 × 1080 and 63 at 2560 × 1440
+  (measured). Two neighbours with labels of two lines then have room at 1080 in
+  the 12 px set at 100 % and not at all at 125 %, and at 1440 up to 125 % and not
+  at 150 % (computed): no label is shown then, and the main window says so.
 - **A Remnant's own rune bar.** The game draws it beside the panel, so a label
   can lie over a part of it. Clicks go through the label.
 
@@ -305,7 +322,11 @@ One view fixture and one preview each.
 480 × 680 by default, resizable, usable from 400 × 480. Exile draws the steel
 frame flush with the window's edges, 48 px corners, over the masonry; nothing
 is painted over the frame's art. Title, status line and foot stay; the middle
-is the one part that scrolls. From the top:
+is the one part that scrolls. Two exceptions, from the audit of the built pages
+([review](design/review-pages.md) § "Where the pages depart from"): in a page
+under 420 px high, which takes a larger text size, everything scrolls as one; and
+in a Windows contrast theme the masonry and Exile's own select and switch give way
+to plain ones. From the top:
 
 1. **Expedition Helper** (`h1`), and under it the **status line**: what the app
    is doing now, or what keeps it from working.
@@ -352,7 +373,7 @@ this version does not check for updates.
 | Status, game not in front | `Waiting for Path of Exile 2 to be in front.` |
 | Status, game in front, no look has worked yet | `Looking at the game.` |
 | Status, the last look that worked saw no list | `Ready: no list seen. Open one at an Expedition Remnant.` |
-| Status, first read under way, 5 seconds at most | `Reading the list.` |
+| Status, a list is open and its first read under way, 5 seconds at most. It stays while the pointer has been on the list since before any label was shown in this run | `Reading the list.` |
 | Status, labels up or away | `5 labels beside the list; they step aside for the mouse.`; one: `1 label beside the list; it steps aside for the mouse.` |
 | Status, no room | `No room for the labels: the values are below.` |
 | Status, the app cannot look or read | § "When the app cannot look or read" |
@@ -384,7 +405,8 @@ these is said on the status line, in the warning colour, with a leading `!`:
 |---|---|
 | Windows has no English OCR; asked once, at the start, and the app then does not look at all | `! Can't read any list: Windows has no English OCR. Add it in Windows, then start the app again.` |
 | A call failed | `! Can't <what>: <call> failed.` `<what>` is `find the game's window`, `see the game`, `read the list` or `show the labels`; `<call>` is the system call's own name, as in the log (`BitBlt`) |
-| The game is in front, and the app knows no place for the list in a window of its size | `! Can't look for the list: its place is not known for a game window of 1280x720. Try another size.` The size is the game's client area in pixels |
+| The app's own watch ended, by an error in it or because its thread did not start. Nothing looks at the game until the app is started again | `! Can't see the game: the app's own watch failed.` |
+| The game is in front, and the app knows no place for the list in a window of its size | `! Can't look for the list: its place is not known for a game window of 1920x1200. Try another size.` The size is the game's client area in pixels |
 | 10 black copies in a row, about 5 seconds | `! Can't see the game: 10 black copies in a row. It has to run windowed or borderless.` |
 | The small area says that a list is open, and two looks in a row find no rows in it | `! Can't read the list: something like it is open, but no rows were found in it.` |
 | Rows found, and not one of them gave any text | `! Can't read the list: its 5 rows gave no text. Open it again for another try.`; one: `its one row gave no text` |
@@ -413,12 +435,14 @@ these is said on the status line, in the warning colour, with a leading `!`:
   list does not clear it, nor does leaving the game: with one screen, the
   player sees the main window only while the game is not in front. Only the
   line for no rows goes at the first look that sees that panel closed, since it
-  may not have been a list.
-- **One line at a time**, the first that holds: off, no English OCR, a failed
-  call, a size without a known place, black copies, a list that did not read,
-  then the ordinary states. The size comes before black copies because the line
+  may not have been a list. The line for the watch's end stays until the app is
+  started again.
+- **One line at a time**, the first that holds: off, the watch's end, no English
+  OCR, a failed call, a size without a known place, black copies, a list that did
+  not read, then the ordinary states. The size comes before black copies because the line
   for those asks for a windowed game, which may be what brought the new size.
-  Switching off and on forgets every failure but the missing OCR.
+  Switching off and on forgets every failure but the missing OCR and the watch's
+  end.
 - Rows that gave no text still get their labels, `Can't read this one`; the
   status line then gives the failure and not the count.
 
@@ -433,8 +457,8 @@ One fixture and one preview each: `empty` (nothing read yet, `Ready`), `best`,
 `off`, `not-in-front`, `first-look`, `no-room`, `long-list` (more rows than
 fit); and for the app that cannot look or read, `no-ocr`, `call-failed`,
 `black-copies`, `list-no-rows`, `list-no-text`, `list-unsettled`. A size
-without a known place has none: the page draws it as it does `black-copies`, in
-other words.
+without a known place and the watch's end have none: the page draws them as it
+does `black-copies`, in other words.
 
 ## Accessibility
 
@@ -444,26 +468,39 @@ other words.
   regions. The rows are not announced; the table is there to be read.
 - The labels take no focus and are not announced. Everything they say is in the
   last list, which follows Windows' text size setting, as the labels cannot.
-- Text contrast at least 4.5:1, no text under 12 px, usable at text 200 %.
+- Text contrast at least 4.5:1 (measured on the built pages: 6.4:1 at the least on
+  a label, 7.6:1 in the main window), no text under 12 px but for the case in
+  § "Sizes", usable at text 200 %.
 - No motion beyond the family's 120 ms control transitions, none under
   `prefers-reduced-motion`, and none on the labels.
 
 ## Not established
 
-Each of these is open until the named step closes it. None may be filled in
-from the pictures the panel was first seen in.
+What the screenshots of 2026-12-28 answered, and what stays open. The sections
+named are the [research doc](expedition-helper-research.md)'s; a session in the
+game is written down in its § "Live sessions".
+
+Answered:
+
+| Was open | What was measured | Where |
+|---|---|---|
+| The panel's right edge, the rows' heights and distances | At 2560 × 1440, 1920 × 1080 and 3440 × 1417 every length follows the client's height; two lines fit at 100 % scale, at 1080 in the 12 px set | § "Sizes, scale and the black bars", § "Rows" |
+| Whether the panel is docked left | Yes, at the left edge of the game's picture, which at 3440 × 1417 starts behind a black bar | the same |
+| Whether other parts of the game's screen stand right of the panel | Yes: a Remnant's own rune bar and its button (§ "Known limits") | § "Live 1" |
+| Whether the scrollbar shows that all rows were seen | It shows on the list of 14 rows and not on the one of 7, and its thumb tells which end is reached. The app calls an end reached only when the outermost row agrees | § "Scrollbar" |
+
+Open:
 
 | Open | What rests on it | Closed by |
 |---|---|---|
-| The panel's right edge, the rows' heights and distances at each client size | whether two lines fit a row's distance (50 px at scale 1; 44 for the 12 px set) | Live procedure 1, `panel` |
-| Whether the tooltip opens only for the row under the mouse, right of the panel, in our client | giving way by the pointer | the hovered shot of Live procedure 1; Live procedure 2, step S3 |
+| Whether every tooltip opens only for the row under the mouse, right of the panel. One was seen: from the panel's right edge, starting above its row and reaching below it (§ "The row under the mouse, and its tooltip") | giving way by the pointer | a session in the game |
 | What a gamepad does: a row chosen with no mouse on the list may open the tooltip under the labels | the same | not planned; a known limit until tried |
-| Whether other parts of the game's screen stand right of the panel, at the lower rows or beside the title | the labels' column and the note's place | Live procedure 1's shots |
-| Whether the scrollbar shows that all rows were seen | how often a bare `Best` can appear at all | Live procedure 1, `panel` |
+| Whether the list can change in place while it is open. It was **not observed**: choosing a combination closes the list, and the first eight rows were the same when it was opened again (§ "Live 1") | the rows remembered since the panel opened. If it does change, a row that is gone could keep `Best` from a visible one until the list closes | not planned; a known limit until seen |
+| Other sizes: 3440 × 1440 without a title bar, clients lower than 1080, and when the game draws black bars (§ "Not established") | whether the list is found there. Where its place is wrong, no label shows | a screenshot at that size |
 | Whether the small area can come back black with nothing wrong (a loading screen, a dark map) | how often the line for black copies shows without cause; its words are true either way | not planned; a known limit until tried |
-| Whether an open list reads twice alike well within 5 seconds | whether the line for unsettled rows shows only when something is wrong | Live procedure 2 |
+| Whether an open list reads twice alike well within 5 seconds | whether the line for unsettled rows shows only when something is wrong | a session in the game |
 | Whether one answer of the feed lists everything that traded in its hour | no words here: a reward or a league missing from the answer is said to be missing from the data (§ "Why a row has no price") | not planned; [`rewards-data.md`](rewards-data.md) § "Not established" |
-| How the labels look over the game | every choice of form here | Live procedure 2 |
+| How the labels look over the game | every choice of form here | a session in the game |
 
 ## Not in this version
 

@@ -4,7 +4,8 @@
 of a Runeshape combination: its name, its kind, the id GGG's Currency Exchange
 feed knows it by or the reason it has none, the page that was read and the day
 it was read. The developer tool `tools/expedition_helper/rewards.py` writes it;
-the app only reads it.
+the app only reads it. How the app gets from a row to a value:
+[the guide](README.md) § "How a value is made".
 
 Labels used below: **measured** (counted or read by the tool named beside it),
 **static reading** (read in a file, never watched in the game), and **not
@@ -126,13 +127,17 @@ holds and not what was traded or what a reward is worth
   entry shows as `Skill Level 20: <name>`, that `Animus Splinters` (page class
   `Meta Skill Gem`) shows as `Skill:`, and that rows such as `Unique Ring` show
   poe2db's exact words, and with or without a quantity, has not been seen in
-  our client. The reader is to leave a row it cannot match unread, so a wrong
-  wording should cost a label and not show a wrong price.
+  our client. The app leaves a row it cannot match unread (`eh-core`'s `row.rs`:
+  the nearest name has to be near and clearly nearer than any other, with the same
+  `Lesser`, `Greater` or `Perfect` and the same numbers), so a wrong wording should
+  cost a value and not show a wrong price.
 - **Whether poe2db lists every reward**, or the ones the current patch offers.
 - **Whether the feed's answer is complete.** This hour held exactly 5,000
   markets, and so did the hour 1798470000 read earlier the same day. A round
   number twice may be a cap that cuts the list, so "not listed" is not proof
-  that an item cannot be sold.
+  that an item cannot be sold. A cut could also take one of an item's markets
+  and leave the others: its price would then rest on a part of its trades, and
+  nothing would show it.
 - **Why no Vision Rune is listed.** Their three ids were in neither of those two
   hours. Whether nobody listed one, the answer was cut, or poe2db's ids are out
   of date is open.

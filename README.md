@@ -1,7 +1,8 @@
 # ExilePact2
 
-Tools and mods for Path of Exile 2, three apps: the quest tracker, the
-waystone roller and the crafting helper.
+Tools and mods for Path of Exile 2, four apps: the quest tracker, the
+waystone roller, the crafting helper and the expedition helper, which is not
+released yet.
 
 The [shared UI design system](docs/ui-design-system.md) is the approved visual
 direction, implemented in Quest Tracker as its default compact steel Exile theme; current
@@ -181,6 +182,36 @@ npm --prefix apps/crafting-helper run release
 # -> apps/crafting-helper/target/release/Crafting Helper.exe
 ```
 
+## Expedition helper
+
+`Expedition Helper.exe` says what each Runeshape combination is worth while you
+choose one at an Expedition Remnant. When the game's list opens, a click-through
+label beside each row gives the reward's value, the price of one times the
+quantity, and the most valuable row is marked: `Best` when every row has a price
+and the whole list was seen, `Highest known` when something is missing. A row
+that has no price says why. It reads the list from the game's window with
+Windows' own OCR: two looks a second at one small spot while no list is open,
+none while the game is not in front. Its window holds the switch, the league and
+the last list in words. At every start it asks GGG's public Currency Exchange
+data (`web.poecdn.com`) once for one hour's prices; otherwise it makes no network
+request. It sends the game nothing and reads no game memory. **It is not released
+and has not been tried in the game yet**; there is no download and no update
+check.
+
+- Guide (what the labels mean, what a look costs, privacy, known limitations):
+  [`docs/expedition-helper/README.md`](docs/expedition-helper/README.md)
+- Requirements: Windows 10 or 11, 64-bit, with the WebView2 runtime; an
+  English game client; Windows' English OCR and the game windowed or
+  borderless.
+
+To build it from source, with the same toolchain:
+
+```sh
+npm --prefix apps/expedition-helper ci            # only when apps/expedition-helper/node_modules is missing
+npm --prefix apps/expedition-helper run release
+# -> apps/expedition-helper/target/release/Expedition Helper.exe
+```
+
 ## Repository layout
 
 | Path | What it holds |
@@ -191,11 +222,14 @@ npm --prefix apps/crafting-helper run release
 | `tools/waystone_roller/` | Developer-only: the release cutter and the poe2db Waystones data tool. |
 | `apps/crafting-helper/` | The crafting helper: the app logic, the item text parser, the crafting engine and the screen watch as Rust crates (the screen watch takes the quest tracker's `qt-screen` and `qt-capture` by path), the Tauri glue, the Svelte UI, the blueprints and the modifier data. |
 | `tools/crafting_helper/` | Developer-only: the poe2db modifier data extractor (`poe2db.py`, which also prints what a refresh changed), the trade stat mapper (`trade_stats.py`, which writes `data/trade-stats.json`), the slot model (`slot_model.py`, a stdlib model of how crafting routes use an item's free slots, checked against the engine's case file), the price tools (`price_ids.py`, which writes `data/price-ids.json`, the item ids GGG's exchange data names; `price_feed.py`, a one-request probe of that data; `cost_model.py`, a stdlib model of a price and a route's cost, checked against the engine's case files), the weight comparison (`coe2_weights.py`, offline: poe2db's spawn weights beside a hand-saved snapshot of Craft of Exile 2's data, tier by tier, writing `docs/crafting-helper/weight-comparison.md` and checking the shipped weights against it), and the release cutter (`release.py`). |
-| `apps/shared/` | The update code the three apps share, a Cargo workspace of its own: `ep-net`, the only network code, and `ep-update`, the check, the install and the signature check ([`docs/app-updates.md`](docs/app-updates.md)). |
+| `apps/expedition-helper/` | The expedition helper: the rules from a row's text to a value, the reader of the game's list and the app logic as Rust crates (the reader takes the quest tracker's `qt-screen` by path, the glue its `qt-capture`), the Tauri glue, the Svelte UI and the reward table. |
+| `tools/expedition_helper/` | Developer-only: the reward table's tool (`rewards.py`, which writes `data/rewards.json` from poe2db). |
+| `apps/shared/` | The code the apps share, a Cargo workspace of its own: `ep-net`, the only network code; `ep-update`, the check, the install and the signature check, for the three released apps; and `ep-prices`, the rule from one hour of GGG's exchange data to a price, for the crafting helper and the expedition helper ([`docs/app-updates.md`](docs/app-updates.md)). |
 | `.github/workflows/` | The three release builds (the quest tracker's, the waystone roller's and the crafting helper's), and the opt-in AI review. |
 | `docs/quest-tracker/` | The quest tracker's guide, research note and design. |
 | `docs/waystone-roller/` | The waystone roller's guide, research note and UI design. |
 | `docs/crafting-helper/` | The crafting helper's guide, UI design, research note and crafting mechanics, and what Path of Exile 2 1.0 ([`patch-1-0.md`](docs/crafting-helper/patch-1-0.md)) and 1.0.1 ([`patch-1-0-1.md`](docs/crafting-helper/patch-1-0-1.md)) changed for crafting. |
+| `docs/expedition-helper/` | The expedition helper's guide, UI design, reward data and research note. |
 | `docs/RUNTIME_DATA_MODELS.md` | Facts about the game that every mod can use, each labelled measured or read. |
 | `tools/`, `tests/` | The tests for all of the above, and the agent tooling's own tools. |
 | `AGENTS.md`, `.claude/`, `.codex/`, `docs/agents/`, `docs/tools/` | The rules and tooling for coding agents. |
@@ -213,15 +247,20 @@ npm --prefix apps/waystone-roller test
 npm --prefix apps/crafting-helper run build                                      # the same three steps for the crafting helper
 cargo test --manifest-path apps/crafting-helper/Cargo.toml --locked --workspace
 npm --prefix apps/crafting-helper test
-cargo test --manifest-path apps/shared/Cargo.toml --locked --workspace           # the shared update crates
+npm --prefix apps/expedition-helper run build                                    # the same three steps for the expedition helper
+cargo test --manifest-path apps/expedition-helper/Cargo.toml --locked --workspace
+npm --prefix apps/expedition-helper test
+cargo test --manifest-path apps/shared/Cargo.toml --locked --workspace           # the shared crates
 ```
 
-No test opens a window, reads a real `Client.txt` or reads the real
-clipboard.
+No test here opens a window, reads a real `Client.txt` or reads the real
+clipboard. A test that needs the real screen or screenshots of the game is
+marked ignored and runs only when it is asked for.
 
 ## Releases
 
-Each app is released on its own, from the tip of `main`, by tagging it:
+Each app but the expedition helper, which has no release tooling yet, is
+released on its own, from the tip of `main`, by tagging it:
 
 ```sh
 py -3 -m tools.quest_tracker.release cut --push      # the quest tracker
