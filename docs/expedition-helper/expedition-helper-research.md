@@ -212,11 +212,11 @@ rule switched off, to see the tests fail (measured).
 ### Names in the client
 
 Static reading: client strings in the owner's local extraction, files dated
-2026-12-13. `Runeshape Combinations`, `Choose a combination to inscribe`,
-`Inscribe the Runeshapes`, `Open Runeshape Tome`, `Search unlocked Recipes`,
-`You have not discovered this recipe yet`. A row's reward follows one of four
-templates: `{0}x {1}`, `Skill: {0}`, `Support: {0}`, `Skill Level {0}: {1}`. Only
-the first was seen on screen.
+2026-12-13. The panel is named `Runeshape Combinations`; its other captions (the
+prompt, the button, the Tome link, the search box and the undiscovered-recipe
+notice) are not used by the reader and are not copied here. A row's reward follows
+one of four templates: `{0}x {1}`, `Skill: {0}`, `Support: {0}`,
+`Skill Level {0}: {1}`. Only the first was seen on screen.
 
 ### Not established
 
