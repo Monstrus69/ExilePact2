@@ -1,8 +1,7 @@
 # ExilePact2
 
 Tools and mods for Path of Exile 2, four apps: the quest tracker, the
-waystone roller, the crafting helper and the expedition helper, which is not
-released yet.
+waystone roller, the crafting helper and the expedition helper.
 
 The [shared UI design system](docs/ui-design-system.md) is the approved visual
 direction, implemented in Quest Tracker as its default compact steel Exile theme; current
@@ -184,22 +183,37 @@ npm --prefix apps/crafting-helper run release
 
 ## Expedition helper
 
-`Expedition Helper.exe` says what each Runeshape combination is worth while you
+`Expedition Helper.exe` (`Expedition.Helper.exe` as a release download) says what
+each Runeshape combination is worth while you
 choose one at an Expedition Remnant. When the game's list opens, a click-through
 label beside each row gives the reward's value, the price of one times the
 quantity, and the most valuable row is marked: `Best` when every row has a price
 and the whole list was seen, `Highest known` when something is missing. A row
 that has no price says why. It reads the list from the game's window with
 Windows' own OCR: two looks a second at one small spot while no list is open,
-none while the game is not in front. Its window holds the switch, the league and
-the last list in words. At every start it asks GGG's public Currency Exchange
-data (`web.poecdn.com`) once for one hour's prices; otherwise it makes no network
-request. It sends the game nothing and reads no game memory. **It is not
-released**; it was tried in the game in one session, on 2026-12-29. There is no
-download and no update check.
+none while the game is not in front. Its window holds the switches, the league and
+the last list in words. Two switches, both off by default, allow it to ask a
+server: *Get prices* asks GGG's public Currency Exchange data (`web.poecdn.com`)
+for one hour's prices when you turn it on and then once at each start, and until
+then the labels say `No price`; *Automatically check for updates* asks GitHub
+whether a newer version is out. That check also runs when you press *Check now*,
+and a signed newer version is installed when you press its button
+([`docs/app-updates.md`](docs/app-updates.md)); otherwise the app makes no network
+request. (WebView2, Microsoft's runtime that draws its windows, connects on its
+own: see the guide's Known limitations.) It sends the game nothing and reads no
+game memory. It was tried in the game in one session, on 2026-12-29, before the
+two switches were built.
 
-- Guide (what the labels mean, what a look costs, privacy, known limitations):
+- Guide (what the labels mean, what a look costs, privacy, known limitations,
+  release notes):
   [`docs/expedition-helper/README.md`](docs/expedition-helper/README.md)
+- Download: the latest Expedition Helper release on the
+  [releases page](https://github.com/S-Borkowski/ExilePact2/releases?q=expedition-helper);
+  a version appears there once it is published. Each release has
+  `Expedition.Helper.exe` (GitHub's name for `Expedition Helper.exe`, and the page
+  lists it as `Expedition Helper`), `SHA256SUMS.txt` and the exe's signature
+  `Expedition.Helper.exe.minisig`; there is no installer, and a newer version
+  installs from the app.
 - Requirements: Windows 10 or 11, 64-bit, with the WebView2 runtime; an
   English game client; Windows' English OCR and the game windowed or
   borderless.
@@ -223,9 +237,9 @@ npm --prefix apps/expedition-helper run release
 | `apps/crafting-helper/` | The crafting helper: the app logic, the item text parser, the crafting engine and the screen watch as Rust crates (the screen watch takes the quest tracker's `qt-screen` and `qt-capture` by path), the Tauri glue, the Svelte UI, the blueprints and the modifier data. |
 | `tools/crafting_helper/` | Developer-only: the poe2db modifier data extractor (`poe2db.py`, which also prints what a refresh changed), the trade stat mapper (`trade_stats.py`, which writes `data/trade-stats.json`), the slot model (`slot_model.py`, a stdlib model of how crafting routes use an item's free slots, checked against the engine's case file), the price tools (`price_ids.py`, which writes `data/price-ids.json`, the item ids GGG's exchange data names; `price_feed.py`, a one-request probe of that data; `cost_model.py`, a stdlib model of a price and a route's cost, checked against the engine's case files), the weight comparison (`coe2_weights.py`, offline: poe2db's spawn weights beside a hand-saved snapshot of Craft of Exile 2's data, tier by tier, writing `docs/crafting-helper/weight-comparison.md` and checking the shipped weights against it), and the release cutter (`release.py`). |
 | `apps/expedition-helper/` | The expedition helper: the rules from a row's text to a value, the reader of the game's list and the app logic as Rust crates (the reader takes the quest tracker's `qt-screen` by path, the glue its `qt-capture`), the Tauri glue, the Svelte UI and the reward table. |
-| `tools/expedition_helper/` | Developer-only: the reward table's tool (`rewards.py`, which writes `data/rewards.json` from poe2db). |
-| `apps/shared/` | The code the apps share, a Cargo workspace of its own: `ep-net`, the only network code; `ep-update`, the check, the install and the signature check, for the three released apps; and `ep-prices`, the rule from one hour of GGG's exchange data to a price, for the crafting helper and the expedition helper ([`docs/app-updates.md`](docs/app-updates.md)). |
-| `.github/workflows/` | The three release builds (the quest tracker's, the waystone roller's and the crafting helper's), and the opt-in AI review. |
+| `tools/expedition_helper/` | Developer-only: the reward table's tool (`rewards.py`, which writes `data/rewards.json` from poe2db) and the release cutter (`release.py`). |
+| `apps/shared/` | The code the apps share, a Cargo workspace of its own: `ep-net`, the only network code; `ep-update`, the check, the install and the signature check, for all four; and `ep-prices`, the rule from one hour of GGG's exchange data to a price, for the crafting helper and the expedition helper ([`docs/app-updates.md`](docs/app-updates.md)). |
+| `.github/workflows/` | The four release builds (the quest tracker's, the waystone roller's, the crafting helper's and the expedition helper's), and the opt-in AI review. |
 | `docs/quest-tracker/` | The quest tracker's guide, research note and design. |
 | `docs/waystone-roller/` | The waystone roller's guide, research note and UI design. |
 | `docs/crafting-helper/` | The crafting helper's guide, UI design, research note and crafting mechanics, and what Path of Exile 2 1.0 ([`patch-1-0.md`](docs/crafting-helper/patch-1-0.md)) and 1.0.1 ([`patch-1-0-1.md`](docs/crafting-helper/patch-1-0-1.md)) changed for crafting. |
@@ -259,13 +273,13 @@ marked ignored and runs only when it is asked for.
 
 ## Releases
 
-Each app but the expedition helper, which has no release tooling yet, is
-released on its own, from the tip of `main`, by tagging it:
+Each app is released on its own, from the tip of `main`, by tagging it:
 
 ```sh
 py -3 -m tools.quest_tracker.release cut --push      # the quest tracker
 py -3 -m tools.waystone_roller.release cut --push    # the waystone roller
 py -3 -m tools.crafting_helper.release cut --push    # the crafting helper
+py -3 -m tools.expedition_helper.release cut --push  # the expedition helper
 ```
 
 The tag `quest-tracker-v<version>` starts
@@ -277,7 +291,11 @@ which builds `Waystone Roller.exe` and attaches it as `waystone-roller.exe`;
 `crafting-helper-v<version>` starts
 [`.github/workflows/crafting-helper-release.yml`](.github/workflows/crafting-helper-release.yml),
 which builds `Crafting Helper.exe` and attaches it as
-`Crafting.Helper.exe` and, for 0.1.x copies, as `crafting-helper.exe`. Each
+`Crafting.Helper.exe` and, for 0.1.x copies, as `crafting-helper.exe`;
+`expedition-helper-v<version>` starts
+[`.github/workflows/expedition-helper-release.yml`](.github/workflows/expedition-helper-release.yml),
+which builds `Expedition Helper.exe` and attaches it as
+`Expedition.Helper.exe`. Each
 builds on a Windows runner, signs
 the app's exe with the release key (the repository secret
 `TAURI_SIGNING_PRIVATE_KEY`; without it the run fails and no release is

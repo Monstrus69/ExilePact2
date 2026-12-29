@@ -6,6 +6,11 @@ Accepted, 2026-12-28. Adds a second app beside
 [ADR 0003](0003-crafting-helper-prices-from-the-exchange-feed.md), which goes
 on deciding for Crafting Helper alone and is not superseded.
 
+Superseded in part, 2026-12-29: the app no longer asks at every start without a
+switch; it asks only with *Get prices* on, which is off by default
+([ADR 0009](0009-expedition-helper-asks-only-when-switched-on.md)). The rest
+stands.
+
 ## Context
 
 Expedition Helper writes a value beside each Runeshape combination while the

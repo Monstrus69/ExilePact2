@@ -222,8 +222,8 @@ figures. At scale 1:
   the longest ordinary note 151, the one for prices turned off 172. In a box of
   160 px that ordinary cheap row would shrink the whole set, the 12 px one to
   less than 12 px. The built page measures the same
-  ([review](design/review-pages.md) § "The longest words"); the note for prices
-  turned off was measured in the direction's mock.
+  ([review](design/review-pages.md) § "The longest words"), the note for prices
+  turned off included (its longer line is 153 px).
 - The box is fixed by the kind of words, because Rust places the labels before
   the page draws them. Words that outgrow it all the same are drawn at the
   size that fits, one factor for the set, as on the reveal badges; `12500
@@ -382,11 +382,12 @@ whether the app looks at the screen, *Get prices* whether it asks GGG,
 says what it says, whatever the others are.
 
 **Why 720 high.** Scrolled to its top, the window shows a list of seven priced
-rows whole. Drawn in the direction's mock, the seventh row then ends 58 px above
-the edge of the part that scrolls in Exile and 100 in Claude, and the heading
-*Updates* shows below, which tells that there is more. With the line under a
-qualified result it ends 38 and 82 px above; at 680 that line would cut the seventh
-row by 2 px in Exile. On a first start everything fits without scrolling.
+rows whole. On the built page (measured in headless Edge, 100 % scale) the seventh
+row then ends 50 px above the edge of the part that scrolls in Exile and 92 in
+Claude, and the heading *Updates* shows whole below it, which tells that there is
+more. With the line under a qualified result the row ends 30 and 74 px above, and in
+Exile the heading is just out of sight; at 680 that line would cut the seventh row by
+10 px in Exile. On a first start everything fits without scrolling.
 
 ### The prices switch
 
@@ -398,13 +399,15 @@ because it governs both.
 
 - when the switch is turned on, unless the app already holds the answer for the
   hour it would ask for, or GGG has asked it to wait, or sent something it could not
-  read, for that same hour;
+  read, for that same hour. A request that got no answer is sent again;
 - once at each start, with the switch on.
 
 Nothing else sends one: no timer, no league, no list, no other setting. So the
 help's "when turned on" is the most it can be. Turned off and on within the hour,
 the answer held is used again at once; after a newer hour is out, off and on asks
-for that one. Turned off while a request is out, the answer is kept and not shown.
+for that one. Turned off before the request has left, none is sent; turned off while
+it is out, its answer is kept and not shown, and turned on again meanwhile, no second
+one goes out.
 
 With prices off:
 
@@ -424,15 +427,15 @@ scrolled to. From the top:
    GitHub whether a newer version is out: when turned on, at each start, then once a
    day. Downloads nothing until you press the install button. Off: contacts GitHub
    only when you press a button here." To stay at three lines the help leaves
-   out two rules of the shared updater, which the guide has to say (below, "When an
-   automatic check goes out").
+   out two rules of the shared updater, which the guide gives (below, and
+   [there](README.md#command-reference), "When an automatic check goes out").
 2. **The check's line**, and under it **the install's line** when it has one, as
    the two tables below give them. An available version's line has 500 weight. A
    failure starts with `!`, in the warning colour, and its wrapped lines hang after
    the mark.
 3. **The download**, only while one runs: a flat bar, the numbers (`6.7 MB of
-   12.3 MB`) and **Cancel**, in one row that may wrap. If the size is not known
-   there are the numbers of what came and no bar.
+   12.3 MB`, in KB under one MB) and **Cancel**, in one row that may wrap. If the
+   size is not known there is the number of what came and no bar.
 4. **The buttons**: the install's own first, when there is one, then **Check now**,
    which is always there.
 
@@ -496,7 +499,8 @@ How they behave:
   family's disabled colours are not used: their words would have 2.3:1 in Exile.
 - ***Cancel* is beside the bar and not where the install button was**, so a second
   click on that button cannot stop what the first one began. If the button with the
-  focus goes away, the focus moves to *Check now*, which is resting then.
+  focus goes away, the focus moves to *Check now*, which rests while an install runs.
+  The page scrolls to it only if the keyboard was used.
 - **A newer version is said in the foot too**, which never scrolls away:
   `Version 1.0.0, 1.1.0 is available`. Under a long list the section is out of sight.
   Nothing about an update is ever said beside the game's list.
@@ -504,7 +508,9 @@ How they behave:
 The buttons are the family's, `--size-button` high (28 px in Claude, 32 in Exile):
 plain ones on `--color-action-secondary-bg`, the primary one on
 `--color-action-primary-bg` at 700 weight, one primary at most. The bar is 8 px
-high, `--color-edit-accent` on `--color-panel-sunken`.
+high, `--color-edit-accent` on `--color-panel-sunken`, with a 1 px edge in
+`--color-panel-divider`, since Exile's track is as dark as its panel; a Windows
+contrast theme keeps the native bar.
 
 ### Last list
 
@@ -639,16 +645,18 @@ For the prices switch, two more, by their fixtures' full names:
 
 And for the updates section one per state, `window-updates-<state>`, each drawn
 over the view of `window-prices-off`, its own part in
-`fixtures/app-settings/<state>.json`:
+`fixtures/app-settings/<state>.json`; the preview is `/?state=updates-<state>`. In
+them 1.0.0 runs and 1.3.0 is the newer version, the one the shared signature
+fixtures are signed for:
 
 | State | Check | Install |
 |---|---|---|
 | `window-updates-idle` | not checked yet | none |
 | `window-updates-checking` | checking, *Check now* resting | none |
 | `window-updates-up-to-date` | the latest version | none |
-| `window-updates-available` | 1.1.0 is available, in the foot too | the install button |
+| `window-updates-available` | 1.3.0 is available, in the foot too | the install button |
 | `window-updates-no-release` | no release published | none |
-| `window-updates-failed` | `!` and the reason, 1.1.0 still known | the install button |
+| `window-updates-failed` | `!` and the reason, 1.3.0 still known | the install button |
 | `window-updates-install-unsigned` | available | the line, no button |
 | `window-updates-install-downloading` | available | the bar, the numbers, *Cancel*; *Check now* resting |
 | `window-updates-install-verifying` | available | the line; *Check now* resting |
@@ -706,7 +714,7 @@ Open:
 | Whether the small area can come back black with nothing wrong (a loading screen, a dark map). The line for it showed once in the session, for two seconds; what the game showed then was not noted (§ "Live 2") | how often the line for black copies shows without cause; its words are true either way | not planned; a known limit until seen again |
 | Whether one answer of the feed lists everything that traded in its hour | no words here: a reward or a league missing from the answer is said to be missing from the data (§ "Why a row has no price") | not planned; [`rewards-data.md`](rewards-data.md) § "Not established" |
 | How the labels that the shots do not hold look over the game: `Best` alone, the two for a tie, `few trades`, and the ones before the prices came or without any. Only the previews and the page tests show them | nothing but their look; they share the form of the ones seen | not planned |
-| How the note for prices turned off looks over the game. Only its mock was seen, over flat colours | nothing but its look; it has the form of the notes that were | the first session with the switch |
+| How the note for prices turned off looks over the game. Only the preview and the page tests show it | nothing but its look; it has the form of the notes that were seen | the first session with the switch |
 | An update installed by the running app. None of the family's apps has run one from a real release ([`app-updates.md`](../app-updates.md)) | the lines from `verifying` on, and the restart; `ep-update`'s tests hold the steps | the second release of the app |
 | Whether the labels leave when the switch is turned off with a list open. No list was open when it was (§ "Live 2") | nothing drawn; `eh-app`'s tests hold it (`nothing_is_copied_with_the_switch_off`) | not planned |
 

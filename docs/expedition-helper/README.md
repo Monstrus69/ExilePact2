@@ -3,28 +3,42 @@
 A small app for Path of Exile 2 that says what each Runeshape combination is
 worth while you choose one at an Expedition Remnant. When the game's list opens,
 a label appears beside each row with the reward's value, and the most valuable
-row is marked. Prices come from Grinding Gear Games' public Currency Exchange
-data, asked for once when the app starts. The app reads the screen and that one
-answer; it sends the game no key, click or movement and reads no game memory.
+row is marked.
 
-**Not released.** The app was tried in the game in one session, on 2026-12-29
-([what it showed](expedition-helper-research.md) § "Live 2"); what it did not show
-is under [Known limitations](#known-limitations). There is no download, update
-check or installer: build it from this checkout
-([Working on the app](#working-on-the-app)).
+**Turn on *Get prices* to see values.** They come from Grinding Gear Games' public
+Currency Exchange data, and the app asks for it only with that switch on. It is
+off by default, and until then the labels say `No price`. The app reads the screen
+and that data; it sends the game no key, click or movement and reads no game
+memory.
+
+**Download**: a version's exe is on the
+[releases page](https://github.com/S-Borkowski/ExilePact2/releases?q=expedition-helper)
+once it is published there. The page lists it as `Expedition Helper`, and it
+downloads as `Expedition.Helper.exe`. There is no installer: run the file. A newer
+version installs from the app ([Overview](#overview)). To build it yourself, see
+[Working on the app](#working-on-the-app).
+
+The app was tried in the game in one session, on 2026-12-29
+([what it showed](expedition-helper-research.md) § "Live 2"), before *Get prices*
+and the section *Updates* were built. What it did not show is under
+[Known limitations](#known-limitations).
 
 - UI design, with every word on a label or a line: [`ui-design.md`](ui-design.md);
   its reviews: [before the pages](design/review-direction.md),
   [of the built pages](design/review-pages.md),
   [of the two switches and the updates section](design/review-release.md), before
-  they are built
+  they were built
 - What was measured of the game's list, and how:
   [`expedition-helper-research.md`](expedition-helper-research.md); the facts any
   mod can use: [`RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md)
   § "Runeshape combinations panel (on screen)"
 - The rewards and their exchange ids: [`rewards-data.md`](rewards-data.md)
-- Why the prices come from this feed, at every start:
-  [ADR 0008](../adr/0008-expedition-helper-prices.md)
+- Why the prices come from this feed:
+  [ADR 0008](../adr/0008-expedition-helper-prices.md); why the app asks only when
+  it is switched on:
+  [ADR 0009](../adr/0009-expedition-helper-asks-only-when-switched-on.md)
+- How an update is checked and installed, the same in the four apps:
+  [`app-updates.md`](../app-updates.md)
 
 ## Overview
 
@@ -35,12 +49,31 @@ check or installer: build it from this checkout
 - **They step aside for the mouse.** While the pointer is on the list or its
   scrollbar, no label shows, because the game opens the row's tooltip in the same
   place. Take the mouse off the list to see them again.
-- **The main window** has the switch *Label the combinations* (on by default),
-  the league, a line that says which hour the prices are from and how old that
-  is, the last list in words, and the theme (*Exile*, the default, or *Claude*).
-  Its status line says what the app is doing or what keeps it from working.
-  Closing the window quits the app. Only one copy runs; starting a second brings
-  the first to the front.
+- **The main window** has three switches, the league, a line that says which hour
+  the prices are from and how old that is, the last list in words, the section
+  *Updates*, and the theme (*Exile*, the default, or *Claude*). Its status line
+  says what the app is doing or what keeps it from working. Closing the window
+  quits the app. Only one copy runs; starting a second brings the first to the
+  front.
+- **The three switches do not depend on each other.** *Label the combinations*, on
+  by default, says whether the app looks at the screen; *Get prices*, off by
+  default, whether it asks GGG for prices; *Automatically check for updates*, off
+  by default, whether it asks GitHub for a newer version by itself.
+- **Prices, only with your permission.** With *Get prices* on, the app asks once
+  when you turn it on, and then once at each start. There is no refresh button and
+  no timer: for newer prices, turn the switch off and on once a later hour is out
+  ([How a value is made](#how-a-value-is-made)). With the switch off no price is
+  used anywhere, not even one that the app still holds. The labels and the last
+  list then say `No price`, the note beside the list says where to turn prices on,
+  and the league you chose is the only one offered.
+- **Updates, only when you ask.** *Check now* asks GitHub once whether a newer
+  Expedition Helper is published. With *Automatically check for updates* on, the
+  app also asks when you turn that on, at each start, and then once a day. A check
+  downloads nothing. When it finds a newer version, the foot of the window says so
+  and the section has the button *Install <version> and restart*. Only that button
+  downloads the new exe; the app checks its signature against the key built into
+  it, puts the new exe in place of the running one and restarts. When a step fails,
+  the window says why, with *Try again*, and the running app is untouched.
 - **Only the list of a Remnant** gets labels. The hideout's Runeshape Tome shows
   the same rows, and the app leaves it alone.
 
@@ -57,7 +90,7 @@ What a label says:
 | `No price` / `none in the hour's data` | GGG's data for that hour gives no price for it in your league |
 | `No price` / `not in the app's data` | The app knows no exchange id for it: skill and support gems, quest items and a few others |
 | `No price yet` | The prices are still being asked for |
-| `No price`, with a note | There are no prices in this run; the note gives the reason |
+| `No price`, with a note | The app has no prices to use: they are off, or its last request brought none. The note gives the reason |
 | `Can't read this one` | The row or its quantity did not read. The app does not guess |
 
 A list of one row gets its value and no tag. A note stands above or below the
@@ -100,31 +133,68 @@ Takes no arguments.
 | `EXPEDITION_HELPER_DIR` | The folder for `settings.json` and `diag.log`. Unset or empty: `%LOCALAPPDATA%\ExilePact2\expedition-helper\`. A folder inside a git checkout is refused: the app then runs on its defaults, saves nothing and writes no log. |
 
 - `settings.json`: `schema` (1), `enabled` (*Label the combinations*; anything but
-  `false` loads it on), `league` (as GGG's data writes it, 1 to 64 characters;
+  `false` loads it on), `prices` (*Get prices*) and `check_updates` (*Automatically
+  check for updates*), each on only when it is saved as `true`, so a file without
+  them loads both off, `league` (as GGG's data writes it, 1 to 64 characters;
   anything else loads `Conquerors of Wraeclast`) and `theme` (`"exile"` or
   `"claude"`; anything else loads Exile). Written at each change, through a
   temporary file renamed over the old one.
 - `diag.log`: one line per event, with the UTC time, moved to `diag.log.1` when it
   reaches 1 MiB:
-  - `start: ...` (version, switch, theme) and `stop: after <n> s`.
+  - `start: ...` (version, the three switches, theme) and `stop: after <n> s`.
+  - `prices: switched on` or `prices: switched off`.
   - `prices: asking for the hour starting <unix time>`, then the answer's status,
     how many markets it holds, how many are in your league and how many leagues are
-    offered, or why there is no price; or that nothing was asked because of the
-    clock.
+    offered, or why there is no price.
+  - `prices: nothing was asked, <reason>` when prices were turned on and there was
+    nothing to ask for: a request is out already, the answer held is the latest
+    there is, GGG has asked to wait or sent something the app did not understand for
+    that same hour, or the PC's clock is behind. `prices: not sent, they were
+    switched off first` when the switch went off before the request had left.
   - `status: ...` whenever the status line changes, with its words.
   - `watch: the game is in front, <width>x<height>`, with a remark when the app
     knows no place for the list in that size.
   - `list: rows <a> to <b> of <n> read, ...`: whether that is all of the list, and
     for each row on the screen its reward, quantity, price of one, value and the
-    words of its label. A list that did not change is written once.
+    words of its label. A list that did not change is written once. For a row that
+    did not read it says why: `no text`, `no quantity`, `no name near enough` (the
+    OCR misread the name, or the app's table lacks the reward), `two names too
+    close`, `a tier that does not fit`, `a number that does not fit` or `an extra
+    word`.
+  - `watch: a row of the list is <n> px high and clear of the view's edges; ...`: a
+    row of a height the app does not know ([Known limitations](#known-limitations)),
+    once per height for each open list that held still.
   - `watch: minute: ...`: what the looks of a minute cost
     ([What a look costs](#what-a-look-costs)). Of minutes in a row without a copy
     only the first is written.
   - `labels: ...` about the label window, and `error: ...` with the call that
     failed.
+  - `updates: ...`, the lines of the shared update code, as in the sister apps:
+    `automatic checks turned on` or `off`; `check started (manual)` or
+    `(automatic)`, then what it found or `check failed: <reason>`; for an install,
+    `install of <version> started`, `signature of <version> checked`, `replaced the
+    running exe with <version>, restarting` and, after the `stop` line, `started the
+    new version`, or `install failed: <reason>`, `install cancelled`, `install
+    refused: <reason>` or `restart failed: ...`. At every start one `cleanup: ...`
+    line says what was left of an install.
 
-  No line holds text read off the screen, the name of a league or anything about
-  your account or character.
+  No line holds text read off the screen, the name of a league, a web address,
+  anything of GitHub's answer but the version it names, or anything about your
+  account or character.
+
+**When an automatic check goes out.** With *Automatically check for updates* on,
+and no check or install running:
+
+- when you turn it on and at each start, if no check has started yet in this run of
+  the app. So turning it on after *Check now* sends nothing at once;
+- 24 hours after the last check started, by either way;
+- an hour after an automatic check failed, and again each hour while they fail. A
+  *Check now* that failed does not bring the next one forward.
+
+The app saves no time of a check. The newest version is the highest one published
+under a tag `expedition-helper-v<major>.<minor>.<patch>`, drafts and prereleases
+left out. Every line and reason the section can show is in
+[`ui-design.md`](ui-design.md) § "Updates".
 
 ### npm scripts
 
@@ -132,16 +202,17 @@ Run from `apps/expedition-helper/`, or with `npm --prefix apps/expedition-helper
 
 | Script | What it does |
 |---|---|
-| `npm run dev` | The pages alone in a browser, over the view fixtures: `http://127.0.0.1:1423/?state=<state>` for the main window, `/labels.html?state=<state>` for the labels, `&theme=claude` for the other theme, and for the labels `&scene=bright` or `dark`. The states are listed in [`ui-design.md`](ui-design.md) § "Label states" and § "Window states". |
+| `npm run dev` | The pages alone in a browser, over the view fixtures: `http://127.0.0.1:1423/?state=<state>` for the main window, `/labels.html?state=<state>` for the labels, `&theme=claude` for the other theme, and for the labels `&scene=bright` or `dark`. For the section *Updates*, over a first start: `/?state=updates-<state>`. The states are listed in [`ui-design.md`](ui-design.md) § "Label states" and § "Window states". |
 | `npm run build` | Type-checks the pages and writes `dist/`, which the executable embeds. Needed before any `cargo` build of the `expedition-helper` package. |
 | `npm test` | The pages' tests, in jsdom. |
 | `npm run start` | The app under `tauri dev`. |
-| `npm run corner-safety` | Draws every state of both windows in the installed Edge, headless, in both themes and at several scales, and fails when words are cut, a box is out of place, text is under 12 px or content lies over the Exile frame. `-- --only <text>` runs the cases whose name contains the text (`labels`, `window`). |
+| `npm run corner-safety` | Draws every state of both windows in the installed Edge, headless, in both themes and at several scales, and fails when words are cut, a box is out of place, text is under 12 px or content lies over the Exile frame. `-- --only <text>` runs the cases whose name contains the text (`labels`, `window`, `prices-off`, `window-updates`). |
 | `npm run release` | `tauri build --no-bundle`: `target/release/Expedition Helper.exe`. |
 
-The developer tool that writes the reward table, `py -3 -m
-tools.expedition_helper.rewards`, is described in [`rewards-data.md`](rewards-data.md)
-§ "Refreshing it".
+Two developer tools: `py -3 -m tools.expedition_helper.rewards` writes the reward
+table ([`rewards-data.md`](rewards-data.md) § "Refreshing it"), and `py -3 -m
+tools.expedition_helper.release` cuts a release
+([Working on the app](#working-on-the-app), "Cutting a release").
 
 ## How a value is made
 
@@ -164,14 +235,16 @@ tools.expedition_helper.rewards`, is described in [`rewards-data.md`](rewards-da
    Orb up.
 
 The price is one past hour's average, not an offer. The hour is the one before the
-last that ended, so it ended one to two hours before the app started. An app left
-open keeps the prices of its start, and the prices line says how old they are;
-start it again for newer ones.
+last that ended, so it ended one to two hours before the app asked. An app left open
+keeps its prices, and the prices line says how old they are. For newer ones, turn
+*Get prices* off and on, or start the app again. Within the same hour, off and on
+sends nothing and shows the prices held again, since GGG's answer would be the same.
 
-**The league** is `Conquerors of Wraeclast` until you pick another. One answer
-covers every league, so a change asks for nothing. Private leagues and the two
-named `Early Access` are not offered. The app never changes the league by itself:
-when the hour holds no trades for it, the prices line says so.
+**The league** is `Conquerors of Wraeclast` until you pick another. The others'
+names come with GGG's answer, so with *Get prices* off only yours is offered. One
+answer covers every league, so a change asks for nothing. Private leagues and the
+two named `Early Access` are not offered. The app never changes the league by
+itself: when the hour holds no trades for it, the prices line says so.
 
 ## What a look costs
 
@@ -220,24 +293,48 @@ high (measured 2026-12-29).
 
 ## Privacy
 
-- **One request per start, and no other.** When the app starts it asks GGG's
-  public exchange data for one hour: `GET
+- **The app itself sends nothing until you allow it.** *Get prices* and
+  *Automatically check for updates* are both off by default. With both off, and no
+  button in the section *Updates* pressed, the app sends no request at all. This is
+  about the app's own requests: WebView2, Microsoft's runtime that draws the
+  windows, connects on its own, as measured for the quest tracker
+  ([its guide](../quest-tracker/README.md) § "Known limitations"), and no switch
+  here governs that.
+- **With *Get prices* on: one request to GGG when you turn it on, and one at each
+  start.** It asks GGG's public exchange data for one hour: `GET
   https://web.poecdn.com/api/currency-exchange/poe2/<hour>`, where `<hour>` is the
-  unix time the hour started at. This happens at every start, also with *Label the
-  combinations* off, and there is no setting against it: without prices the app has
-  nothing to say. It never asks a second time in the same run, not after a failure
-  and not for another league.
-- **What the request carries**: `Accept: application/json`, `User-Agent:
+  unix time the hour started at. Turning the switch on sends nothing while a request
+  is out, or when GGG has already answered for that hour; a request that got no
+  answer is sent again. Nothing else sends one: no timer, no failure, no other
+  league, no list. If you turn the switch off while a request is out, its answer is
+  kept in memory and not used.
+- **What that request carries**: `Accept: application/json`, `User-Agent:
   ExilePact2-expedition-helper` and the `Accept-Encoding` (gzip) that Windows adds.
-  No version, no machine detail, no cookie and no credential. It goes over HTTPS on
-  port 443 through Windows' own WinHTTP and proxy settings, follows no redirect,
-  and ends after 20 s or 16 MiB. GGG's server sees your IP address, the hour and
-  those headers. The answer stays in memory, as prices, until the app closes.
-- **No update check** and no other address: `ep-net`, which the apps share, holds
-  the only network code (`tests.test_expedition_helper_guard`). WebView2,
-  Microsoft's runtime that draws the windows, connects on its own, as measured for
-  the quest tracker ([its guide](../quest-tracker/README.md) § "Known
-  limitations").
+  It follows no redirect, and ends after 20 s or 16 MiB. The answer stays in memory,
+  as prices, until the app asks for a newer hour or closes.
+- **An update check: one request to GitHub**, when you press *Check now*, and with
+  *Automatically check for updates* on also at the times given above
+  ([Command reference](#command-reference)): `GET
+  https://api.github.com/repos/S-Borkowski/ExilePact2/releases?per_page=30`, with
+  `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28` and the
+  same `User-Agent`. The answer is read up to 2 MiB within 20 s, used only to find
+  the newest release, and never saved or logged.
+- **An install: two downloads, and only after you press its button**, the signature
+  and then the exe: `GET
+  https://github.com/S-Borkowski/ExilePact2/releases/download/expedition-helper-v<version>/Expedition.Helper.exe.minisig`
+  and the same path ending `Expedition.Helper.exe`, with `Accept:
+  application/octet-stream` and the same `User-Agent`. GitHub answers each with a
+  redirect; the app follows that one alone, only over HTTPS to
+  `release-assets.githubusercontent.com` or `objects.githubusercontent.com`, and
+  never logs the address. Each download stops at the size the release lists (at most
+  64 MiB for the exe, 4 KiB for the signature), after 30 s without a byte, or after
+  15 minutes in all.
+- **Every request** goes over HTTPS on port 443 through Windows' own WinHTTP and
+  proxy settings, with no app version, no machine detail, no cookie and no
+  credential in its headers. The server sees your IP address, the address asked for
+  and those headers. `ep-net`, which the apps share, holds the only network code,
+  and the app's own code reaches it in one file
+  (`tests.test_expedition_helper_guard`).
 - **The screen.** Only the two areas above are copied, and only while the window in
   front is titled exactly `Path of Exile 2`. That is asked again after each copy, and
   a copy that another window may have got into is dropped without a look. Copies and
@@ -250,11 +347,15 @@ high (measured 2026-12-29).
   own thread's CPU time.
 - **Nothing is sent to the game**: no key, click, mouse movement or window message,
   and no change of focus. The app opens no other process, reads no game memory or
-  file and installs no hook.
+  file and installs no hook. The one program it ever starts is its own new version,
+  after an install you asked for.
 - **What it writes**: `settings.json`, `diag.log` and `diag.log.1` in its folder
   ([Command reference](#command-reference)). The log names the rewards of the lists
-  it read, with their values. WebView2 keeps its own profile in
-  `%LOCALAPPDATA%\net.exilepact2.expedition-helper\`.
+  it read, with their values. An install also writes beside the exe:
+  `<exe>.download` while it downloads, deleted when the install fails or is
+  cancelled, and `<exe>.old`, the replaced exe, which the next start removes. Both
+  take the running exe's own name, and an update keeps that name. WebView2 keeps its
+  own profile in `%LOCALAPPDATA%\net.exilepact2.expedition-helper\`.
 
 ## Working on the app
 
@@ -262,15 +363,17 @@ high (measured 2026-12-29).
 |---|---|
 | `apps/expedition-helper/crates/eh-core/` | The rules, with no screen, clock or network: a row's text to a quantity and a reward (`row.rs`), its value and which row is best (`worth.rs`), what is remembered of a list that scrolls (`memory.rs`), the reward table (`rewards.rs`). |
 | `apps/expedition-helper/crates/eh-watch/` | The reader: where the panel is in a window of a given size (`layout.rs`), whether it is open (`check.rs`), its rows and their text (`rows.rs`, `reader.rs`). The OCR is given to it. |
-| `apps/expedition-helper/crates/eh-app/` | The app without Tauri: settings, league, the one price request and its tables, the watch loop (`watch.rs`), where the labels go (`place.rs`), the log, and every word both windows show (`view.rs`). |
-| `apps/expedition-helper/src-tauri/` | The Tauri glue: the two windows, the screen copies and OCR (through the quest tracker's `qt-capture`), the display scales, the request through `ep-net`. |
-| `apps/expedition-helper/src/` | The Svelte pages, the main window and the labels, and `ipc.ts`, the view's types. |
+| `apps/expedition-helper/crates/eh-app/` | The app without Tauri: settings, league, when prices are asked for and their tables (`app.rs`, `prices.rs`), when an update is checked for and what installs one (`app/updates.rs`, over the shared `ep-update`), the watch loop (`watch.rs`), where the labels go (`place.rs`), the log, and every word both windows show but the update lines (`view.rs`). |
+| `apps/expedition-helper/src-tauri/` | The Tauri glue: the two windows, the screen copies and OCR (through the quest tracker's `qt-capture`), the display scales, the three requests through `ep-net` (`net.rs`), and the restart into an installed update (`restart.rs`). |
+| `apps/expedition-helper/src/` | The Svelte pages, the main window with its section *Updates* (`UpdatesSection.svelte`) and the labels, and `ipc.ts`, the types of what the app sends them. |
 | `apps/expedition-helper/theme/` | The family's theme: byte copies of the quest tracker's tokens, Exile palette, fonts, frame and masonry. |
 | `apps/expedition-helper/data/rewards.json` | The reward table ([`rewards-data.md`](rewards-data.md)). |
 | `apps/expedition-helper/fixtures/views/` | One whole view per state of both windows, shared by the pages' tests and `eh-app`'s. |
+| `apps/expedition-helper/fixtures/app-settings/` | What the section *Updates* shows, one file per state; its `README.md` says how to write them again. |
 | `apps/quest-tracker/crates/qt-screen/`, `qt-capture/` | The quest tracker's screen crates, taken by path and unchanged: the image and the name match, the copies and Windows' OCR. |
-| `apps/shared/` | `ep-prices`, the price rule, and `ep-net`, the network code ([`app-updates.md`](../app-updates.md) § "The shared crates"). |
-| `tools/expedition_helper/` | Developer-only: the reward table's tool, `rewards.py`. |
+| `apps/shared/` | `ep-prices`, the price rule, `ep-net`, the network code, and `ep-update`, the check, the install and the signature check ([`app-updates.md`](../app-updates.md) § "The shared crates"). |
+| `tools/expedition_helper/` | Developer-only: the reward table's tool (`rewards.py`) and the release cutter (`release.py`). |
+| `.github/workflows/expedition-helper-release.yml` | The release build: from a pushed tag to a draft release. |
 
 Build and run:
 
@@ -286,12 +389,15 @@ Tests. None of these opens a window or reaches the internet:
 npm --prefix apps/expedition-helper run build                                        # needed before the workspace build
 cargo test --manifest-path apps/expedition-helper/Cargo.toml --workspace --locked     # every crate
 cargo test --manifest-path apps/expedition-helper/Cargo.toml -p eh-core --locked      # the rules alone; no build of the pages needed
+cargo test --manifest-path apps/expedition-helper/Cargo.toml -p eh-app --locked --test prices --test updates  # what is sent, and when: every request is counted in a fake
 npm --prefix apps/expedition-helper test                                              # the pages, in jsdom
 npm --prefix apps/expedition-helper run corner-safety                                 # both windows, in headless Edge
 py -3 -m unittest tests.test_expedition_helper_guard                                  # what the app may do, read off its sources
 py -3 -m unittest tests.test_expedition_helper_rewards                                # the reward table's tool
 py -3 -m tools.expedition_helper.rewards check                                        # the shipped reward table
-cargo test --manifest-path apps/shared/Cargo.toml --locked --workspace                # ep-prices and ep-net, 127.0.0.1 only
+py -3 -m unittest tests.test_expedition_helper_release                                # the release cutter and the workflow
+cargo test --manifest-path apps/shared/Cargo.toml --locked --workspace                # ep-prices, ep-net and ep-update, 127.0.0.1 only
+py -3 -m unittest tests.test_app_updates_guard                                        # the shared crates against the four apps' releases
 ```
 
 Two more have to be asked for:
@@ -307,11 +413,13 @@ Two more have to be asked for:
   and transparent, for a moment. With the game in front it also tries a copy of its
   window.
 
-`tests.test_expedition_helper_guard` reads the sources only: no input, process,
-memory or hook call anywhere; one file that asks which window is in front; one
-network call, in the glue; a label window that passes every click on and takes no
-focus; one version everywhere; every package at the quest tracker's version; and no
-picture outside the theme and the icons, so no screenshot is committed.
+`tests.test_expedition_helper_guard` reads the sources only: no input, memory or
+hook call anywhere; one file that asks which window is in front; one file that
+reaches the network, with the three requests and no other, which the glue never
+sends by itself; one process started, the app's own exe after an install; a label
+window that passes every click on, takes no focus and is told nothing of the
+updates; one version everywhere; every package at the quest tracker's version; and
+no picture outside the theme and the icons, so no screenshot is committed.
 
 **Changing the icon**: `src-tauri/icons/source.png` (the owner's own image) is the
 one source. Regenerate the icon files with
@@ -322,16 +430,57 @@ names (plus `64x64.png` and `icon.png`), then run
 before a release build: an incremental build can keep the old `icon.ico` in the exe
 (seen for the waystone roller).
 
-**Releases**: there is no release tool, workflow, signature or in-app update for
-this app yet.
+**Cutting a release.** A release is the annotated tag
+`expedition-helper-v<version>` on the tip of `main`. The version is the one in
+`apps/expedition-helper/`'s `package.json`, `package-lock.json`,
+`src-tauri/tauri.conf.json`, the workspace's `Cargo.toml` and `Cargo.lock` (the
+members `eh-core`, `eh-watch`, `eh-app` and `expedition-helper`). These must agree,
+and "Release notes" below needs a `### <version>` section for it. Merging, the
+secrets, the tag and publishing are the owner's:
+
+1. Bump the version in those files (build once so `Cargo.lock` follows), unless they
+   carry the new one already, and write the version's release notes. Land both on
+   `main` through a pull request.
+2. Confirm that the repository has the two signing secrets,
+   `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+   ([`app-updates.md`](../app-updates.md) § "The release key").
+3. On an up-to-date `main`:
+
+   ```sh
+   py -3 -m tools.expedition_helper.release check            # every version agrees; the notes exist
+   py -3 -m tools.expedition_helper.release notes 1.0.0      # the release body, as it will read
+   py -3 -m tools.expedition_helper.release cut --push       # tag HEAD and push the tag
+   ```
+
+   `cut` refuses uncommitted changes to tracked files, a HEAD that is not the tip of
+   `origin/main`, and a tag that already exists here or on the remote. Without
+   `--push` it only creates the tag and prints the push command.
+4. The pushed tag starts `.github/workflows/expedition-helper-release.yml`. It checks
+   the tag against the files, builds with Rust 1.98.1 and Node 24.19.0 on a Windows
+   runner, signs the exe with the release key, and creates a **draft** release. The
+   draft holds the built `Expedition Helper.exe` as `Expedition.Helper.exe` (GitHub
+   stores a space in a file name as a dot; the page lists it as `Expedition Helper`),
+   `Expedition.Helper.exe.minisig` (the signature the app checks before it installs
+   an update), `SHA256SUMS.txt` and the body from step 3. Without the
+   `TAURI_SIGNING_PRIVATE_KEY` secret the sign step fails the run and no release is
+   made.
+5. Open the draft on GitHub, read it, publish it, and tick "Set as the latest
+   release". The workflow never publishes.
+
+To rebuild a tag, for a failed run or a lost asset, run the workflow by hand
+(Actions › Expedition Helper Release › Run workflow) with the tag. If the release
+already exists, only its assets are replaced.
 
 ## Known limitations
 
 - **Tried in one session only**, of an hour, on one PC. Not seen there: `Best`
   alone, since every list photographed had a row without a price; a label for more
-  than one of an item, which only the log has; and the labels when the switch is
-  turned off with a list open. The values were compared with the prices the app had
-  loaded, not with what the items sold for.
+  than one of an item, which only the log has; and the labels when *Label the
+  combinations* is turned off with a list open. The values were compared with the
+  prices the app had loaded, not with what the items sold for.
+- **The switch *Get prices*, the labels without prices and the section *Updates*
+  came after that session** and were not tried in the game. Tests hold them, with
+  GGG and GitHub played by the tests.
 - **Windows' display scale above 100 %.** The labels grow with it and the game's
   rows do not. When two neighbouring rows both need two lines (a tag, or a reason
   under `No price`) and have no room for them, no label shows at all; the status
@@ -368,6 +517,7 @@ this app yet.
   way. In the session three rows of two other lists did not read either, at any
   opening the log has. What they said was not noted, and whether the OCR misread
   them or the app's reward table or row rules turned them away is not established.
+  Since then the log gives a reason for each row that did not read.
 - **Rows not seen yet**: a quantity of two digits, a quest reward, a list with one
   row, and a row of five runes or fewer whose name is too long for the room beside
   them. The app expects them as the game's own row templates word them; a row that
@@ -377,15 +527,40 @@ this app yet.
   gets no label. Unless it is the topmost row in view, the rows below it get none
   either. The app also takes it that rows are still unseen, so `More rows: scroll
   the list` stays while that row is in view, and scrolling does not clear it. No
-  such row was seen; a long name beside five runes or fewer might make one.
+  such row was seen; a long name beside five runes or fewer might make one. The log
+  names the height of one it meets in a list that held still, but a log without that
+  line does not prove that there was none.
 - **`10 black copies in a row`** came up once in the session and went by itself two
   seconds later. What the game showed then was not noted.
-- **A failed price request is not repeated.** The reason stands in the window, and
-  the next start asks again. `no answer from GGG` is also said when the server
-  answered with an error; the log has its status.
+- **A failed price request is not repeated by itself.** The reason stands in the
+  window. The app asks again at its next start, or when you turn *Get prices* off and
+  on: at once after `no answer from GGG`, and in an hour after `GGG asked to wait` or
+  `answer not understood`. `no answer from GGG` is also said when the server answered
+  with an error; the log has its status.
 - **A list that changes while it is open** was not observed. If the game does that,
   rows remembered from before could count until the list is closed.
 - **English client only**, and no labels in exclusive fullscreen.
+- **WebView2 connects on its own.** Its processes draw the app's windows and are
+  Microsoft's, outside the app's code. For the quest tracker they were seen to open
+  connections to Microsoft from a few seconds after the start, with nothing switched
+  on ([its guide](../quest-tracker/README.md) § "Known limitations"). It was not
+  measured for this app, and the same is to be expected.
+- **An install has not yet run from a real release**, in this app or in its sister
+  apps. `ep-update`'s tests prove its steps, the exchange of a running exe included,
+  against fakes and servers of their own.
+- **The update check reads the 30 most recent releases** of the repository, every
+  app's together; an older one is not seen. A network that blocks `api.github.com`,
+  `github.com` or GitHub's asset host makes a check or an install fail with its
+  reason. GitHub answers at most 60 such requests an hour from one IP address
+  (GitHub's documentation, not measured here).
+- **An install needs a folder the app can write in.** Elsewhere, under `Program
+  Files` for example, it fails at once, before any download.
+- **The replaced exe stays as `<exe>.old` until the next start**, because Windows does
+  not let a running exe be deleted. An older version after that is an earlier
+  release, downloaded by hand.
+- **Antivirus and SmartScreen behaviour is not established.** The exe has no
+  Authenticode signature, and how an antivirus treats one that downloads and renames
+  its own file was not measured.
 
 ## Maintenance triggers
 
@@ -403,24 +578,41 @@ this app yet.
   app: run `eh-core`'s and `eh-watch`'s tests, the latter with `EH_SHOTS`.
 - **A dependency bump**: keep the versions equal to the quest tracker's; the guard
   fails on any other.
+- **GitHub changing its API, its release flow or its asset host**, or the repository,
+  the tag prefix `expedition-helper-v` or the asset names changing: update the shared
+  crates and `tools/expedition_helper/release.py` together
+  ([`app-updates.md`](../app-updates.md) § "The shared crates").
+- **The signing key changing** (rotated or lost): follow
+  [`app-updates.md`](../app-updates.md) § "Rotating the key"; a copy built with the
+  old key cannot install a release signed with the new one.
 
 ## Release notes
 
 ### 1.0.0
 
-The first version, not released yet.
+The first version.
 
 - A label beside each row of the list an Expedition Remnant opens, with the
   reward's value in your league, in Exalted or Divine Orbs.
+- *Get prices*, off by default: turn it on to see values. The app then asks GGG's
+  public Currency Exchange data for one hour's prices, once when you turn it on and
+  once at each start. Until you do, the labels say `No price`, and a note beside the
+  list says where to turn prices on.
 - The most valuable row is marked `Best` when every row has a price and the whole
   list was seen, and `Highest known` otherwise, with a note that says what is
   missing.
 - A row without a price says why, and a row that did not read says so.
 - The labels step aside while the mouse is on the list, and let every click
   through.
-- A window with the on/off switch, the league, the hour and age of the prices, and
-  the last list in words. Two themes, Exile and Claude.
-- Prices from GGG's public Currency Exchange data, asked for once at each start.
+- A window with the switches, the league, the hour and age of the prices, and the
+  last list in words. Two themes, Exile and Claude.
+- Updates from the app: *Check now* asks GitHub whether a newer version is out, and
+  *Automatically check for updates*, off by default, does so by itself. A newer
+  version is installed only when you press its button, and only after its signature
+  was checked.
+- With *Get prices* and *Automatically check for updates* off, and no update button
+  pressed, the app itself sends nothing. WebView2, the Microsoft runtime that draws
+  its windows, makes connections of its own.
 - Nothing is sent to the game. While no list is open the app looks at one small
   spot of the game's window twice a second, and at nothing while the game is not in
   front.

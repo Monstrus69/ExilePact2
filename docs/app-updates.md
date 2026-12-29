@@ -1,12 +1,14 @@
 # In-app updates: the release contract, the key and the shared crates
 
-The quest tracker, the waystone roller and the crafting helper update
-themselves the same way, with one copy of the code. Each app's Settings window can check GitHub for a
-newer release of that app (*Check now*, or *Automatically check for
-updates*, off by default, which only checks). When a check finds one, the
-window's install button downloads the new exe, checks its signature against
-the public key built into the app, puts it in place of the running exe and
-restarts into it. Nothing is downloaded until the button is pressed. There
+The quest tracker, the waystone roller, the crafting helper and the expedition
+helper update themselves the same way, with one copy of the code. Each app can
+check GitHub for a newer release of itself, from its Settings window or, in the
+expedition helper, which has none, from the section *Updates* of its main window
+(*Check now*, or *Automatically check for updates*, off by default, which only
+checks). When a check finds one, the install button there downloads the new exe,
+checks its signature against the public key built into the app, puts it in place
+of the running exe and restarts into it. Nothing is downloaded until the button
+is pressed. There
 is no fallback to a release page or a browser: when a step fails, the
 window says why in one line, with *Try again*, and the running app is
 untouched; a newer release that is not signed is shown as such, with no
@@ -14,9 +16,10 @@ button.
 
 What each app shows and logs is in its own guide:
 [`quest-tracker/README.md`](quest-tracker/README.md),
-[`waystone-roller/README.md`](waystone-roller/README.md) and
-[`crafting-helper/README.md`](crafting-helper/README.md) (Overview, Command
-reference, Privacy, Known limitations). This page is what all three share: what
+[`waystone-roller/README.md`](waystone-roller/README.md),
+[`crafting-helper/README.md`](crafting-helper/README.md) and
+[`expedition-helper/README.md`](expedition-helper/README.md) (Overview, Command
+reference, Privacy, Known limitations). This page is what the four share: what
 a release must carry, why the signature is the check, the owner's key, and
 the code.
 
@@ -25,13 +28,14 @@ the code.
 A release the apps can install is a published (not draft, not prerelease)
 GitHub release of `S-Borkowski/ExilePact2` tagged
 `quest-tracker-v<major>.<minor>.<patch>`,
-`waystone-roller-v<major>.<minor>.<patch>` or
-`crafting-helper-v<major>.<minor>.<patch>`, carrying two assets:
+`waystone-roller-v<major>.<minor>.<patch>`,
+`crafting-helper-v<major>.<minor>.<patch>` or
+`expedition-helper-v<major>.<minor>.<patch>`, carrying two assets:
 
 | Asset | What it is |
 |---|---|
-| `quest-tracker.exe` / `waystone-roller.exe` / `Crafting.Helper.exe` | The app itself, as the release workflow built it. |
-| `quest-tracker.exe.minisig` / `waystone-roller.exe.minisig` / `Crafting.Helper.exe.minisig` | The exe's minisign signature, as plain text: four lines, algorithm `ED` (Ed25519 over the file's BLAKE2b-512 hash), with the trusted comment `timestamp:<t>`, `file:<asset name>` and `version:<version>`, tab-separated. |
+| `quest-tracker.exe` / `waystone-roller.exe` / `Crafting.Helper.exe` / `Expedition.Helper.exe` | The app itself, as the release workflow built it. |
+| `quest-tracker.exe.minisig` / `waystone-roller.exe.minisig` / `Crafting.Helper.exe.minisig` / `Expedition.Helper.exe.minisig` | The exe's minisign signature, as plain text: four lines, algorithm `ED` (Ed25519 over the file's BLAKE2b-512 hash), with the trusted comment `timestamp:<t>`, `file:<asset name>` and `version:<version>`, tab-separated. |
 
 **The crafting helper's names** (since 0.2.0). Its exe is built as
 `Crafting Helper.exe` (`tauri.conf.json`'s `mainBinaryName`). GitHub stores
@@ -48,6 +52,13 @@ replaces the running file under its own name, so an updated 0.1.x copy
 stays `crafting-helper.exe` (and then looks up `Crafting.Helper.exe` like
 any 0.2.0).
 
+**The expedition helper's names.** Its exe is built as `Expedition Helper.exe`
+and, for the same reason, attached and signed as `Expedition.Helper.exe`
+(`ep-net`'s `EXPEDITION_HELPER_EXE`, `ep-update`'s `EXPEDITION_HELPER.exe_name`).
+It has no legacy asset, since no copy was ever released under another name. The
+release page lists the exe under the display label `Expedition Helper`; a label
+changes only what that page shows, and the update reads the asset's name.
+
 Since 0.2.0 the quest tracker's build is `Quest Tracker.exe`; its release
 workflow publishes and signs it as `quest-tracker.exe`, and an update keeps
 the installed file's own name, whichever of the two it is.
@@ -63,9 +74,10 @@ were. A release with no exe or no `.minisig` is shown as "<version> is
 available but cannot be installed: the release is not signed." and cannot be
 installed.
 
-The three release workflows (`.github/workflows/quest-tracker-release.yml`,
+The four release workflows (`.github/workflows/quest-tracker-release.yml`,
 `.github/workflows/waystone-roller-release.yml`,
-`.github/workflows/crafting-helper-release.yml`) make the signature: their
+`.github/workflows/crafting-helper-release.yml`,
+`.github/workflows/expedition-helper-release.yml`) make the signature: their
 "Sign the exe" step runs `tauri signer sign --app-version "$VERSION"` on
 the built exe, with the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in that one step's environment,
@@ -76,8 +88,9 @@ once for `Crafting.Helper.exe` and once for the legacy
 `crafting-helper.exe`, each signed under its own name. When `TAURI_SIGNING_PRIVATE_KEY` is missing or
 empty, that step prints a `::error::` and fails the job before "Create or
 update the draft release", so the workflows never make an unsigned release.
-`py -3 -m tools.<app>.release notes <version>` names the `.minisig` in the
-release body.
+`py -3 -m tools.<app>.release notes <version>` (`quest_tracker`,
+`waystone_roller`, `crafting_helper` or `expedition_helper`) names the `.minisig`
+in the release body.
 
 What the app does with a release, in order:
 
@@ -106,8 +119,8 @@ What the app does with a release, in order:
    `swap_replaces_a_running_executable` proves the swap on a running copy of
    a test binary.
 5. **The restart**: the app quits through its own quit path, so its shutdown
-   saves as on any quit; after the shutdown it frees its global shortcut and
-   starts the exe at the path it captured when it started, with the same
+   saves as on any quit; after the shutdown it frees its global shortcut, if it
+   has one, and starts the exe at the path it captured when it started, with the same
    arguments. At every start a background thread removes `<exe>.old` and a
    stale `<exe>.download`, retrying for about 30 s while the old process may
    still be ending.
@@ -122,7 +135,7 @@ URL, a query or anything of GitHub's answer.
 **The release key is the trust anchor.** The app installs a file only when
 its signature verifies against `RELEASE_PUBLIC_KEY` in
 `apps/shared/crates/ep-update/src/release_key.rs`, a plain constant compiled
-into all three apps (never an `Option`: there is no build without a key). Whoever
+into all four apps (never an `Option`: there is no build without a key). Whoever
 holds the private half can make an exe every installed copy will accept, so
 it lives in one file on the owner's machine and in the repository secret,
 and nowhere else.
@@ -172,7 +185,7 @@ release. Done once, on 2026-10-28 (key ID `663D6EC6E2F9813A`):
 2. On GitHub, repository S-Borkowski/ExilePact2 › Settings › Secrets and
    variables › Actions, add `TAURI_SIGNING_PRIVATE_KEY` (the private key
    file's whole content) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (its
-   password). One key signs all three apps.
+   password). One key signs all four apps.
 3. Put the public key in `release_key.rs`: the `.pub` file is base64; its
    decoded text is an untrusted comment and the `RW...` key line, and the
    constant holds that key line. Never paste the private key anywhere.
@@ -198,23 +211,21 @@ next version is downloaded by hand, from a build that carries a new key.
 
 ## The shared crates
 
-The update code is a Cargo workspace of its own, `apps/shared/`, that four
-apps take as path dependencies (none lists it among its own members). The
-quest tracker, the waystone roller and the crafting helper take `ep-net` and
-`ep-update`; the expedition helper, which has no in-app update, takes `ep-net`
-and `ep-prices`. That last crate, the price rule, has nothing to do with
-updates: only an app that shows prices takes it (the crafting helper and the
-expedition helper):
+The update code is a Cargo workspace of its own, `apps/shared/`, that the four
+apps take as path dependencies (none lists it among its own members). Each of
+them takes `ep-net` and `ep-update`. The third crate, `ep-prices`, the price
+rule, has nothing to do with updates: only an app that shows prices takes it (the
+crafting helper and the expedition helper):
 
 | Crate | What it is |
 |---|---|
-| `crates/ep-net/` | The apps' only network code, over HTTPS through Windows' own WinHTTP, with the bounds and headers each guide's Privacy section lists: the release list and a release's two fixed assets, and a third request, `fetch_exchange_hour`, one ended hour of GGG's documented Currency Exchange feed (`GET https://web.poecdn.com/api/currency-exchange/poe2/<hour>`, where `<hour>` is the unix time the hour starts at and is the only part a caller chooses, refused unsent unless it is a whole hour that has been over for `EXCHANGE_SETTLE`, one hour (`ep-prices`' and `price_feed.py`'s margin), by the machine's UTC clock; `Accept` and the crafting helper's `User-Agent`, plus the gzip `Accept-Encoding` WinHTTP adds because it decompresses this answer alone; at most 16 MiB counted after decompression; no redirect followed), which only the crafting helper calls: once at each start with its *Show average cost* setting on (off by default) for the prices, and when the player clicks the refresh icon beside its League setting, for the league names alone. A second function, `fetch_exchange_hour_for_expedition_helper`, sends that same request, with the same refusals and bounds, under `EXPEDITION_HELPER_USER_AGENT` (`ExilePact2-expedition-helper`); it is for the Expedition Helper, and none of the three apps here may name it. That app is no `Product` of `ep-net`: it has no release tag or exe to name. The crafting helper sends nothing else besides GitHub's (the trade site's league list request is gone). Each request's path, headers and body cap are its own, and only the feed's asks for compression. No caller can pass a host, a path or a URL; elsewhere than Windows every request is refused as unsupported. |
-| `crates/ep-update/` | The update logic, with no network and no `unsafe`: the release-list parse, the check's state machine, the install (single-flight with the check, on a thread of its own), the signature check (`minisign-verify =0.2.5`, the one registry crate this added), the swap and the start-up cleanup, the Settings window's view and its texts, and the `updates:` lines. The product (name, tag prefix, exe name) is data: `QUEST_TRACKER`, `WAYSTONE_ROLLER`, `CRAFTING_HELPER` (with `ep-net`'s matching `CRAFTING_HELPER_USER_AGENT`, `CRAFTING_HELPER_TAG_PREFIX` and `CRAFTING_HELPER_EXE`). |
+| `crates/ep-net/` | The apps' only network code, over HTTPS through Windows' own WinHTTP, with the bounds and headers each guide's Privacy section lists: the release list and a release's two fixed assets, and a third request, `fetch_exchange_hour`, one ended hour of GGG's documented Currency Exchange feed (`GET https://web.poecdn.com/api/currency-exchange/poe2/<hour>`, where `<hour>` is the unix time the hour starts at and is the only part a caller chooses, refused unsent unless it is a whole hour that has been over for `EXCHANGE_SETTLE`, one hour (`ep-prices`' and `price_feed.py`'s margin), by the machine's UTC clock; `Accept` and the crafting helper's `User-Agent`, plus the gzip `Accept-Encoding` WinHTTP adds because it decompresses this answer alone; at most 16 MiB counted after decompression; no redirect followed), which only the crafting helper calls: once at each start with its *Show average cost* setting on (off by default) for the prices, and when the player clicks the refresh icon beside its League setting, for the league names alone. A second function, `fetch_exchange_hour_for_expedition_helper`, sends that same request, with the same refusals and bounds, under `EXPEDITION_HELPER_USER_AGENT` (`ExilePact2-expedition-helper`); only the expedition helper calls it, with its *Get prices* on (off by default): once when that is turned on, unless GGG has already answered for that hour, and once at each start. Neither of the two sends anything else besides GitHub's (the trade site's league list request is gone). Each request's path, headers and body cap are its own, and only the feed's asks for compression. No caller can pass a host, a path or a URL; elsewhere than Windows every request is refused as unsupported. |
+| `crates/ep-update/` | The update logic, with no network and no `unsafe`: the release-list parse, the check's state machine, the install (single-flight with the check, on a thread of its own), the signature check (`minisign-verify =0.2.5`, the one registry crate this added), the swap and the start-up cleanup, the Settings window's view and its texts, and the `updates:` lines. The product (name, tag prefix, exe name) is data: `QUEST_TRACKER`, `WAYSTONE_ROLLER`, `CRAFTING_HELPER`, `EXPEDITION_HELPER` (each with `ep-net`'s matching constants, such as `EXPEDITION_HELPER_USER_AGENT`, `EXPEDITION_HELPER_TAG_PREFIX` and `EXPEDITION_HELPER_EXE`). |
 | `crates/ep-prices/` | The rule from one hour of GGG's Currency Exchange feed to a price, with no network and no `unsafe`, on `serde_json` alone: the hour to ask for (`hour_to_ask`, `ASK_AFTER_END`, the floor `FEED_FLOOR`) and its end in words, an answer taken or refused with a reason that names no league (its status, `MAX_PRICE_BODY`, its shape), an item's price in Exalted Orbs by the feed's own item id or why it has none (`price_table`, `NoPrice`; the rule is [`crafting-cost-spec.md`](models/crafting-cost-spec.md) § "From the answer to a price", and the crate's tests hold it to the same `price-cases.json` as the crafting helper's), and in `league.rs` the league names an answer holds and which are left out. One answer holds every league, so an app can read it again for another league without a second request. When to ask, which items to price, the settings and the words stay in each app. The crafting helper's `prices.rs` and `league.rs` re-export it. |
 | `fixtures/` | The signature fixtures, made once with `tauri signer` and a throwaway key that was discarded (`fixtures/README.md` says how). |
 
-Each app that updates itself keeps its own glue (the transport over `ep-net`,
-the restart) and its own Settings window UI; none depends on another.
+Each app keeps its own glue (the transport over `ep-net`, the restart) and its own
+page for it; none depends on another's.
 
 Tests (none reaches the internet):
 
@@ -227,14 +238,15 @@ py -3 -m unittest tests.test_app_updates_guard                           # the s
 and nothing in the workspace is `unsafe` outside it, that `ep-prices`
 depends on `serde_json` alone and is not in the quest tracker's lock, that
 the crates name
-the repository, tag prefixes and asset names the release tooling uses, that
+the repository, tag prefixes and asset names the four apps' release tooling uses, that
 a download's redirect may reach only the two asset hosts, that the key is
 real and only the built-in one is used, and that every dependency is the
 quest tracker's pin except `minisign-verify`. Each app's own guard
 (`tests.test_quest_tracker_network`, `tests.test_waystone_roller_guard`,
 `tests.test_crafting_helper_guard`) reads the shared workspace beside the
 app. `tests.test_expedition_helper_guard` reads its own app's sources, and pins
-that `ep-net` and `ep-prices` come from this workspace.
+that `ep-net`, `ep-update` and `ep-prices` come from this workspace and which of
+its crates may take each.
 
 A change here reaches the four apps at once: run every app's test suite too
 (each guide's "Working on the app"), the expedition helper's included

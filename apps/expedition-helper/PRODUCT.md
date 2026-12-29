@@ -3,12 +3,14 @@
 <!-- impeccable:product-schema 1 -->
 
 > Expedition Helper's product brief, tracked, written before the app was built
-> and brought in line with it on 2026-12-29. The app was tried in the game in one
-> session, on that day, and is not released.
+> and brought in line with it on 2026-12-29, for its first release, 1.0.0. The app
+> was tried in the game in one session, on that day, before the switch *Get prices*
+> and the section *Updates* were built.
 > Every fact below is taken from
 > [`docs/expedition-helper/ui-design.md`](../../docs/expedition-helper/ui-design.md)
-> and the owner's request of 2026-12-28. Where this brief and `ui-design.md`
-> disagree, `ui-design.md` wins; there is no `DESIGN.md`, and `ui-design.md`
+> and the owner's requests of 2026-12-28 and 2026-12-29. Where this brief and
+> `ui-design.md` disagree, `ui-design.md` wins; there is no `DESIGN.md`, and
+> `ui-design.md`
 > with the family's `theme/` (a byte copy of the sister apps') is the one
 > design source.
 
@@ -35,14 +37,15 @@ Show what each combination is worth while the player chooses. When the
 Remnant's list opens, a label beside each row gives the reward's value, the
 price of one times the quantity, and the most valuable row is marked. Prices
 come from Grinding Gear Games' public Currency Exchange data for the league the
-player picked. A row that cannot be priced says why.
+player picked, once the player has turned them on. A row that cannot be priced says
+why.
 
 ## Operating Context
 
 - **Two windows.** The labels: transparent, always on top, click-through, never
-  focused, over the game, only while a list is open. The main window: 480 × 680
-  by default, usable from 400 × 480, with the switch, the league, the prices
-  line, the last list in words and the theme.
+  focused, over the game, only while a list is open. The main window: 480 × 720
+  by default, usable from 400 × 480, with the switches, the league, the prices
+  line, the last list in words, the updates and the theme.
 - The labels stand right of the game's panel, where the game also opens the
   hovered row's tooltip, so they step aside while the mouse is on the list.
 - Often one screen, the game in borderless fullscreen; with a second screen the
@@ -64,12 +67,19 @@ player picked. A row that cannot be priced says why.
   picture changed. The app also asks
   Windows which window is in front and where the mouse pointer is. It reads no
   game memory and sends the game no key, click or movement.
-- **Network.** One request when the app starts, to GGG's public exchange data
-  (`web.poecdn.com`). One answer covers every league. No second request while
-  the app runs, no saved prices.
+- **Network: only with permission.** Two switches, both off by default. *Get
+  prices* asks GGG's public exchange data (`web.poecdn.com`) for one hour when it is
+  turned on, then once at each start. One answer covers every league; no timer, no
+  refresh button, no saved prices. *Automatically check for updates* asks GitHub
+  whether a newer version is out; so does *Check now*, once. With both off and no
+  button pressed the app itself sends nothing (WebView2, which draws the windows,
+  makes connections of its own).
+- **Updates.** A newer version is installed only when the player presses its button,
+  and only if it is signed with the project's release key, as in the sister apps
+  ([`docs/app-updates.md`](../../docs/app-updates.md)).
 - **Prices are an hour's, and old by nature.** The window names the hour and
   its age; a price made from few trades says so.
-- **Not in this version**: updates, a hotkey, the hideout's Runeshape Tome,
+- **Not in this version**: a hotkey, the hideout's Runeshape Tome,
   which runes a row needs, prices for uniques and gems.
 - **Sizes.** Label type 14 px, 12 px where rows are tight, less only for an
   amount of six figures there (`ui-design.md` § "Sizes"); spacing on the 4 px
@@ -97,7 +107,7 @@ player picked. A row that cannot be priced says why.
 - [`docs/expedition-helper/design/review-pages.md`](../../docs/expedition-helper/design/review-pages.md),
   the audit of the built pages.
 - [`docs/expedition-helper/design/review-release.md`](../../docs/expedition-helper/design/review-release.md),
-  the critique of the two switches and the updates section, before they are built.
+  the critique of the two switches and the updates section, before they were built.
 - [`docs/expedition-helper/README.md`](../../docs/expedition-helper/README.md), the
   guide: privacy, what a look costs, known limitations.
 - Crafting Helper's
@@ -111,7 +121,9 @@ player picked. A row that cannot be priced says why.
 3. Refuse, never guess: another reward's price beside a row is the worst
    failure this app has.
 4. No price is not no worth: say why.
-5. The game's own text, tiles and tooltip come first.
+5. Nothing is asked of a server before the player allows it, and beside each switch
+   stands who is asked and when.
+6. The game's own text, tiles and tooltip come first.
 
 ## Accessibility & Inclusion
 
