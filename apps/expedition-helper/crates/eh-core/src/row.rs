@@ -62,6 +62,8 @@ pub enum WhyUnread {
     /// other fault of the name: what the OCR made of the quantity is still in
     /// front of it, and would pass for an extra word.
     NoQuantity,
+    /// Does not tell why: the OCR may have misread the name, or the table may
+    /// lack the reward.
     NoNameNear,
     /// The nearest name is not nearer than every other by [`CLEARLY`].
     TwoNamesNear,

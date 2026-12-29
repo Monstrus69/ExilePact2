@@ -542,7 +542,7 @@ release already exists, only its assets are replaced.
   for either.
 - **English client only.**
 - **The update check reads the 30 most recent releases** of the
-  repository, both apps' together; a Waystone Roller release older than the
+  repository, every app's together; a Waystone Roller release older than the
   30 newest is not seen. A network that needs a proxy Windows is not set up
   for, or that blocks `api.github.com`, `github.com` or GitHub's asset host,
   makes a check or an install fail with a one-line reason. GitHub answers

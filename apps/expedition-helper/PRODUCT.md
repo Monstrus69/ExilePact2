@@ -96,6 +96,8 @@ player picked. A row that cannot be priced says why.
   its critique and the decisions.
 - [`docs/expedition-helper/design/review-pages.md`](../../docs/expedition-helper/design/review-pages.md),
   the audit of the built pages.
+- [`docs/expedition-helper/design/review-release.md`](../../docs/expedition-helper/design/review-release.md),
+  the critique of the two switches and the updates section, before they are built.
 - [`docs/expedition-helper/README.md`](../../docs/expedition-helper/README.md), the
   guide: privacy, what a look costs, known limitations.
 - Crafting Helper's

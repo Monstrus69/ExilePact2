@@ -39,8 +39,11 @@ and what it did not is under § "Not established".
   would look like a bug, or like "worth nothing".
 - **Nothing is sent without permission.** Two switches, both off until the player
   turns them on, allow the app's requests: prices from GGG, the update check from
-  GitHub. Beside each stands who is asked and when. Apart from them only a button
-  the player presses sends anything.
+  GitHub. Beside each stands who is asked and when. Apart from them the app sends
+  something only when the player presses a button. This is about the app's own
+  requests: WebView2, Microsoft's runtime that draws the windows, makes connections
+  of its own, which no switch here governs (measured for the quest tracker,
+  [its guide](../quest-tracker/README.md) § "Known limitations").
 - **The game comes first.** No label covers the reward text, the rune tiles or
   the game's tooltip; no click or key is taken from the game; nothing moves.
 
@@ -100,10 +103,10 @@ One or two lines. The tag comes first when there is one, then the row's answer.
 
 - **"Since the panel opened" starts over** whenever the app may have missed
   another list: the panel closed, another window came to the front, the game's
-  window changed size, the switch moved, or no look saw the list for more than
-  2 seconds. It does so too when a read does not continue what is remembered as a
-  scroll would, with two known rows at least still in view. Rows read before
-  then no longer count, so `Best` can fall back to `Highest known` until the list
+  window changed size, *Label the combinations* was turned off or on, or no look
+  saw the list for more than 2 seconds. It does so too when a read does not
+  continue what is remembered as a scroll would, with two known rows at least still
+  in view. Rows read before then no longer count, so `Best` can fall back to `Highest known` until the list
   is scrolled through again.
 - **Equal means equal as written.** The row with the highest value leads; every
   row whose label would show the same amount shares its tag. Two labels reading
@@ -292,8 +295,8 @@ are gone; they come back when it leaves.
 
 ### When they show
 
-All of these hold: the switch is on, the game is in front, the list of a
-Remnant is open, its rows were read twice alike (a look that shows the picture
+All of these hold: *Label the combinations* is on, the game is in front, the list
+of a Remnant is open, its rows were read twice alike (a look that shows the picture
 just read counts as the second), the pointer is not on the list, and every label
 has room. They go on the first look at which one of them stops holding: another list, a scrolled one, a closed panel. They appear,
 change and go in place, with no fade and no motion. The list the hideout's
@@ -420,8 +423,9 @@ scrolled to. From the top:
 1. **Automatically check for updates**: a switch, off by default. Help: "Asks
    GitHub whether a newer version is out: when turned on, at each start, then once a
    day. Downloads nothing until you press the install button. Off: contacts GitHub
-   only when you press a button here." The help leaves out one thing the guide has
-   to say: after an automatic check that failed, the next one is an hour later.
+   only when you press a button here." To stay at three lines the help leaves
+   out two rules of the shared updater, which the guide has to say (below, "When an
+   automatic check goes out").
 2. **The check's line**, and under it **the install's line** when it has one, as
    the two tables below give them. An available version's line has 500 weight. A
    failure starts with `!`, in the warning colour, and its wrapped lines hang after
@@ -465,6 +469,20 @@ same in all the apps that update themselves. The reasons:
   the exchange of the two files (`the new version could not be put in place
   (permission denied)`). `ep-update` holds the whole list (`check.rs`,
   `signature.rs`, `swap.rs`, `updater.rs`).
+
+**When an automatic check goes out** (read in `ep-update`'s `updater.rs`): with the
+switch on, and no check or install running, as soon as one of these holds:
+
+- no check, automatic or by *Check now*, has started in this run of the app;
+- the last check started 24 hours ago;
+- the last check was an automatic one that failed an hour ago. If that one fails too,
+  the next is again an hour later, so while GitHub cannot be reached the app asks
+  about once an hour and not once a day.
+
+So turning the switch on sends nothing by itself when a check already started in this
+run: the next one waits for the 24 hours, or for the hour after a failed automatic
+one. A *Check now* that failed does not bring it forward. The app keeps no time
+between runs, so the next start with the switch on checks again.
 
 How they behave:
 
@@ -566,9 +584,9 @@ these is said on the status line, in the warning colour, with a leading `!`:
 
 - **`Ready` is earned by a look.** It needs English OCR and a copy of the small
   area that was taken without an error, was not black and showed no list. Until
-  one such look since the game came to the front or the switch was turned on,
-  the line is `Looking at the game.` A failed call takes `Ready` away at once,
-  black copies at the tenth in a row: a black copy is not a look that worked,
+  one such look since the game came to the front or *Label the combinations* was
+  turned on, the line is `Looking at the game.` A failed call takes `Ready` away
+  at once, black copies at the tenth in a row: a black copy is not a look that worked,
   but from the first to the ninth the status line keeps what it said.
 - **`Ready` says what was seen.** The app cannot tell a closed list from one it
   does not recognise, so it claims neither: `no list seen` with a list open on

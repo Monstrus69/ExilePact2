@@ -377,8 +377,10 @@ The game's settings file was neither backed up nor touched, at the owner's wish.
   rows in two other lists did not read either: one in a list of nine, at both
   openings the log has, and two in a list of four, at all three. They were not
   photographed, so what they said is not known, nor whether the OCR misread them or
-  the app's reward table or row rules turned them away: the log says only that a row
-  did not read.
+  the app's reward table or row rules turned them away: that session's log says only
+  that a row did not read. Since then the log gives a reason for each such row; `no
+  name near enough` still leaves open whether the OCR misread the row or the table
+  lacks the reward.
 - **A list opened again stood where it had been left**, at its end: the first look
   at each of three openings found it there (the log). The app had not seen the rows
   above since it opened, said so, and put `Highest known` on a row of 8.9 Exalted

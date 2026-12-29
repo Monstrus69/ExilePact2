@@ -15,7 +15,9 @@ check or installer: build it from this checkout
 
 - UI design, with every word on a label or a line: [`ui-design.md`](ui-design.md);
   its reviews: [before the pages](design/review-direction.md),
-  [of the built pages](design/review-pages.md)
+  [of the built pages](design/review-pages.md),
+  [of the two switches and the updates section](design/review-release.md), before
+  they are built
 - What was measured of the game's list, and how:
   [`expedition-helper-research.md`](expedition-helper-research.md); the facts any
   mod can use: [`RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md)

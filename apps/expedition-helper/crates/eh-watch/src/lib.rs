@@ -110,7 +110,11 @@ impl fmt::Debug for Row {
 
 /// A row that no edge of the view cuts and that has neither of the heights a
 /// row is known to have. Whether the game has such a row is not established,
-/// none of the owner's screenshots shows one; the log says when one is met.
+/// none of the owner's screenshots shows one. The log names one that is met in
+/// a list that settled, but a log without that line does not say there was
+/// none. No line is written when no row in view is whole (there is no list
+/// then), when the row touches an edge of the view, when its height is within
+/// the tolerance of a known one, or when the list never settles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OddRow {
     /// In the client's pixels, as are the known ones.

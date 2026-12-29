@@ -4103,7 +4103,7 @@ release already exists, only its assets are replaced.
   another output device could silence it; that was not checked.
 - **English client only.**
 - **The update check reads the 30 most recent releases** of the
-  repository, all three apps' together; a Crafting Helper release older
+  repository, every app's together; a Crafting Helper release older
   than the 30 newest is not seen. A network that needs a proxy Windows is
   not set up for, or that blocks `api.github.com`, `github.com` or GitHub's
   asset host, makes a check or an install fail with a one-line reason.

@@ -613,7 +613,10 @@ impl Watch {
     }
 
     /// One line in the log for each height of an odd row, once per list. Only
-    /// once the list settled: one look may show a row half drawn.
+    /// once the list settled, since one look may show a row half drawn. That
+    /// makes such a line rarer and does not rule it out: two reads are alike by
+    /// their whole rows ([`Read::like`]), so an odd row's height may still be a
+    /// passing one.
     fn log_odd_rows(&mut self, app: &App) {
         let Some(open) = &self.open else { return };
         for OddRow { height, known } in &open.read.odd {
