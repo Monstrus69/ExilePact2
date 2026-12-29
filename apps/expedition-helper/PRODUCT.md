@@ -4,8 +4,9 @@
 
 > Expedition Helper's product brief, tracked, written before the app was built
 > and brought in line with it on 2026-12-29, for its first release, 1.0.0. The app
-> was tried in the game in one session, on that day, before the switch *Get prices*
-> and the section *Updates* were built.
+> was tried in the game in two sessions, both on that day: an hour with the labels,
+> before the switch *Get prices* and the section *Updates* were built, and a few
+> minutes with *Get prices* and *Check now*.
 > Every fact below is taken from
 > [`docs/expedition-helper/ui-design.md`](../../docs/expedition-helper/ui-design.md)
 > and the owner's requests of 2026-12-28 and 2026-12-29. Where this brief and
@@ -53,9 +54,10 @@ why.
 - What the panel looks like (sizes, colours, whether it shows that all rows
   were seen) was measured in the owner's screenshots at three window sizes:
   [`expedition-helper-research.md`](../../docs/expedition-helper/expedition-helper-research.md).
-  How the labels look over it was seen in one session, at 2560 × 1440, 1920 × 1080
-  and 3440 × 1440 (§ "Live 2" there): each stood beside its own row, clear of the
-  list.
+  How the labels look over it was seen in two sessions: at 2560 × 1440, 1920 × 1080
+  and 3440 × 1440 (§ "Live 2" there) each stood beside its own row, clear of the
+  list; with prices off, at 2560 × 1440 (§ "Live 3"), each said `No price` and the
+  note said how to turn them on.
 
 ## Capabilities and Constraints
 

@@ -216,7 +216,7 @@ fn logged(game: &Game, what: &str) -> Vec<String> {
 
 /// In the app's own words; the labels and the main window say what they did.
 #[test]
-fn the_log_says_why_a_row_did_not_read() {
+fn an_unread_row_logs_why_and_never_its_text() {
     let mut game = Game::new();
     let texts = [
         "",
@@ -300,7 +300,7 @@ fn another_reason_does_not_keep_a_list_from_settling() {
 /// The log says once per list that a row has neither known height; the list
 /// reads, and its labels stand, as with any cut row.
 #[test]
-fn a_row_of_another_height_is_logged_once_per_list() {
+fn a_row_of_an_unknown_height_is_logged_once() {
     let with_odd = |height: i32, texts: &[&str]| {
         let ListRead::List(mut l) = list(texts, WHOLE) else {
             unreachable!()

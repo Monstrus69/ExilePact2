@@ -1276,8 +1276,9 @@ each was read, the margins and the tests:
   `Verisium Pile` stands there as its name alone, with no quantity.
 - **OCR** (measured, Windows' OCR, en-US): names read right at all three sizes;
   `1x` reads as `lx`. The handwritten title does not read. That holds for the
-  screenshots. In the live session of 2026-12-29 three rows of two lists did not
-  read at any opening logged (the app's log; not photographed). Whether the OCR
+  screenshots. In the first of the two live sessions of 2026-12-29 (§ "Live 2" of
+  the research doc) three rows of two lists did not read at any opening logged (the
+  app's log; not photographed). Whether the OCR
   misread them or the app's reward table or row rules turned them away is not
   established.
 - **Scrollbar** (measured): only on a list that does not fit, at x 736-748, a flat

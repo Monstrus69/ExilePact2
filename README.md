@@ -201,8 +201,9 @@ and a signed newer version is installed when you press its button
 ([`docs/app-updates.md`](docs/app-updates.md)); otherwise the app makes no network
 request. (WebView2, Microsoft's runtime that draws its windows, connects on its
 own: see the guide's Known limitations.) It sends the game nothing and reads no
-game memory. It was tried in the game in one session, on 2026-12-29, before the
-two switches were built.
+game memory. It was tried in the game in two sessions, both on 2026-12-29: an hour
+with the labels, before the two switches were built, and a few minutes with *Get
+prices* and *Check now*.
 
 - Guide (what the labels mean, what a look costs, privacy, known limitations,
   release notes):

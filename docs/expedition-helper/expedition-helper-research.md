@@ -401,16 +401,17 @@ The game's settings file was neither backed up nor touched, at the owner's wish.
 The app started with an empty folder, so on its defaults. No debugger on the game
 and nothing sent to it; the owner's game and app settings were not touched. The
 owner opened the list and took one screenshot. The operator moved the app's own
-switches, read its log and the text of its two windows, and listed the connections of
-the app's process from outside about five times a second, from before its window was
-up until it ended. All eleven checks passed.
+switches, read its log and the text of its two windows, and listed the TCP connections
+of the app's process from outside (Windows' `Get-NetTCPConnection`, loopback left out)
+about five times a second, from before its window was up until it ended. All eleven
+checks passed.
 
 - **Control**: the log's first list names two rewards, `3x Perfect Orb of
   Augmentation` and `1x Thrud's Might`, the two in the screenshot.
 - **With prices off and automatic checks off**, as the app starts, nothing was asked:
-  the log has no request, and the poll no connection, in the 3 minutes 50 seconds
+  the log has no request, and the poll no TCP connection, in the 3 minutes 50 seconds
   before *Get prices* was turned on. The list was open for the last two of them. That
-  the poll can see a connection is shown by the two below, caught in the same run.
+  the poll can see a TCP connection is shown by the two below, caught in the same run.
 - **What the labels say with prices off**: `No price` on both rows, and the note
   `Prices are off:` / `turn on in Expedition Helper` (the screenshot).
 - **Prices on, with the list open**: one request, answered in 356 ms with status 200
@@ -422,7 +423,7 @@ up until it ended. All eleven checks passed.
   while the list stayed open.
 - ***Check now***: one request, and the window said `No Expedition Helper release is
   published yet.`
-- **Connections**: two in all, both to port 443. One was there from the second of
+- **TCP connections**: two in all, both to port 443. One was there from the second of
   the price request and stayed open for 60 seconds, long after its answer; the other
   from the second after *Check now*, open for about 8 seconds and closing for about 19
   more. The log has one request for each.
@@ -439,7 +440,9 @@ up until it ended. All eleven checks passed.
   than the 0.656 to 0.672 s of Live 2; why is not established. The switches were moved
   in the last two of the three.
 
-**Limits of the instruments.** The poll sees the app's own process and not WebView2's,
+**Limits of the instruments.** The poll lists TCP connections only, so a name lookup or
+anything else over UDP (QUIC, for one) could not appear in it: that it saw nothing does
+not mean no traffic of any kind. It sees the app's own process and not WebView2's,
 whose connections were not measured for this app, and could miss a connection shorter
 than its step of about a fifth of a second. The values, and what the labels said after the first screenshot,
 are from the log, the label window's text and the owner's word; no screenshot has them.

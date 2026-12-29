@@ -183,7 +183,8 @@ Takes no arguments.
   No line holds text read off the screen, the name of a league, a web address, or
   anything about your account or character. Of GitHub's answers a line can hold the
   version they name, the status of one the app cannot use (`GitHub answered 500`)
-  and, when an install fails over it, the size listed for the exe.
+  and, when an install fails over the exe's size, the size listed and how much arrived
+  ([`docs/app-updates.md`](../app-updates.md)).
 
 **When an automatic check goes out.** With *Automatically check for updates* on,
 and no check or install running:
@@ -532,7 +533,7 @@ already exists, only its assets are replaced.
   them never has a plain `Best`. They may be the best choice all the same.
 - **`Verisium Pile` is always `Can't read this one`.** The game shows it without a
   quantity, and the app takes no item without one. It would have no price either
-  way. In the session three rows of two other lists did not read either, at any
+  way. In the first session three rows of two other lists did not read either, at any
   opening the log has. What they said was not noted, and whether the OCR misread
   them or the app's reward table or row rules turned them away is not established.
   Since then the log gives a reason for each row that did not read.
@@ -548,7 +549,7 @@ already exists, only its assets are replaced.
   such row was seen; a long name beside five runes or fewer might make one. The log
   names the height of one it meets in a list that held still, but a log without that
   line does not prove that there was none.
-- **`10 black copies in a row`** came up once in the session and went by itself two
+- **`10 black copies in a row`** came up once in the first session and went by itself two
   seconds later. What the game showed then was not noted.
 - **A failed price request is not repeated by itself.** The reason stands in the
   window. The app asks again at its next start, or when you turn *Get prices* off and
