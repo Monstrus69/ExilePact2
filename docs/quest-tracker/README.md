@@ -670,7 +670,10 @@ named, or `none`. The lines to look for when a quest did not advance:
   the new exe did not start (<error>)`, `error: restart: the app's own path
   is unknown`, `error: the app's own path is unknown (<error>); updates
   cannot be installed` and `error: the update cleanup thread did not start:
-  <reason>`. Nothing of GitHub's answer, and no URL, is ever logged.
+  <reason>`. No URL is ever logged. Of GitHub's answers a line
+  can hold the version they name, the status of one the app cannot use and,
+  when an install fails over the exe's size, the size listed and how much
+  arrived ([`docs/app-updates.md`](../app-updates.md)).
 - `quit: from the tray` or `quit: the window was closed`: the first quit
   request (a second writes nothing), followed by the `stop: ...` line of
   the shutdown. With the screen reader running, that line names it too
@@ -2426,7 +2429,7 @@ project):
 | `crates/qt-replay/` | The `quest-tracker-replay` CLI (`src/main.rs`), with `screen` (`src/screen.rs`) and `panels` (`src/panels.rs`: `measure`, `detect`, `grab`, `probe`); it depends on `qt-capture` for the decode and the grab. |
 | `crates/qt-app/` | Shell logic without Tauri: state lock, worker thread, commands, modes, debounced saves, command line, log discovery (`discover.rs`: the standalone folder and every Steam library from the registry and `libraryfolders.vdf`, the newest log chosen; the registry read is Windows-only through `windows-sys`, and `tests/discover.rs` replaces it), the screen reader thread and its demand (`screen`), and the panel watcher thread (`panels`), and the quest tracker's part of the update check and install (`updates.rs`: its product and tray menu over the shared `ep-update`, re-exported there; the commands `check_for_updates`, `install_update` and `cancel_update` in `app.rs`; tested in `tests/updates.rs` with a recording fake transport and a temporary folder). Tested with a fake window, emitter and clock. |
 | `src-tauri/` | Tauri glue: the `overlay` window (its capability `capabilities/default.json`: core events, core window, `allow-start-dragging` and `allow-start-resize-dragging`), `WS_EX_NOACTIVATE`, click-through, edit mode's resizing and the window's minimum size, the shortcut, single instance, the tray icon and its menu, the Settings window (label `settings`, its capability `capabilities/settings.json`), the update transport over the shared `ep-net`, the restart into an installed update and the start-up cleanup, the close request, the command wrappers. |
-| `../shared/` (`apps/shared/`) | Not part of this workspace: the update code both apps share, a Cargo workspace of its own that `qt-app` and `src-tauri` take as path dependencies. `ep-net` is the app's only network code (the release list and a release's two fixed assets over HTTPS through Windows' WinHTTP, no caller-given URL, unsupported elsewhere than Windows; its tests talk only to a server on `127.0.0.1`), and a trade-leagues request only the crafting helper calls; `ep-update` is the check, the install, the signature check, the swap and the Settings window's view and texts. See [`docs/app-updates.md`](../app-updates.md). |
+| `../shared/` (`apps/shared/`) | Not part of this workspace: the update code the apps share, a Cargo workspace of its own that `qt-app` and `src-tauri` take as path dependencies. `ep-net` is the app's only network code (the release list and a release's two fixed assets over HTTPS through Windows' WinHTTP, no caller-given URL, unsupported elsewhere than Windows; its tests talk only to a server on `127.0.0.1`); it also holds the request for one hour of GGG's Currency Exchange feed, which only the crafting helper and the expedition helper send; `ep-update` is the check, the install, the signature check, the swap and the Settings window's view and texts. See [`docs/app-updates.md`](../app-updates.md). |
 | `src/` | The Svelte 5 + TypeScript UI and its `*.test.ts`. The Settings window's page is `settings.html` with its own entry under `src/settings/` (`main.ts`, `SettingsWindow.svelte`, one component per section listed in `sections.ts`, `UpdatesSection.svelte`, its view type `view.ts`, bridge and browser preview `settings.html?state=<state>`). |
 | `theme/` | The harvested design: `theme.json`, `tokens.css`, `icons/<id>.svg`, `fonts/`. |
 | `data/quests.json` | The shipped quest data. |
@@ -3126,6 +3129,13 @@ Revisit this feature when:
   `qt-capture`'s own tests and OCR self-test (`-- --include-ignored`), as
   the crafting helper's guide says
   ([`docs/crafting-helper/README.md`](../crafting-helper/README.md) §
+  "Maintenance triggers"). Both are built into the expedition helper by path
+  too, unchanged: its `eh-core` (the name match), `eh-watch` and `eh-app` take
+  `qt-screen`, its glue takes both, and `eh-watch` takes `qt-capture` for its
+  screenshot tests. Run its `eh-core`, `eh-watch` and `eh-app` tests, the
+  `eh-watch` ones over the real shots too (`EH_SHOTS`, `-- --include-ignored`),
+  and its guard (`tests.test_expedition_helper_guard`), as its guide says
+  ([`docs/expedition-helper/README.md`](../expedition-helper/README.md) §
   "Maintenance triggers").
 - **A Rust type behind `View` or `RowChange` changes**: regenerate the view
   fixtures, update `src/ipc.ts`, and update the brief if a frame, icon or

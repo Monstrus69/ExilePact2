@@ -1,38 +1,44 @@
 //! The apps' only network code: the repository's GitHub release list and
-//! a release's fixed assets, and for the crafting helper one hour of GGG's
-//! Currency Exchange feed, fetched over HTTPS through Windows' own WinHTTP.
+//! a release's fixed assets, and for the crafting helper and the expedition
+//! helper one hour of GGG's Currency Exchange feed, fetched over HTTPS
+//! through Windows' own WinHTTP.
 //!
 //! No other crate of any app talks to the network. The public API reaches
-//! three places only, [`fetch_release_list`], [`download_asset`] and
-//! [`fetch_exchange_hour`]; the hosts, ports, paths and headers are this
-//! crate's constants, and no caller can pass a host, a path or a URL. A
+//! three places only, [`fetch_release_list`], [`download_asset`] and the
+//! feed ([`fetch_exchange_hour`] for the crafting helper,
+//! [`fetch_exchange_hour_for_expedition_helper`] for the expedition helper:
+//! one request, each under its own app's name); the hosts, ports, paths and
+//! headers are this crate's constants, and no caller can pass a host, a
+//! path or a URL. A
 //! caller names its [`Product`], and for a download a [`ReleaseTag`] (the
 //! product's tag prefix and three numbers) and an [`Asset`] (the product's
 //! exe or its `.minisig`); the feed takes the hour, a number. The update
-//! code in `ep-update`, and for the feed the crafting helper (its prices,
-//! and its league list, which it reads from the same answer), decides when
-//! a request happens and what the answer means; this crate only carries the
-//! request.
+//! code in `ep-update`, and for the feed the app that asks (its prices and
+//! its league names, which it reads from the same answer by the rule in
+//! `ep-prices`), decides when a request happens and what the answer means;
+//! this crate only carries the request.
 //!
 //! What a request sends, and nothing else:
 //!
 //! - The release list: `GET` [`PATH`] on [`HOST`], port [`PORT`], over TLS
 //!   ([`SCHEME`]), with three headers: `Accept: `[`ACCEPT`],
 //!   `X-GitHub-Api-Version: `[`API_VERSION`] and `User-Agent: ` the
-//!   product's ([`QUEST_TRACKER_USER_AGENT`], [`WAYSTONE_ROLLER_USER_AGENT`]
-//!   or [`CRAFTING_HELPER_USER_AGENT`]; GitHub refuses a request without one;
-//!   it names no version and no machine detail).
+//!   product's ([`QUEST_TRACKER_USER_AGENT`], [`WAYSTONE_ROLLER_USER_AGENT`],
+//!   [`CRAFTING_HELPER_USER_AGENT`] or [`EXPEDITION_HELPER_USER_AGENT`];
+//!   GitHub refuses a request without one; it names no version and no machine
+//!   detail).
 //! - One hour of the Currency Exchange feed: `GET` [`EXCHANGE_PATH_PREFIX`]
 //!   `<hour>` on [`EXCHANGE_HOST`], port [`PORT`], over TLS, where `<hour>`
 //!   is the unix time an hour starts at, in decimal: the only part of any
 //!   list request a caller chooses, and refused unsent ([`ExchangeError`])
 //!   unless it is a multiple of [`EXCHANGE_HOUR`] whose hour has been over
 //!   for [`EXCHANGE_SETTLE`] (an hour) by this machine's UTC clock. Three
-//!   headers: `Accept: `[`EXCHANGE_ACCEPT`],
-//!   `User-Agent: `[`CRAFTING_HELPER_USER_AGENT`] and the `Accept-Encoding`
-//!   WinHTTP adds when it is told to decompress (it names gzip; tested).
-//!   Only the crafting helper sends it; the feed's host sees the machine's
-//!   IP address, the hour and those headers.
+//!   headers: `Accept: `[`EXCHANGE_ACCEPT`], `User-Agent: ` the asking
+//!   app's ([`CRAFTING_HELPER_USER_AGENT`] or
+//!   [`EXPEDITION_HELPER_USER_AGENT`]) and the `Accept-Encoding` WinHTTP
+//!   adds when it is told to decompress (it names gzip; tested). Only those
+//!   two apps send it; the feed's host sees the machine's IP address, the
+//!   hour and those headers.
 //! - A release asset: `GET https://`[`DOWNLOAD_HOST`][`DOWNLOAD_PATH_PREFIX`]
 //!   `<tag>/<asset>`, port 443, with two headers: `Accept: `
 //!   [`DOWNLOAD_ACCEPT`] and the product's `User-Agent`. GitHub answers that
@@ -115,7 +121,7 @@ pub const MAX_EXCHANGE_BODY: usize = 16 * 1024 * 1024;
 /// An hour in seconds: a feed hour starts at a multiple of it.
 pub const EXCHANGE_HOUR: u64 = 3600;
 /// How long an hour must have been over, by this machine's UTC clock,
-/// before its request is sent: one hour, the margin the crafting helper and
+/// before its request is sent: one hour, the margin `ep-prices` and
 /// `tools/crafting_helper/price_feed.py` keep
 /// (`docs/crafting-helper/price-feed-research.md` § "The hour the app asks
 /// for"; our margin, not a time GGG states). Held here, where the request
@@ -129,12 +135,16 @@ pub const QUEST_TRACKER_USER_AGENT: &str = "ExilePact2-quest-tracker";
 pub const WAYSTONE_ROLLER_USER_AGENT: &str = "ExilePact2-waystone-roller";
 /// The crafting helper's `User-Agent`, in the same form.
 pub const CRAFTING_HELPER_USER_AGENT: &str = "ExilePact2-crafting-helper";
+/// The expedition helper's `User-Agent`, in the same form.
+pub const EXPEDITION_HELPER_USER_AGENT: &str = "ExilePact2-expedition-helper";
 /// The quest tracker's release tags: this prefix and `<major>.<minor>.<patch>`.
 pub const QUEST_TRACKER_TAG_PREFIX: &str = "quest-tracker-v";
 /// The waystone roller's release tags, in the same form.
 pub const WAYSTONE_ROLLER_TAG_PREFIX: &str = "waystone-roller-v";
 /// The crafting helper's release tags, in the same form.
 pub const CRAFTING_HELPER_TAG_PREFIX: &str = "crafting-helper-v";
+/// The expedition helper's release tags, in the same form.
+pub const EXPEDITION_HELPER_TAG_PREFIX: &str = "expedition-helper-v";
 /// The quest tracker's exe, as its releases name the asset.
 pub const QUEST_TRACKER_EXE: &str = "quest-tracker.exe";
 /// The waystone roller's exe, as its releases name the asset.
@@ -145,6 +155,10 @@ pub const WAYSTONE_ROLLER_EXE: &str = "waystone-roller.exe";
 /// 0.2.0 also carry the same exe as `crafting-helper.exe`, the name 0.1.x
 /// copies look up; this build never fetches that one.
 pub const CRAFTING_HELPER_EXE: &str = "Crafting.Helper.exe";
+/// The expedition helper's exe, as its releases name the asset. The built
+/// file is `Expedition Helper.exe`, stored with a dot in the same way; its
+/// releases carry it under this name alone.
+pub const EXPEDITION_HELPER_EXE: &str = "Expedition.Helper.exe";
 /// The suffix of an exe's signature asset (minisign's signature text).
 pub const SIGNATURE_SUFFIX: &str = ".minisig";
 
@@ -177,6 +191,7 @@ pub enum Product {
     QuestTracker,
     WaystoneRoller,
     CraftingHelper,
+    ExpeditionHelper,
 }
 
 impl Product {
@@ -186,6 +201,7 @@ impl Product {
             Product::QuestTracker => QUEST_TRACKER_USER_AGENT,
             Product::WaystoneRoller => WAYSTONE_ROLLER_USER_AGENT,
             Product::CraftingHelper => CRAFTING_HELPER_USER_AGENT,
+            Product::ExpeditionHelper => EXPEDITION_HELPER_USER_AGENT,
         }
     }
 
@@ -195,6 +211,7 @@ impl Product {
             Product::QuestTracker => QUEST_TRACKER_TAG_PREFIX,
             Product::WaystoneRoller => WAYSTONE_ROLLER_TAG_PREFIX,
             Product::CraftingHelper => CRAFTING_HELPER_TAG_PREFIX,
+            Product::ExpeditionHelper => EXPEDITION_HELPER_TAG_PREFIX,
         }
     }
 
@@ -204,6 +221,7 @@ impl Product {
             Product::QuestTracker => QUEST_TRACKER_EXE,
             Product::WaystoneRoller => WAYSTONE_ROLLER_EXE,
             Product::CraftingHelper => CRAFTING_HELPER_EXE,
+            Product::ExpeditionHelper => EXPEDITION_HELPER_EXE,
         }
     }
 }
@@ -420,7 +438,21 @@ impl From<FetchError> for ExchangeError {
 /// as gzip and returned decompressed, at most [`MAX_EXCHANGE_BODY`] bytes.
 /// One call is one request: nothing here retries.
 pub fn fetch_exchange_hour(hour: u64) -> Result<Response, ExchangeError> {
-    exchange_hour_at(&Target::exchange(), hour, unix_now())
+    exchange_hour_at(
+        &Target::exchange(CRAFTING_HELPER_USER_AGENT),
+        hour,
+        unix_now(),
+    )
+}
+
+/// [`fetch_exchange_hour`] for the expedition helper: the same request, with
+/// the same refusals and bounds, under that app's own `User-Agent`.
+pub fn fetch_exchange_hour_for_expedition_helper(hour: u64) -> Result<Response, ExchangeError> {
+    exchange_hour_at(
+        &Target::exchange(EXPEDITION_HELPER_USER_AGENT),
+        hour,
+        unix_now(),
+    )
 }
 
 /// This machine's UTC clock in unix seconds; a clock set before 1970 reads
@@ -449,8 +481,8 @@ pub(crate) fn exchange_path(hour: u64, now: u64) -> Result<String, ExchangeError
     }
 }
 
-/// [`fetch_exchange_hour`] with its place and its clock given: the tests
-/// call this with a loopback target and a fixed `now`.
+/// The feed's request with its place, its `User-Agent` and its clock given:
+/// the tests call this with a loopback target and a fixed `now`.
 pub(crate) fn exchange_hour_at(
     target: &Target,
     hour: u64,
@@ -614,13 +646,14 @@ impl Target {
         }
     }
 
-    pub(crate) fn exchange() -> Self {
+    /// The feed's request, sent as the app named by `user_agent`.
+    pub(crate) fn exchange(user_agent: &'static str) -> Self {
         Target {
             host: EXCHANGE_HOST,
             port: PORT,
             secure: SCHEME == "https",
             system_proxy: true,
-            user_agent: CRAFTING_HELPER_USER_AGENT,
+            user_agent,
             timeouts: LIST_TIMEOUTS,
             // Nor does the feed.
             redirects: NO_REDIRECT,
@@ -756,11 +789,13 @@ mod tests {
         assert_eq!(QUEST_TRACKER_USER_AGENT, "ExilePact2-quest-tracker");
         assert_eq!(WAYSTONE_ROLLER_USER_AGENT, "ExilePact2-waystone-roller");
         assert_eq!(CRAFTING_HELPER_USER_AGENT, "ExilePact2-crafting-helper");
+        assert_eq!(EXPEDITION_HELPER_USER_AGENT, "ExilePact2-expedition-helper");
         assert_eq!(MAX_BODY, 2 * 1024 * 1024);
         for (product, agent) in [
             (Product::QuestTracker, QUEST_TRACKER_USER_AGENT),
             (Product::WaystoneRoller, WAYSTONE_ROLLER_USER_AGENT),
             (Product::CraftingHelper, CRAFTING_HELPER_USER_AGENT),
+            (Product::ExpeditionHelper, EXPEDITION_HELPER_USER_AGENT),
         ] {
             let t = Target::release_list(product);
             assert_eq!(t.host, HOST);
@@ -788,12 +823,20 @@ mod tests {
         assert_eq!(MAX_EXCHANGE_BODY, 16 * 1024 * 1024);
         assert_eq!(EXCHANGE_HOUR, 3600);
         assert_eq!(EXCHANGE_SETTLE, 3600);
-        let t = Target::exchange();
+        let t = Target::exchange(CRAFTING_HELPER_USER_AGENT);
         assert_eq!(t.host, EXCHANGE_HOST);
         assert_eq!(t.port, 443);
         assert!(t.secure, "the feed is fetched over TLS only");
         assert!(t.system_proxy);
         assert_eq!(t.user_agent, CRAFTING_HELPER_USER_AGENT);
+        // The expedition helper's request is the same but for its name.
+        assert_eq!(
+            Target::exchange(EXPEDITION_HELPER_USER_AGENT),
+            Target {
+                user_agent: EXPEDITION_HELPER_USER_AGENT,
+                ..t
+            }
+        );
         // The release list's bounds, and no redirect followed.
         assert_eq!(
             t.timeouts,
@@ -822,6 +865,7 @@ mod tests {
             Product::QuestTracker,
             Product::WaystoneRoller,
             Product::CraftingHelper,
+            Product::ExpeditionHelper,
         ] {
             assert_eq!(Target::release_list(product).request, Request::RELEASE_LIST);
         }
@@ -935,19 +979,21 @@ mod tests {
             ExchangeError::NotEnded.to_string(),
             "the hour asked for has not been over for an hour by this computer's clock"
         );
-        // The public function reads the clock itself: the hour that is
+        // The public functions read the clock themselves: the hour that is
         // running now, the last ended one (over for less than an hour), and
         // one that is not whole, are refused unsent. One reading of the
         // clock, so an hour turning between two readings cannot make
         // `running` a time that is not whole.
         let now = unix_now();
         let running = now - now % 3600;
-        assert_eq!(
-            fetch_exchange_hour(running + 3600),
-            Err(ExchangeError::NotEnded)
-        );
-        assert_eq!(fetch_exchange_hour(running), Err(ExchangeError::NotEnded));
-        assert_eq!(fetch_exchange_hour(HOUR + 1), Err(ExchangeError::NotAnHour));
+        for fetch in [
+            fetch_exchange_hour,
+            fetch_exchange_hour_for_expedition_helper,
+        ] {
+            assert_eq!(fetch(running + 3600), Err(ExchangeError::NotEnded));
+            assert_eq!(fetch(running), Err(ExchangeError::NotEnded));
+            assert_eq!(fetch(HOUR + 1), Err(ExchangeError::NotAnHour));
+        }
     }
 
     #[test]
@@ -994,9 +1040,32 @@ mod tests {
             ch.download_path(Asset::Signature),
             "/S-Borkowski/ExilePact2/releases/download/crafting-helper-v0.2.0/Crafting.Helper.exe.minisig"
         );
+
+        // The expedition helper's exe is `Expedition Helper.exe`, stored with
+        // a dot in the same way.
+        let eh = ReleaseTag::new(Product::ExpeditionHelper, 1, 0, 0);
+        assert_eq!(eh.tag(), "expedition-helper-v1.0.0");
+        assert_eq!(eh.asset_name(Asset::Exe), "Expedition.Helper.exe");
+        assert_eq!(
+            eh.asset_name(Asset::Signature),
+            "Expedition.Helper.exe.minisig"
+        );
+        assert_eq!(
+            eh.download_path(Asset::Exe),
+            "/S-Borkowski/ExilePact2/releases/download/expedition-helper-v1.0.0/Expedition.Helper.exe"
+        );
+        assert_eq!(
+            eh.download_path(Asset::Signature),
+            "/S-Borkowski/ExilePact2/releases/download/expedition-helper-v1.0.0/Expedition.Helper.exe.minisig"
+        );
         // No asset name holds a character a request path would have to
         // escape, so the path above is sent as it stands.
-        for name in [QUEST_TRACKER_EXE, WAYSTONE_ROLLER_EXE, CRAFTING_HELPER_EXE] {
+        for name in [
+            QUEST_TRACKER_EXE,
+            WAYSTONE_ROLLER_EXE,
+            CRAFTING_HELPER_EXE,
+            EXPEDITION_HELPER_EXE,
+        ] {
             assert!(
                 name.bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)),
@@ -1010,6 +1079,7 @@ mod tests {
             (Product::QuestTracker, QUEST_TRACKER_USER_AGENT),
             (Product::WaystoneRoller, WAYSTONE_ROLLER_USER_AGENT),
             (Product::CraftingHelper, CRAFTING_HELPER_USER_AGENT),
+            (Product::ExpeditionHelper, EXPEDITION_HELPER_USER_AGENT),
         ] {
             let t = Target::download(product);
             assert_eq!(t.host, "github.com");
@@ -1351,6 +1421,7 @@ mod tests {
                 (Product::QuestTracker, QUEST_TRACKER_USER_AGENT),
                 (Product::WaystoneRoller, WAYSTONE_ROLLER_USER_AGENT),
                 (Product::CraftingHelper, CRAFTING_HELPER_USER_AGENT),
+                (Product::ExpeditionHelper, EXPEDITION_HELPER_USER_AGENT),
             ] {
                 let (listener, port) = listen();
                 let server = thread::spawn(move || {
@@ -1585,14 +1656,23 @@ mod tests {
             }
         }
 
-        /// The feed's request to the loopback server, as the crafting helper
-        /// sends it.
-        fn exchange_target(port: u16) -> Target {
+        /// The two apps that ask for the feed, by the `User-Agent` each sends.
+        const FEED_AGENTS: [&str; 2] = [CRAFTING_HELPER_USER_AGENT, EXPEDITION_HELPER_USER_AGENT];
+
+        /// The feed's request to the loopback server, as the app named by
+        /// `agent` sends it.
+        fn exchange_target_of(port: u16, agent: &'static str) -> Target {
             Target {
-                user_agent: CRAFTING_HELPER_USER_AGENT,
+                user_agent: agent,
                 request: Request::EXCHANGE,
                 ..target(port)
             }
+        }
+
+        /// The feed's request to the loopback server, as the crafting helper
+        /// sends it.
+        fn exchange_target(port: u16) -> Target {
+            exchange_target_of(port, CRAFTING_HELPER_USER_AGENT)
         }
 
         /// An hour and a clock an hour and ten minutes past its end, for the
@@ -1602,73 +1682,75 @@ mod tests {
 
         #[test]
         fn loopback_exchange_sends_its_path_and_headers_only() {
-            let (listener, port) = listen();
-            let server = thread::spawn(move || {
-                let mut stream = accept(&listener);
-                let head = read_head(&mut stream);
-                answer_gzip(&mut stream);
-                drop(stream);
-                (head, listener)
-            });
+            for agent in FEED_AGENTS {
+                let (listener, port) = listen();
+                let server = thread::spawn(move || {
+                    let mut stream = accept(&listener);
+                    let head = read_head(&mut stream);
+                    answer_gzip(&mut stream);
+                    drop(stream);
+                    (head, listener)
+                });
 
-            let answer = exchange_hour_at(&exchange_target(port), HOUR, NOW).expect("an answer");
-            let (head, listener) = server.join().unwrap();
+                let answer = exchange_hour_at(&exchange_target_of(port, agent), HOUR, NOW)
+                    .expect("an answer");
+                let (head, listener) = server.join().unwrap();
 
-            assert_eq!(answer.status, 200);
-            assert_eq!(
-                request_line(&head),
-                "GET /api/currency-exchange/poe2/1797523200 HTTP/1.1"
-            );
-            assert_eq!(header(&head, "Accept"), vec![EXCHANGE_ACCEPT]);
-            assert_eq!(
-                header(&head, "User-Agent"),
-                vec![CRAFTING_HELPER_USER_AGENT]
-            );
-            // WinHTTP's own header, sent because decompression is on.
-            let encodings = header(&head, "Accept-Encoding");
-            assert_eq!(encodings.len(), 1, "{head}");
-            assert!(
-                encodings[0]
-                    .split(',')
-                    .any(|e| e.trim().eq_ignore_ascii_case("gzip")),
-                "{head}"
-            );
-            assert!(header(&head, "X-GitHub-Api-Version").is_empty(), "{head}");
-            assert_sends_nothing_private(&head);
-            // Besides the three, only what HTTP itself needs (WinHTTP's own
-            // `Host` and `Connection`).
-            let mut names: Vec<String> = head
-                .split("\r\n")
-                .skip(1)
-                .filter_map(|line| line.split_once(':'))
-                .map(|(n, _)| n.trim().to_ascii_lowercase())
-                .filter(|n| n != "host" && n != "connection")
-                .collect();
-            names.sort();
-            assert_eq!(names, ["accept", "accept-encoding", "user-agent"], "{head}");
-            // One request, not two.
-            assert_no_more_connections(&listener);
+                assert_eq!(answer.status, 200);
+                assert_eq!(
+                    request_line(&head),
+                    "GET /api/currency-exchange/poe2/1797523200 HTTP/1.1"
+                );
+                assert_eq!(header(&head, "Accept"), vec![EXCHANGE_ACCEPT]);
+                assert_eq!(header(&head, "User-Agent"), vec![agent]);
+                // WinHTTP's own header, sent because decompression is on.
+                let encodings = header(&head, "Accept-Encoding");
+                assert_eq!(encodings.len(), 1, "{head}");
+                assert!(
+                    encodings[0]
+                        .split(',')
+                        .any(|e| e.trim().eq_ignore_ascii_case("gzip")),
+                    "{head}"
+                );
+                assert!(header(&head, "X-GitHub-Api-Version").is_empty(), "{head}");
+                assert_sends_nothing_private(&head);
+                // Besides the three, only what HTTP itself needs (WinHTTP's
+                // own `Host` and `Connection`).
+                let mut names: Vec<String> = head
+                    .split("\r\n")
+                    .skip(1)
+                    .filter_map(|line| line.split_once(':'))
+                    .map(|(n, _)| n.trim().to_ascii_lowercase())
+                    .filter(|n| n != "host" && n != "connection")
+                    .collect();
+                names.sort();
+                assert_eq!(names, ["accept", "accept-encoding", "user-agent"], "{head}");
+                // One request, not two.
+                assert_no_more_connections(&listener);
+            }
         }
 
         #[test]
         fn loopback_exchange_refused_hour_sends_nothing() {
-            let (listener, port) = listen();
-            let t = exchange_target(port);
-            // Over for ten minutes at `NOW`, still running, and not a whole
-            // hour.
-            assert_eq!(
-                exchange_hour_at(&t, HOUR + 3600, NOW),
-                Err(ExchangeError::NotEnded)
-            );
-            assert_eq!(
-                exchange_hour_at(&t, HOUR + 2 * 3600, NOW),
-                Err(ExchangeError::NotEnded)
-            );
-            assert_eq!(
-                exchange_hour_at(&t, HOUR + 60, NOW),
-                Err(ExchangeError::NotAnHour)
-            );
-            assert_no_more_connections(&listener);
+            for agent in FEED_AGENTS {
+                let (listener, port) = listen();
+                let t = exchange_target_of(port, agent);
+                // Over for ten minutes at `NOW`, still running, and not a
+                // whole hour.
+                assert_eq!(
+                    exchange_hour_at(&t, HOUR + 3600, NOW),
+                    Err(ExchangeError::NotEnded)
+                );
+                assert_eq!(
+                    exchange_hour_at(&t, HOUR + 2 * 3600, NOW),
+                    Err(ExchangeError::NotEnded)
+                );
+                assert_eq!(
+                    exchange_hour_at(&t, HOUR + 60, NOW),
+                    Err(ExchangeError::NotAnHour)
+                );
+                assert_no_more_connections(&listener);
+            }
         }
 
         #[test]

@@ -1,0 +1,203 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "prices_on": true,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast",
+    "HC Conquerors of Wraeclast",
+    "Standard"
+  ],
+  "prices": {
+    "text": "Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.",
+    "warning": false
+  },
+  "status": {
+    "text": "5 labels beside the list; they step aside for the mouse.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "Equal best: 10x Divine Orb and 1x Aldur's Saga, 10 Divine each.",
+      "warning": false
+    },
+    "because": null,
+    "rows": [
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Swift Alloy",
+          "warning": false
+        },
+        "value": "9 Exalted",
+        "detail": null
+      },
+      {
+        "tag": {
+          "text": "Equal best",
+          "plate": "filled"
+        },
+        "reward": {
+          "text": "10x Divine Orb",
+          "warning": false
+        },
+        "value": "10 Divine",
+        "detail": null
+      },
+      {
+        "tag": {
+          "text": "Equal best",
+          "plate": "filled"
+        },
+        "reward": {
+          "text": "1x Aldur's Saga",
+          "warning": false
+        },
+        "value": "10 Divine",
+        "detail": null
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Adept Rune",
+          "warning": false
+        },
+        "value": "2.5 Exalted",
+        "detail": null
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Orb of Alchemy",
+          "warning": false
+        },
+        "value": "under 0.1 Exalted",
+        "detail": null
+      }
+    ]
+  },
+  "labels": {
+    "scale_percent": 100,
+    "type_size": "small",
+    "window": {
+      "left": 598,
+      "top": 160,
+      "width": 160,
+      "height": 212
+    },
+    "items": [
+      {
+        "left": 5,
+        "top": 0,
+        "width": 155,
+        "height": 24,
+        "notch": {
+          "depth": 5,
+          "at": 12
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "9 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 5,
+        "top": 39,
+        "width": 155,
+        "height": 40,
+        "notch": {
+          "depth": 5,
+          "at": 20
+        },
+        "tag": {
+          "text": "Equal best",
+          "plate": "filled"
+        },
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "10 Divine",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 5,
+        "top": 86,
+        "width": 155,
+        "height": 40,
+        "notch": {
+          "depth": 5,
+          "at": 20
+        },
+        "tag": {
+          "text": "Equal best",
+          "plate": "filled"
+        },
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "10 Divine",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 5,
+        "top": 141,
+        "width": 155,
+        "height": 24,
+        "notch": {
+          "depth": 5,
+          "at": 12
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "2.5 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 5,
+        "top": 188,
+        "width": 155,
+        "height": 24,
+        "notch": {
+          "depth": 5,
+          "at": 12
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "under 0.1 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

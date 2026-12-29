@@ -8,8 +8,8 @@
 //! [`Updater::new`] in an [`UpdateConfig`]; this crate decides when they are
 //! called and what their answers mean, and calls them only on a thread of
 //! its own. The product (its display name, tag prefix and exe asset name) is
-//! data ([`QUEST_TRACKER`], [`WAYSTONE_ROLLER`], [`CRAFTING_HELPER`]);
-//! nothing here depends on any app.
+//! data ([`QUEST_TRACKER`], [`WAYSTONE_ROLLER`], [`CRAFTING_HELPER`],
+//! [`EXPEDITION_HELPER`]); nothing here depends on any app.
 //!
 //! - [`check`]: the transport, the release-list parse (the newest published
 //!   release of the product, with its exe and `.minisig` assets) and what a
@@ -51,7 +51,8 @@ pub use updater::{
     RETRY_AFTER_FAILURE_MS,
 };
 pub use version::{
-    Product, Version, CRAFTING_HELPER, QUEST_TRACKER, SIGNATURE_SUFFIX, WAYSTONE_ROLLER,
+    Product, Version, CRAFTING_HELPER, EXPEDITION_HELPER, QUEST_TRACKER, SIGNATURE_SUFFIX,
+    WAYSTONE_ROLLER,
 };
 pub use view::{
     app_settings_view, install_view, outcome_line, started_line, turned_line, unsigned_text,

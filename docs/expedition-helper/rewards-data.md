@@ -1,0 +1,154 @@
+# Expedition Helper: the reward table
+
+`apps/expedition-helper/data/rewards.json` holds one row per distinct reward
+of a Runeshape combination: its name, its kind, the id GGG's Currency Exchange
+feed knows it by or the reason it has none, the page that was read and the day
+it was read. The developer tool `tools/expedition_helper/rewards.py` writes it;
+the app only reads it. How the app gets from a row to a value:
+[the guide](README.md) § "How a value is made".
+
+Labels used below: **measured** (counted or read by the tool named beside it),
+**static reading** (read in a file, never watched in the game), and **not
+established**.
+
+## Where the rows come from
+
+- The rewards are the entries of
+  <https://poe2db.tw/us/Runeshape_Combinations>, fetched on 2026-12-28. That
+  page listed 324 combinations (Runes 134, Currency 93, Gems 59, Uniques 24,
+  Alloys 14); the same reward in another quantity is one row here, which
+  leaves 285.
+- An item's id is on its own poe2db page. 43 rows reuse an id from
+  `apps/crafting-helper/data/price-ids.json`, with the day it was read there;
+  the other 157 linked items, the 29 gems and the 4 quest items took 190 pages.
+- `fetch` reads robots.txt before anything else, sends one request at a time,
+  3 s apart by default and never less than 2 s, and only to poe2db.tw. It asks
+  for the combinations page again after 7 days and for an item page once. The
+  cache is outside the repository, in
+  `%LOCALAPPDATA%\ExilePact2\expedition-helper\poe2db-cache\`.
+- Only names, ids, addresses and dates are kept: no rune recipes, no pictures,
+  no prices from poe2db.
+
+## Refreshing it
+
+```
+py -3 -m tools.expedition_helper.rewards fetch
+py -3 -m tools.crafting_helper.price_feed probe <hour> --save "%LOCALAPPDATA%\ExilePact2\expedition-helper\feed"
+py -3 -m tools.expedition_helper.rewards extract --market <the saved cx-<hour>.json>
+py -3 -m tools.expedition_helper.rewards check
+py -3 -m tools.expedition_helper.rewards coverage --market <the saved cx-<hour>.json>
+```
+
+`<hour>` is the unix time an hour starts at, and that hour must have ended at
+least an hour ago; ask once. `extract` stops, with nothing written, on
+anything it does not know: a new reward without a link, a new kind of link, a
+page about another item, two rewards with one id. Look at what it names and
+decide; do not loosen the rule.
+
+## What a row says
+
+| Kind | Rewards | What it is |
+|---|---|---|
+| `item` | 205 | a named item: orbs, alloys, fluxes, runes, sagas, uncut gems |
+| `gem` | 51 | a skill gem (44) or a support gem (7) given as itself |
+| `unique` | 24 | a kind of unique item, such as `Unique Ring`, not one item |
+| `random` | 1 | `Random Currency` |
+| `quest` | 4 | the four Boons, whose pages say `Quest Items` |
+
+Only an `item` can have an id. A name carries no quantity, and is worded by
+the game's own row templates (**static reading** of the client's strings, files
+dated 2026-12-13): `<n>x <name>` for an item, `Skill: <name>`,
+`Skill Level <n>: <name>` and `Support: <name>` for a gem. Whether a gem is a
+skill or a support is read from the `Class` row of its page.
+
+Two traps the tool handles, both **measured** on the pages of 2026-12-28:
+
+- A page can open on something else with the item's name. Aldur's Legacy and
+  three of the Boons open on a tab without an item id, so the id is read from
+  the tab whose `BaseType` row is the reward's name, never from the open tab.
+- poe2db writes one entry as `Greater Exalted Orb (Level 20) x3`. It links the
+  same orb as the entry without a level, and the level is dropped.
+
+## Coverage in one hour of the feed
+
+**Measured** on 2026-12-28 with `coverage`, on one answer of the feed: the hour
+1798480800 (2026-12-28, 18:00 to 19:00 UTC), league `Conquerors of Wraeclast`,
+4,228 of the answer's 5,000 markets.
+
+| Kind | Rewards | With an id | Listed | Traded |
+|---|---|---|---|---|
+| `item` | 205 | 200 | 190 | 183 |
+| `gem` | 51 | 0 | 0 | 0 |
+| `unique` | 24 | 0 | 0 | 0 |
+| `random` | 1 | 0 | 0 | 0 |
+| `quest` | 4 | 0 | 0 | 0 |
+| all | 285 | 200 | 190 | 183 |
+
+*Listed* means the id is one side of a market of the league; *traded* means one
+of those markets had units on both sides. These count rewards, not how often a
+Remnant offers them.
+
+## What stays without a price, and why
+
+- **No id, 85 rewards.**
+  - 24 uniques and `Random Currency` name no one item, so there is nothing to
+    look up.
+  - 51 gems and 4 quest items: the 37 ids their pages give were looked for in
+    the hour above, in every league and whatever folder an id stands in, and
+    none was there. For the 7 support gems that look has a control: the same
+    answer lists 88 other support gems, by their ids (counted in the saved
+    file). For the 44 skill gems and the 4 quest items it has none: the answer
+    lists no skill gem but the uncut ones and no quest item at all, which would
+    look the same if the feed knew them by other ids. This is one hour's
+    observation, and `extract` stops if a later hour lists one of them.
+  - `Uncut Skill Gem`, `Uncut Spirit Gem` and `Uncut Support Gem` name no
+    level. Every level is an item of its own with its own price, so a price
+    here would be a guess.
+  - `Krillson's Bay Key` and `Verisium Pile`: poe2db links no item for them.
+    Its page for the key, asked for once by hand, answered HTTP 404.
+- **An id, but not listed in that hour, 10 rewards:** Vision Rune with its
+  Lesser and Greater forms, Lesser Charging Rune, and Thaumaturgic Flux of
+  levels 6 and 8 to 12.
+- **Listed, nothing traded, 7 rewards:** Aldur's Saga, Charging Rune, Warding
+  Rune of Desperation, Warding Rune of Stability, and Thaumaturgic Flux of
+  levels 5, 7 and 14.
+- **Traded, but not against an Exalted, Chaos or Divine Orb, 1 reward:** Warding
+  Rune of Courage. The price rule needs one of the three, so it has no price
+  either, which leaves 182 rewards the hour can price.
+
+The last three groups were counted in that one hour, and no other was counted.
+The label for all three is `none in the hour's data`, which says what the answer
+holds and not what was traded or what a reward is worth
+([`ui-design.md`](ui-design.md) § "Why a row has no price").
+
+## Not established
+
+- **How the game words every row.** Seen in one session, on 2026-12-29
+  ([research](expedition-helper-research.md) § "Live 2"):
+  - In its screenshots: a `(Level 20)` gem entry shows as `Skill Level 20: <name>`
+    (six rows), and `Animus Splinters` (page class `Meta Skill Gem`) as `Skill:`.
+  - In the app's log alone: rows of `Unique Ring`, `Unique Belt`, `Unique Amulet`
+    and `Rare Unique Item` read, each without a quantity. The log gives the app's
+    own name for a row that read, so it does not show that the game's words are
+    poe2db's to the letter. No such row was photographed.
+
+  No row of `Random Currency` or of a quest item was seen. The app leaves a row it
+  cannot match unread (`eh-core`'s `row.rs`:
+  the nearest name has to be near and clearly nearer than any other, with the same
+  `Lesser`, `Greater` or `Perfect` and the same numbers), so a wrong wording should
+  cost a value and not show a wrong price.
+- **Whether poe2db lists every reward**, or the ones the current patch offers.
+- **Whether the feed's answer is complete.** This hour held exactly 5,000
+  markets, and so did the hour 1798470000 read earlier the same day. The
+  hour 1798549200 (2026-12-29, 13:00 to 14:00 UTC), which the app asked for in
+  [research](expedition-helper-research.md) § "Live 3", held 4,869. A round
+  number twice may be a cap that cuts the list, and an hour below it fits a cap
+  as well as none, so "not listed" is not proof
+  that an item cannot be sold. A cut could also take one of an item's markets
+  and leave the others: its price would then rest on a part of its trades, and
+  nothing would show it.
+- **Why no Vision Rune is listed.** Their three ids were in neither of those two
+  hours. Whether nobody listed one, the answer was cut, or poe2db's ids are out
+  of date is open.
+- **What `Krillson's Bay Key` and `Verisium Pile` are**, and whether the exchange
+  lists them under an id nobody here has read.

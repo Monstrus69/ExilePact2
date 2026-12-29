@@ -1,0 +1,9 @@
+[package]
+name = "ep-prices"
+description = "The price rule the apps share: which hour of GGG's public Currency Exchange feed to ask for, and what one hour's answer says each item is worth and which leagues it names. No network and no unsafe code; ep-net sends the request, from each app's glue."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = { workspace = true }

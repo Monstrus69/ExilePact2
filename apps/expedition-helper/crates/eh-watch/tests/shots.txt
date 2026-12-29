@@ -1,0 +1,151 @@
+# The owner's screenshots of 2026-12-28 (Live procedure 1), cut to the game's
+# client, read by tests/shots.rs from the folder EH_SHOTS names. The images are
+# never committed; this file holds their names, places measured on the pixels
+# and the rows' transcribed text, so that a test without the images can use the
+# places (tests/common/mod.rs reads it).
+#
+#   shot    file  state  width  height
+#   panel   left top right bottom       the panel, its uneven right edge included
+#   list    left top right bottom       around the rows and the scrollbar
+#   hidden  above below                 whether the list has rows it does not show
+#   row     left top right bottom  whole|cut  text
+#   tooltip left top right bottom       of the row under the mouse
+#
+# state:  open (a Remnant's list), tome (the hideout's Runeshape Tome: the same
+#         rows, and no list for this app), other (no list on the screen).
+# Every box is in the client's own pixels, right and bottom past the last one.
+#
+# How the boxes were read: the panel and the list at 2560x1440, and scaled to the
+# other two, where the edges that show agree within 3 px; a row in each shot, from
+# the brightness of the pixel lines; the row under the mouse in hovered.png as it
+# is at rest, its lit border being 2 px wider on each side. A cut row has the part
+# that shows. More on it: docs/expedition-helper/expedition-helper-research.md
+# § "The Runeshape Combinations panel".
+#
+# whole:  its box is inside the list but for its border at most. The operator's
+#         .txt beside a shot is stricter: it calls the eighth row of
+#         many-rows-top, windowed and ultrawide cut, for the 3 px of border it
+#         lacks. Its runes and its text are whole, and so it is whole here.
+# text:   as transcribed from the picture; `-` where no name shows.
+
+shot    few-rows.png  open  2560 1440
+panel   0 44 794 1039
+list    68 203 723 633
+hidden  no no
+row     68 203 723 255  whole  1x Swift Alloy
+row     68 266 723 318  whole  1x Cyclonic Alloy
+row     68 329 723 381  whole  1x Orb of Alchemy
+row     68 392 723 444  whole  1x Expansive Alloy
+row     68 455 723 507  whole  1x Protective Alloy
+row     68 518 723 570  whole  1x Adaptive Alloy
+row     68 581 723 633  whole  2x Runic Alloy
+
+shot    many-rows-top.png  open  2560 1440
+panel   0 44 794 1039
+list    68 198 751 918
+hidden  no yes
+row     68 203 723 300  whole  1x The Runefather's Alloy
+row     68 311 723 408  whole  1x The Runebinder's Alloy
+row     68 419 723 516  whole  1x Transcendent Alloy
+row     68 527 723 624  whole  1x Celestial Alloy
+row     68 635 723 732  whole  1x Sovereign Alloy
+row     68 743 723 795  whole  1x Mystic Alloy
+row     68 806 723 858  whole  1x Prismatic Alloy
+row     68 869 723 918  whole  1x Swift Alloy
+
+shot    many-rows-middle.png  open  2560 1440
+panel   0 44 794 1039
+list    68 198 751 918
+hidden  yes yes
+row     68 198 723 229  cut    1x The Runebinder's Alloy
+row     68 240 723 337  whole  1x Transcendent Alloy
+row     68 348 723 445  whole  1x Celestial Alloy
+row     68 456 723 553  whole  1x Sovereign Alloy
+row     68 564 723 616  whole  1x Mystic Alloy
+row     68 627 723 679  whole  1x Prismatic Alloy
+row     68 690 723 742  whole  1x Swift Alloy
+row     68 753 723 805  whole  1x Cyclonic Alloy
+row     68 816 723 868  whole  1x Orb of Alchemy
+row     68 879 723 918  cut    1x Expansive Alloy
+
+shot    many-rows-bottom.png  open  2560 1440
+panel   0 44 794 1039
+list    68 198 751 918
+hidden  yes no
+row     68 198 723 237  cut    1x Celestial Alloy
+row     68 248 723 345  whole  1x Sovereign Alloy
+row     68 356 723 408  whole  1x Mystic Alloy
+row     68 419 723 471  whole  1x Prismatic Alloy
+row     68 482 723 534  whole  1x Swift Alloy
+row     68 545 723 597  whole  1x Cyclonic Alloy
+row     68 608 723 660  whole  1x Orb of Alchemy
+row     68 671 723 723  whole  1x Expansive Alloy
+row     68 734 723 786  whole  1x Protective Alloy
+row     68 797 723 849  whole  1x Adaptive Alloy
+row     68 860 723 912  whole  2x Runic Alloy
+
+shot    hovered.png  open  2560 1440
+panel   0 44 794 1039
+list    68 198 751 918
+hidden  yes no
+row     68 198 723 237  cut    1x Celestial Alloy
+row     68 248 723 345  whole  1x Sovereign Alloy
+row     68 356 723 408  whole  1x Mystic Alloy
+row     68 419 723 471  whole  1x Prismatic Alloy
+row     68 482 723 534  whole  1x Swift Alloy
+row     68 545 723 597  whole  1x Cyclonic Alloy
+row     68 608 723 660  whole  1x Orb of Alchemy
+row     68 671 723 723  whole  1x Expansive Alloy
+row     68 734 723 786  whole  1x Protective Alloy
+row     68 797 723 849  whole  1x Adaptive Alloy
+row     68 860 723 912  whole  2x Runic Alloy
+tooltip 774 647 1866 874
+
+shot    windowed.png  open  1920 1080
+panel   0 33 596 779
+list    51 149 563 689
+hidden  no yes
+row     51 153 542 226  whole  1x The Runefather's Alloy
+row     51 234 542 307  whole  1x The Runebinder's Alloy
+row     51 315 542 388  whole  1x Transcendent Alloy
+row     51 396 542 469  whole  1x Celestial Alloy
+row     51 477 542 550  whole  1x Sovereign Alloy
+row     51 558 542 597  whole  1x Mystic Alloy
+row     51 605 542 644  whole  1x Prismatic Alloy
+row     51 652 542 688  whole  1x Swift Alloy
+
+shot    ultrawide.png  open  3440 1417
+panel   20 43 801 1022
+list    87 195 759 903
+hidden  no yes
+row     87 200 731 295  whole  1x The Runefather's Alloy
+row     87 306 731 401  whole  1x The Runebinder's Alloy
+row     87 412 731 508  whole  1x Transcendent Alloy
+row     87 519 731 614  whole  1x Celestial Alloy
+row     87 625 731 720  whole  1x Sovereign Alloy
+row     87 731 731 782  whole  1x Mystic Alloy
+row     87 793 731 844  whole  1x Prismatic Alloy
+row     87 855 731 903  whole  1x Swift Alloy
+
+shot    tome.png  tome  2560 1440
+list    68 198 751 918
+hidden  no yes
+row     68 203 723 300  whole  3x Perfect Exalted Orb
+row     68 311 723 408  whole  3x Perfect Regal Orb
+row     68 419 723 516  whole  3x Perfect Orb of Transmutation
+row     68 527 723 624  whole  3x Perfect Orb of Augmentation
+row     68 635 723 732  whole  2x Orb of Annulment
+row     68 743 723 840  whole  1x Orb of Annulment
+row     68 851 723 918  cut    -
+
+shot    closed.png  other  2560 1440
+
+shot    after-choice.png  other  2560 1440
+
+shot    stash.png  other  2560 1440
+
+shot    character.png  other  2560 1440
+
+shot    options.png  other  2560 1440
+
+shot    inventory.png  other  2560 1440

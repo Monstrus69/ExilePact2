@@ -26,12 +26,13 @@ Each claim carries one label:
 | our rule | A choice this project made about how to use the feed. It is not a fact about the game or the market, and a later decision may change it. |
 | not established | Answered by no source and no measurement. |
 
-The one capture every measured claim below rests on: the answer for the
-hour that starts 15:00 UTC on 2026-12-17 (id `1797519600`), asked at 17:43
-UTC that day, read for the league Conquerors of Wraeclast. One hour, one
-league: none of its numbers is a rule. The capture stays on the
-researcher's machine; no answer of the feed is in this repository, and the
-case files' answers are written by hand (§ "The case files").
+The one capture every measured claim below rests on, unless the claim names
+another hour: the answer for the hour that starts 15:00 UTC on 2026-12-17
+(id `1797519600`), asked at 17:43 UTC that day, read for the league
+Conquerors of Wraeclast. One hour, one league: none of its numbers is a
+rule. The capture stays on the researcher's machine; no answer of the feed
+is in this repository, and the case files' answers are written by hand
+(§ "The case files").
 
 ## What the feed's answer holds
 
@@ -58,6 +59,19 @@ case files' answers are written by hand (§ "The case files").
   **measured**: 1,047 of the league's 3,027 markets were listed with no
   volume on either side and zero ratios. A listed market is therefore not
   a traded one.
+- **not established**: whether an answer lists every market of its hour.
+  **measured**: the answers for the hours that start 15:00 and 18:00 UTC on
+  2026-12-28 (ids `1798470000` and `1798480800`) held exactly 5,000 markets
+  each, over all their leagues, which may be a cap that cuts the list; the
+  answer for 09:00 UTC on 2026-12-29 (id `1798534800`) held 4,317, which does
+  not settle it
+  ([`price-feed-research.md`](../crafting-helper/price-feed-research.md)
+  § "Measurements of 2026-12-28"). An item or a league an answer does not
+  hold may have traded all the same. No rule below changes by it.
+- **measured** (the same two answers, Conquerors of Wraeclast): every level
+  of an uncut gem they list is an item of its own, with its own id and its
+  own price: 42 ids in each answer, each with a price by the rule below, no
+  two alike. An uncut gem named without its level has no one id, so no price.
 
 ## From the answer to a price
 

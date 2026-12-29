@@ -163,6 +163,46 @@ second observation at the same edge. The app's rule below is chosen to rest
 on them as little as one request per open allows; the one it still rests on
 is named there, with what it costs a player if it is false.
 
+## Measurements of 2026-12-28
+
+Two more ended hours were asked while Expedition Helper was researched, which
+prices from the same feed ([ADR 0008](../adr/0008-expedition-helper-prices.md)):
+one request each, by `price_feed.py probe` with `--save`. Both answered at the
+first try, `replaced`.
+
+| Asked (UTC) | `<id>` | The hour (UTC) | Status | Size | `Akamai-Cache-Status` |
+|---|---|---|---|---|---|
+| 17:20:54 | 1798470000 | 2026-12-28 15:00, ended | 200 | 234,779 bytes gzip, 4,185,839 decompressed; 5,000 markets, 6 leagues | Hit from child |
+| 20:27:16 | 1798480800 | 2026-12-28 18:00, ended | 200 | 233,658 bytes gzip, 4,192,301 decompressed; 5,000 markets, 5 leagues | Hit from child |
+
+- `measured` (both answers, counted in the saved bodies): each holds exactly
+  5,000 markets. The two hours of 2026-12-17 counted above held 3,779 and
+  3,863, over 9 leagues each.
+- `measured` (the app's own log, one answer): Expedition Helper asked for the hour
+  `1798534800` (2026-12-29 09:00 UTC, ended) at its start in the game session of
+  2026-12-29, at 11:38:19 UTC. The answer had status 200 and held 4,317 markets,
+  3,507 of them in `Conquerors of Wraeclast`. The body was not saved, and its size
+  and cache headers were not noted.
+- `measured` (the app's own log, one answer): in a later session that day it asked
+  for the hour `1798549200` (2026-12-29 13:00 UTC, ended) at 15:36:17 UTC. The
+  answer had status 200 and held 4,869 markets, 3,894 of them in the league chosen
+  ([Live 3](../expedition-helper/expedition-helper-research.md#live-3)).
+- `not established`: whether 5,000 is a cap that cuts the list. A round number
+  twice suggests one and does not prove it, an hour with fewer markets fits a cap
+  as well as none, and the reading of GGG's reference
+  above notes no limit. Until it is closed, an item or a league missing from an
+  answer is missing from that answer, and may have traded all the same.
+- `measured` (both answers, `Conquerors of Wraeclast`): the feed lists uncut
+  gems by level, each as an item of its own with a price of its own. Each
+  answer holds 42 such ids: skill gems ending in 1 to 20, spirit gems
+  (`ReservationGemUncut`) in 4 to 20, support gems in 1 to 5. By the rule of
+  [`crafting-cost-spec.md`](../models/crafting-cost-spec.md) every one has a
+  price and no two are equal. In the 18:00 hour the skill gems ending in 18, 19
+  and 20 came to about 1, 20 and 1,344 Exalted Orbs. An uncut gem named without
+  its level therefore has no price. That the last number is the level was read
+  on poe2db's pages for the skill and spirit gems of levels 19 and 20; for the
+  others it is a reading of the id.
+
 ## The hour the app asks for
 
 The two choices were the last ended hour (asked for some minutes after it

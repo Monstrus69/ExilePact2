@@ -1,0 +1,69 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "prices_on": true,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast",
+    "HC Conquerors of Wraeclast",
+    "Standard"
+  ],
+  "prices": {
+    "text": "Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.",
+    "warning": false
+  },
+  "status": {
+    "text": "4 labels beside the list; they step aside for the mouse.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "Best: 10x Divine Orb, 10 Divine.",
+      "warning": false
+    },
+    "because": null,
+    "rows": [
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Swift Alloy",
+          "warning": false
+        },
+        "value": "9 Exalted",
+        "detail": null
+      },
+      {
+        "tag": {
+          "text": "Best",
+          "plate": "filled"
+        },
+        "reward": {
+          "text": "10x Divine Orb",
+          "warning": false
+        },
+        "value": "10 Divine",
+        "detail": null
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "2x Runic Alloy",
+          "warning": false
+        },
+        "value": "45 Exalted",
+        "detail": null
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Orb of Alchemy",
+          "warning": false
+        },
+        "value": "0.4 Exalted",
+        "detail": null
+      }
+    ]
+  },
+  "labels": null
+}

@@ -1,0 +1,47 @@
+/*
+ * The label page's own rules, over the shared base (`../app.css`): the page is
+ * transparent, so only the labels are drawn over the game, and nothing on it
+ * can be selected or clicked (the window lets every click through as well).
+ */
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  pointer-events: none;
+  user-select: none;
+}
+
+/*
+ * In a plain browser (`main.ts` sets `data-scene`), a flat stand-in for the
+ * game: `bright`, `dark`, or `rows`, which draws a band where each label's row
+ * would be, 8 px to its left. Plain boxes; nothing of the game's look.
+ */
+:root[data-scene='bright'] body {
+  background: #ffffff;
+}
+
+:root[data-scene='dark'] body {
+  background: #050506;
+}
+
+:root[data-scene='rows'] body {
+  background: #4a4a48;
+}
+
+:root[data-scene] #app {
+  height: auto;
+  margin: 40px 0 0 232px;
+}
+
+:root[data-scene='rows'] .label[data-row='true']::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 18px);
+  right: calc(100% + 8px);
+  width: 200px;
+  height: 36px;
+  background: #0d0d0e;
+}

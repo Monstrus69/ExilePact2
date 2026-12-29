@@ -171,7 +171,10 @@ A build makes `target/release/Waystone Roller.exe`; a release download is
     known (<error>); updates cannot be installed`, `updates: cleanup did
     not start (<error>)`, `error: the update check thread did not start:
     <error>` and `error: the update ticker did not start: <error>`. No line
-    holds a URL or anything of GitHub's answer.
+    holds a URL. Of GitHub's answers a line can hold the version they name,
+    the status of one the app cannot use and, when an install fails over the
+    exe's size, the size listed and how much arrived
+    ([`docs/app-updates.md`](../app-updates.md)).
   - `stop` when the app quits.
 
   Rotated at 1 MB into `diag.log.1`.
@@ -364,7 +367,8 @@ HTML, no value ranges. To refresh it, see "Working on the app".
 - **What it writes**: `settings.json` and `diag.log` in its folder
   (Command reference). The log holds the shortcut, the copied search strings,
   refusals, the paste lines and the `updates:` lines; nothing about your account or
-  character, and nothing of GitHub's answers. An install also writes beside
+  character, and of GitHub's answers only what the Command reference
+  names. An install also writes beside
   the exe: `<exe>.download` while it downloads (deleted when the install
   fails or is cancelled) and `<exe>.old`, the replaced exe, which the next
   start removes. Both take the running exe's own name, so a build that runs
@@ -383,7 +387,7 @@ HTML, no value ranges. To refresh it, see "Working on the app".
 | `apps/waystone-roller/scripts/` | The corner-safety runner (`corner-safety.mjs`, with its pure checks in `corner-safety-core.mjs`; § "npm scripts"). |
 | `apps/waystone-roller/data/` | The mod data file. |
 | `apps/waystone-roller/fixtures/` | The invented mod set and item texts for `wr-regex`, the view fixtures shared by the page's tests and `wr-app`'s, and `app-settings/`, one Settings window view per update and install state. |
-| `apps/shared/` | The update code both apps share, its own Cargo workspace: `ep-net` (the only network code, and a trade-leagues request only the crafting helper calls) and `ep-update` (the check, the install, the signature check, the swap): [`docs/app-updates.md`](../app-updates.md). |
+| `apps/shared/` | The update code the apps share, its own Cargo workspace: `ep-net` (the only network code; it also holds the request for one hour of GGG's Currency Exchange feed, which only the crafting helper and the expedition helper send) and `ep-update` (the check, the install, the signature check, the swap): [`docs/app-updates.md`](../app-updates.md). |
 | `tools/waystone_roller/` | The poe2db data tool (`poe2db.py`) and the release cutter (`release.py`). |
 | `.github/workflows/waystone-roller-release.yml` | The release build: from a pushed tag to a draft release. |
 
@@ -542,7 +546,7 @@ release already exists, only its assets are replaced.
   for either.
 - **English client only.**
 - **The update check reads the 30 most recent releases** of the
-  repository, both apps' together; a Waystone Roller release older than the
+  repository, every app's together; a Waystone Roller release older than the
   30 newest is not seen. A network that needs a proxy Windows is not set up
   for, or that blocks `api.github.com`, `github.com` or GitHub's asset host,
   makes a check or an install fail with a one-line reason. GitHub answers

@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "labels",
+  "description": "The click-through labels over the game: listen for eh:view. It sends no command but get_view; no window, http, shell, fs, websocket, upload, process, opener, clipboard or updater permission.",
+  "windows": ["labels"],
+  "permissions": [
+    "core:event:default"
+  ]
+}

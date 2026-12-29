@@ -1,0 +1,453 @@
+# Expedition Helper: research
+
+What was measured about the game for the Expedition Helper, how each figure was
+read, and what is still open. The facts any mod can use are copied into
+[`../RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md)
+§ "Runeshape combinations panel (on screen)".
+
+Labels: **measured** (read off the pixels of the owner's screenshots, printed by
+a test or a tool named beside it, or written in the app's log), **static
+reading** (read in the game's files, never watched in the game) and **not
+established**.
+
+The reader built on this is the crate
+`apps/expedition-helper/crates/eh-watch`. Its numbers stand in `src/layout.rs`,
+`src/check.rs` and `src/rows.rs`, each beside the figure it rests on.
+
+## The Runeshape Combinations panel
+
+The list of combinations that an Expedition Remnant opens. The evidence is 14
+screenshots of the owner's client, taken on 2026-12-28 (§ "Live 1" below). They
+stay on the owner's machine, in `%USERPROFILE%/expedition-helper-shots`, and are
+never committed. What they hold is written down in
+`apps/expedition-helper/crates/eh-watch/tests/shots.txt`: the boxes of the
+panel, the list, every row and the tooltip, and the rows' text.
+
+Seven more were taken on 2026-12-29 with the app running (§ "Live 2"). A figure
+from them says so. They stay on the owner's machine too and no test reads them:
+their figures come from throwaway scripts that follow the same rules, and those
+of the tiles and the ink from the reader's own code run over the shots. No figure
+here comes from the one screenshot of § "Live 3".
+
+### How it was read, and how to repeat it
+
+- **The figures** come from the PNGs' pixels, read by a throwaway script. An
+  edge is where the mean brightness of the pixel lines or columns steps; a
+  line's brightness is its median between x 74 and 720. Brightness is
+  0.299 red + 0.587 green + 0.114 blue, from 0 to 255.
+- **Units**: pixels of a client 1440 high, from the left edge of the game's
+  picture and the top of the client, unless a size is named. A box is
+  left-right, top-bottom, the end not included.
+- **The tests repeat the figures the app uses.** With the folder named they
+  read every shot with Windows' OCR and compare places (within 2 pixels) and
+  texts. They fail when a listed shot is missing or a PNG there is not listed:
+
+  ```
+  EH_SHOTS="$USERPROFILE/expedition-helper-shots" cargo test \
+    --manifest-path apps/expedition-helper/Cargo.toml --locked -p eh-watch -- --include-ignored
+  ```
+
+  `ocr_reads_the_rows_control` is the positive control: the OCR reads the rows of
+  each open shot in the whole client, with none of our code finding them. The
+  tests that want no list first read one from a shot that has it.
+  `tests/drawn.rs` needs no screenshot: it draws lists at sizes and scroll
+  positions that the shots do not have.
+
+### Sizes, scale and the black bars
+
+- **Sizes seen** (measured): 2560x1440 (12 shots), 1920x1080 in a window, and
+  3440x1417, a maximised window with a title bar on a 3440x1440 monitor. In
+  Live 2 also 3440x1440 without a title bar (one shot).
+- **The client's height sets every length** (measured at the three sizes): the
+  boxes at 1080 and 1417 are those at 1440 times the height over 1440, within 3
+  pixels at the panel's uneven edge and 1 at the rows.
+- **The panel hangs on the left edge of the game's picture, not of the client.**
+  At 3440x1417 the game leaves 20 columns black at each side, 0-19 and
+  3420-3439 (measured: no pixel in them brighter than 0). The picture is then
+  3400 wide, and the panel starts behind the left bar.
+- **At 3440x1440 there are none** (measured, Live 2, one shot): every one of the
+  20 columns at each side has bright pixels, and the panel starts at the client's
+  left edge.
+- **When there are bars is not established.** 3400 is 2.4 times 1417 (3400.8),
+  so a picture that is at most 2.4 times as wide as high explains both sizes:
+  3440 is less than 2.4 times 1440. A widest picture of 3400 pixels is ruled out,
+  since it would have bars at 3440x1440 as well. But two sizes are no rule, and
+  no wider one was seen. The reader goes by the 2.4, and checks it on the pixels
+  each time it is used: the small check reads as open only when the panel is no
+  more than 3 or 4 pixels to the side of its place (measured by moving the area
+  over a shot), and a row counts only with both its ends in place. If the rule is
+  wrong for a size, the list reads as closed there and no label shows. No label
+  can stand in a wrong place because of it.
+
+### The panel
+
+- **Art** (measured): the same in every list. In the box x 450-700, y 82-186, the
+  short and the long list differ in 10 of 26,000 pixels, by 1.
+- **Edges** (measured, few-rows against tome, whose worlds behind the panel
+  differ): from the client's left edge to an uneven right edge at x 784-793;
+  the top at y 44-49, uneven too; the bottom at 1038-1039. The app takes x 794
+  as the right edge.
+- **Title**: handwritten, and the OCR does not read it (measured: `few-rows`
+  gave a jumble; no list shot tried gave the words). So its text is no test for an
+  open list.
+- The game showed `GAME PAUSED` in every shot of an open list (measured, both
+  sessions).
+
+### Rows
+
+- **Where** (measured): rows are drawn between y 198 and 918, half the client's
+  height, and cut off there. In a list at its start the first row's top is at
+  203; in a list at its end the last row's bottom is at 912.
+- **Two heights were seen** (measured, both sessions):
+
+  | | Reward | Height | Next row | Runes in the rows seen | Their rewards' widths |
+  |---|---|---|---|---|---|
+  | Low | beside the runes | 52 | 63 on | 2 to 5 | 146 to 338 |
+  | High | on a line below them | 97 | 108 on | 6 to 9 | 183 to 435 |
+
+  Both reach from x 68 to about 723. At 1080 a low row is 39 high and the next 47
+  on. The widths are of 45 different rows, 20 of Live 1 and 25 of Live 2, from the
+  first to the last pixel darker than about half the paper, and hold to 2 pixels.
+- **What makes a row high**: one rule fits every row seen, and that it is the
+  game's is not established.
+  - *The number of runes* fits all 45 rows: five or fewer low, six or more high.
+  - *The room beside the runes*, the other rule that the shots of Live 1 allowed,
+    does not (measured, Live 2). `1x Saqawal's Rune of Memory` has five runes, which
+    leave 378 pixels to x 715, and a reward 333 wide. It is low with 45 to spare,
+    where a high row of Live 1 had 126.
+  - **Not seen**: five runes or fewer with a reward too wide for the room beside
+    them, more than 378 after five. The widest seen were 333 after five and 338
+    after three. Such a row may be low, high or of a third height, so the reader
+    does not take the number of runes for the game's rule.
+- **Runes** (measured): square tiles 45 wide, the first at x 76-121, each next one
+  54 on, from 3 to 47 below the row's top. So the last 4 lines of a low row are
+  border and nothing else.
+- **Reward** (measured): dark text, right-aligned, ending at about x 715. So were
+  alloys and orbs in Live 1, and runes, skill gems, support gems and
+  `Verisium Pile` in Live 2. No unique's or quest item's row was photographed.
+- **Brightness** (measured): a row's paper is 128 and more in the median of its
+  lines, but for single dark ones: the upper edge of the runes' tiles, the seam in
+  the middle of a high row (one or two lines, 47 and 52 below its top, as dark as
+  39) and, at 1080, the row's own edge (121). In the Tome's cut seventh row seven
+  lines around the seam are at 116-127. The parchment beside the rows
+  reaches 115, on the line under the view's upper edge; the single line at a
+  row's border is up to 119. The gap between two rows is 9 lines or more. A row's
+  ends are 40 or more brighter than the parchment beside them.
+
+### Whole or cut
+
+A row is **whole** when it lacks no more than its lower or upper border. In
+`many-rows-top`, `windowed` and `ultrawide` the eighth row is cut off by the
+view's edge 3 lines before its end (measured: 49 of 52, 36 of 39 and 48 of 51);
+its runes and its text are complete, and the app takes it as whole. The
+operator's `.txt` files are stricter and call it cut.
+
+A cut row has to be told by its box, never by its text: one cut through its
+letters read as `lx Ex ansive Allo` (measured), close enough to a name to be
+mistaken for one. And because half of a high row is about as high as a low one,
+the height alone is not enough at the view's edges. There the reader looks at the
+runes as well:
+
+- **At the top** a low row must have a tile at its left end. The lower half of a
+  high row holds the reward and no tile (measured, every high row seen), so this
+  check does not depend on how many runes a row has.
+- **At the bottom** a low row must have its reward on the line of its runes. A high
+  row has it below that line and nothing at the line's right end, so this check
+  does not depend on the number of runes either. The reader looks at x 640-716
+  (`REWARD_END` in `rows.rs`), from 8 to 44 below the row's top. A pixel there is
+  ink when it is darker than half the area's mean brightness (`INK`), and a low
+  row needs ink in 3 % of the area (`INK_SHARE`).
+- **A sixth tile** still counts against a low row at the bottom, beside that check.
+  No low row with six runes was seen. If the game has one, it counts as cut there.
+
+Measured with the reader's own code, at the three sizes of Live 1:
+
+| | Ink in that area | Its darkest pixel, of the area's mean |
+|---|---|---|
+| Low rows, whole | 10.0 to 11.1 % | 0 |
+| High rows, whole, all of six runes and more | none | 0.57 and more |
+
+With those shots scaled to heights from 720 to 2160 the low rows have 9.5 to 12.0 %.
+In the shots of Live 2 at 2560x1440 the 19 whole low rows, with runes, gems and
+`Verisium Pile` among them, have 10.2 to 12.1 % and the six high ones none.
+
+Two limits, both on the cautious side: a row that is whole can count as cut, and
+then gets no label until it is scrolled further in.
+
+- **The ink is measured on dark text**, the only kind seen. A complete low row
+  whose reward is drawn lighter or in a colour may have too little of it, and would
+  count as cut at the lower edge.
+- **The first tile is not always told** (measured, Live 2). In one of those 19 low
+  rows, `1x Rune of Renown`, the right side of the first tile is dark enough on 30
+  of its 36 lines, where the reader wants nine in ten. With the shot moved so that
+  this row stands at the view's upper edge and lacks 0 to 4 lines, it counts as cut;
+  the other 18 count as whole. Away from that edge nothing depends on the check.
+
+### Scrollbar
+
+- It shows only on a list that does not fit (measured: none with 7 low rows, one
+  with 14 rows).
+- **Track** (measured): x 736-748. The **thumb** is a flat dark bar, x 739-746
+  inside its border, brightness 52-74 where the track has 90-141.
+- **Thumb's place** (measured): y 213-652 with the long list at its start, about
+  325-770 in the middle, 464-904 at its end. In the Tome's far longer list it is
+  42 high.
+- So a thumb away from an end means hidden rows at that end. The app calls an end
+  reached only when the outermost row agrees, since a panel still being drawn may
+  not have its scrollbar yet (that it can be missing for a moment is not
+  established; the rule costs nothing).
+
+### The row under the mouse, and its tooltip
+
+- Its border is lit and 2 pixels wider on each side; its paper changes by 25 at
+  most; its runes and its text do not change, and nor does anything else in the
+  list (measured, `hovered` against `many-rows-bottom`, the same scroll position).
+- For comparison, a `2` put in place of a `1` in one quantity changes 134 pixels by
+  more than 40 (measured on a shot edited for it; 75 with the shot scaled to 1080).
+- Its tooltip covered x 774-1866, y 647-874 for a row at y 734-786 (measured, one
+  row): it starts at the panel's right edge, above the row, and lies over the
+  place of the labels of several rows. A second one, in Live 2, covered about
+  x 775-1368, y 709-1045 for a row at y 851-903: the same place, and about half as
+  wide.
+
+### Telling the open list from everything else
+
+The app looks at one area, x 388-768, y 82-162 (0.8 % of the client), and compares
+the mean colour and the spread of seven patches in it with those of the open list:
+five in the dark band above the parchment, one in the parchment, one across the
+panel's right edge. All seven have to match, each mean within 7. Measured, in
+steps of 0-255, the greatest difference of a patch's mean in blue, green or red:
+
+| Shot | The five in the band | Parchment | Right edge | Patches that match |
+|---|---|---|---|---|
+| The seven open lists | 0.0-1.0 | 0.0-0.6 | 0.0-0.5 | 7 |
+| `tome` | 14-31 | 0.0 | 0.0 | 2 |
+| `closed`, `after-choice` | 38-45 | 79-80 | 61 | 0 |
+| `stash` | 3-160 | 54 | 77 | 0 |
+| `character` | 3-130 | 104 | 105 | 0 |
+| `options` | 3-156 | 80 | 107 | 0 |
+| `inventory` | 4-54 | 94 | 95 | 0 |
+
+The hideout's **Runeshape Tome** is drawn on the same panel: the title `Currency`,
+five tabs in the band above the parchment, a search box below the list, a
+scrollbar and rows of the high kind; no low row was seen in the one tab
+photographed. Only its tabs tell it from a Remnant's list, which is why five of the
+patches lie there. Its other four tabs were not photographed.
+
+### OCR
+
+Windows' OCR (en-US), at twice the size, as `qt-capture` runs it.
+
+- Every whole row's name read right in all seven open shots and in the Tome, at all
+  three sizes, in the whole client and through the reader (measured).
+- `1x` reads as `lx` every time; `2x` and `3x` read as they are (measured).
+- The list's area read as it is also gave stray marks from the panel's uneven edge
+  (`(4`, `.4`), and a row cut through its letters moved the boxes of other lines
+  (measured). So the reader blanks everything but the names of the whole rows
+  before it asks the OCR, once per read.
+- **Other heights, on resampled shots only** (measured, but the game draws its text
+  anew at each size, so this is no measurement of the game): at 1200, 1600 and
+  2160 every row read; at 1000 and 900 every name did; at 720 and 768 a row or two
+  lost its `1x` or read it as `tx`, which the app reports as a row it could not
+  read. The rows' boxes came out right at 720, 900, 1200 and 2160. Heights below
+  1080 are not established in the game.
+
+### The margins of the reader's limits
+
+Each is a brightness from 0 to 255 or a length at 1440, and each was moved, or its
+rule switched off, to see the tests fail (measured).
+
+- **A row's line** is one of 118 and more. With any limit from 114 to 122 every
+  shot reads right. At 113 the parchment below the short list counts as a row's;
+  at 123 the Tome's cut row falls apart in a resampled shot, at 124 in the shot
+  itself.
+- **A seam of up to 3 dark lines** does not split a row. Without it high rows fall
+  apart.
+- **A row at the view's edge may lack 4 lines**; with 9, cut rows pass as whole.
+- **The runes and the reward at the view's edges**: without the check at the top,
+  or without both at the bottom, half a high row passes as a low one. Without the
+  sixth tile alone every test still passes.
+- **The reward's ink** (`INK_SHARE` 0.03, `INK` 0.5). With no ink asked for, half of
+  a drawn high row with few runes passes as a low one. Every test passes with a
+  share from 0.0001 to 0.08; at 0.09 a test fails on drawn low rows, and at 0.11
+  four fail on the shots. Every test passes with `INK` from 0.15 to 0.75; at 0.05
+  drawn and resampled rows fail.
+- **A changed pixel** differs by more than 40, and up to 12 of them are ignored.
+  With a limit of 10 the row under the mouse is another list.
+- **What a look costs** (measured on the owner's machine, optimised test build,
+  without the screen copy and the OCR): the small check 13 µs, a comparison of two
+  list pictures 2.6 ms, finding the rows 1.7 ms.
+
+### Names in the client
+
+Static reading: client strings in the owner's local extraction, files dated
+2026-12-13. The panel is named `Runeshape Combinations`; its other captions (the
+prompt, the button, the Tome link, the search box and the undiscovered-recipe
+notice) are not used by the reader and are not copied here. A row's reward follows
+one of four templates: `{0}x {1}`, `Skill: {0}`, `Support: {0}`,
+`Skill Level {0}: {1}`. All four were seen on screen (measured; the last three in
+Live 2, with the level 20). `Verisium Pile` stands there as its name alone, without
+a quantity (measured, Live 2).
+
+### Not established
+
+- When the game draws black bars, beyond the two wide sizes seen (above).
+- Clients narrower than 16:9, where the app does not look at all, and clients
+  lower than 1080. Below 720 it does not look either.
+- A UI brightness other than the owner's (+0.0), and HDR. The small check goes by
+  colour, so another setting may read as closed.
+- The Tome's other tabs, and any other panel on the same parchment.
+- What a row looks like whose reward is too wide for the room beside five runes or
+  fewer (§ "Rows"). The reader's checks at the view's edges do not go by the number
+  of runes, but for the sixth tile at the lower one (§ "Whole or cut").
+- Whether every reward is drawn in dark text. The check at the lower edge wants it
+  (§ "Whole or cut").
+- A quantity of two digits, a quest row, a list with one row, a row with one rune or
+  with more than nine. Rows of uniques read in Live 2, by the app's log; what they
+  look like was not photographed.
+- A high row under the mouse, and a list that changes while it is open.
+- Client languages other than English.
+
+## Live sessions
+
+### Live 1
+
+2026-12-28, the owner's client, no debugger and nothing sent to the game. The
+owner took the screenshots; the operator cut each to the game's client and wrote
+down its rows before any OCR ran, except the control. All eleven checks passed.
+
+- **Control**: Windows' OCR read all seven names of the short list. The owner
+  confirmed the transcriptions of the short and the long list.
+- **Shots**: a list of 7 rows; a list of 14 at its start, middle and end; a row
+  under the mouse with its tooltip; the long list again at 1920x1080 and at
+  3440x1417; the Tome; and six without a list (closed, after a choice, stash,
+  character, options, inventory).
+- **Choosing a combination closes the list.** Opened again it shows "no visible
+  change" (the owner). The shots taken after it show the same first eight rows;
+  the later ones were not captured again.
+- **Beside the panel** the game draws parts of its world: a Remnant's own bar of
+  runes and its button can lie right of the panel, at 1080 across the place of the
+  second row's label (measured, one shot).
+- **Not captured**: 3440x1440 without a title bar. The window on the wide monitor
+  was maximised with a title bar, so its client was 1417 high. Live 2 has it.
+
+### Live 2
+
+2026-12-29, the built app, version 1.0.0, over the owner's client for an hour. No
+debugger on the game and nothing sent to it. The owner opened the lists, changed
+the display settings and took seven screenshots; the operator read the app's log,
+and its CPU time from outside. All sixteen checks passed and none was left out.
+The game's settings file was neither backed up nor touched, at the owner's wish.
+
+- **Control**: the log line of the first list names seven rewards, the seven in its
+  screenshot.
+- **Values**: in that list each label is the log's price times the quantity on
+  screen, `Highest known` stands on the dearest, 89 Exalted, and the row without a
+  price says why. Every priced row photographed was `1x`; `2x` and `3x` rows are in
+  the log alone. The values were compared with the app's own prices, and the owner
+  did not confirm the league they are for.
+- **Place**: at 2560x1440, in a 1920x1080 window and at 3440x1440 every label stood
+  beside its own row, clear of the list, its runes and the game's text. One lay
+  over a part of a Remnant's own rune bar, which was expected. At 1080 the labels of
+  two lines stood on neighbouring rows in the small type without touching. The owner
+  saw nothing wrong.
+- **Giving way**: with the mouse on a row and its tooltip open there was no label and
+  no note.
+- **Scrolling** a list of 19 rows took about 4 seconds from the first row to the last.
+  The labels were back about a second after the last step, each beside its row, and
+  the note gave the value of the dearest row, by then out of view above.
+- **Going**: the labels left when the list closed, within about a second by the
+  owner's word, and when another window came to the front, by the owner's word and a
+  screenshot. The log has no copy in a whole minute with another window in front.
+- **CPU of the app's process**, read from outside with the game in front and no list
+  open: 0.047 s in a minute of looking (three of Windows' steps of 15.6 ms), 0 s in
+  the next minute with the switch off. The WebView2 processes that draw the windows
+  were not counted.
+- **CPU of the watch's thread**, from the log's minute lines:
+
+  | Minutes | Copies | OCR calls | CPU time in a minute |
+  |---|---|---|---|
+  | 30 with no list open | 117 or 118 small | 0 | 0 to 0.094 s, 0.047 s on average |
+  | 3 with one list open and left alone | 117 or 118 of the list | 0 | 0.656 to 0.672 s |
+  | 1 with the 19 rows scrolled through | 115 of the list, 3 small | 10 | 1.125 s |
+  | 3 with another window in front | 0 | 0 | 0 to 0.016 s |
+
+- **Rows that did not read**: `Verisium Pile`, at all three sizes. Windows' OCR reads
+  the name right in the screenshot (measured); the game shows it without a quantity,
+  and the app leaves a counted reward without one unread (`eh-core`'s `row.rs`). Three
+  rows in two other lists did not read either: one in a list of nine, at both
+  openings the log has, and two in a list of four, at all three. They were not
+  photographed, so what they said is not known, nor whether the OCR misread them or
+  the app's reward table or row rules turned them away: that session's log says only
+  that a row did not read. Since then the log gives a reason for each such row; `no
+  name near enough` still leaves open whether the OCR misread the row or the table
+  lacks the reward.
+- **A list opened again stood where it had been left**, at its end: the first look
+  at each of three openings found it there (the log). The app had not seen the rows
+  above since it opened, said so, and put `Highest known` on a row of 8.9 Exalted
+  with one of 31 above it.
+- **Once each**, in the log: ten black copies in a row, with the game seen again two
+  seconds later, and what was on the screen not noted; a list that fits read as `more
+  rows not seen`, a second before it was closed; and a window size without a known
+  place, 1936x1119, for less than a second while the owner changed the size.
+- **Not seen**: `Best` alone over the game, since every list photographed had a row
+  without a price; the labels when the switch is turned off with a list open; a list
+  that changes while it is open.
+
+### Live 3
+
+2026-12-29, the built app, version 1.0.0, with *Get prices* and the section
+*Updates* in it, for six and a half minutes over the owner's client at 2560x1440.
+The app started with an empty folder, so on its defaults. No debugger on the game
+and nothing sent to it; the owner's game and app settings were not touched. The
+owner opened the list and took one screenshot. The operator moved the app's own
+switches, read its log and the text of its two windows, and listed the TCP connections
+of the app's process from outside (Windows' `Get-NetTCPConnection`, loopback left out)
+about five times a second, from before its window was up until it ended. All eleven
+checks passed.
+
+- **Control**: the log's first list names two rewards, `3x Perfect Orb of
+  Augmentation` and `1x Thrud's Might`, the two in the screenshot.
+- **With prices off and automatic checks off**, as the app starts, nothing was asked:
+  the log has no request, and the poll no TCP connection, in the 3 minutes 50 seconds
+  before *Get prices* was turned on. The list was open for the last two of them. That
+  the poll can see a TCP connection is shown by the two below, caught in the same run.
+- **What the labels say with prices off**: `No price` on both rows, and the note
+  `Prices are off:` / `turn on in Expedition Helper` (the screenshot).
+- **Prices on, with the list open**: one request, answered in 356 ms with status 200
+  and 4,869 markets. The labels then said `247 Exalted`, with `Best`, and `18
+  Exalted`, and the main window named the hour, `14:00 UTC`, and its age.
+- **Off, and on again 22 seconds later**: `No price` and the note came back, then the
+  values. The second turning on sent nothing, since the answer held was the latest
+  there is (the log). The owner confirmed that the values appeared, went and came back
+  while the list stayed open.
+- ***Check now***: one request, and the window said `No Expedition Helper release is
+  published yet.`
+- **TCP connections**: two in all, both to port 443. One was there from the second of
+  the price request and stayed open for 60 seconds, long after its answer; the other
+  from the second after *Check now*, open for about 8 seconds and closing for about 19
+  more. The log has one request for each.
+- **Closing the main window** ended the process by itself, with the log's `stop`
+  line, in this run and in a second one of 6 seconds.
+- **The label window was closed from outside**, by a mistake of the operator's: a
+  close request meant for the main window reached it. The app logged that the window
+  was gone, its status line said `! Can't show the labels: get_webview_window
+  failed.`, and it did not bring the window back in the 31 seconds until it was closed
+  itself. Labels were shown again after a new start. Whether a player can close that
+  window is not established, nor whether the app would have brought it back later.
+- **CPU of the watch's thread** with this list open and left alone: 0.906, 1.000 and
+  0.953 s in three minutes, each with 117 copies of the list and no OCR. That is more
+  than the 0.656 to 0.672 s of Live 2; why is not established. The switches were moved
+  in the last two of the three.
+
+**Limits of the instruments.** The poll lists TCP connections only, so a name lookup or
+anything else over UDP (QUIC, for one) could not appear in it: that it saw nothing does
+not mean no traffic of any kind. It sees the app's own process and not WebView2's,
+whose connections were not measured for this app, and could miss a connection shorter
+than its step of about a fifth of a second. The values, and what the labels said after the first screenshot,
+are from the log, the label window's text and the owner's word; no screenshot has them.
+The second run was not polled.
+
+**Not tried**: another hour, so no second price request was seen; a price request at a
+start; an automatic check; an install; a failed request; a list of another length;
+another size of the game's window; another league.

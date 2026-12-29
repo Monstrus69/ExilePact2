@@ -60,7 +60,10 @@ copied, with these differences:
   `sendBeacon`);
 - no Rust source names a socket or an HTTP client, only `src-tauri` names
   `ep_net` or depends on `ep-net`, and `ch-app` takes the shared
-  `ep-update` and nothing else of it;
+  `ep-update` and `ep-prices` and nothing else of it; `ep-prices`, the price
+  rule another app takes too, is taken by `ch-app` alone, from
+  `apps/shared/crates/`, and no Rust source of the app defines the rule's
+  `price_table`, `hour_to_ask` or `ASK_AFTER_END` a second time;
 - no manifest depends on an HTTP, socket, TLS, WebSocket, input or process
   crate, or on a Tauri plugin but the global shortcut, single instance and
   opener, and `package.json` on no Tauri plugin; the `windows-sys` features
@@ -87,7 +90,10 @@ copied, with these differences:
   defined once outside tests (comments and `#[cfg(test)]` items blanked);
   `ep_net::fetch_exchange_hour` is named in the crafting helper by the
   glue's `lib.rs` alone, once, and `fetch_exchange_hour` by no Rust source
-  of the quest tracker, the waystone roller or `ep-update`; the
+  of the quest tracker, the waystone roller, `ep-update` or `ep-prices`;
+  `fetch_exchange_hour_for_expedition_helper`, the same request under the
+  expedition helper's name, by none of those nor by the crafting helper; and
+  in `ep-net` each of the two sends its own app's `User-Agent`; the
   `refresh_trade_leagues` command, the one that asks it for league names,
   takes nothing but the app state;
 - the pages hold no address and open nothing themselves: no UI source but
@@ -125,9 +131,10 @@ the workorder that wrote the guide, not here.
 `Cargo.lock` but `minisign-verify` and every package in its
 `package-lock.json` is one the quest tracker's lock already holds, at the
 same version; the local packages are the workspace's members (`ch-item`
-included when it exists), the shared `ep-net` and `ep-update`, and the quest
-tracker's `qt-screen` and `qt-capture` (M6; `wr.SHARED_CRATES` is not
-widened for them); and the
+included when it exists), the shared `ep-net`, `ep-update` and `ep-prices`
+(which neither other app takes, so `wr.SHARED_CRATES` is not widened for
+it), and the quest tracker's `qt-screen` and `qt-capture` (M6; nor for
+them); and the
 npm and workspace versions equal the quest tracker's. One workspace pin may
 be one the quest tracker's workspace lacks: `toml`, for the blueprint files.
 Its exact version must be one the quest tracker's `Cargo.lock` already holds
@@ -262,10 +269,27 @@ TRADE_SITE_TEST_NEEDLE = re.compile(r"\"pathofexile\"")
 # through `ep_net::fetch_exchange_hour` by the glue alone.
 EP_NET = ROOT / "apps" / "shared" / "crates" / "ep-net"
 EP_UPDATE = ROOT / "apps" / "shared" / "crates" / "ep-update"
+# The shared price rule: `ch-app` takes it, and neither other app does.
+PRICES_CRATE = "ep-prices"
+EP_PRICES = ROOT / "apps" / "shared" / "crates" / PRICES_CRATE
+SHARED_CRATES = wr.SHARED_CRATES | {PRICES_CRATE}
+# A definition of the rule, which `ep-prices` alone holds (a `pub use` of it
+# is none).
+PRICE_RULE_DEFINITION = re.compile(r"\b(?:fn\s+(?:price_table|hour_to_ask)|const\s+ASK_AFTER_END)\b")
 OTHER_APPS = [ROOT / "apps" / "quest-tracker", ROOT / "apps" / "waystone-roller"]
 FEED_PINS = {"EXCHANGE_HOST": "web.poecdn.com", "EXCHANGE_PATH_PREFIX": "/api/currency-exchange/poe2/"}
 EP_NET_FEED_CALL = re.compile(r"\bep_net\s*::\s*(?:\{[^}]*\b)?fetch_exchange_hour\b")
-FEED_FETCH_NAME = re.compile(r"\bfetch_exchange_hour\b")
+# The feed's request for the expedition helper, under that app's name.
+EXPEDITION_FETCH = "fetch_exchange_hour_for_expedition_helper"
+EXPEDITION_FETCH_NAME = re.compile(rf"\b{EXPEDITION_FETCH}\b")
+# Either of the two, for the apps and crates that send neither.
+FEED_FETCH_NAME = re.compile(rf"\b(?:fetch_exchange_hour|{EXPEDITION_FETCH})\b")
+# Each of the two in `ep-net`, and the `User-Agent` constant it sends.
+FEED_AGENTS = {
+    "fetch_exchange_hour": "CRAFTING_HELPER_USER_AGENT",
+    EXPEDITION_FETCH: "EXPEDITION_HELPER_USER_AGENT",
+}
+USER_AGENT_CONST = re.compile(r"\b[A-Z_]+_USER_AGENT\b")
 OPENER_CRATE = re.compile(r"\btauri_plugin_opener\b")
 OPENER_INIT = re.compile(r"\btauri_plugin_opener\s*::\s*(?:\{[^}]*\b)?init\b")
 OPENER_CALL = re.compile(r"\.\s*opener\s*\(\s*\)")
@@ -676,6 +700,42 @@ def feed_fetch_names(name: str, text: str, matcher: re.Pattern) -> list[str]:
     return [f"{name}:{code.count(chr(10), 0, m.start()) + 1}" for m in matcher.finditer(code)]
 
 
+def feed_agent_offences(name: str, text: str) -> list[str]:
+    """Where one of `ep-net`'s two feed functions (`FEED_AGENTS`) is not
+    defined once in `text` (comments blanked), at the start of a line, or its
+    body, up to the `}` that starts one, names any `User-Agent` constant but
+    its own app's."""
+    code = wr.blank_rust_comments(text)
+    offences = []
+    for function, want in FEED_AGENTS.items():
+        bodies = re.findall(rf"^pub fn {function}\(.*?^\}}", code, re.MULTILINE | re.DOTALL)
+        if len(bodies) != 1:
+            offences.append(f"{name}: {function} defined {len(bodies)} times")
+            continue
+        named = USER_AGENT_CONST.findall(bodies[0])
+        if named != [want]:
+            offences.append(f"{name}: {function} sends {named}, not {want}")
+    return offences
+
+
+def prices_crate_offences(name: str, manifest: dict, taker: bool) -> list[str]:
+    """A dependency on `ep-prices` that is not a path into
+    `apps/shared/crates/`, or that a manifest other than the `taker`'s
+    (`ch-app`) has."""
+    offences = []
+    for label, table in wr.dependency_tables(manifest):
+        for dep, spec in table.items():
+            real = spec.get("package", dep) if isinstance(spec, dict) else dep
+            if real != PRICES_CRATE:
+                continue
+            path = spec.get("path", "") if isinstance(spec, dict) else ""
+            if not path.replace("\\", "/").endswith(f"shared/crates/{PRICES_CRATE}"):
+                offences.append(f"{name}: {label}.{dep} is not the shared crate's path")
+            if not taker:
+                offences.append(f"{name}: {label}.{dep} outside ch-app")
+    return offences
+
+
 class NoInputNoWatchingNoNetworkNoGame(unittest.TestCase):
     def rust_sources(self) -> list[Path]:
         files = wr.walk(CRATES, {".rs"}) + wr.walk(TAURI, {".rs"})
@@ -982,7 +1042,43 @@ class NoInputNoWatchingNoNetworkNoGame(unittest.TestCase):
         glue = tomllib.loads(wr.read(TAURI / "Cargo.toml"))["dependencies"]
         self.assertIn(wr.NETWORK_CRATE, glue)
         app = tomllib.loads(wr.read(CH_APP / "Cargo.toml"))["dependencies"]
-        self.assertEqual(sorted(set(app) & wr.SHARED_CRATES), ["ep-update"])
+        self.assertEqual(sorted(set(app) & SHARED_CRATES), ["ep-prices", "ep-update"])
+
+    def test_the_price_rule_is_the_shared_crates(self):
+        # A copy of the crate, and one taken by another crate.
+        vendored = {"dependencies": {"ep-prices": {"path": "../vendor/ep-prices"}}}
+        self.assertEqual(
+            prices_crate_offences("o", vendored, taker=True),
+            ["o: dependencies.ep-prices is not the shared crate's path"],
+        )
+        renamed = {"dev-dependencies": {"rule": {"package": "ep-prices", "path": "../../../shared/crates/ep-prices"}}}
+        self.assertEqual(
+            prices_crate_offences("o", renamed, taker=False), ["o: dev-dependencies.rule outside ch-app"]
+        )
+        self.assertEqual(prices_crate_offences("o", renamed, taker=True), [])
+        # A second copy of the rule; a `pub use` or a call of it is none.
+        copy = (
+            "// fn price_table() in a comment is fine\n"
+            "pub use ep_prices::{hour_to_ask, price_table, ASK_AFTER_END};\n"
+            "let hour = hour_to_ask(now);\n"
+            "pub fn price_table(answer: &Value) {}\n"
+            "pub(crate) fn hour_to_ask(now: u64) -> Option<u64> { None }\n"
+            "const ASK_AFTER_END: u64 = 600;\n"
+        )
+        self.assertEqual(feed_fetch_names("o.rs", copy, PRICE_RULE_DEFINITION), ["o.rs:4", "o.rs:5", "o.rs:6"])
+
+        manifests = wr.walk(APP, names={"Cargo.toml"})
+        self.assertIn(CH_APP / "Cargo.toml", manifests)
+        offences = []
+        for m in manifests:
+            offences += prices_crate_offences(wr.rel(m), tomllib.loads(wr.read(m)), taker=m.parent == CH_APP)
+        for path in self.rust_sources():
+            offences += feed_fetch_names(wr.rel(path), wr.read(path), PRICE_RULE_DEFINITION)
+        self.assertEqual(offences, [])
+        # Positive control: the shared crate defines each of the three.
+        rule = [hit for p in wr.walk(EP_PRICES / "src", {".rs"})
+                for hit in feed_fetch_names(wr.rel(p), wr.read(p), PRICE_RULE_DEFINITION)]
+        self.assertEqual(len(rule), 3, rule)
 
     def test_no_ui_source_calls_the_network_or_reads_the_clipboard(self):
         names = wr.UI_NETWORK_NAMES + wr.UI_INPUT_NAMES + UI_CLIPBOARD_NAMES
@@ -1338,24 +1434,53 @@ class NoInputNoWatchingNoNetworkNoGame(unittest.TestCase):
         self.assertEqual(
             feed_fetch_names("lib.rs", glue, EP_NET_FEED_CALL), ["lib.rs:3", "lib.rs:5", "lib.rs:6"]
         )
-        # In another app, any mention of the name is a caller.
-        other = "// fetch_exchange_hour in a comment is fine\nlet r = net::fetch_exchange_hour(h);\n"
-        self.assertEqual(feed_fetch_names("o.rs", other, FEED_FETCH_NAME), ["o.rs:2"])
+        # In another app, any mention of the name is a caller, and so is one
+        # of the expedition helper's.
+        other = (
+            "// fetch_exchange_hour in a comment is fine\n"
+            "let r = net::fetch_exchange_hour(h);\n"
+            f"let r = net::{EXPEDITION_FETCH}(h);\n"
+        )
+        self.assertEqual(feed_fetch_names("o.rs", other, FEED_FETCH_NAME), ["o.rs:2", "o.rs:3"])
+        self.assertEqual(feed_fetch_names("o.rs", other, EXPEDITION_FETCH_NAME), ["o.rs:3"])
+        # The two functions, one sending the other app's name, one gone.
+        senders = (
+            "pub fn fetch_exchange_hour(hour: u64) -> R {\n"
+            "    // EXPEDITION_HELPER_USER_AGENT in a comment is fine\n"
+            "    at(CRAFTING_HELPER_USER_AGENT, hour)\n}\n"
+            f"pub fn {EXPEDITION_FETCH}(hour: u64) -> R {{\n    at(EXPEDITION_HELPER_USER_AGENT, hour)\n}}\n"
+        )
+        self.assertEqual(feed_agent_offences("n.rs", senders), [])
+        self.assertEqual(
+            feed_agent_offences("n.rs", senders.replace("at(EXPEDITION_HELPER", "at(CRAFTING_HELPER")),
+            [f"n.rs: {EXPEDITION_FETCH} sends ['CRAFTING_HELPER_USER_AGENT'], not EXPEDITION_HELPER_USER_AGENT"],
+        )
+        self.assertEqual(
+            feed_agent_offences("n.rs", senders.replace("fn fetch_exchange_hour(", "fn fetch_hour(")),
+            ["n.rs: fetch_exchange_hour defined 0 times"],
+        )
 
         # The real tree: ep-net defines each pin once, outside tests.
         net = wr.walk(EP_NET / "src", {".rs"})
         self.assertIn(EP_NET / "src" / "lib.rs", net)
         self.assertEqual(feed_pin_offences({wr.rel(p): wr.read(p) for p in net}), [])
-        # The crafting helper names the call once, in the glue.
-        callers = []
+        net_lib = EP_NET / "src" / "lib.rs"
+        self.assertEqual(feed_agent_offences(wr.rel(net_lib), wr.read(net_lib)), [])
+        # The crafting helper names the call once, in the glue, and the
+        # expedition helper's nowhere.
+        callers, expedition = [], []
         for path in wr.walk(CRATES, {".rs"}) + wr.walk(TAURI, {".rs"}):
             callers += [(path, hit) for hit in feed_fetch_names(wr.rel(path), wr.read(path), EP_NET_FEED_CALL)]
+            expedition += feed_fetch_names(wr.rel(path), wr.read(path), EXPEDITION_FETCH_NAME)
         self.assertEqual([p for p, _ in callers], [GLUE_LIB], [hit for _, hit in callers])
-        # No other app, nor the other shared crate, names it at all.
+        self.assertEqual(expedition, [])
+        # No other app, nor another shared crate, names either at all.
         others = []
-        for top in OTHER_APPS + [EP_UPDATE]:
+        for top in OTHER_APPS + [EP_UPDATE, EP_PRICES]:
             files = wr.walk(top, {".rs"})
-            self.assertGreater(len(files), 0 if top == EP_UPDATE else 5, f"the walk found no Rust sources in {wr.rel(top)}")
+            self.assertGreater(
+                len(files), 5 if top in OTHER_APPS else 0, f"the walk found no Rust sources in {wr.rel(top)}"
+            )
             for path in files:
                 others += feed_fetch_names(wr.rel(path), wr.read(path), FEED_FETCH_NAME)
         self.assertEqual(others, [])
@@ -1541,9 +1666,9 @@ class LockedToQuestTrackerPins(unittest.TestCase):
         if CH_ITEM.is_dir():
             self.assertIn("ch-item", members)
         self.assertIn("ch-watch", members)
-        # The members, the shared crates and the quest tracker's two screen
-        # crates (M6); `wr.SHARED_CRATES` stays the shared crates alone.
-        self.assertEqual(set(local_packages(lock)), members | wr.SHARED_CRATES | LINKED_CRATES)
+        # The members, the three shared crates and the quest tracker's two
+        # screen crates (M6).
+        self.assertEqual(set(local_packages(lock)), members | SHARED_CRATES | LINKED_CRATES)
 
     def test_workspace_pins_equal_the_quest_trackers(self):
         ours = tomllib.loads(wr.read(APP / "Cargo.toml"))["workspace"]["dependencies"]

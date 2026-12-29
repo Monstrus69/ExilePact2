@@ -1,0 +1,36 @@
+[package]
+name = "expedition-helper"
+description = "The expedition helper's windows: Tauri glue around eh-app."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# The library carries the glue; src/main.rs only calls `run`. The `_lib`
+# suffix keeps the library's output name apart from the binary's.
+[lib]
+name = "expedition_helper_lib"
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+[dependencies]
+eh-app = { path = "../crates/eh-app" }
+# The app's only network code, shared with the sister apps (apps/shared), over
+# WinHTTP: one ended hour of GGG's public exchange data, the list of the app's
+# releases on GitHub, and the two files of one of them. Named by this glue's
+# src/net.rs alone, once.
+ep-net = { path = "../../shared/crates/ep-net" }
+tauri = { workspace = true }
+tauri-plugin-single-instance = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# The label window's show and hide without activating it, the window in front,
+# the pointer's place and the watch thread's CPU time; and the screen's real
+# backend, the quest tracker's Windows capture with its pure screen crate, both
+# by path and unchanged. This glue is the only manifest that takes `qt-capture`
+# but `eh-watch`'s screenshot tests (tests/test_expedition_helper_guard.py).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true }
+qt-capture = { path = "../../quest-tracker/crates/qt-capture" }
+qt-screen = { path = "../../quest-tracker/crates/qt-screen" }

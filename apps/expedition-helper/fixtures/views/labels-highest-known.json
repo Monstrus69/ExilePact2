@@ -1,0 +1,273 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "prices_on": true,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast",
+    "HC Conquerors of Wraeclast",
+    "Standard"
+  ],
+  "prices": {
+    "text": "Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.",
+    "warning": false
+  },
+  "status": {
+    "text": "6 labels beside the list; they step aside for the mouse.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "Highest known: 1x Perfect Exalted Orb, 1.25 Divine.",
+      "warning": false
+    },
+    "because": "3 rows have no price and 1 row did not read, so none is marked best.",
+    "rows": [
+      {
+        "tag": {
+          "text": "Highest known",
+          "plate": "outlined"
+        },
+        "reward": {
+          "text": "1x Perfect Exalted Orb",
+          "warning": false
+        },
+        "value": "1.25 Divine",
+        "detail": null
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "2x Runic Alloy",
+          "warning": false
+        },
+        "value": "45 Exalted",
+        "detail": "few trades"
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "Unique Ring",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": "depends on the item"
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Adept Rune",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": "none in the hour's data"
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "Skill Level 20: Animus Exchange",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": "not in the app's data"
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "Row 6: can't read this one",
+          "warning": true
+        },
+        "value": null,
+        "detail": null
+      }
+    ]
+  },
+  "labels": {
+    "scale_percent": 100,
+    "type_size": "full",
+    "window": {
+      "left": 796,
+      "top": 170,
+      "width": 186,
+      "height": 388
+    },
+    "items": [
+      {
+        "left": 6,
+        "top": 0,
+        "width": 180,
+        "height": 28,
+        "notch": null,
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "3 no price, 1 not read",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 36,
+        "width": 180,
+        "height": 46,
+        "notch": {
+          "depth": 6,
+          "at": 23
+        },
+        "tag": {
+          "text": "Highest known",
+          "plate": "outlined"
+        },
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "1.25 Divine",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 108,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "45 Exalted",
+                "tone": "value"
+              },
+              {
+                "text": ", few trades",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 162,
+        "width": 180,
+        "height": 46,
+        "notch": {
+          "depth": 6,
+          "at": 23
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "depends on the item",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 225,
+        "width": 180,
+        "height": 46,
+        "notch": {
+          "depth": 6,
+          "at": 23
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "none in the hour's data",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 288,
+        "width": 180,
+        "height": 46,
+        "notch": {
+          "depth": 6,
+          "at": 23
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "not in the app's data",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 360,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Can't read this one",
+                "tone": "unread"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -6,11 +6,16 @@ use common::release_entry;
 use ep_update::{
     app_settings_view, newest_release, read_answer, Answer, InstallPhase, InstallState, Outcome,
     Product, Release, ReleaseAsset, TransportError, Unreadable, UpdateState, Version,
-    CRAFTING_HELPER, QUEST_TRACKER, WAYSTONE_ROLLER,
+    CRAFTING_HELPER, EXPEDITION_HELPER, QUEST_TRACKER, WAYSTONE_ROLLER,
 };
 use serde_json::{json, Value};
 
-const PRODUCTS: [Product; 3] = [QUEST_TRACKER, WAYSTONE_ROLLER, CRAFTING_HELPER];
+const PRODUCTS: [Product; 4] = [
+    QUEST_TRACKER,
+    WAYSTONE_ROLLER,
+    CRAFTING_HELPER,
+    EXPEDITION_HELPER,
+];
 
 fn list(entries: Vec<Value>) -> Vec<u8> {
     serde_json::to_vec(&Value::Array(entries)).unwrap()
@@ -103,6 +108,17 @@ fn releases_pick_the_newest_published_tag_of_the_product() {
         CRAFTING_HELPER.signature_name(),
         "Crafting.Helper.exe.minisig"
     );
+    assert_eq!(
+        EXPEDITION_HELPER.tag(Version::new(1, 0, 0)),
+        "expedition-helper-v1.0.0"
+    );
+    assert_eq!(EXPEDITION_HELPER.name, "Expedition Helper");
+    // `Expedition Helper.exe`, under the name GitHub stores it as.
+    assert_eq!(EXPEDITION_HELPER.exe_name, "Expedition.Helper.exe");
+    assert_eq!(
+        EXPEDITION_HELPER.signature_name(),
+        "Expedition.Helper.exe.minisig"
+    );
     // An app's own package version, read up to a suffix.
     assert_eq!(Version::of_package("0.2.0"), Version::new(0, 2, 0));
     assert_eq!(Version::of_package("0.2.0-dev+abc"), Version::new(0, 2, 0));
@@ -126,6 +142,7 @@ fn releases_ignore_drafts_prereleases_other_tools_and_bad_tags() {
         json!({ "tag_name": "quest-tracker-v2.0.0", "draft": "false", "prerelease": false }),
         published("waystone-roller-v2.0.0"),
         published("crafting-helper-v2.0.0"),
+        published("expedition-helper-v2.0.0"),
         published("log-reader-v2.0.0"),
         published("v2.0.0"),
         published("Quest-Tracker-v2.0.0"),
@@ -155,6 +172,7 @@ fn releases_ignore_drafts_prereleases_other_tools_and_bad_tags() {
     for tag in [
         "quest-tracker-v0.3.1",
         "crafting-helper-v0.3.1",
+        "expedition-helper-v0.3.1",
         "waystone-roller-v0.3",
         "Waystone-Roller-v0.3.1",
     ] {
@@ -170,11 +188,29 @@ fn releases_ignore_drafts_prereleases_other_tools_and_bad_tags() {
     for tag in [
         "quest-tracker-v0.1.0",
         "waystone-roller-v0.1.0",
+        "expedition-helper-v0.1.0",
         "crafting-helper-v0.1",
         "Crafting-Helper-v0.1.0",
         "crafting-helper-0.1.0",
     ] {
         assert_eq!(cl(tag), Ok(None), "{tag}");
+    }
+    // And for the expedition helper's.
+    let e = EXPEDITION_HELPER;
+    let el = |tag: &str| newest(&e, &list(vec![published(tag)]));
+    assert_eq!(
+        el("expedition-helper-v1.0.0"),
+        Ok(Some(Version::new(1, 0, 0)))
+    );
+    for tag in [
+        "quest-tracker-v1.0.0",
+        "waystone-roller-v1.0.0",
+        "crafting-helper-v1.0.0",
+        "expedition-helper-v1.0",
+        "Expedition-Helper-v1.0.0",
+        "expedition-helper-1.0.0",
+    ] {
+        assert_eq!(el(tag), Ok(None), "{tag}");
     }
 }
 
@@ -398,6 +434,58 @@ fn a_crafting_helper_release_lists_the_renamed_exe_beside_the_legacy_one() {
         ],
     )]);
     assert!(!newest_release(&p, &body).unwrap().unwrap().is_signed());
+}
+
+/// The expedition helper's release page shows its exe under a display label,
+/// `Expedition Helper`. The update looks an asset up by its name and never
+/// reads the label.
+#[test]
+fn an_expedition_helper_release_is_found_by_the_name_and_not_the_label() {
+    let p = EXPEDITION_HELPER;
+    let v = Version::new(1, 0, 0);
+    let entry_with = |assets: Value| {
+        let mut e = release_entry(&p, v, &[]);
+        e["assets"] = assets;
+        list(vec![e])
+    };
+    let exe = json!({ "name": "Expedition.Helper.exe", "label": "Expedition Helper",
+        "size": 9_000_000, "state": "uploaded" });
+    let sums = json!({ "name": "SHA256SUMS.txt", "label": null, "size": 88, "state": "uploaded" });
+    let sig = json!({ "name": "Expedition.Helper.exe.minisig", "label": "", "size": 322,
+        "state": "uploaded" });
+    let r = newest_release(&p, &entry_with(json!([exe, sums, sig])))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        r,
+        Release {
+            version: v,
+            exe: Some(ReleaseAsset {
+                name: "Expedition.Helper.exe".to_string(),
+                size: 9_000_000
+            }),
+            signature: Some(ReleaseAsset {
+                name: "Expedition.Helper.exe.minisig".to_string(),
+                size: 322
+            }),
+        }
+    );
+    assert!(r.is_signed());
+    // Negative control: the right words in the label of another file, and
+    // the built file's own name with its space, are not the exe.
+    for name in [
+        "other.exe",
+        "Expedition Helper.exe",
+        "expedition-helper.exe",
+    ] {
+        let wrong = json!({ "name": name, "label": "Expedition.Helper.exe", "size": 1,
+            "state": "uploaded" });
+        let r = newest_release(&p, &entry_with(json!([wrong, sig])))
+            .unwrap()
+            .unwrap();
+        assert_eq!(r.exe, None, "{name}");
+        assert!(!r.is_signed(), "{name}");
+    }
 }
 
 #[test]
