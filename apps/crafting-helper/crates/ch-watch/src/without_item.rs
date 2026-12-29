@@ -12,10 +12,22 @@
 //!   are ([`LooseRead::Fits`]), or [`LooseRead::Unread`]. It knows nothing of
 //!   the other options, so an equal text gives an equal answer.
 //! - [`tiers_without_item`] reads the set: only the homes that every option
-//!   read fits are left, and an option's answers are its tiers there. The
-//!   item's own home fits all of its options, so it is always left and the true
-//!   tier always among the answers. One answer is therefore the tier, not a
-//!   guess, and of several none is dropped.
+//!   read fits are left, and an option's answers are its tiers there. Of
+//!   several none is dropped.
+//!
+//! **An answer is no better than the data.** The true tier is among the
+//! answers, and one answer alone is the tier, as long as the item's own home
+//! fits every option read. For that the options must be read right, and the
+//! data must give that home every modifier and tier the game offers there. That
+//! it does is not established. A text or a roll that no home has is unread and
+//! narrows nothing. But one that the own home lacks and another has still fits
+//! that other, and the own home is out for the whole set. Then there is no
+//! common home, or the tiers are another's: any option's answer, not that one's
+//! alone, can be one tier and wrong, and nothing here can tell. A value misread
+//! as one that only other homes have does the same.
+//! [`crate::RevealPool`] knows its home from the item, so there such an option
+//! is no fit and changes no other's read. Tests that draw their options from
+//! this same data cannot show a gap in it.
 //!
 //! A text is matched as [`crate::RevealPool`] matches it, against the texts of
 //! all homes at once, and never less strictly than the item's own pool would:
@@ -99,11 +111,13 @@ pub struct TierOf {
 pub enum SetTiers {
     /// No option was read.
     NoneRead,
-    /// Options were read, and no one item can offer them all: one of them is
-    /// misread, or of a modifier the data gives to fewer items than the game.
+    /// Options were read, and by the data no one item can offer them all: one
+    /// of them is misread, or of a modifier the data gives to fewer items than
+    /// the game. Neither always ends here, since another item may fit them all.
     NoCommonItem,
-    /// Each option's possible tiers, in the set's order, the best first; none
-    /// for an option that is unread.
+    /// Each option's possible tiers by the data, in the set's order, the best
+    /// first; none for an option that is unread. That the true one is among
+    /// them rests on the data lacking nothing of the item's (the module's doc).
     Tiers(Vec<Vec<TierOf>>),
 }
 
@@ -119,7 +133,8 @@ pub fn why_unread_without_item(option: &OptionBox) -> Option<UnreadOption> {
 }
 
 /// The tiers of a window's options, `reads` being all of them. One that is
-/// unread narrows nothing.
+/// unread narrows nothing. One the data does not give the item's own home, but
+/// gives another, narrows to the wrong homes (the module's doc).
 pub fn tiers_without_item(reads: &[LooseRead]) -> SetTiers {
     let mut read = reads.iter().map(LooseRead::fits).filter(|f| !f.is_empty());
     let Some(first) = read.next() else {
@@ -307,4 +322,45 @@ fn other_order(text: &str, other: &str) -> bool {
     let (own, others) = (carriers(text), carriers(other));
     let of_text = |c: &Carrier| own.iter().any(|o| std::ptr::eq(o.data, c.data));
     !others.is_empty() && others.iter().all(of_text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a gap in the data does, which no option drawn from that data can
+    /// show: were the amulets' Strength missing, the other option of an amulet
+    /// would get one tier, and another item's. The module's doc says so.
+    #[test]
+    fn a_gap_in_the_items_own_home_can_give_one_wrong_tier() {
+        let lines = [
+            "+10 to Strength",
+            "+6% to all Elemental Resistances",
+            "11% increased Skill Effect Duration",
+        ];
+        let mut reads = lines.map(|l| read_without_item(&OptionBox::from_text(&[l])));
+        let own = |f: &Fit| f.home.class == "Amulets";
+        let fit = reads[1]
+            .fits()
+            .iter()
+            .find(|f| own(f))
+            .expect("an amulet's");
+        let truth = TierOf {
+            tier: fit.tier,
+            of: fit.of,
+        };
+        let resistance = |reads: &[LooseRead]| match tiers_without_item(reads) {
+            SetTiers::Tiers(tiers) => tiers[1].clone(),
+            none => panic!("{none:?}"),
+        };
+        assert!(resistance(&reads).contains(&truth));
+
+        let LooseRead::Fits { fits, .. } = &mut reads[0] else {
+            panic!("Strength is unread");
+        };
+        fits.retain(|f| !own(f));
+        let answers = resistance(&reads);
+        assert_eq!(answers.len(), 1, "{answers:?}");
+        assert_ne!(answers[0], truth);
+    }
 }
