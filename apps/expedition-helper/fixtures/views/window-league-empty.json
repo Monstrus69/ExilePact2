@@ -2,6 +2,7 @@
   "theme": "exile",
   "version": "1.0.0",
   "enabled": true,
+  "prices_on": true,
   "league": "Hardcore",
   "leagues": [
     "Conquerors of Wraeclast",
@@ -10,7 +11,7 @@
     "Hardcore"
   ],
   "prices": {
-    "text": "! No prices for Hardcore: GGG's data for the hour to 15:00 UTC, 2026-12-28 holds no trades for it. The app asks again the next time it starts. If you play in another league, pick it above.",
+    "text": "! No prices for Hardcore: GGG's data for the hour to 15:00 UTC, 2026-12-28 holds no trades for it. If you play in another league, pick it above. The app asks again at its next start, or when you turn prices off and on in an hour.",
     "warning": true
   },
   "status": {

@@ -6,7 +6,7 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::{client, failing, list, lock, Game, CLIENT, LIST, NOW, PANEL};
+use common::{client, failing, list, lock, prices_on, until, Game, CLIENT, HOUR, LIST, NOW, PANEL};
 use eh_app::eh_watch::scripted::SAMPLE_AREAS;
 use eh_app::eh_watch::{ListRead, OddRow, PixelRect, Unseen};
 use eh_app::view::BLACK_COPIES;
@@ -908,7 +908,7 @@ fn a_time_without_looks_starts_the_list_over() {
 
 #[test]
 fn prices_and_leagues_change_the_labels_in_place() {
-    let mut game = Game::before_the_prices(NOW, None);
+    let mut game = Game::before_the_prices(NOW, prices_on());
     game.settle(&THREE, WHOLE);
     assert_eq!(
         game.labels(),
@@ -939,6 +939,69 @@ fn prices_and_leagues_change_the_labels_in_place() {
             "No price / none in the hour's data",
         ]
     );
+}
+
+/// The answer is held, and with the switch off nothing of it is on a label, in
+/// the last list or in the log; looking and labelling go on.
+#[test]
+fn labels_and_window_say_that_prices_are_off() {
+    let said = [
+        "Prices are off: / turn on in Expedition Helper",
+        "No price",
+        "No price",
+        "No price",
+    ];
+    let mut game = Game::new();
+    game.settle(&THREE, WHOLE);
+    assert_eq!(game.labels(), THREE_LABELS, "the control");
+    let with_prices = game.view();
+    let logged = game.rig.log().matches("9.0000 each").count();
+    assert_eq!(logged, 1);
+
+    game.rig.set(json!({ "prices": false }));
+    assert_eq!(game.labels(), said, "in place, without a look");
+    let view = game.view();
+    assert_eq!(
+        view.prices.text,
+        "Prices are off. Turn on \"Get prices\" for values and other leagues."
+    );
+    assert!(!view.prices.warning, "nothing went wrong");
+    assert_eq!(view.status, with_prices.status, "it tells about looking");
+    assert_eq!(view.last.result.text, "No row has a price: prices are off.");
+    assert_eq!(view.last.because, None);
+    for row in &view.last.rows {
+        assert_eq!((&row.tag, &row.detail), (&None, &None));
+        assert_eq!(row.value.as_deref(), Some("No price"));
+    }
+
+    // Another list is looked at, read and labelled as ever, and a row that has
+    // a reason of its own keeps it.
+    game.spent();
+    game.close();
+    game.look();
+    assert_eq!(game.status(), READY);
+    game.settle(&["Unique Ring", "lx Swift Alloy"], WHOLE);
+    assert_ne!(game.spent(), (0, 0, 0));
+    assert_eq!(
+        game.labels(),
+        ["No price / depends on the item", "No price", said[0]],
+        "the note has no room above"
+    );
+    let log = game.rig.log();
+    assert!(log.contains("1x Swift Alloy (prices are off)"), "{log}");
+    assert_eq!(log.matches("9.0000 each").count(), logged, "{log}");
+    // The switch is no reason for a list that no price could help.
+    game.settle(&["Unique Ring", "Random Currency"], WHOLE);
+    assert_eq!(game.labels(), ["No price / depends on the item"; 2]);
+    assert_eq!(game.view().last.result.text, "No row has a price.");
+
+    // On again, the answer held is used at once.
+    game.settle(&THREE, WHOLE);
+    assert_eq!(game.labels(), said);
+    game.rig.set(json!({ "prices": true }));
+    assert_eq!(game.labels(), THREE_LABELS);
+    assert_eq!(game.view(), with_prices);
+    assert_eq!(game.rig.asked(), [HOUR]);
 }
 
 // ---------------------------------------------------------------------------
@@ -1418,7 +1481,7 @@ fn labels_without_room_are_said() {
     assert!(!game.up());
     assert_eq!(
         game.status(),
-        "No room for the labels: the values are below."
+        "No room for the labels: the last list is below."
     );
     assert_eq!(game.view().last.rows.len(), 3);
 }
@@ -1456,17 +1519,9 @@ fn five_seconds_without_two_reads_alike_are_said() {
 // ---------------------------------------------------------------------------
 // On its own thread.
 
-fn until(what: &str, holds: impl Fn() -> bool) {
-    let end = Instant::now() + seconds(20);
-    while !holds() {
-        assert!(Instant::now() < end, "never: {what}");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
-
 #[test]
 fn the_watch_runs_on_its_own_thread_and_ends_with_the_app() {
-    let game = Game::not_started(NOW, Some(json!({ "enabled": false })));
+    let game = Game::not_started(NOW, Some(json!({ "enabled": false, "prices": true })));
     game.open(&THREE, WHOLE);
     game.rig.app.start();
     game.rig.answer(&common::usual_prices());
@@ -1521,7 +1576,7 @@ fn a_call_that_fails_because_the_app_closes_is_not_logged() {
 
 #[test]
 fn a_watch_that_breaks_says_so_and_leaves_no_label() {
-    let game = Game::not_started(NOW, None);
+    let game = Game::not_started(NOW, prices_on());
     game.open(&THREE, WHOLE);
     game.rig.app.start();
     game.rig.answer(&common::usual_prices());

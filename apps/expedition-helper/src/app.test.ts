@@ -53,6 +53,7 @@ describe('the main window', () => {
       expect(root.querySelectorAll('tbody [data-plate="filled"]').length, name).toBe(view.last.rows.filter((r) => r.tag?.plate === 'filled').length);
 
       expect(get<HTMLInputElement>(root, '#enabled').checked, name).toBe(view.enabled);
+      expect(get<HTMLInputElement>(root, '#get-prices').checked, name).toBe(view.prices_on);
       expect(get<HTMLSelectElement>(root, '#league').value, name).toBe(view.league);
       expect([...root.querySelectorAll('#league option')].map(words), name).toEqual(view.leagues);
       expect(words(get(root, 'footer')), name).toContain(`Version ${view.version}`);
@@ -63,16 +64,34 @@ describe('the main window', () => {
   it('each_control_sends_its_own_change', () => {
     const { root, bridge } = open('best');
     get<HTMLInputElement>(root, '#enabled').click();
+    get<HTMLInputElement>(root, '#get-prices').click();
     const league = get<HTMLSelectElement>(root, '#league');
     pick(league, 'Standard');
     const theme = get<HTMLSelectElement>(root, '#theme');
     pick(theme, 'claude');
-    expect(bridge.updates).toEqual([{ enabled: false }, { league: 'Standard' }, { theme: 'claude' }]);
+    expect(bridge.updates).toEqual([{ enabled: false }, { prices: false }, { league: 'Standard' }, { theme: 'claude' }]);
+  });
+
+  it('prices_are_off_until_the_player_turns_them_on', () => {
+    const { root, bridge } = open('prices-off');
+    const box = get<HTMLInputElement>(root, '#get-prices');
+    expect(box.checked).toBe(false);
+    expect(bridge.updates).toEqual([]);
+    // Nothing went wrong, and the line names the switch as its label does.
+    expect(get(root, '.prices').getAttribute('data-warning')).toBe('false');
+    const label = words(get(root, 'label[for="get-prices"]'));
+    expect(words(get(root, '.prices'))).toContain(`"${label}"`);
+    // What it sends, to whom and when, is said before it is turned on.
+    const help = words(get(root, `#${box.getAttribute('aria-describedby')}`));
+    for (const said of ['web.poecdn.com', 'when turned on, then once at each start', 'Sends nothing about you']) expect(help).toContain(said);
+    box.click();
+    expect(bridge.updates).toEqual([{ prices: true }]);
   });
 
   it('a_refused_change_puts_the_control_back', async () => {
     const { root, bridge } = open('best');
-    const [box, league, theme] = [get<HTMLInputElement>(root, '#enabled'), get<HTMLSelectElement>(root, '#league'), get<HTMLSelectElement>(root, '#theme')];
+    const [box, prices] = [get<HTMLInputElement>(root, '#enabled'), get<HTMLInputElement>(root, '#get-prices')];
+    const [league, theme] = [get<HTMLSelectElement>(root, '#league'), get<HTMLSelectElement>(root, '#theme')];
     // The control: an accepted change is left to the next view.
     pick(league, 'Standard');
     await nextTurn();
@@ -80,10 +99,11 @@ describe('the main window', () => {
 
     bridge.accepts = false;
     box.click();
+    prices.click();
     pick(league, 'Standard');
     pick(theme, 'claude');
     await nextTurn();
-    expect([box.checked, league.value, theme.value]).toEqual([true, 'Conquerors of Wraeclast', 'exile']);
+    expect([box.checked, prices.checked, league.value, theme.value]).toEqual([true, true, 'Conquerors of Wraeclast', 'exile']);
   });
 
   it('a_new_view_is_drawn_and_sets_the_theme', () => {
@@ -97,13 +117,19 @@ describe('the main window', () => {
 
   it('the_controls_are_native_and_named', () => {
     const { root } = open('best');
-    expect(get(root, '#enabled').getAttribute('role')).toBe('switch');
-    for (const id of ['enabled', 'league', 'theme']) {
+    for (const id of ['enabled', 'get-prices']) {
+      expect(get(root, `#${id}`).getAttribute('role'), id).toBe('switch');
+      expect(words(get(root, `#${id}-help`)), id).not.toBe('');
+      expect(get(root, `#${id}`).getAttribute('aria-describedby'), id).toBe(`${id}-help`);
+    }
+    for (const id of ['enabled', 'get-prices', 'league', 'theme']) {
       expect(words(get(root, `label[for="${id}"]`)), id).not.toBe('');
       const { height, minHeight } = getComputedStyle(get(root, `#${id}`));
       expect([height, minHeight], id).toContain('28px');
     }
-    expect(root.querySelectorAll('[role="status"]')).toHaveLength(2);
+    // The status line, the prices line and the last list's result.
+    expect(root.querySelectorAll('[role="status"]')).toHaveLength(3);
+    expect(get(root, '.prices').getAttribute('role')).toBe('status');
   });
 
   it('before_the_first_view_there_is_only_the_title', () => {

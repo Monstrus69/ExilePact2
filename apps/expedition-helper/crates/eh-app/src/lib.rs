@@ -1,5 +1,5 @@
 //! The expedition helper's logic, with no Tauri dependency: the settings and
-//! the store ([`settings`], [`store`]), the league and the one price request
+//! the store ([`settings`], [`store`]), the league and the price request
 //! ([`league`], [`prices`]), when to look at the game ([`watch`]), what a list
 //! says and where its labels go (`list`, `place`), the view both windows draw
 //! and its words ([`view`]), the traits the Tauri glue implements ([`glue`])

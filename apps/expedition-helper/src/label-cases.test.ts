@@ -13,7 +13,7 @@ const sets = (): Array<[string, Labels]> =>
 
 describe('the label views of corner-safety', () => {
   it('at_full_scale_every_fixture_is_its_own', () => {
-    expect(sets().length).toBeGreaterThanOrEqual(11);
+    expect(sets().length).toBeGreaterThanOrEqual(12);
     for (const [name, labels] of sets()) expect(atScale(labels, 100), name).toEqual(labels);
   });
 

@@ -2,12 +2,13 @@
   "theme": "exile",
   "version": "1.0.0",
   "enabled": true,
+  "prices_on": true,
   "league": "Conquerors of Wraeclast",
   "leagues": [
     "Conquerors of Wraeclast"
   ],
   "prices": {
-    "text": "! No prices: no answer from GGG. The app asks again the next time it starts.",
+    "text": "! No prices: no answer from GGG. The app asks again at its next start, or when you turn prices off and on.",
     "warning": true
   },
   "status": {

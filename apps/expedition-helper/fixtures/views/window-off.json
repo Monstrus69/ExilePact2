@@ -2,6 +2,7 @@
   "theme": "exile",
   "version": "1.0.0",
   "enabled": false,
+  "prices_on": true,
   "league": "Conquerors of Wraeclast",
   "leagues": [
     "Conquerors of Wraeclast",

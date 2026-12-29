@@ -1,14 +1,15 @@
 //! The label states of the design (`docs/expedition-helper/ui-design.md`
 //! § "Label states"), each brought about in the app by a list and prices, and
 //! compared with its fixture (`fixtures/views/labels-<state>.json`): what the
-//! page tests and the previews draw is what the app sends.
+//! page tests and the previews draw is what the app sends. So are the main
+//! window's two with prices off (§ "Window states").
 
 mod common;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use common::{feed, market, ok, Game, Reply, HOUR, NOW};
+use common::{feed, market, ok, prices_on, Game, Reply, HOUR, NOW};
 use eh_app::eh_watch::{List, ListRead, PixelRect, Row, Unseen};
 use eh_app::{AskError, View};
 
@@ -29,6 +30,8 @@ struct State {
     height: i32,
     /// The mouse comes onto the list at the end.
     pointed_at: bool,
+    /// *Get prices*. Off, no request goes out for the reply to answer.
+    prices: bool,
 }
 
 const DIVINE: (&str, u64, u64) = ("Divine Orb", 100, 40_000);
@@ -49,6 +52,29 @@ fn prices(rewards: &[(&str, u64, u64)]) -> Option<Reply> {
     Some(ok(&feed(markets)))
 }
 
+/// Three rows with an exchange id, and one without.
+const WAITING: &[&str] = &[
+    "lx Swift Alloy",
+    "2x Runic Alloy",
+    "Unique Ring",
+    "10x Divine Orb",
+];
+
+/// As the app is until the player turns the prices on.
+fn prices_off(
+    name: &'static str,
+    lists: Vec<(&'static [&'static str], (Unseen, Unseen))>,
+) -> State {
+    State {
+        name,
+        reply: None,
+        lists,
+        height: 1440,
+        pointed_at: false,
+        prices: false,
+    }
+}
+
 fn states() -> Vec<State> {
     let usual = [DIVINE, SWIFT, RUNIC, ALCHEMY, EXALTED, SAGA];
     let state = |name, reply, lists| State {
@@ -57,18 +83,13 @@ fn states() -> Vec<State> {
         lists,
         height: 1440,
         pointed_at: false,
+        prices: true,
     };
     let best: &[&str] = &[
         "lx Swift Alloy",
         "10x Divine Orb",
         "2x Runic Alloy",
         "lx Orb of Alchemy",
-    ];
-    let waiting: &[&str] = &[
-        "lx Swift Alloy",
-        "2x Runic Alloy",
-        "Unique Ring",
-        "10x Divine Orb",
     ];
     vec![
         state("best", prices(&usual), vec![(best, WHOLE)]),
@@ -162,12 +183,13 @@ fn states() -> Vec<State> {
                 WHOLE,
             )],
         ),
-        state("waiting", None, vec![(waiting, WHOLE)]),
+        state("waiting", None, vec![(WAITING, WHOLE)]),
         state(
             "no-prices",
             Some(Err(AskError::NoAnswer("a test".to_string()))),
-            vec![(waiting, WHOLE)],
+            vec![(WAITING, WHOLE)],
         ),
+        prices_off("prices-off", vec![(WAITING, WHOLE)]),
         State {
             height: 1080,
             ..state(
@@ -229,13 +251,15 @@ fn list(texts: &[&str], (above, below): (Unseen, Unseen), height: i32) -> ListRe
 /// What the app sends both pages in this state.
 fn view(state: &State) -> View {
     // Asked at 16:30 for the hour to 15:00, and looked at 50 minutes later.
-    let mut game = Game::before_the_prices(HOUR + 5400, None);
+    let settings = if state.prices { prices_on() } else { None };
+    let mut game = Game::before_the_prices(HOUR + 5400, settings);
     if let Some(reply) = &state.reply {
         game.rig.reply(reply.clone());
         game.rig.settled();
     }
     game.rig.shell.set_now(NOW);
     game.real_client(PixelRect::new(0, 0, state.height * 16 / 9, state.height));
+    game.look();
     for (texts, ends) in &state.lists {
         game.settle_on(list(texts, *ends, state.height));
         assert!(game.up(), "{}", state.name);
@@ -245,14 +269,34 @@ fn view(state: &State) -> View {
         game.look();
         assert!(!game.up(), "{}", state.name);
     }
+    assert_eq!(game.rig.asked().len(), usize::from(state.prices));
     let sent = game.rig.shell.views().pop();
     sent.expect("a view was sent")
 }
 
+fn dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/views")
+}
+
+fn assert_is_its_fixture(state: &State, page: &str) {
+    let file = format!("{page}-{}.json", state.name);
+    let text = std::fs::read_to_string(dir().join(&file)).unwrap();
+    let fixture: View = serde_json::from_str(&text).unwrap();
+    assert_eq!(view(state), fixture, "{file}");
+}
+
+/// The main window's states with prices off: a first start, and a list that
+/// was read.
+#[test]
+fn the_window_fixtures_with_prices_off_are_what_the_app_sends() {
+    assert_is_its_fixture(&prices_off("prices-off", vec![]), "window");
+    let read = prices_off("prices-off-list", vec![(WAITING, WHOLE)]);
+    assert_is_its_fixture(&read, "window");
+}
+
 #[test]
 fn label_fixtures_are_what_the_app_sends() {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/views");
-    let files = std::fs::read_dir(&dir).expect("fixtures/views");
+    let files = std::fs::read_dir(dir()).expect("fixtures/views");
     let there: BTreeSet<String> = files
         .map(|f| f.unwrap().file_name().to_string_lossy().into_owned())
         .filter(|f| f.starts_with("labels-"))
@@ -268,9 +312,6 @@ fn label_fixtures_are_what_the_app_sends() {
     );
 
     for state in &states {
-        let file = format!("labels-{}.json", state.name);
-        let text = std::fs::read_to_string(dir.join(&file)).unwrap();
-        let fixture: View = serde_json::from_str(&text).unwrap();
-        assert_eq!(view(state), fixture, "{file}");
+        assert_is_its_fixture(state, "labels");
     }
 }

@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{feed, market, Rig, NOW};
+use common::{feed, market, prices_on, Rig, NOW};
 use eh_app::{Theme, View};
 use serde_json::json;
 
@@ -15,7 +15,7 @@ fn theme(view: &View) -> Theme {
 
 #[test]
 fn the_switch_is_on_and_the_theme_is_exile_at_first() {
-    let rig = Rig::new();
+    let rig = Rig::with(NOW, None);
     let view = rig.app.view();
     assert!(view.enabled);
     assert_eq!(theme(&view), Theme::Exile);
@@ -26,10 +26,53 @@ fn the_switch_is_on_and_the_theme_is_exile_at_first() {
     assert_ne!(view.status.text, OFF);
 }
 
+/// The first players' files are from before there was such a key.
+#[test]
+fn a_file_without_the_key_means_prices_off() {
+    let first = json!({
+        "schema": 1, "enabled": true, "league": "Standard", "theme": "claude",
+    });
+    let with = |value: serde_json::Value| {
+        let mut file = first.clone();
+        file["prices"] = value;
+        file
+    };
+    let files = [
+        None,
+        Some(json!({})),
+        Some(first.clone()),
+        Some(with(json!(false))),
+        // Only `true` is a permission.
+        Some(with(json!("true"))),
+        Some(with(json!(1))),
+        Some(with(json!(null))),
+        Some(with(json!({ "on": true }))),
+    ];
+    for file in files {
+        let rig = Rig::with(NOW, file.clone());
+        rig.app.start();
+        assert!(!rig.app.view().prices_on, "{file:?}");
+        assert!(rig.asked().is_empty(), "{file:?}");
+    }
+    // The control.
+    for file in [Some(with(json!(true))), prices_on()] {
+        let rig = Rig::with(NOW, file);
+        rig.app.start();
+        assert!(rig.app.view().prices_on);
+        assert_eq!(rig.asked().len(), 1);
+    }
+
+    // It is written with the first change, and the rest of the file is kept.
+    let rig = Rig::with(NOW, Some(first.clone()));
+    rig.set(json!({ "enabled": true }));
+    assert_eq!(rig.saved(), with(json!(false)));
+}
+
 #[test]
 fn every_control_saves_itself_and_is_read_back() {
-    let rig = Rig::new();
+    let rig = Rig::with(NOW, None);
     rig.app.start();
+    rig.set(json!({ "prices": true }));
     rig.answer(&feed(vec![market("Standard", "Divine Orb", 1, 9)]));
     rig.set(json!({ "enabled": false }));
     assert_eq!(rig.app.view().status.text, OFF);
@@ -45,14 +88,20 @@ fn every_control_saves_itself_and_is_read_back() {
     assert_eq!(view.status.text, OFF);
     assert_eq!(view.league, "Standard");
     assert_eq!(theme(&view), Theme::Claude);
+    assert!(view.prices_on);
+    again.set(json!({ "prices": false }));
+    assert!(!Rig::over(NOW, again.dir).app.view().prices_on);
 }
 
 #[test]
 fn a_change_that_does_not_fit_is_refused_whole() {
-    let rig = Rig::new();
+    let rig = Rig::with(NOW, None);
     let before = rig.app.view();
     for bad in [
         json!({ "theme": "claude", "enabled": "no" }),
+        json!({ "theme": "claude", "prices": "yes" }),
+        json!({ "theme": "claude", "prices": null }),
+        json!({ "prices": true, "league": "Nowhere" }),
         json!({ "theme": "claude", "league": "Nowhere" }),
         json!({ "theme": "claude", "more": 1 }),
         json!(null),
@@ -61,6 +110,7 @@ fn a_change_that_does_not_fit_is_refused_whole() {
         assert_eq!(rig.app.view(), before, "{bad}");
     }
     assert!(!rig.dir.path().join("settings.json").exists());
+    assert!(rig.asked().is_empty());
     // The control.
     rig.set(json!({ "theme": "claude" }));
     assert_eq!(theme(&rig.app.view()), Theme::Claude);
@@ -72,13 +122,14 @@ fn a_file_that_does_not_read_is_said_in_the_log_and_the_app_goes_on() {
     std::fs::write(dir.path().join("settings.json"), "{not json").unwrap();
     let rig = Rig::over(NOW, dir);
     assert!(rig.app.view().enabled);
+    assert!(!rig.app.view().prices_on, "no file is no permission");
     rig.app.start();
     assert!(rig.log().contains("error: settings: "), "{}", rig.log());
 }
 
 #[test]
 fn a_change_that_cannot_be_saved_holds_and_is_logged() {
-    let rig = Rig::new();
+    let rig = Rig::with(NOW, None);
     // A folder where the file belongs: the write fails as a locked one does.
     std::fs::create_dir(rig.dir.path().join("settings.json")).unwrap();
     rig.set(json!({ "theme": "claude" }));
@@ -92,6 +143,7 @@ fn without_a_folder_to_write_in_the_app_still_runs() {
     std::fs::create_dir(dir.path().join(".git")).unwrap();
     let rig = Rig::over(NOW, dir);
     rig.app.start();
+    rig.set(json!({ "prices": true }));
     rig.answer(&feed(vec![market("Standard", "Divine Orb", 1, 9)]));
     rig.set(json!({ "league": "Standard" }));
     assert_eq!(rig.app.prices().unwrap().divine_rate, Some(9.0));

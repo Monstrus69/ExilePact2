@@ -1,0 +1,27 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "prices_on": false,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast"
+  ],
+  "prices": {
+    "text": "Prices are off. Turn on \"Get prices\" for values and other leagues.",
+    "warning": false
+  },
+  "status": {
+    "text": "Ready: no list seen. Open one at an Expedition Remnant.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "None read yet. The next list you open is written here, without values while prices are off.",
+      "warning": false
+    },
+    "because": null,
+    "rows": []
+  },
+  "labels": null
+}

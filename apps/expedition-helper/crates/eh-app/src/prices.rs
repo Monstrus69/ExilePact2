@@ -1,13 +1,20 @@
-//! The prices: one request a run, sent when the app starts, and what its
-//! answer says for every league the app offers.
+//! The prices: when GGG is asked for them, and what its answer says for every
+//! league the app offers.
 //!
-//! **The request.** The hour is `ep_prices::hour_to_ask`'s, the one before the
-//! last that ended, fixed when the app starts. One request is sent on a thread
-//! of its own, whether the switch is on or not: it says whether to look at the
-//! screen. Nothing asks again in the same run, not a failure, not a 429, not a
-//! league change, not an hour that has passed; the next start does
-//! (`docs/adr/0008-expedition-helper-prices.md`). A clock that reads a time
+//! **The request.** None without the switch *Get prices*, which is off until
+//! the player turns it on. With it on, one is sent when the app starts and one
+//! when the switch goes on, unless what the app has already says all there is
+//! to know ([`Prices::ask_anew`]). Nothing else asks: not a failure, not a
+//! league change, not a list, not an hour that has passed
+//! (`docs/expedition-helper/ui-design.md` § "The prices switch"). At most one
+//! is out at any time, on a thread of its own. The hour is
+//! `ep_prices::hour_to_ask`'s, the one before the last that ended
+//! (`docs/adr/0008-expedition-helper-prices.md`); a clock that reads a time
 //! before the first hour there is asks nothing.
+//!
+//! **The switch over the answer.** What stands here is what the app holds, not
+//! what it may use: with the switch off no price is used anywhere, and that is
+//! seen to where the app reads it (`State::prices_now` in `app.rs`).
 //!
 //! **The answer** covers every league, so a price table is made for each
 //! league offered and for the saved one, and the answer is dropped. A league
@@ -31,20 +38,23 @@ use crate::view::{Line, NoPrices, PricesState};
 /// nothing.
 pub const FIRST_HOUR: u64 = ep_prices::FEED_FLOOR;
 
-/// Where the prices stand.
+/// Where the prices stand, whether the switch is on or not.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Prices {
+    /// Nothing was sent: the app has not started, the switch was never on, or
+    /// it went off before the request did.
+    NotAsked,
     /// The request for this hour is out, or about to be.
     Asking {
         hour: u64,
     },
     Held(Held),
-    /// No price in this run, for any league.
+    /// The request for this hour gave no price, for any league.
     Failed {
         hour: u64,
         why: NoPrices,
     },
-    /// Nothing was sent.
+    /// Nothing was sent, by the clock as it was then.
     ClockBehind,
 }
 
@@ -60,18 +70,44 @@ pub(crate) struct Held {
 }
 
 impl Prices {
-    /// Which hour this run asks for, by the clock at its start.
-    pub(crate) fn at_start(now: u64) -> Prices {
+    /// Where they stand once they are asked for at `now`.
+    fn asked_at(now: u64) -> Prices {
         match ep_prices::hour_to_ask(now) {
             Some(hour) => Prices::Asking { hour },
             None => Prices::ClockBehind,
         }
     }
 
+    /// Whether to ask at `now`, when the app starts with the switch on or the
+    /// switch goes on: the hour to send a request for, which counts as out from
+    /// here on, or why none is sent.
+    ///
+    /// None is while one is out, nor for an hour that GGG has answered: the
+    /// prices would be the same, and an answer that asked to wait or did not
+    /// read is no reason to press. Only a request that got no answer is sent
+    /// again in its own hour. A clock that was set back asks for no earlier
+    /// hour.
+    pub(crate) fn ask_anew(&mut self, now: u64) -> Result<u64, &'static str> {
+        let next = ep_prices::hour_to_ask(now);
+        let later_than = |had: u64| next.is_some_and(|hour| hour > had);
+        match self {
+            Prices::Asking { .. } => return Err("a request is out already"),
+            Prices::Held(held) if !later_than(held.hour) => {
+                return Err("the answer held is the latest there is")
+            }
+            Prices::Failed { hour, why } if *why != NoPrices::NoAnswer && !later_than(*hour) => {
+                return Err(why.short())
+            }
+            _ => {}
+        }
+        *self = Prices::asked_at(now);
+        next.ok_or("the clock is behind the first hour there is to ask for")
+    }
+
     /// The prices of `league`, or why there are none. `Ok(None)`: not in yet.
     pub(crate) fn of(&self, league: &str) -> Result<Option<&PriceTable>, NoPrices> {
         match self {
-            Prices::Asking { .. } => Ok(None),
+            Prices::NotAsked | Prices::Asking { .. } => Ok(None),
             Prices::ClockBehind => Err(NoPrices::ClockBehind),
             Prices::Failed { why, .. } => Err(*why),
             Prices::Held(held) => match held.tables.get(league) {
@@ -90,9 +126,11 @@ impl Prices {
         }
     }
 
-    /// The prices line for `league`, at `now`.
+    /// The prices line for `league`, at `now`, with the switch on.
     pub(crate) fn line(&self, league: &str, now: u64) -> Line {
         let hour = match self {
+            // The app is about to start.
+            Prices::NotAsked => return Prices::asked_at(now).line(league, now),
             Prices::Asking { hour } | Prices::Failed { hour, .. } => *hour,
             Prices::Held(held) => held.hour,
             Prices::ClockBehind => 0,

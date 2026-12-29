@@ -6,7 +6,7 @@ mod common;
 #[path = "../../eh-watch/tests/common/mod.rs"]
 mod shot_list;
 
-use common::{failing, feed, lock, market, ok, Game, Reply, NOW};
+use common::{failing, feed, lock, market, ok, prices_on, Game, Reply, NOW};
 use eh_app::eh_watch::{List, ListRead, PixelRect, Row, Unseen};
 use eh_app::view::{LabelView, Labels};
 use eh_app::AskError;
@@ -81,7 +81,7 @@ fn answers() -> [(&'static str, Option<Reply>); 5] {
 
 /// The app with this answer and the list of a shot open, `scale` per cent.
 fn game(shot: &Shot, scale: u32, answer: &Option<Reply>) -> Game {
-    let mut game = Game::before_the_prices(NOW, None);
+    let mut game = Game::before_the_prices(NOW, prices_on());
     if let Some(answer) = answer {
         game.rig.reply(answer.clone());
         game.rig.settled();

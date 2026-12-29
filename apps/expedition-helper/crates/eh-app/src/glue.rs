@@ -1,7 +1,7 @@
 //! What the app needs of the world, as two traits the Tauri glue implements.
 //!
 //! [`Shell`] is everything but the screen: the pages, the label window, the
-//! one request and the clocks. [`Screen`] is everything about the screen; the
+//! price request and the clocks. [`Screen`] is everything about the screen; the
 //! app takes it as an option ([`crate::Looking`]), and without one it never
 //! looks. Tests implement both with fakes.
 //!
@@ -39,7 +39,7 @@ impl fmt::Display for CallFailed {
 
 impl std::error::Error for CallFailed {}
 
-/// An answer to the price request, whatever its status.
+/// An answer to a price request, whatever its status.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Answer {
     pub status: u16,
@@ -83,8 +83,8 @@ pub trait Shell: Send + Sync {
     fn hide_labels(&self) -> Result<(), CallFailed>;
 
     /// Asks GGG's exchange data for the hour starting at `hour` (unix
-    /// seconds): one request, no retry. Blocks; the app calls it once a run,
-    /// on a thread of its own.
+    /// seconds): one request, no retry. Blocks; the app calls it on a thread of
+    /// its own, only while *Get prices* is on and never twice at once.
     fn ask_for_hour(&self, hour: u64) -> Result<Answer, AskError>;
 
     /// The time now in UTC, as seconds since the Unix epoch.

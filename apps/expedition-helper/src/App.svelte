@@ -1,9 +1,9 @@
 <script lang="ts">
-  // The main window (`ui-design.md` § "Main window"): the switch, the league
-  // and where the prices are from, then the last list in words. Every sentence
-  // but the labels of the controls and their help is Rust's. Exile's look, its
-  // frame and masonry included, is `steel.css`; the rules here are Claude's
-  // and the layout both share.
+  // The main window (`ui-design.md` § "Main window"): the two switches, the
+  // league and where the prices are from, then the last list in words. Every
+  // sentence but the labels of the controls and their help is Rust's. Exile's
+  // look, its frame and masonry included, is `steel.css`; the rules here are
+  // Claude's and the layout both share.
   import { onMount } from 'svelte';
   import type { Bridge } from './bridge';
   import type { SettingsPatch, Theme, View } from './ipc';
@@ -48,6 +48,11 @@
     void change({ enabled: box.checked }, (v) => (box.checked = v.enabled));
   }
 
+  function onPrices(event: Event & { currentTarget: HTMLInputElement }) {
+    const box = event.currentTarget;
+    void change({ prices: box.checked }, (v) => (box.checked = v.prices_on));
+  }
+
   function onLeague(event: Event & { currentTarget: HTMLSelectElement }) {
     const select = event.currentTarget;
     void change({ league: select.value }, (v) => (select.value = v.league));
@@ -76,16 +81,21 @@
           </div>
           <p class="help" id="enabled-help">When a list opens at an Expedition Remnant. Off: the app does not look at the screen.</p>
 
-          <div class="control league">
+          <div class="control">
+            <label for="get-prices">Get prices</label>
+            <input id="get-prices" class="switch" type="checkbox" role="switch" checked={view.prices_on} aria-describedby="get-prices-help" onchange={onPrices} />
+          </div>
+          <p class="help" id="get-prices-help">Asks GGG's public exchange data (web.poecdn.com) when turned on, then once at each start. Sends nothing about you, the game or the screen.</p>
+
+          <div class="control">
             <label for="league">League</label>
-            <select id="league" value={view.league} aria-describedby="prices prices-help" onchange={onLeague}>
+            <select id="league" value={view.league} aria-describedby="prices" onchange={onLeague}>
               {#each view.leagues as league (league)}
                 <option value={league}>{league}</option>
               {/each}
             </select>
           </div>
-          <p class="prices" id="prices" data-warning={view.prices.warning}>{view.prices.text}</p>
-          <p class="help" id="prices-help">Asked for once, at the start, from GGG's exchange data (web.poecdn.com).</p>
+          <p class="prices" id="prices" role="status" data-warning={view.prices.warning}>{view.prices.text}</p>
         </section>
 
         <section aria-labelledby="last">
@@ -211,7 +221,8 @@
     font-weight: 500;
   }
 
-  .league {
+  /* Under the help of the one above it. */
+  .help + .control {
     margin-top: calc(var(--space-unit) * 3);
   }
 

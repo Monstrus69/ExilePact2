@@ -11,6 +11,12 @@
 //! What the watch tells ([`App::watched`]) counts only under the switch it
 //! looked by ([`App::permit`]): a look that was under way when the switch went
 //! off brings no label back.
+//!
+//! The other switch, *Get prices*, is the permission to ask GGG. Whether a
+//! request goes out is decided in one step with the switch's move, under the
+//! state's lock ([`Prices::ask_anew`]), so that many moves at once are one
+//! request; and the request's own thread looks at the switch once more right
+//! before it sends ([`App::may_still_ask`]).
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,11 +31,11 @@ use serde_json::Value;
 
 use crate::glue::{CallFailed, Screen, Shell};
 use crate::league::offered;
-use crate::list::Judged;
+use crate::list::{Judged, PricesNow};
 use crate::prices::{read_reply, Prices};
 use crate::settings::{read_patch, Settings};
 use crate::store::{Store, StoreError};
-use crate::view::{Labels, LastList, NoPrices, ScreenBox, Status, Task, View};
+use crate::view::{Labels, LastList, Line, NoPrices, PricesState, ScreenBox, Status, Task, View};
 use crate::watch::{self, Watch, Watched};
 
 /// How often the app looks whether the prices' age reads differently.
@@ -59,8 +65,11 @@ pub struct AppConfig {
 /// What changes while the app runs.
 struct State {
     settings: Settings,
-    /// Counts the switch's moves ([`App::permit`]).
+    /// Counts the moves of *Label the combinations* ([`App::permit`]).
     moves: u64,
+    /// What the app holds. What it may use and show of that is for
+    /// [`State::prices_now`], [`State::leagues`] and [`State::prices_line`] to
+    /// say.
     prices: Prices,
     /// What the watch told last, while the switch was on.
     watched: Watched,
@@ -87,10 +96,43 @@ fn not_looked() -> Watched {
 }
 
 impl State {
+    /// The prices of the league chosen, for whatever uses one: none with the
+    /// switch off, whatever the app holds.
+    fn prices_now(&self) -> PricesNow<'_> {
+        if !self.settings.prices {
+            return Err(NoPrices::Off);
+        }
+        self.prices.of(&self.settings.league)
+    }
+
+    /// The leagues offered: with the switch off the one chosen alone, since the
+    /// others' names are the answer's.
+    fn leagues(&self) -> Vec<String> {
+        let answered: &[String] = if self.settings.prices {
+            self.prices.leagues()
+        } else {
+            &[]
+        };
+        offered(answered, &self.settings.league)
+    }
+
+    fn prices_line(&self, now: u64) -> Line {
+        let league = &self.settings.league;
+        if !self.settings.prices {
+            let off = PricesState::None {
+                why: NoPrices::Off,
+                hour_end: "",
+                league,
+            };
+            return off.line();
+        }
+        self.prices.line(league, now)
+    }
+
     /// The last list by the prices there are now.
     fn judged(&self) -> Option<Judged<'_>> {
         let memory = self.watched.list.as_ref()?;
-        Some(Judged::of(memory, self.prices.of(&self.settings.league)))
+        Some(Judged::of(memory, self.prices_now()))
     }
 
     /// The labels of the rows on the screen, up or not; `None` without room.
@@ -186,6 +228,14 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }
 
+fn on_or_off(on: bool) -> &'static str {
+    if on {
+        "on"
+    } else {
+        "off"
+    }
+}
+
 /// One line in the store's log; on standard error when there is no log or it
 /// cannot be written.
 fn write_line(store: Option<&Store>, line: &str) {
@@ -222,7 +272,7 @@ impl App {
         let state = State {
             settings,
             moves: 0,
-            prices: Prices::at_start(shell.now_utc()),
+            prices: Prices::NotAsked,
             watched: not_looked(),
             watch_broke: false,
             window: None,
@@ -246,37 +296,34 @@ impl App {
         })
     }
 
-    /// Starts the run: the log's start line, the one price request, the slow
-    /// tick and the watch, each of the three on a thread of its own. Only the
-    /// first call does anything.
+    /// Starts the run: the log's start line, a price request if *Get prices* is
+    /// on, the slow tick and the watch, each of the three on a thread of its
+    /// own. Only the first call does anything.
     pub fn start(self: &Arc<Self>) {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
         }
-        let (enabled, theme, asking) = {
-            let s = lock(&self.state);
-            let asking = match s.prices {
-                Prices::Asking { hour } => Some(hour),
-                _ => None,
-            };
-            (s.settings.enabled, s.settings.theme, asking)
+        let (settings, asking) = {
+            let mut s = lock(&self.state);
+            // A page that turned the switch on before this has asked already.
+            let asks = s.settings.prices && s.prices == Prices::NotAsked;
+            let asking = asks.then(|| s.prices.ask_anew(self.shell.now_utc()));
+            (s.settings.clone(), asking)
         };
         self.diag(&format!(
-            "start: Expedition Helper {}, labels {}, theme {}, screen {}",
+            "start: Expedition Helper {}, labels {}, prices {}, theme {}, screen {}",
             self.version,
-            if enabled { "on" } else { "off" },
-            theme.name(),
+            on_or_off(settings.enabled),
+            on_or_off(settings.prices),
+            settings.theme.name(),
             if lock(&self.looking).is_some() {
                 "given"
             } else {
                 "none"
             },
         ));
-        match asking {
-            Some(hour) => self.ask(hour),
-            None => self.diag(
-                "prices: nothing was asked, the clock is behind the first hour there is to ask for",
-            ),
+        if let Some(asking) = asking {
+            self.ask(asking);
         }
         self.tick_slowly();
         self.watch_the_game();
@@ -383,20 +430,28 @@ impl App {
         unread: &[Option<WhyUnread>],
     ) -> String {
         let s = lock(&self.state);
-        Judged::of(memory, s.prices.of(&s.settings.league)).log_line(first, unread)
+        Judged::of(memory, s.prices_now()).log_line(first, unread)
     }
 
     pub(crate) fn steady(&self) -> Duration {
         self.shell.steady()
     }
 
-    /// Sends the request on a thread of its own, which reads the answer.
-    fn ask(self: &Arc<Self>, hour: u64) {
+    /// Sends the request decided on ([`Prices::ask_anew`]) on a thread of its
+    /// own, which reads the answer; or says in the log why none is sent.
+    fn ask(self: &Arc<Self>, decided: Result<u64, &str>) {
+        let hour = match decided {
+            Ok(hour) => hour,
+            Err(why) => return self.diag(&format!("prices: nothing was asked, {why}")),
+        };
         let app = Arc::downgrade(self);
         let shell = Arc::clone(&self.shell);
         self.diag(&format!("prices: asking for the hour starting {hour}"));
         let asker = move || {
             let from = shell.steady();
+            if !app.upgrade().is_some_and(|app| app.may_still_ask()) {
+                return;
+            }
             let reply = shell.ask_for_hour(hour);
             let took = shell.steady().saturating_sub(from).as_millis();
             // Not held while the request ran, so a slow one keeps nothing alive.
@@ -409,6 +464,7 @@ impl App {
             let league = lock(&app.state).settings.league.clone();
             let (prices, log) = read_reply(hour, reply, &league, Rewards::shipped());
             app.diag(&format!("prices: {log}, {took} ms"));
+            // Kept with the switch off, too, for when it goes on again.
             lock(&app.state).prices = prices;
             app.send();
         };
@@ -422,6 +478,26 @@ impl App {
                 why: NoPrices::NoAnswer,
             };
         }
+    }
+
+    /// Whether the request decided on may still go out, asked by its thread
+    /// right before it sends. One that may not gives up its place, so that the
+    /// switch asks anew the next time it goes on.
+    fn may_still_ask(&self) -> bool {
+        if self.stopped() {
+            return false;
+        }
+        let may = {
+            let mut s = lock(&self.state);
+            if !s.settings.prices {
+                s.prices = Prices::NotAsked;
+            }
+            s.settings.prices
+        };
+        if !may {
+            self.diag("prices: not sent, they were switched off first");
+        }
+        may
     }
 
     /// Runs [`App::tick`] every [`TICK_EVERY`] until the app stops.
@@ -456,6 +532,7 @@ impl App {
         let s = lock(&self.state);
         let Settings {
             enabled,
+            prices: prices_on,
             league,
             theme,
         } = s.settings.clone();
@@ -463,34 +540,39 @@ impl App {
             theme,
             version: self.version.clone(),
             enabled,
-            leagues: offered(s.prices.leagues(), &league),
-            prices: s.prices.line(&league, now),
+            prices_on,
             league,
+            leagues: s.leagues(),
+            prices: s.prices_line(now),
             status: s.status().line(),
-            last: s
-                .judged()
-                .map_or_else(LastList::nothing_read, |list| list.last_list()),
+            last: match s.judged() {
+                Some(list) => list.last_list(),
+                None => LastList::nothing_read(prices_on),
+            },
             labels: s.wanted().filter(|l| s.window == Some(l.window)),
         }
     }
 
-    /// The prices of the league chosen; `None` while they are asked for and
-    /// when there are none.
+    /// The prices of the league chosen; `None` with the switch off, while they
+    /// are asked for and when there are none.
     pub fn prices(&self) -> Option<PriceTable> {
-        let s = lock(&self.state);
-        s.prices.of(&s.settings.league).ok().flatten().cloned()
+        lock(&self.state).prices_now().ok().flatten().cloned()
     }
 
-    /// Changes settings, saves them and tells the pages. A patch that does not
-    /// fit is refused whole, with the reason; so is a league that is not
-    /// offered, since the app could not say what the answer holds for it.
-    pub fn update_settings(&self, patch: &Value) -> Result<(), String> {
+    /// Changes settings, saves them and tells the pages; *Get prices* going on
+    /// asks for them. A patch that does not fit is refused whole, with the
+    /// reason; so is a league that is not offered, since the app could not say
+    /// what the answer holds for it.
+    pub fn update_settings(self: &Arc<Self>, patch: &Value) -> Result<(), String> {
         let patch = read_patch(patch)?;
         let mut moved = false;
+        // Where *Get prices* moved to, and what was decided with it.
+        let mut switched = None;
+        let mut asking = None;
         {
             let mut s = lock(&self.state);
             if let Some(league) = patch.league {
-                if !offered(s.prices.leagues(), &s.settings.league).contains(&league) {
+                if !s.leagues().contains(&league) {
                     return Err("that league is not offered".to_string());
                 }
                 s.settings.league = league;
@@ -510,9 +592,20 @@ impl App {
                     s.watched.status = before.status;
                 }
             }
+            if let Some(on) = patch.prices.filter(|on| *on != s.settings.prices) {
+                s.settings.prices = on;
+                switched = Some(on);
+                asking = on.then(|| s.prices.ask_anew(self.shell.now_utc()));
+            }
             if let Some(theme) = patch.theme {
                 s.settings.theme = theme;
             }
+        }
+        if let Some(on) = switched {
+            self.diag(&format!("prices: switched {}", on_or_off(on)));
+        }
+        if let Some(asking) = asking {
+            self.ask(asking);
         }
         self.save();
         self.send();

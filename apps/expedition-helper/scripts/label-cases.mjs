@@ -93,6 +93,7 @@ export const LONGEST = {
     {
       lines: ['Highest known is below:', '12500 Exalted, scroll down', '10 no price, 10 not read', 'More rows: scroll the list'].map((text) => [[text, 'note']]),
     },
+    { lines: ['Prices are off:', 'turn on in Expedition Helper'].map((text) => [[text, 'note']]) },
     { lines: ['No prices this time:', 'answer not understood', '10 rows have no price', 'There may be more rows'].map((text) => [[text, 'note']]) },
   ],
 };

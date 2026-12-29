@@ -2,6 +2,7 @@
   "theme": "exile",
   "version": "1.0.0",
   "enabled": true,
+  "prices_on": true,
   "league": "Conquerors of Wraeclast",
   "leagues": [
     "Conquerors of Wraeclast",
@@ -13,7 +14,7 @@
     "warning": false
   },
   "status": {
-    "text": "No room for the labels: the values are below.",
+    "text": "No room for the labels: the last list is below.",
     "warning": false
   },
   "last": {

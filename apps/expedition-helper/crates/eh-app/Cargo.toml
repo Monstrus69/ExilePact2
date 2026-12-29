@@ -1,6 +1,6 @@
 [package]
 name = "eh-app"
-description = "The expedition helper's logic with no Tauri dependency: the settings, the league, the one price request at start, the view both windows draw and its words, the log, and the traits the Tauri glue implements, tested with a fake shell."
+description = "The expedition helper's logic with no Tauri dependency: the settings, the league, the price request and the switch that permits it, the view both windows draw and its words, the log, and the traits the Tauri glue implements, tested with a fake shell."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

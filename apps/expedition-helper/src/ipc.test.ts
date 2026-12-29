@@ -4,8 +4,8 @@ import { FIXTURES, fixtureView, namesOf } from './test-support';
 
 describe('the TypeScript view', () => {
   it('every_fixture_is_a_view', () => {
-    expect(namesOf('window').length).toBeGreaterThanOrEqual(18);
-    expect(namesOf('labels').length).toBeGreaterThanOrEqual(12);
+    expect(namesOf('window').length).toBeGreaterThanOrEqual(20);
+    expect(namesOf('labels').length).toBeGreaterThanOrEqual(13);
     expect(namesOf('window').length + namesOf('labels').length).toBe(Object.keys(FIXTURES).length);
     for (const [name, json] of Object.entries(FIXTURES)) {
       expect(viewProblems(json), `${name}.json`).toEqual([]);
@@ -20,6 +20,8 @@ describe('the TypeScript view', () => {
     };
     expect(drift(() => {})).toEqual([]);
     expect(drift((v) => delete v.league)).toEqual(['view.league: missing']);
+    expect(drift((v) => delete v.prices_on)).toEqual(['view.prices_on: missing']);
+    expect(drift((v) => (v.prices_on = 'true'))).toEqual(['view.prices_on: expected a boolean']);
     expect(drift((v) => (v.hotkey = 'Ctrl+D'))).toEqual(['view.hotkey: not in the TypeScript types']);
     expect(drift((v) => (v.theme = 'steel'))).toEqual(['view.theme: expected exile or claude']);
     expect(drift((v) => (v.labels.items[1].tag.plate = 'gold'))).toEqual(['view.labels.items[1].tag.plate: expected filled or outlined']);

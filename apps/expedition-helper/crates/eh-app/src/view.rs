@@ -54,11 +54,13 @@ pub struct View {
     pub version: String,
     /// *Label the combinations*.
     pub enabled: bool,
+    /// *Get prices*.
+    pub prices_on: bool,
     /// The league chosen, always one of [`View::leagues`].
     pub league: String,
-    /// The leagues offered.
+    /// The leagues offered; with prices off the one chosen alone.
     pub leagues: Vec<String>,
-    /// Where the prices are from, or why there are none.
+    /// Where the prices are from, why there are none, or that they are off.
     pub prices: Line,
     /// What the app is doing, or what keeps it from working.
     pub status: Line,
@@ -337,7 +339,7 @@ impl Status {
             Status::Labels { count } => Line::plain(format!(
                 "{count} labels beside the list; they step aside for the mouse."
             )),
-            Status::NoRoom => Line::plain("No room for the labels: the values are below."),
+            Status::NoRoom => Line::plain("No room for the labels: the last list is below."),
         }
     }
 }
@@ -348,6 +350,8 @@ impl Status {
 /// Why no row of the league has a price, one reason for all of them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoPrices {
+    /// *Get prices* is off, whatever the app holds.
+    Off,
     /// No connection, or an answer with a status not named below.
     NoAnswer,
     /// Status 429.
@@ -362,9 +366,11 @@ pub enum NoPrices {
 }
 
 impl NoPrices {
-    /// The short reason, the note's second line.
+    /// The short reason: the note's second line, but for the switch's
+    /// ([`note_without_prices`]), and the log's.
     pub fn short(self) -> &'static str {
         match self {
+            NoPrices::Off => "prices are off",
             NoPrices::NoAnswer => "no answer from GGG",
             NoPrices::AskedToWait => "GGG asked to wait",
             NoPrices::NotUnderstood => "answer not understood",
@@ -396,6 +402,9 @@ pub enum PricesState<'a> {
 
 impl PricesState<'_> {
     pub fn line(&self) -> Line {
+        // What really brings the next request (§ "The prices switch").
+        const ASKS_AGAIN: &str =
+            "The app asks again at its next start, or when you turn prices off and on";
         match self {
             PricesState::Asking { hour_end } => Line::plain(format!(
                 "Asking GGG's exchange data for the hour to {hour_end}."
@@ -406,24 +415,40 @@ impl PricesState<'_> {
                     .unwrap_or_default();
                 Line::plain(format!("Prices from the hour to {hour_end}{age}."))
             }
+            // Nothing went wrong, so it is no warning.
+            PricesState::None {
+                why: NoPrices::Off, ..
+            } => {
+                Line::plain("Prices are off. Turn on \"Get prices\" for values and other leagues.")
+            }
             PricesState::None {
                 why: NoPrices::NoneForLeague,
                 hour_end,
                 league,
             } => Line::warning(format!(
                 "No prices for {league}: GGG's data for the hour to {hour_end} holds no trades \
-                 for it. The app asks again the next time it starts. If you play in another \
-                 league, pick it above.",
+                 for it. If you play in another league, pick it above. {ASKS_AGAIN} in an hour.",
             )),
             PricesState::None {
                 why: NoPrices::ClockBehind,
                 ..
             } => Line::warning(
                 "No prices: this PC's clock is behind the first hour the app asks for. Set the \
-                 clock, then start the app again.",
+                 clock, then turn prices off and on.",
             ),
-            PricesState::None { why, .. } => Line::warning(format!(
-                "No prices: {}. The app asks again the next time it starts.",
+            PricesState::None {
+                why: NoPrices::NoAnswer,
+                ..
+            } => Line::warning(format!(
+                "No prices: {}. {ASKS_AGAIN}.",
+                NoPrices::NoAnswer.short(),
+            )),
+            // In its own hour such an answer is not asked for again.
+            PricesState::None {
+                why: why @ (NoPrices::AskedToWait | NoPrices::NotUnderstood),
+                ..
+            } => Line::warning(format!(
+                "No prices: {}. {ASKS_AGAIN} in an hour.",
                 why.short(),
             )),
         }
@@ -717,9 +742,14 @@ pub fn note_out_of_view(tag: Tag, side: Side, amount: &str) -> [String; 2] {
 /// The note while the prices are not in.
 pub const NOTE_ASKING: &str = "Asking for prices";
 
-/// The note when no row can have a price, the one reason for all of them.
+/// The note when no row can have a price, the one reason for all of them; with
+/// prices off, where they are turned on.
 pub fn note_without_prices(why: NoPrices) -> [String; 2] {
-    ["No prices this time:".to_string(), why.short().to_string()]
+    let (what, then) = match why {
+        NoPrices::Off => ("Prices are off:", "turn on in Expedition Helper"),
+        _ => ("No prices this time:", why.short()),
+    };
+    [what.to_string(), then.to_string()]
 }
 
 // ---------------------------------------------------------------------------
@@ -728,8 +758,11 @@ pub fn note_without_prices(why: NoPrices) -> [String; 2] {
 /// Which row of the last list is worth the most.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome<'a> {
-    /// No list was read since the app started.
-    NothingRead,
+    /// No list was read since the app started; `prices_on` says whether the
+    /// next one can have values.
+    NothingRead {
+        prices_on: bool,
+    },
     /// `rewards`, with their quantities, share `amount` under `tag`.
     Dearest {
         tag: Tag,
@@ -742,14 +775,21 @@ pub enum Outcome<'a> {
         amount: &'a str,
     },
     NonePriced,
+    /// The same because prices are off: a row has an exchange id.
+    PricesOff,
 }
 
 impl Outcome<'_> {
     pub fn line(&self) -> Line {
         Line::plain(match self {
-            Outcome::NothingRead => "None read yet. The next list you open is written here, with \
-                                     every value the labels show."
-                .to_string(),
+            Outcome::NothingRead { prices_on } => format!(
+                "None read yet. The next list you open is written here, {}.",
+                if *prices_on {
+                    "with every value the labels show"
+                } else {
+                    "without values while prices are off"
+                }
+            ),
             Outcome::Dearest {
                 tag,
                 rewards,
@@ -762,15 +802,16 @@ impl Outcome<'_> {
             ),
             Outcome::OneRow { reward, amount } => format!("One row: {reward}, {amount}."),
             Outcome::NonePriced => "No row has a price.".to_string(),
+            Outcome::PricesOff => "No row has a price: prices are off.".to_string(),
         })
     }
 }
 
 impl LastList {
     /// Before the first list.
-    pub fn nothing_read() -> LastList {
+    pub fn nothing_read(prices_on: bool) -> LastList {
         LastList {
-            result: Outcome::NothingRead.line(),
+            result: Outcome::NothingRead { prices_on }.line(),
             because: None,
             rows: Vec::new(),
         }
@@ -810,7 +851,7 @@ mod tests {
             ),
             (
                 Status::NoRoom,
-                "No room for the labels: the values are below.",
+                "No room for the labels: the last list is below.",
             ),
             (
                 Status::NoEnglishOcr,
@@ -896,24 +937,28 @@ mod tests {
                 "Prices from the hour to 15:00 UTC, 2026-12-28.",
             ),
             (
+                none(NoPrices::Off),
+                "Prices are off. Turn on \"Get prices\" for values and other leagues.",
+            ),
+            (
                 none(NoPrices::NoAnswer),
-                "! No prices: no answer from GGG. The app asks again the next time it starts.",
+                "! No prices: no answer from GGG. The app asks again at its next start, or when you turn prices off and on.",
             ),
             (
                 none(NoPrices::AskedToWait),
-                "! No prices: GGG asked to wait. The app asks again the next time it starts.",
+                "! No prices: GGG asked to wait. The app asks again at its next start, or when you turn prices off and on in an hour.",
             ),
             (
                 none(NoPrices::NotUnderstood),
-                "! No prices: answer not understood. The app asks again the next time it starts.",
+                "! No prices: answer not understood. The app asks again at its next start, or when you turn prices off and on in an hour.",
             ),
             (
                 none(NoPrices::ClockBehind),
-                "! No prices: this PC's clock is behind the first hour the app asks for. Set the clock, then start the app again.",
+                "! No prices: this PC's clock is behind the first hour the app asks for. Set the clock, then turn prices off and on.",
             ),
             (
                 none(NoPrices::NoneForLeague),
-                "! No prices for Standard: GGG's data for the hour to 15:00 UTC, 2026-12-28 holds no trades for it. The app asks again the next time it starts. If you play in another league, pick it above.",
+                "! No prices for Standard: GGG's data for the hour to 15:00 UTC, 2026-12-28 holds no trades for it. If you play in another league, pick it above. The app asks again at its next start, or when you turn prices off and on in an hour.",
             ),
         ];
         for (state, want) in cases {
@@ -924,6 +969,10 @@ mod tests {
         assert_eq!(
             note_without_prices(NoPrices::ClockBehind),
             ["No prices this time:", "PC clock is behind"]
+        );
+        assert_eq!(
+            note_without_prices(NoPrices::Off),
+            ["Prices are off:", "turn on in Expedition Helper"]
         );
     }
 
@@ -1090,8 +1139,16 @@ mod tests {
         assert_eq!(one.line().text, "One row: 2x Runic Alloy, 45 Exalted.");
         assert_eq!(Outcome::NonePriced.line().text, "No row has a price.");
         assert_eq!(
-            LastList::nothing_read().result.text,
+            Outcome::PricesOff.line().text,
+            "No row has a price: prices are off."
+        );
+        assert_eq!(
+            LastList::nothing_read(true).result.text,
             "None read yet. The next list you open is written here, with every value the labels show."
+        );
+        assert_eq!(
+            LastList::nothing_read(false).result.text,
+            "None read yet. The next list you open is written here, without values while prices are off."
         );
     }
 }

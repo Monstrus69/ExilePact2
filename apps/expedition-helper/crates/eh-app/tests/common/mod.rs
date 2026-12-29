@@ -1,5 +1,5 @@
 //! Shared test support: a shell that records what the app asked of it and
-//! answers the price request when the test says so, a store in a temporary
+//! answers a price request when the test says so, a store in a temporary
 //! folder, answers in the feed's shape, and a game on a screen that counts
 //! what is copied of it ([`Game`]).
 
@@ -30,10 +30,24 @@ pub const HOUR: u64 = 1_798_470_000;
 /// How the app writes the end of [`HOUR`].
 pub const HOUR_END: &str = "16:00 UTC, 2026-12-28";
 
-/// How long a test waits for the price thread before it fails.
+/// How long a test waits for another thread before it fails.
 const PATIENCE: Duration = Duration::from_secs(20);
 
 pub type Reply = Result<Answer, AskError>;
+
+/// A settings file that has nothing but *Get prices* on.
+pub fn prices_on() -> Option<Value> {
+    Some(json!({ "prices": true }))
+}
+
+/// Waits until `holds`.
+pub fn until(what: &str, holds: impl Fn() -> bool) {
+    let end = Instant::now() + PATIENCE;
+    while !holds() {
+        assert!(Instant::now() < end, "never: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
 
 /// See the module.
 pub struct FakeShell {
@@ -45,6 +59,8 @@ pub struct FakeShell {
     pub asks: Mutex<Vec<u64>>,
     pub views: Mutex<Vec<View>>,
     replies: Mutex<Receiver<Reply>>,
+    /// Happens once, on the next request's own thread, before it is sent.
+    pub before_the_request: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     /// Set while a view is being sent, to catch two at once.
     sending: AtomicBool,
     pub overlapped: AtomicBool,
@@ -118,7 +134,14 @@ impl Shell for FakeShell {
         self.now.load(Ordering::SeqCst)
     }
 
+    /// The first thing a request's thread asks for.
     fn steady(&self) -> Duration {
+        if std::thread::current().name() == Some("prices") {
+            let meanwhile = lock(&self.before_the_request).take();
+            if let Some(happens) = meanwhile {
+                happens();
+            }
+        }
         lock(&self.clock).unwrap_or_else(|| self.started.elapsed())
     }
 }
@@ -132,12 +155,13 @@ pub struct Rig {
 }
 
 impl Rig {
-    /// Not started; no settings file; the clock at [`NOW`].
+    /// Not started; *Get prices* on, all else at its default; the clock at
+    /// [`NOW`].
     pub fn new() -> Rig {
-        Rig::with(NOW, None)
+        Rig::with(NOW, prices_on())
     }
 
-    /// Not started, with this settings file.
+    /// Not started, with this settings file or none.
     pub fn with(now: u64, settings: Option<Value>) -> Rig {
         let dir = tempfile::tempdir().unwrap();
         if let Some(file) = settings {
@@ -165,6 +189,7 @@ impl Rig {
             asks: Mutex::default(),
             views: Mutex::default(),
             replies: Mutex::new(replies),
+            before_the_request: Mutex::default(),
             sending: AtomicBool::new(false),
             overlapped: AtomicBool::new(false),
             window,
@@ -194,6 +219,24 @@ impl Rig {
     pub fn answer(&self, body: &Value) -> View {
         self.reply(ok(body));
         self.settled()
+    }
+
+    /// The hour of every request sent. Waits first until each one the log says
+    /// was decided on was sent or given up, so that none is still on its way.
+    pub fn asked(&self) -> Vec<u64> {
+        until("every request decided on is sent or given up", || {
+            let log = self.log();
+            let given_up = log.matches("prices: not sent").count();
+            log.matches("prices: asking").count() == self.shell.asks().len() + given_up
+        });
+        self.shell.asks()
+    }
+
+    /// Waits until no request's thread runs any more: each holds the shell.
+    pub fn no_request_is_out(&self) {
+        until("the request's thread ends", || {
+            Arc::strong_count(&self.shell) == 2
+        });
     }
 
     /// The view the pages were sent once the request was done with.
@@ -368,12 +411,12 @@ pub struct Game {
 impl Game {
     /// Prices for the usual rewards are in, and the test ticks the watch.
     pub fn new() -> Game {
-        let game = Game::before_the_prices(NOW, None);
+        let game = Game::before_the_prices(NOW, prices_on());
         game.rig.answer(&usual_prices());
         game
     }
 
-    /// The same with the price request still out.
+    /// The same with the price request still out, if the file has prices on.
     pub fn before_the_prices(now: u64, settings: Option<Value>) -> Game {
         let mut game = Game::not_started(now, settings);
         *lock(&game.rig.shell.clock) = Some(Duration::from_secs(1000));

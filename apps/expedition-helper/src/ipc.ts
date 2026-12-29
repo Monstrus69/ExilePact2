@@ -17,10 +17,13 @@ export interface View {
   version: string;
   /** *Label the combinations*. */
   enabled: boolean;
+  /** *Get prices*. */
+  prices_on: boolean;
   /** The league chosen, always one of `leagues`. */
   league: string;
+  /** With prices off, the league chosen alone. */
   leagues: string[];
-  /** Where the prices are from, or why there are none. */
+  /** Where the prices are from, why there are none, or that they are off. */
   prices: Line;
   /** What the app is doing, or what keeps it from working. */
   status: Line;
@@ -103,6 +106,8 @@ export type Tone = (typeof TONES)[number];
 /** What `update_settings` takes: any of these; the app refuses any other key, and a league it does not offer. */
 export interface SettingsPatch {
   enabled?: boolean;
+  /** *Get prices*: turned on, the app may ask GGG for them. */
+  prices?: boolean;
   league?: string;
   theme?: Theme;
 }
@@ -159,6 +164,7 @@ const view = record<View>({
   theme: oneOf(THEMES),
   version: str,
   enabled: bool,
+  prices_on: bool,
   league: str,
   leagues: list(str),
   prices: line,

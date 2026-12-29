@@ -43,7 +43,7 @@ const THEMES = ['exile', 'claude'];
 /** `[the display's scale, Windows' text size]` in percent; a page's pixel is both of them times a physical one. */
 const LABEL_SCALES = [[75, 100], [100, 100], [125, 100], [133, 100], [150, 100], [175, 100], [200, 100], [100, 225], [150, 150]];
 const WINDOW_SCALES = [[100, 100], [150, 100], [100, 200]];
-const WINDOW_SIZES = [[480, 680], [400, 480]];
+const WINDOW_SIZES = [[480, 720], [400, 480]];
 
 const args = process.argv.slice(2);
 const at = args.indexOf('--only');

@@ -38,7 +38,7 @@ fn round_trip(value: &Value) -> Result<(), String> {
 #[test]
 fn every_view_fixture_reads_into_the_view_and_back() {
     let all = fixtures();
-    assert!(all.len() >= 30, "{} fixtures", all.len());
+    assert!(all.len() >= 33, "{} fixtures", all.len());
     for (name, value) in &all {
         assert_eq!(round_trip(value), Ok(()), "{name}.json");
     }
@@ -89,7 +89,7 @@ fn a_fixtures_labels_fill_their_window() {
             "{name}"
         );
     }
-    assert!(with_labels >= 11, "{with_labels}");
+    assert!(with_labels >= 12, "{with_labels}");
 }
 
 /// The lines of the main window's fixtures are what [`eh_app::view`] writes
@@ -146,8 +146,11 @@ fn the_fixtures_speak_the_apps_words() {
             usual.clone(),
         ),
         ("window-list-unsettled", Status::Unsettled, usual.clone()),
+        ("window-prices-off", Status::Ready, none(NoPrices::Off)),
+        ("window-prices-off-list", labels(4), none(NoPrices::Off)),
     ] {
         let v = view(name);
+        assert_eq!(v.prices_on, prices != none(NoPrices::Off), "{name}");
         assert_eq!(v.status, status.line(), "{name}");
         assert_eq!(v.prices, prices.line(), "{name}");
     }

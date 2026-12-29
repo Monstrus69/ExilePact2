@@ -228,7 +228,7 @@ LABEL_WINDOW = {
 MAIN_WINDOW = {
     "title": "Expedition Helper",
     "width": 480,
-    "height": 680,
+    "height": 720,
     "minWidth": 400,
     "minHeight": 480,
     "resizable": True,

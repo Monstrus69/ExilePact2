@@ -2,12 +2,12 @@
 //! decision. This file only connects it:
 //!
 //! - **Shell**: [`TauriShell`] implements `eh_app::Shell`: the `eh:view` event
-//!   to both windows, the label window over the game ([`label_window`]), the one
+//!   to both windows, the label window over the game ([`label_window`]), the
 //!   price request ([`feed`]) and the clocks.
 //! - **Screen**: `screen::GameScreen` implements `eh_app::Screen` on Windows:
 //!   the game when it is the window in front (`game_window`), copies of its
 //!   client area and their OCR, the display's scale ([`displays`]). `eh-app`'s
-//!   watch thread calls it, only with the switch on.
+//!   watch thread calls it, only with *Label the combinations* on.
 //! - **The main thread** owns the windows; what the other threads ask of it goes
 //!   through [`main_thread`].
 //! - **Commands**: `get_view` and the async `update_settings`.
@@ -20,8 +20,9 @@
 //!
 //! The app sends the game nothing: no key, no click, no movement, no window
 //! message, no focus change. It opens no other process and reads no memory.
-//! Its other effects outside its windows are its own folder and one request a
-//! run to GGG's public exchange data.
+//! Its other effects outside its windows are its own folder and, only with *Get
+//! prices* on, which it is not at first, a request to GGG's public exchange data
+//! when that goes on and at each start.
 
 #[cfg_attr(not(windows), allow(dead_code))]
 mod displays;
@@ -97,7 +98,8 @@ impl Shell for TauriShell {
     }
 }
 
-/// The app's one network call.
+/// The app's one network call. `eh-app` decides when it is made, by the
+/// switch *Get prices*; nothing here calls it but the [`Shell`].
 mod feed {
     use eh_app::{Answer, AskError};
     use ep_net::{fetch_exchange_hour_for_expedition_helper, ExchangeError, FetchError};
@@ -167,7 +169,7 @@ fn get_view(app: Shared<'_>) -> View {
     app.view()
 }
 
-/// A change of the switch, the league or the theme; refused whole, with the
+/// A change of a switch, the league or the theme; refused whole, with the
 /// reason, when it does not fit. Off the main thread: it writes a file.
 #[tauri::command(async)]
 fn update_settings(app: Shared<'_>, patch: Value) -> Result<(), String> {

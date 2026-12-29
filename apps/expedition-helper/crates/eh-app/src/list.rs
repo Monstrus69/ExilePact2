@@ -12,8 +12,8 @@ use crate::view::{
     NoValue, Outcome, Plate, RowAnswer, Side, Tag, NOTE_ASKING,
 };
 
-/// The prices of the league chosen, `Ok(None)` while they are asked for, or
-/// why there are none.
+/// The prices of the league chosen as the app may use them now, `Ok(None)`
+/// while they are asked for, or why there are none.
 pub(crate) type PricesNow<'a> = Result<Option<&'a PriceTable>, NoPrices>;
 
 /// The rows of a list that are on the screen, for their labels.
@@ -118,6 +118,12 @@ impl<'a> Judged<'a> {
                 reward: rewards[0],
                 amount,
             },
+            // The switch is no reason for a list that no price could help.
+            (None, _)
+                if self.prices == Err(NoPrices::Off) && self.worths.contains(&Worth::NoPrices) =>
+            {
+                Outcome::PricesOff
+            }
             (None, _) => Outcome::NonePriced,
         };
         LastList {
