@@ -26,7 +26,7 @@
 // `craft-guiding`, `craft-refused`, `craft-done`, `trade-picking`,
 // `trade-refused` at 960 x 680 and 600 x 480. Settings: `idle`,
 // `available`, `install-downloading`, `install-failed`, `overlay-settings`,
-// `trade-league` at 440 x 720. Overlay: `overlay-active` over
+// `reveal-without-craft-refused`, `trade-league` at 440 x 720. Overlay: `overlay-active` over
 // `scene=bright` and `scene=dark` at 480 x 168. The labels on the game's
 // reveal window (every such case has `reveal` in its name, so `--only
 // reveal` runs them alone): the badges' own page in each `reveal-*` state
@@ -124,12 +124,12 @@ const SCALES = ['0.75', '1', '1.33', '2'];
 const MAIN_SIZES = [[960, 680], [600, 480]];
 const MAIN_STATES = ['empty', 'grabbed-item', 'craft-planning', 'craft-guiding', 'craft-refused', 'craft-done', 'trade-picking', 'trade-refused', 'cost-base-price'];
 const SETTINGS_SIZE = [440, 720];
-const SETTINGS_STATES = ['idle', 'available', 'install-downloading', 'install-failed', 'overlay-settings', 'trade-league', 'cost-turned-on'];
+const SETTINGS_STATES = ['idle', 'available', 'install-downloading', 'install-failed', 'overlay-settings', 'reveal-without-craft-refused', 'trade-league', 'cost-turned-on'];
 const OVERLAY_SIZE = [480, 168];
 const OVERLAY_SCENES = ['bright', 'dark'];
 /** The browser window the badges' preview is drawn in: the badges, and the stand-in rows on either side. */
 const REVEAL_SIZE = [640, 320];
-const REVEAL_STATES = ['reveal-best', 'reveal-tie', 'reveal-reroll', 'reveal-unread'];
+const REVEAL_STATES = ['reveal-best', 'reveal-tie', 'reveal-reroll', 'reveal-unread', 'reveal-no-craft'];
 const REVEAL_SCENES = ['bright', 'dark', 'rows'];
 /** The state whose watch line is the longest, for the two windows that show that line. */
 const REVEAL_LINE_STATE = 'reveal-reroll';

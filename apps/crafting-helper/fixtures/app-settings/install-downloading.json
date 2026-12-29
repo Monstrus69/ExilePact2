@@ -13,6 +13,8 @@
   },
   "overlay_position": "top-center",
   "reveal_overlay": true,
+  "reveal_without_craft": false,
+  "reveal_without_craft_note": null,
   "screen_watch": true,
   "show_cost": false,
   "show_cost_note": null,

@@ -20,7 +20,8 @@
 //!   the one file that reads the window in front) and its client area, the
 //!   OCR's readiness, the hovered item's tooltips and, at a guided craft's
 //!   reveal step, the options of the game's reveal window. `ch-app` runs it on
-//!   its own watch thread while a craft is guiding.
+//!   its own watch thread while a craft is guiding, and with *Show tiers
+//!   without a craft* on for those options alone while none is.
 //! - **Browser**: `tauri-plugin-opener`, from Rust alone, opens the two
 //!   addresses `ch-app` passes: `ch_app::CRAFT_OF_EXILE_URL`, from
 //!   `ch_app::App::open_craft_of_exile`, and the trade search link
@@ -92,7 +93,9 @@
 //! guiding it looks at which window is in front and, when it is the game's,
 //! copies the game's client area and reads its item tooltips, and at the
 //! craft's reveal step the reveal window's options, with Windows'
-//! OCR, in memory: no copy, crop or OCR line is written or logged. Its
+//! OCR, in memory: no copy, crop or OCR line is written or logged. With *Show
+//! tiers without a craft* on (it is off until the user turns it on) it does the
+//! same while no craft is guiding, for the reveal window's options alone. Its
 //! other effects outside its windows are the beep, the update check's
 //! requests to GitHub, one hour of GGG's exchange data at each start with
 //! *Show average cost* on and when the user presses the league refresh
@@ -752,7 +755,8 @@ fn place_labels_again(app: &AppHandle) {
 
 /// Makes a window over the game click-through: every mouse event passes to
 /// the window below (the game). A failure is logged; the window still shows
-/// only while a craft is guiding and the game is in front.
+/// only while the game is in front and a craft is guiding or, for the reveal
+/// labels, the game's reveal window is open.
 fn click_through(window: &WebviewWindow, shell: &App) {
     let label = window.label();
     match window.set_ignore_cursor_events(true) {

@@ -29,7 +29,8 @@ const FIXTURES: Record<string, Loader> = import.meta.env.DEV
  * The fixtures: one per check state and one per install state (`install-*`;
  * the install state `none` is `idle`'s and `ready` is `available`'s), then a
  * refused hotkey, a saved blocked list, the overlay's settings changed
- * from their defaults, the Trade section's four (a league other than the
+ * from their defaults, the labels without a craft on where they cannot work,
+ * the Trade section's four (a league other than the
  * default, a refresh running, a refresh that added leagues, a refused
  * refresh) and the Cost section's two (*Show average cost* saved on, and
  * turned on in this run). What
@@ -50,6 +51,7 @@ export const PREVIEW_STATES = [
   'hotkey-refused',
   'blocked-currencies',
   'overlay-settings',
+  'reveal-without-craft-refused',
   'trade-league',
   'trade-league-refreshing',
   'trade-league-refreshed',

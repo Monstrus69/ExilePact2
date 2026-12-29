@@ -15,12 +15,16 @@
 //! The backend is moved to one watch thread, which `App::start` starts and
 //! `App::shutdown` ends within [`WATCH_STOP_DEADLINE`] (a call in flight is
 //! not interrupted; past the deadline the shutdown logs `error: watch: did
-//! not end within <n> ms` and returns), and is called there alone. The
-//! thread calls nothing while no craft is guiding.
+//! not end within <n> ms` and returns), and is called there alone. What it
+//! is called for is one of three ([`Watching`]): a guided craft; the reveal
+//! window alone, while no craft is guided and *Show tiers without a craft* is
+//! on with what it needs (below); or nothing, and then the thread calls
+//! nothing.
 //!
-//! `App` sends it a demand, without waiting, on every change of whether a
-//! craft is guiding and whether to read (the guide active, `screen_watch`
-//! on, English OCR not refused), and on every grab and every change it
+//! `App` sends it a demand, without waiting, on every change of what it is
+//! called for and whether to read (the guide active, `screen_watch`
+//! on, English OCR not refused), and while a craft is guided on every grab and
+//! every change it
 //! keeps, each with a new generation number and a copy of the item the
 //! current step was shown on. While guiding the thread looks at the game's
 //! window every [`WINDOW_EVERY`]; while it should read and the game is in
@@ -55,11 +59,12 @@
 //! ([`RefusalDetail`]), a new one for each change of either. All this changes
 //! only what is said; what confirms a change does not depend on it.
 //!
-//! Once a minute while guiding it reports its counts and its busy time, in how
+//! Once a minute while it is called it reports its counts and its busy time, in how
 //! many reads text below the tooltip was left out as the scene's, and
 //! for a minute in which the reveal window was wanted (below) how many looks
 //! a reader answered, how many found it and how far the others got. A minute
-//! cut short by the end of the guiding is reported then, if it had such looks.
+//! cut short by a craft's start or end, or by a switch, is reported then, if it
+//! had such looks.
 //!
 //! `App` drops a report of an older generation, so a grab, which moves the
 //! generation on, wins over a read in flight. No backend call, matcher run
@@ -67,8 +72,8 @@
 //! briefly, applies, releases it, and only then calls the shell.
 //!
 //! At a reveal step with *Label the reveal options* on, the demand also says
-//! to look for the game's reveal window (the Well of Souls), and only then
-//! is it ever looked for. Each read is then [`ScreenBackend::read_reveal`],
+//! to look for the game's reveal window (the Well of Souls), and with a craft
+//! guided only then. Each read is then [`ScreenBackend::read_reveal`],
 //! given the places of the app's own badges: from one copy of the client it
 //! gives the window's options or, when the window is not there, the tooltips,
 //! which go on as above. The options are matched against the item's
@@ -83,6 +88,17 @@
 //! Once a set is confirmed its text is read at most every
 //! [`crate::reveal::REVEAL_TEXT_EVERY`]. Another item, step or craft, the
 //! game leaving the front and a client of another size start it over.
+//!
+//! With no craft guided and *Show tiers without a craft*, *Label the reveal
+//! options* and *Read the item from the screen* on (and English OCR not
+//! refused), the reveal window is all that is looked for, for as long as the
+//! game is in front: every [`LOOK_EVERY`] while it is not there, every
+//! [`READ_EVERY`] once it is. No tooltip is looked for or read, there is no
+//! item to match, and the reader runs no OCR before it found the window's
+//! frame. The options are read by their own text and tracked by the same rules
+//! ([`crate::reveal`]); a set that counts is reported in words, with nothing for
+//! the engine. Each look also says whether the game's window can be copied, which
+//! Settings tells the player when it cannot.
 //!
 //! With [`ScreenSetup::manual`] the thread looks (and reads, with no rate
 //! limit) only when [`crate::App::tick_watch`] asks, and
@@ -102,13 +118,14 @@ use std::time::{Duration, Instant};
 use ch_engine::ch_item::Item;
 use ch_engine::{RevealOption, RevealSet};
 use ch_watch::{
-    item_key, judge_step, ItemKey, OptionRead, ReadCounts, ReadKind, RefusalDetail, RevealPool,
-    StepChange, TooltipRead, Unreadable, UnrevealedChange,
+    item_key, judge_step, read_without_item, ItemKey, LooseRead, OptionBox, OptionRead, ReadCounts,
+    ReadKind, RefusalDetail, RevealPool, StepChange, TooltipRead, Unreadable, UnrevealedChange,
 };
 
 use crate::app::App;
 use crate::reveal::{
-    Confirmed, LookCounts, RevealAsk, RevealLayout, RevealLook, Tracked, Tracker, Unsettled,
+    tiers_only, Confirmed, LookCounts, RevealAsk, RevealLayout, RevealLook, RowRead, TiersOnly,
+    Tracked, Tracker, Unsettled,
 };
 use crate::updates::{Clock, SteadyClock};
 
@@ -117,13 +134,19 @@ use crate::updates::{Clock, SteadyClock};
 /// vendor)"). The glue compares the window in front with it.
 pub const GAME_WINDOW_TITLE: &str = "Path of Exile 2";
 
-/// How often the watch thread looks at the game's window while a craft is
-/// guiding (a starting value; a change is recorded in the research note).
+/// How often the watch thread looks at the game's window while it is called at
+/// all (a starting value; a change is recorded in the research note).
 pub const WINDOW_EVERY: Duration = Duration::from_millis(250);
 
 /// The shortest time between two tooltip reads on the thread's own clock
 /// (a starting value; a change is recorded in the research note).
 pub const READ_EVERY: Duration = Duration::from_millis(500);
+
+/// The shortest time between two looks for the reveal window while no craft is
+/// guided and it is not there. Our choice: each is a copy of the client and the
+/// search for the window's frame, for as long as the game is played, and the
+/// player looks at the options for longer than this.
+pub const LOOK_EVERY: Duration = Duration::from_secs(1);
 
 /// A changed read is confirmed by a later read of the same item at least
 /// this long after the first.
@@ -143,8 +166,8 @@ pub const REFUSED_FOR_IF_READ: Duration = Duration::from_secs(5);
 /// [`REFUSED_FOR_IF_READ`] to hold. Our choice.
 pub const READ_WELL_WITHIN: Duration = Duration::from_secs(10);
 
-/// How often the thread reports its counts while guiding (`watch: minute:
-/// …`).
+/// How often the thread reports its counts while it is called (`watch:
+/// minute: …`).
 pub const MINUTE_EVERY: Duration = Duration::from_secs(60);
 
 /// Black copies in a row after which the watch says it cannot copy the
@@ -223,11 +246,14 @@ pub trait ScreenBackend: Send {
         client: ClientRect,
     ) -> Result<TooltipRead, WatchFailure>;
     /// One look for the game's reveal window (the Well of Souls) in one copy
-    /// of the client, asked only at a guided craft's reveal step. When the
+    /// of the client, asked at a guided craft's reveal step and, while no craft
+    /// is guided, with *Show tiers without a craft* on. When the
     /// window is not there the same copy's tooltips are the answer
     /// ([`RevealLook::NoWindow`]), so one copy serves both; when it is, no
     /// tooltip is read, since the window shows the item's own frame (a static
-    /// reading), which could pass for one. `ask` gives the app's own badges,
+    /// reading), which could pass for one. Without a craft `ask` wants no
+    /// tooltips, and none are looked for ([`RevealLook::NotThere`]). `ask`
+    /// gives the app's own badges,
     /// whose pixels are not the game's, and says whether to read the options'
     /// text or only whether the window is there. An option under the overlay's
     /// window is [`RevealLook::Covered`]. As with the tooltips, its copies,
@@ -238,8 +264,11 @@ pub trait ScreenBackend: Send {
         &mut self,
         handle: isize,
         client: ClientRect,
-        _ask: &RevealAsk,
+        ask: &RevealAsk,
     ) -> Result<RevealLook, WatchFailure> {
+        if !ask.tooltips {
+            return Ok(RevealLook::NoReader(TooltipRead::NoTooltip));
+        }
         self.read_tooltips(handle, client).map(RevealLook::NoReader)
     }
     /// The reader's counts since they were last taken (copies, tooltips,
@@ -281,15 +310,47 @@ impl ScreenSetup {
     }
 }
 
+/// What the backend is called for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Watching {
+    /// Nothing: it is not called.
+    #[default]
+    Nothing,
+    /// A guided craft, whatever its guide says.
+    Craft,
+    /// The reveal window alone, while no craft is guided, for the tiers of its
+    /// options.
+    RevealAlone,
+}
+
+impl Watching {
+    /// Whether the backend is called at all.
+    pub(crate) fn any(self) -> bool {
+        self != Watching::Nothing
+    }
+}
+
+/// The shortest time between two reads on the thread's own clock, `there`
+/// being whether the last look without a craft found the reveal window.
+fn read_every(watching: Watching, there: bool) -> Duration {
+    if watching == Watching::RevealAlone && !there {
+        LOOK_EVERY
+    } else {
+        READ_EVERY
+    }
+}
+
 /// What the thread should do now, from `App`.
 #[derive(Debug, Clone)]
 pub(crate) struct Demand {
     pub(crate) generation: u64,
-    pub(crate) guiding: bool,
-    /// Read the tooltips while the game is in front.
+    pub(crate) watching: Watching,
+    /// Read while the game is in front: the tooltips, and the reveal window
+    /// as `reveal` says.
     pub(crate) read: bool,
     /// Look for the reveal window first, while reading: the step is a reveal
-    /// and its options are to be labelled.
+    /// and its options are to be labelled; or no craft is guided, and it is all
+    /// there is to look for.
     pub(crate) reveal: bool,
     /// The item the current step was shown on, while reading.
     pub(crate) item: Option<Box<Item>>,
@@ -301,7 +362,7 @@ impl Demand {
     fn idle() -> Demand {
         Demand {
             generation: 0,
-            guiding: false,
+            watching: Watching::Nothing,
             read: false,
             reveal: false,
             item: None,
@@ -355,6 +416,9 @@ pub(crate) enum RevealReport {
     /// engine, and the options its last read left as
     /// [`RevealReport::UnderLabels`] says.
     Set(Box<Confirmed>, RevealSet, Vec<usize>),
+    /// A set was confirmed while no craft is guided: the tiers its options may
+    /// be, in words, or why there are none.
+    Tiers(Box<TiersOnly>),
     /// The confirmed set stands elsewhere.
     Moved(RevealLayout),
     /// The window is not there.
@@ -427,9 +491,13 @@ pub(crate) enum Report {
     },
     /// The reveal window's part of a read.
     Reveal(RevealReport),
+    /// A look without a craft: whether its copy of the game's window was black
+    /// for the [`BLACK_IN_A_ROW`]th time in a row, or more, or its call's
+    /// failure.
+    Copied(Result<bool, WatchFailure>),
     /// The read's call failed.
     ReadFailed(WatchFailure),
-    /// A minute's counts while guiding, with the reads that left out text below
+    /// A minute's counts, with the reads that left out text below
     /// the tooltip, and the looks for the reveal window when it was wanted at
     /// any time in it.
     Minute {
@@ -463,7 +531,7 @@ pub(crate) fn spawn(app: Weak<App>, setup: ScreenSetup) -> std::io::Result<Watch
     Ok(Watch { tx, handle, manual })
 }
 
-/// The thread: waits for a demand; while guiding, ticks each
+/// The thread: waits for a demand; while that watches anything, ticks each
 /// [`WINDOW_EVERY`] (or on each manual tick). Ends when `App` drops its
 /// sender or is gone.
 fn run(app: Weak<App>, rx: Receiver<WatchMsg>, setup: ScreenSetup) {
@@ -490,6 +558,8 @@ fn run(app: Weak<App>, rx: Receiver<WatchMsg>, setup: ScreenSetup) {
         left_out: 0,
         counted: None,
         tracker: Tracker::default(),
+        alone: Tracker::default(),
+        there: false,
         pool: None,
         looks: None,
         client_size: None,
@@ -497,14 +567,14 @@ fn run(app: Weak<App>, rx: Receiver<WatchMsg>, setup: ScreenSetup) {
     let mut next: Option<Instant> = None;
     loop {
         let msg = match next {
-            Some(at) if !manual && w.demand.guiding => {
+            Some(at) if !manual && w.demand.watching.any() => {
                 rx.recv_timeout(at.saturating_duration_since(Instant::now()))
             }
             _ => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
         };
         match msg {
             Ok(WatchMsg::Demand(d)) => {
-                next = match (w.demand.guiding, d.guiding) {
+                next = match (w.demand.watching.any(), d.watching.any()) {
                     (_, false) => None,
                     (false, true) => Some(Instant::now()),
                     (true, true) => next,
@@ -512,7 +582,7 @@ fn run(app: Weak<App>, rx: Receiver<WatchMsg>, setup: ScreenSetup) {
                 w.set_demand(d);
             }
             Ok(WatchMsg::Tick(ack)) => {
-                if w.demand.guiding && !w.tick() {
+                if w.demand.watching.any() && !w.tick() {
                     return;
                 }
                 let _ = ack.send(());
@@ -521,7 +591,7 @@ fn run(app: Weak<App>, rx: Receiver<WatchMsg>, setup: ScreenSetup) {
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
-        if manual || !w.demand.guiding {
+        if manual || !w.demand.watching.any() {
             continue;
         }
         if next.is_some_and(|at| Instant::now() >= at) {
@@ -554,9 +624,9 @@ struct Watcher {
     read_well: Option<(ItemKey, u64)>,
     /// Black copies in a row.
     blacks: u32,
-    /// The last read (clock ms), for [`READ_EVERY`].
+    /// The last read (clock ms), for [`read_every`].
     last_read: Option<u64>,
-    /// When the current minute began (clock ms), while guiding.
+    /// When the current minute began (clock ms), while anything is watched.
     minute: Option<u64>,
     /// Time spent in backend calls and the matcher this minute.
     busy: Duration,
@@ -565,8 +635,13 @@ struct Watcher {
     /// This minute's looks for the reveal window; `None` while it was not
     /// wanted in it.
     counted: Option<LookCounts>,
-    /// What the reads of the reveal window came to in this generation.
+    /// What the reads of the reveal window came to in this generation, at a
+    /// guided craft's step.
     tracker: Tracker,
+    /// The same while no craft is guided.
+    alone: Tracker<LooseRead>,
+    /// The last look without a craft found the window.
+    there: bool,
     /// What the demand's item may be offered, once asked for in this
     /// generation; `Some(None)` when its text does not say.
     pool: Option<Option<RevealPool>>,
@@ -600,6 +675,70 @@ fn ms(d: Duration) -> u64 {
     u64::try_from(d.as_millis()).unwrap_or(u64::MAX)
 }
 
+/// What a look that found the reveal window changes, each option read with
+/// `read` and a set that counts reported by `set`, which is given the options
+/// left as [`RevealReport::UnderLabels`] says.
+fn followed<R: RowRead>(
+    tracker: &mut Tracker<R>,
+    now: u64,
+    look: RevealLook,
+    ask: &RevealAsk,
+    read: impl Fn(&OptionBox) -> R,
+    set: impl FnOnce(Box<Confirmed<R>>, Vec<usize>) -> RevealReport,
+) -> Vec<RevealReport> {
+    let mut under_labels = Vec::new();
+    let tracked = match look {
+        RevealLook::NoReader(_) | RevealLook::NoWindow(..) | RevealLook::NotThere(_) => None,
+        // Its text not asked for, the window says nothing new; asked for, the
+        // options show none.
+        RevealLook::There => ask.text.then(|| tracker.blank()),
+        RevealLook::Covered => Some(tracker.covered()),
+        RevealLook::Options(mut options) => {
+            under_labels = std::mem::take(&mut options.under_labels);
+            let reads: Vec<R> = options.set.options.iter().map(read).collect();
+            // The text ends here; the places go on.
+            let (layout, complete) = (options.layout(), options.set.complete);
+            drop(options);
+            tracker.text(now, reads, complete, layout, &ask.badges)
+        }
+    };
+    let under = (!under_labels.is_empty()).then(|| RevealReport::UnderLabels(under_labels.clone()));
+    let unsettled = tracker.take_unsettled().map(RevealReport::Unsettled);
+    let changed = tracked.map(|t| match t {
+        Tracked::Reading => RevealReport::Reading,
+        Tracked::Blank => RevealReport::Blank,
+        Tracked::Covered => RevealReport::Covered,
+        Tracked::Set(confirmed) => set(confirmed, under_labels),
+        Tracked::Moved(layout) => RevealReport::Moved(layout),
+        Tracked::Gone => RevealReport::Gone,
+    });
+    under.into_iter().chain(unsettled).chain(changed).collect()
+}
+
+/// The set as the engine ranks it: for each option the item revealing it, by
+/// `pool`, would leave.
+fn offered(pool: Option<&RevealPool>, set: &Confirmed) -> RevealSet {
+    let option = |read: &OptionRead| match read {
+        OptionRead::NoFit => RevealOption::NoFit,
+        read => {
+            let items: Option<Vec<Item>> = read
+                .offers()
+                .iter()
+                .map(|o| pool.and_then(|p| p.revealed(o)))
+                .collect();
+            match items {
+                Some(items) if !items.is_empty() => RevealOption::Offers(items),
+                _ => RevealOption::Unread,
+            }
+        }
+    };
+    RevealSet {
+        options: set.reads.iter().map(option).collect(),
+        complete: set.complete,
+        earlier_set: set.earlier_set,
+    }
+}
+
 impl Watcher {
     fn set_demand(&mut self, d: Demand) {
         if d.generation != self.demand.generation {
@@ -614,11 +753,11 @@ impl Watcher {
             }
             // What the app shows of the reveal window until the next look is
             // only known there: a look that finds none says so.
-            self.tracker.start_over(d.reveal);
+            self.start_over(d.reveal);
             self.pool = None;
             self.looks = None;
         }
-        if !d.guiding {
+        if d.watching != self.demand.watching {
             // A reveal is often a craft's last step: its looks are said.
             if self.counted.as_ref().is_some_and(LookCounts::any) {
                 self.say_minute();
@@ -630,6 +769,14 @@ impl Watcher {
         }
         self.demand = d;
         self.count_looks();
+    }
+
+    /// What was read of the reveal window is forgotten; `told` is whether the
+    /// app still shows something of it ([`Tracker::start_over`]).
+    fn start_over(&mut self, told: bool) {
+        self.tracker.start_over(told);
+        self.alone.start_over(told);
+        self.there = false;
     }
 
     /// From here on this minute's looks are counted, when the reveal window
@@ -655,9 +802,9 @@ impl Watcher {
         })
     }
 
-    /// One tick while guiding: a look at the game's window, a read when one
-    /// is wanted and due, the minute line when a minute passed. False when
-    /// the app is gone.
+    /// One tick while anything is watched: a look at the game's window, a read
+    /// when one is wanted and due, the minute line when a minute passed. False
+    /// when the app is gone.
     fn tick(&mut self) -> bool {
         let now = self.clock.now_ms();
         if self.minute.is_none() {
@@ -682,17 +829,18 @@ impl Watcher {
         if size != self.client_size {
             // Nothing measured in the other client holds in this one. With
             // the game out of front the app forgot the options itself.
-            self.tracker.start_over(self.demand.reveal && size.is_some());
+            self.start_over(self.demand.reveal && size.is_some());
             self.client_size = size;
         }
         if !self.report(Report::Window(window)) {
             return false;
         }
         if let Some((handle, client)) = front {
+            let every = ms(read_every(self.demand.watching, self.there));
             let due = self.manual
                 || self
                     .last_read
-                    .is_none_or(|at| now.saturating_sub(at) >= ms(READ_EVERY));
+                    .is_none_or(|at| now.saturating_sub(at) >= every);
             if self.demand.read && due && !self.read(now, handle, client) {
                 return false;
             }
@@ -710,8 +858,14 @@ impl Watcher {
 
     /// One read, asking first whether the OCR reads English: at a reveal step
     /// the look for the reveal window, then the tooltips when it is not
-    /// there; the matcher's verdict reported. False when the app is gone.
+    /// there; the matcher's verdict reported. Without a craft that look alone.
+    /// False when the app is gone.
     fn read(&mut self, now: u64, handle: isize, client: ClientRect) -> bool {
+        let alone = self.demand.watching == Watching::RevealAlone;
+        if alone {
+            // A question that fails is not asked again at every tick.
+            self.last_read = Some(now);
+        }
         if self.ocr.is_none() {
             let started = Instant::now();
             let ready = self.backend.ocr_readiness();
@@ -725,6 +879,9 @@ impl Watcher {
         }
         if self.ocr != Some(true) {
             return true;
+        }
+        if alone {
+            return self.look_alone(now, handle, client);
         }
         if self.demand.item.is_none() {
             return true;
@@ -849,6 +1006,7 @@ impl Watcher {
         let ask = RevealAsk {
             badges,
             text: self.tracker.wants_text(now),
+            tooltips: true,
         };
         let started = Instant::now();
         let look = self.backend.read_reveal(handle, client, &ask);
@@ -868,57 +1026,114 @@ impl Watcher {
         if !self.say_looks(looks) {
             return Looked::AppGone;
         }
-        let started = Instant::now();
-        let mut under_labels = Vec::new();
-        let tracked = match look {
+        let look = match look {
             RevealLook::NoReader(read) | RevealLook::NoWindow(read, _) => {
                 return Looked::Tooltips(Ok(read));
             }
-            // Its text not asked for, the window says nothing new; asked for, the
-            // options show none.
-            RevealLook::There => ask.text.then(|| self.tracker.blank()),
-            RevealLook::Covered => Some(self.tracker.covered()),
-            RevealLook::Options(mut options) => {
-                under_labels = std::mem::take(&mut options.under_labels);
-                let pool = self.pool.as_ref().and_then(Option::as_ref);
-                let reads: Vec<OptionRead> = options
-                    .set
-                    .options
-                    .iter()
-                    .map(|o| pool.map_or(OptionRead::Unread, |p| p.read(o)))
-                    .collect();
-                // The text ends here; the places go on.
-                let (layout, complete) = (options.layout(), options.set.complete);
-                drop(options);
-                self.tracker.text(now, reads, complete, layout, &ask.badges)
-            }
+            RevealLook::NotThere(_) => return Looked::Tooltips(Ok(TooltipRead::NoTooltip)),
+            found => found,
         };
-        let under = (!under_labels.is_empty())
-            .then(|| RevealReport::UnderLabels(under_labels.clone()));
-        let unsettled = self.tracker.take_unsettled().map(RevealReport::Unsettled);
-        let changed = tracked.map(|t| match t {
-            Tracked::Reading => RevealReport::Reading,
-            Tracked::Blank => RevealReport::Blank,
-            Tracked::Covered => RevealReport::Covered,
-            Tracked::Set(set) => {
-                let offered = self.offered(&set);
+        let started = Instant::now();
+        let pool = self.pool.as_ref().and_then(Option::as_ref);
+        let reports = followed(
+            &mut self.tracker,
+            now,
+            look,
+            &ask,
+            |o| pool.map_or(OptionRead::Unread, |p| p.read(o)),
+            |set, under_labels| {
+                let offered = offered(pool, &set);
                 RevealReport::Set(set, offered, under_labels)
-            }
-            Tracked::Moved(layout) => RevealReport::Moved(layout),
-            Tracked::Gone => RevealReport::Gone,
-        });
+            },
+        );
         self.busy += started.elapsed();
         // The window covers any hover: no change is half read, and the copy
         // was not black.
         self.blacks = 0;
         self.pending = None;
         self.refused = None;
-        let mut reports = under.into_iter().chain(unsettled).chain(changed);
-        if reports.all(|r| self.report(Report::Reveal(r))) {
+        if self.report_reveal(reports) {
             Looked::Window
         } else {
             Looked::AppGone
         }
+    }
+
+    /// One look for the reveal window while no craft is guided, with what it
+    /// changes reported: no tooltip is wanted, and no item says what can be on
+    /// offer. False when the app is gone.
+    fn look_alone(&mut self, now: u64, handle: isize, client: ClientRect) -> bool {
+        let badges = match self.app.upgrade() {
+            Some(app) => app.reveal_badges(),
+            None => return false,
+        };
+        let ask = RevealAsk {
+            badges,
+            text: self.alone.wants_text(now),
+            tooltips: false,
+        };
+        let started = Instant::now();
+        let look = self.backend.read_reveal(handle, client, &ask);
+        self.busy += started.elapsed();
+        let look = match look {
+            Ok(look) => look,
+            Err(failure) => {
+                self.start_over(false);
+                return self.report(Report::Copied(Err(failure)));
+            }
+        };
+        if let Some(counted) = &mut self.counted {
+            counted.add(&look);
+        }
+        let looks = match &look {
+            RevealLook::NoReader(_) => Looks::NoReader,
+            _ => Looks::Looking,
+        };
+        let black = matches!(&look, RevealLook::NoWindow(TooltipRead::Black, _));
+        self.blacks = if black {
+            self.blacks.saturating_add(1)
+        } else {
+            0
+        };
+        let copied = Ok(self.blacks >= BLACK_IN_A_ROW);
+        if !self.say_looks(looks) || !self.report(Report::Copied(copied)) {
+            return false;
+        }
+        let found = matches!(
+            &look,
+            RevealLook::There | RevealLook::Covered | RevealLook::Options(_)
+        );
+        if !black {
+            self.there = found;
+        }
+        let reports = if found {
+            let started = Instant::now();
+            let reports = followed(
+                &mut self.alone,
+                now,
+                look,
+                &ask,
+                read_without_item,
+                |set, under_labels| RevealReport::Tiers(Box::new(tiers_only(*set, &under_labels))),
+            );
+            self.busy += started.elapsed();
+            reports
+        } else {
+            // As at a craft's step: a black copy or two says nothing of the
+            // window; a row of them, that it can no longer be followed.
+            let gone = match self.blacks {
+                0 => self.alone.gone().map(|_| RevealReport::Gone),
+                BLACK_IN_A_ROW.. => self.alone.gone().map(|_| RevealReport::NotRead),
+                _ => None,
+            };
+            gone.into_iter().collect()
+        };
+        self.report_reveal(reports)
+    }
+
+    /// Reports each of `reports`; false when the app is gone.
+    fn report_reveal(&self, reports: Vec<RevealReport>) -> bool {
+        reports.into_iter().all(|r| self.report(Report::Reveal(r)))
     }
 
     /// Reports whether the reveal window is looked for when that changed in
@@ -926,31 +1141,6 @@ impl Watcher {
     fn say_looks(&mut self, looks: Looks) -> bool {
         self.looks.replace(looks) == Some(looks)
             || self.report(Report::Reveal(RevealReport::Looks(looks)))
-    }
-
-    /// The set as the engine ranks it: for each option the item revealing it
-    /// would leave.
-    fn offered(&self, set: &Confirmed) -> RevealSet {
-        let pool = self.pool.as_ref().and_then(Option::as_ref);
-        let option = |read: &OptionRead| match read {
-            OptionRead::NoFit => RevealOption::NoFit,
-            read => {
-                let items: Option<Vec<Item>> = read
-                    .offers()
-                    .iter()
-                    .map(|o| pool.and_then(|p| p.revealed(o)))
-                    .collect();
-                match items {
-                    Some(items) if !items.is_empty() => RevealOption::Offers(items),
-                    _ => RevealOption::Unread,
-                }
-            }
-        };
-        RevealSet {
-            options: set.reads.iter().map(option).collect(),
-            complete: set.complete,
-            earlier_set: set.earlier_set,
-        }
     }
 
     /// What a read saw, and the change it confirms: a change read again at

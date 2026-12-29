@@ -17,7 +17,7 @@ use std::sync::atomic::Ordering;
 
 use ch_app::{
     CatalogueGroup, CraftMode, GameWindow, GuideStatusView, InstallState, OcrReadiness,
-    OutcomeSource, OutcomeWord, OverlayPosition, PricesState, RevealPlace, SettingsView,
+    OutcomeSource, OutcomeWord, OverlayPosition, PricesState, RevealPlace, ScreenSetup, SettingsView,
     StatusKind,
     TradePickChoice, TradeSearchFor, SHOW_COST_NOTE,
     TradeSelection, TradeWeightSource, Version, View, DEFAULT_TRADE_LEAGUE, SHIPPED_TRADE_LEAGUES,
@@ -105,7 +105,8 @@ fn app_settings_views() -> Vec<(&'static str, SettingsView)> {
     h.app.shutdown();
 
     // The overlay's position other than the default, the screen watch and the
-    // reveal window's labels off.
+    // reveal window's labels off, its labels without a craft on (which do
+    // nothing without the other two, so there is no note).
     let h = harness(Setup::default());
     h.app.start();
     out.push((
@@ -115,9 +116,24 @@ fn app_settings_views() -> Vec<(&'static str, SettingsView)> {
                 "overlay_position": "bottom-right",
                 "screen_watch": false,
                 "reveal_overlay": false,
+                "reveal_without_craft": true,
             }))
             .unwrap(),
     ));
+    h.app.shutdown();
+
+    // The labels without a craft on, and no English OCR to read the options
+    // with: the note says why there are none.
+    let screen = FakeScreen::in_front();
+    screen.rec().ocr = Ok(OcrReadiness::NoEnglish);
+    let h = harness(Setup {
+        saved: Some(json!({ "schema": 1, "reveal_without_craft": true })),
+        screen: Some(ScreenSetup::manual(screen.backend())),
+        ..Setup::default()
+    });
+    h.app.start();
+    h.app.tick_watch();
+    out.push(("reveal-without-craft-refused", h.app.get_app_settings()));
     h.app.shutdown();
 
     // The Trade section: a league other than the default, the shipped list;
@@ -822,6 +838,24 @@ fn main_views() -> Vec<(&'static str, View)> {
         "reveal-unread",
         reveal("reveal-unread", &prefix, armour, &[], "top-right", right),
     ));
+    // The same window with no craft guided and nothing grabbed, *Show tiers
+    // without a craft* on: by the options' own text, the first has one tier,
+    // the second two on the items that can have the first, the third cannot be
+    // read.
+    let dir = tmp.path().join("reveal-no-craft");
+    save_settings(&dir, &json!({ "schema": 1, "reveal_without_craft": true }));
+    let shell = FakeShell::default();
+    let screen = FakeScreen::in_front();
+    screen.sees(&shell);
+    let (app, ms) = start_watching(&dir, &shell, &screen);
+    let regeneration = "15 Life Regeneration per second";
+    screen.open(Some(FakeReveal::of(&[ignite, regeneration, "l2lo qv"])));
+    for _ in 0..2 {
+        app.tick_watch();
+        ms.fetch_add(400, Ordering::SeqCst);
+    }
+    out.push(("reveal-no-craft", app.get_view()));
+    app.shutdown();
 
     // The trade panel opened over the planning ring craft fills from it
     // (since 1.0.2): its class, base type and targets at their floors, the
@@ -1557,6 +1591,7 @@ fn fixtures_are_current() {
             "hotkey-refused"
                 | "blocked-currencies"
                 | "overlay-settings"
+                | "reveal-without-craft-refused"
                 | "trade-league"
                 | "trade-league-refreshing"
                 | "trade-league-refreshed"
@@ -1597,6 +1632,21 @@ fn fixtures_are_current() {
         .all(|(_, v)| v.screen_watch
             && v.reveal_overlay
             && v.overlay_position == OverlayPosition::TopCenter));
+    // *Show tiers without a craft*: on in two, and a note only where it should
+    // look and cannot.
+    let refused = by("reveal-without-craft-refused");
+    for (name, v) in &settings {
+        let on = ["overlay-settings", "reveal-without-craft-refused"].contains(name);
+        assert_eq!(v.reveal_without_craft, on, "{name}");
+        let noted = v.reveal_without_craft_note.is_some();
+        assert_eq!(noted, v == refused, "{name}");
+    }
+    let note = refused.reveal_without_craft_note.as_ref().unwrap();
+    assert_eq!(note.kind, StatusKind::Error);
+    assert_eq!(
+        note.text,
+        "Can't read the screen (no English OCR), so no tiers are shown."
+    );
     // The Trade section: the default league and the shipped list everywhere
     // but its own states.
     assert_eq!(
@@ -2146,9 +2196,9 @@ fn fixtures_are_current() {
         .starts_with("Screen reading is not available"));
     assert_eq!(guide("craft-replan").watch, None);
     assert_eq!(guide("craft-done").watch, None);
-    // The reveal window's labels: in their four views alone, in the others
-    // absent rather than null, each badge with its words and the watch line
-    // with the result.
+    // The reveal window's labels: in their five views alone, in the others
+    // absent rather than null, each badge with its words and, with a craft,
+    // the watch line with the result.
     for (name, v) in &views {
         let value = serde_json::to_value(v).unwrap();
         assert_eq!(v.reveal.is_some(), name.starts_with("reveal-"), "{name}");
@@ -2208,6 +2258,20 @@ fn fixtures_are_current() {
         )
     );
     assert!(line("reveal-unread").warning);
+    // Without a craft: the tiers alone, none a pick, and nothing of a guide.
+    assert_eq!(
+        badges("reveal-no-craft"),
+        (
+            RevealPlace::PanelRight,
+            words(&["T1 of 1", "T2 or T3", "Can't read this one"])
+        )
+    );
+    let alone = view("reveal-no-craft");
+    assert_eq!(alone.craft.mode, CraftMode::None);
+    assert!(alone.craft.guiding.is_none() && alone.overlay.guide.is_none());
+    for badge in &alone.reveal.as_ref().unwrap().badges {
+        assert!(badge.tag.is_none() && badge.fact.is_none());
+    }
     // A better route (since 1.0.2): in its four views alone, each with at
     // least one better alternative, a cost in every column with the cost
     // on and none with it off; the guide never switched by itself.
@@ -2563,8 +2627,8 @@ fn fixtures_are_current() {
         .iter()
         .map(|(n, v)| (*n, serde_json::to_value(v).unwrap()))
         .collect();
-    assert_eq!(settings.len(), 20);
-    assert_eq!(views.len(), 76);
+    assert_eq!(settings.len(), 21);
+    assert_eq!(views.len(), 77);
     let mut stale = compare(&fixture_dir("app-settings"), &settings);
     stale.extend(compare(&fixture_dir("views"), &views));
     assert!(

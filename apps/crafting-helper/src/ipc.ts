@@ -119,7 +119,7 @@ export interface RevealBadgeView {
   kind: RevealBadgeKind;
   /** `Best`, `Equal best`, `Best if no reroll` or `Equal if no reroll`, on the pick or each of a tie; null on every other badge. */
   tag: string | null;
-  /** `T2 of 8`, or why there is no tier. */
+  /** `T2 of 8`, every tier the option's own text leaves without a craft (`T1 or T2 of 2`, `T2 or T3`), or why there is no tier. */
   tier: string;
   /** `target`, `below your T2 floor` or `target if T2 or better`. */
   fact: string | null;
@@ -133,8 +133,9 @@ export interface RevealBadgeView {
 
 /**
  * The reveal window's badges, one for each option the game offers, top to
- * bottom (`ui-design.md` § "Reveal badges"). Rust sized and placed the window;
- * the page only draws.
+ * bottom (`ui-design.md` § "Reveal badges"), for a guided craft on its reveal
+ * step or, with *Show tiers without a craft* on, for no craft: then no badge
+ * has a tag or a fact. Rust sized and placed the window; the page only draws.
  */
 export interface RevealView {
   place: RevealPlace;

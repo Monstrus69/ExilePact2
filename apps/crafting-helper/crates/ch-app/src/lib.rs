@@ -2,7 +2,8 @@
 //! item's text on demand, the hotkey's rules, the saved settings, the craft
 //! window (the planning item, its targets, the route preview and the
 //! guide), the overlay over the game while a craft is guiding, the labels on
-//! the game's reveal window at a guided craft's reveal step, the watch
+//! the game's reveal window at a guided craft's reveal step and, when the
+//! player turns that on, without a craft, the watch
 //! thread that tracks the game's window, the views, the commands and the
 //! diagnostic log.
 //!
@@ -12,7 +13,9 @@
 //! clipboard is read). While a craft is guiding, the app can also read the
 //! hovered item's tooltip from a copy of the game's window with Windows'
 //! OCR, which the player may hold Alt for themselves, and at a reveal step
-//! the options the game's reveal window offers. The app never watches
+//! the options the game's reveal window offers; with *Show tiers without a
+//! craft* on it also reads those options, and nothing else of the game, while
+//! no craft is guiding. The app never watches
 //! the clipboard, never hooks the keyboard, reads no input state and never
 //! sends input.
 //!
@@ -28,8 +31,8 @@
 //! update) and
 //! [`ScreenBackend`] (the game's window when it is in front, by
 //! [`GAME_WINDOW_TITLE`], and its client area; whether Windows' OCR reads
-//! English; the item tooltips, and at a reveal step the reveal window's
-//! options, read from that client area by `ch-watch`'s
+//! English; the item tooltips, and at a reveal step or without a craft the
+//! reveal window's options, read from that client area by `ch-watch`'s
 //! reader over the quest tracker's capture), hands
 //! [`App::with_updates`] the update transport over `ep-net` and the running
 //! exe's path, and forwards each IPC command to the [`App`] method of the
@@ -57,8 +60,10 @@
 //! - [`screen`]: the screen backend ([`ScreenBackend`], optional in
 //!   [`AppConfig`]; without one the overlay never shows and nothing is
 //!   read) and the watch thread, which looks at the game's window every
-//!   [`WINDOW_EVERY`] while a craft is guiding and calls nothing otherwise;
-//!   while the guide is active, `screen_watch` is on, the OCR reads English
+//!   [`WINDOW_EVERY`] while a craft is guiding, or while the reveal window is
+//!   looked for without one, and calls nothing otherwise. Without a craft it
+//!   looks for that window alone, every [`LOOK_EVERY`] until it is there. With
+//!   one, while the guide is active, `screen_watch` is on, the OCR reads English
 //!   and the game is in front, it reads the hovered item's tooltip at most
 //!   every [`READ_EVERY`], matches it against the item the step was shown
 //!   on ([`ch_watch`]) and reports a change read twice alike, at least
@@ -72,7 +77,9 @@
 //!   words of its labels and of the watch line once the engine ranked it
 //!   ([`RevealView`]), and where the labels go ([`place_badges`]: beside the
 //!   options' panel, else in their rows, never over an option's text, the
-//!   guide overlay or the window's buttons).
+//!   guide overlay or the window's buttons). With no craft guided and the
+//!   `reveal_without_craft` setting on, the same for the tiers the options'
+//!   own text allows: each label its tier or tiers, and no engine asked.
 //! - [`craft`]: the craft window's state (none, refused, planning,
 //!   guiding; in memory only), what a grab does to it, the item nobody
 //!   holds that `plan_base` builds from a base type, its commands' rules
@@ -86,7 +93,8 @@
 //! - [`grab`]: the checks and the normalisation of a grab's text.
 //! - [`hotkey`]: the default hotkey and the game's item copy it may not be.
 //! - [`settings`]: what `update_settings` takes, the overlay's position,
-//!   the screen watch and the reveal labels, the blocked currencies (catalogue ids only: the
+//!   the screen watch, the reveal labels with and without a craft, the
+//!   blocked currencies (catalogue ids only: the
 //!   catalogue is the list's limit) and the
 //!   catalogue grouped by kind for the pickers ([`CatalogueGroup`]).
 //! - [`updates`]: what the update check is built from ([`UpdateSetup`]), its
@@ -166,8 +174,8 @@ pub use reveal::{
 };
 pub use screen::{
     ClientRect, GameWindow, OcrReadiness, ScreenBackend, ScreenSetup, WatchFailure, BLACK_IN_A_ROW,
-    CONFIRM_AFTER, GAME_WINDOW_TITLE, MINUTE_EVERY, READ_EVERY, READ_WELL_WITHIN, REFUSED_FOR,
-    REFUSED_FOR_IF_READ, WATCH_STOP_DEADLINE, WINDOW_EVERY,
+    CONFIRM_AFTER, GAME_WINDOW_TITLE, LOOK_EVERY, MINUTE_EVERY, READ_EVERY, READ_WELL_WITHIN,
+    REFUSED_FOR, REFUSED_FOR_IF_READ, WATCH_STOP_DEADLINE, WINDOW_EVERY,
 };
 pub use settings::{CatalogueEntry, CatalogueGroup, MAX_ID_CHARS};
 pub use store::{default_dir, resolve_dir, DiagLog, Store, StoreError, DIR_ENV};

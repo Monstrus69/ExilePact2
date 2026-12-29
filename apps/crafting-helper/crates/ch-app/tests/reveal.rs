@@ -14,310 +14,19 @@
 mod common;
 
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ch_app::ch_engine::{GuideError, Target};
+use ch_app::ch_engine::GuideError;
 use ch_app::{
-    place_badges, App, BadgeAsk, ClientRect, CraftMode, GameWindow, GuideStatusView, OcrReadiness,
-    OptionPlace, OverlayPosition, ReadCounts, RevealAsk, RevealBadgeKind, RevealLayout, RevealLook,
-    RevealPanel, RevealPlace, RevealRect, RevealView, ScreenBackend, TooltipRead, View,
-    WatchFailure, WatchLineView, WATCH_STOP_DEADLINE,
+    place_badges, BadgeAsk, ClientRect, GameWindow, GuideStatusView, OptionPlace, OverlayPosition,
+    RevealAsk, RevealBadgeKind, RevealLayout, RevealLook, RevealPanel, RevealPlace, RevealRect,
+    RevealView, TooltipRead, View, WatchFailure, WATCH_STOP_DEADLINE,
 };
+use common::reveal::{status, *};
 use common::*;
 use serde_json::{json, Value};
-
-const LIFE: (&str, u32) = ("prefix-to-maximum-life", 3);
-const ARMOUR: (&str, u32) = ("prefix-to-armour", 2);
-const FIRE: (&str, u32) = ("suffix-to-fire-resistance", 3);
-const COLD: (&str, u32) = ("suffix-to-cold-resistance", 2);
-const SLAM: &str = "rare-clean-then-slam";
-/// With these blocked nothing takes a modifier off, so a missed exalt ends the
-/// craft and the options differ in their chance to finish.
-const NO_REMOVAL: [&str; 2] = ["orb-of-annulment", "chaos-orb"];
-
-// What the window's rows say (constructed). On the belt that waits for a
-// prefix, Armour its one missing target (T2 or better):
-const ARMOUR_T2: &str = "+290 to Armour";
-const ARMOUR_T3: &str = "+240 to Armour";
-const CHARMS: &str = "14% chance for Charms you use to not consume Charges";
-/// Fits both tiers of its modifier.
-const FLASKS: &str = "12% chance for Flasks you use to not consume Charges";
-/// A ring's: no belt's reveal offers it.
-const REMNANTS: &str = "Remnants you create have 12% increased effect";
-/// Nothing any modifier says.
-const GARBLED: &str = "l2lo qv";
-// On the belt that waits for a suffix, Cold Resistance missing. The first two
-// keep an ordinary suffix out of the exalt that follows, the third nothing.
-const STRENGTH_DEXTERITY: &str = "+12 to Strength and Dexterity";
-const STRENGTH_INTELLIGENCE: &str = "+12 to Strength and Intelligence";
-const IGNITE: &str = "25% reduced Ignite Duration on you";
-
-/// The belt that waits for the reveal of a suffix.
-fn suffix_belt() -> String {
-    format!(
-        "{}\n{{ Unrevealed Desecrated Suffix Modifier }}\n",
-        reveal_belt("belt-2p1s").trim_end()
-    )
-}
-
-/// [`Craft::prefix`]'s belt in a copy that names a second unrevealed modifier,
-/// without its side: the reveal is the next step all the same, and what it can
-/// offer is not known.
-fn unclear_belt() -> String {
-    let belt = reveal_belt("belt-unrevealed");
-    let one = "{ Unrevealed Desecrated Prefix Modifier }\n";
-    assert!(belt.contains(one));
-    belt.replace(one, &format!("{one}{{ Unrevealed Desecrated Modifier }}\n"))
-}
-
-/// The fake screen as a backend with no reader for the reveal window: it has
-/// the calls a backend must have, and the trait's own `read_reveal`.
-struct NoReader(Box<dyn ScreenBackend>);
-
-impl ScreenBackend for NoReader {
-    fn game_window(&mut self) -> Result<GameWindow, WatchFailure> {
-        self.0.game_window()
-    }
-
-    fn ocr_readiness(&mut self) -> Result<OcrReadiness, WatchFailure> {
-        self.0.ocr_readiness()
-    }
-
-    fn read_tooltips(
-        &mut self,
-        handle: isize,
-        client: ClientRect,
-    ) -> Result<TooltipRead, WatchFailure> {
-        self.0.read_tooltips(handle, client)
-    }
-
-    fn take_counts(&mut self) -> ReadCounts {
-        self.0.take_counts()
-    }
-}
-
-/// A guided craft on its reveal step, its watch ticked by hand.
-struct Craft {
-    tmp: tempfile::TempDir,
-    shell: FakeShell,
-    screen: FakeScreen,
-    app: Arc<App>,
-    ms: Arc<AtomicU64>,
-}
-
-impl Craft {
-    fn on(item: &str, wanted: &[(&str, u32)], block: &[&str], saved: Option<Value>) -> Craft {
-        Craft::over(FakeScreen::backend, item, wanted, block, saved)
-    }
-
-    /// [`Craft::on`] with the watch over what `backend` makes of the screen.
-    fn over(
-        backend: impl Fn(&FakeScreen) -> Box<dyn ScreenBackend>,
-        item: &str,
-        wanted: &[(&str, u32)],
-        block: &[&str],
-        saved: Option<Value>,
-    ) -> Craft {
-        let tmp = tempfile::tempdir().unwrap();
-        if let Some(saved) = saved {
-            save_settings(tmp.path(), &saved);
-        }
-        let shell = FakeShell::default();
-        let screen = FakeScreen::in_front();
-        screen.sees(&shell);
-        let (app, ms) = start_watching_over(tmp.path(), &shell, backend(&screen));
-        guide(&app, item, wanted, block);
-        Craft {
-            tmp,
-            shell,
-            screen,
-            app,
-            ms,
-        }
-    }
-
-    /// The belt that waits for a prefix, Armour its one missing target; the
-    /// step uses Omen of Abyssal Echoes.
-    fn prefix() -> Craft {
-        Craft::on(
-            &reveal_belt("belt-unrevealed"),
-            &[LIFE, ARMOUR, FIRE],
-            &[],
-            None,
-        )
-    }
-
-    /// [`Craft::prefix`] over a backend with no reader for the window.
-    fn without_a_reader() -> Craft {
-        Craft::over(
-            |screen| Box::new(NoReader(screen.backend())),
-            &reveal_belt("belt-unrevealed"),
-            &[LIFE, ARMOUR, FIRE],
-            &[],
-            None,
-        )
-    }
-
-    /// The belt that waits for a suffix, Cold Resistance missing, with nothing
-    /// to take a missed modifier off.
-    fn suffix(block: &[&str]) -> Craft {
-        Craft::on(&suffix_belt(), &[LIFE, FIRE, COLD], block, None)
-    }
-
-    /// Half a second later: one look of the watch.
-    fn tick(&self) {
-        self.ms.fetch_add(500, Ordering::SeqCst);
-        self.app.tick_watch();
-    }
-
-    fn ticks(&self, n: usize) {
-        for _ in 0..n {
-            self.tick();
-        }
-    }
-
-    /// The window shows `options` from now on.
-    fn open(&self, options: &[&str]) {
-        self.screen.open(Some(FakeReveal::of(options)));
-    }
-
-    /// Opens the window with `options` and reads them twice alike.
-    fn offer(&self, options: &[&str]) {
-        self.open(options);
-        self.ticks(2);
-    }
-
-    /// `n` looks, the window showing `sets` in turn, one for each look.
-    fn take_turns(&self, n: usize, sets: &[&[&str]]) {
-        for set in sets.iter().cycle().take(n) {
-            self.open(set);
-            self.tick();
-        }
-    }
-
-    fn view(&self) -> View {
-        self.app.get_view()
-    }
-
-    /// The badges the view carries, which the last view sent to the windows
-    /// carries too, and whose window is shown while there are any.
-    fn badges(&self) -> Option<RevealView> {
-        let reveal = self.view().reveal;
-        assert_eq!(self.shell.last_view().reveal, reveal, "the last view sent");
-        assert_eq!(
-            self.shell.rec().reveal.last() == Some(&true),
-            reveal.is_some(),
-            "the window is shown while there are badges"
-        );
-        reveal
-    }
-
-    /// Each badge's words, its lines joined by ` | `.
-    fn words(&self) -> Vec<String> {
-        let reveal = self.badges().expect("badges");
-        let words = |b: &ch_app::RevealBadgeView| {
-            let parts = [b.tag.as_deref(), Some(b.tier.as_str()), b.fact.as_deref()];
-            parts.into_iter().flatten().collect::<Vec<_>>().join(" | ")
-        };
-        reveal.badges.iter().map(words).collect()
-    }
-
-    /// The watch line, the same in the guiding card and on the overlay.
-    fn line(&self) -> WatchLineView {
-        let view = self.view();
-        let line = view.craft.guiding.as_ref().and_then(|g| g.watch.clone());
-        let on_overlay = view.overlay.guide.and_then(|g| g.watch);
-        assert_eq!(on_overlay, line);
-        line.expect("a watch line")
-    }
-
-    fn says(&self, text: &str) {
-        assert_eq!(self.line(), quiet(text));
-    }
-
-    fn warns(&self, text: &str) {
-        assert_eq!(
-            self.line(),
-            WatchLineView {
-                text: text.to_string(),
-                warning: true
-            }
-        );
-    }
-
-    /// The `reveal: …` lines so far.
-    fn log(&self) -> Vec<String> {
-        diag_lines(self.tmp.path())
-            .into_iter()
-            .filter(|l| l.contains("reveal"))
-            .collect()
-    }
-
-    /// What each `watch: minute: ...` line so far says after its busy time.
-    fn minutes(&self) -> Vec<String> {
-        let log = diag_lines(self.tmp.path());
-        let minutes = log.iter().filter(|l| l.starts_with("watch: minute: "));
-        minutes
-            .map(|l| l.split_once(" ms").expect("a busy time").1.to_string())
-            .collect()
-    }
-
-    /// One look more, a minute later, which ends the minute; what its line
-    /// says of the looks.
-    fn end_minute(&self) -> String {
-        let before = self.minutes().len();
-        self.ms.fetch_add(60_000, Ordering::SeqCst);
-        self.app.tick_watch();
-        let mut minutes = self.minutes();
-        assert_eq!(minutes.len(), before + 1);
-        minutes.remove(before)
-    }
-}
-
-impl Drop for Craft {
-    fn drop(&mut self) {
-        self.app.shutdown();
-    }
-}
-
-fn quiet(text: &str) -> WatchLineView {
-    WatchLineView {
-        text: text.to_string(),
-        warning: false,
-    }
-}
-
-/// Guides `item` with `wanted` (id and floor) on [`SLAM`].
-fn guide(app: &App, item: &str, wanted: &[(&str, u32)], block: &[&str]) {
-    guide_on(SLAM, app, item, wanted, block);
-}
-
-fn guide_on(route: &str, app: &App, item: &str, wanted: &[(&str, u32)], block: &[&str]) {
-    app.grab_text(Some(item));
-    let targets: Vec<Target> = wanted
-        .iter()
-        .map(|(id, floor)| Target::new(*id, Some(*floor)))
-        .collect();
-    app.set_targets(&targets);
-    app.choose_route(route);
-    let block: Vec<String> = block.iter().map(|b| b.to_string()).collect();
-    app.set_craft_blocked(&block);
-    let view = app.accept_craft();
-    assert_eq!(view.craft.mode, CraftMode::Guiding, "{:?}", view.status);
-}
-
-fn status(view: &View) -> GuideStatusView {
-    view.craft.guiding.as_ref().expect("guiding").status
-}
-
-/// What the watch line says with no tooltip and no reveal window seen.
-const WATCHING: &str = "Watching: after the step, hover the item in the game.";
-/// What it says in its place while the reveal window is not looked for.
-const NO_LABELS: &str = "No labels for these options: after the step, hover the item in the game.";
-/// What it says while the window's options are not read twice alike yet.
-const READING: &str = "Reading the options: keep the window open.";
 
 // -- the baseline ------------------------------------------------------------
 
@@ -563,6 +272,7 @@ fn badges_follow(place: RevealPlace) {
     let ask = RevealAsk {
         badges: Vec::new(),
         text: true,
+        tooltips: true,
     };
     let look = c.screen.backend().read_reveal(0x1234, CLIENT, &ask);
     let Ok(RevealLook::Options(polluted)) = look else {
@@ -1079,6 +789,7 @@ fn text_cut_at_a_badge_is_read_again() {
     let ask = RevealAsk {
         badges: badges.clone(),
         text: true,
+        tooltips: true,
     };
     let look = c.screen.backend().read_reveal(0x1234, CLIENT, &ask);
     let Ok(RevealLook::Options(cut)) = look else {
@@ -1774,18 +1485,6 @@ fn the_cost_ranks_again_without_another_read() {
 }
 
 // -- threads -----------------------------------------------------------------
-
-/// A look held in flight, on a thread of its own.
-fn look_in_flight(c: &Craft) -> std::thread::JoinHandle<()> {
-    c.ms.fetch_add(500, Ordering::SeqCst);
-    c.screen.hold_read(true);
-    let ticker = {
-        let app = Arc::clone(&c.app);
-        std::thread::spawn(move || app.tick_watch())
-    };
-    wait_until("a look in flight", || c.screen.rec().in_read);
-    ticker
-}
 
 /// The read that would confirm the set is in flight while the player grabs:
 /// it is dropped, whether the grab ended the step or changed nothing.

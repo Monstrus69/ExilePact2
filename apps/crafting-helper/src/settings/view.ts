@@ -97,6 +97,13 @@ export interface SettingsView extends AppSettingsView {
    * at a guided craft's reveal step and labels its options (on by default).
    */
   reveal_overlay: boolean;
+  /**
+   * *Show tiers without a craft*: whether it also labels that window's options,
+   * with their tiers alone, while no craft is guided (off by default).
+   */
+  reveal_without_craft: boolean;
+  /** Why no tiers can be shown then, while they are asked for (an error); null otherwise. */
+  reveal_without_craft_note: StatusLine | null;
   /** The league the trade search opens in. */
   trade_league: string;
   /**
@@ -144,6 +151,8 @@ const settings = record<SettingsView>({
   overlay_position: oneOf(OVERLAY_POSITIONS),
   screen_watch: bool,
   reveal_overlay: bool,
+  reveal_without_craft: bool,
+  reveal_without_craft_note: nullable(statusLine),
   trade_league: str,
   trade_leagues: list(str),
   trade_leagues_refreshing: bool,

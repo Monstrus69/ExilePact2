@@ -3,10 +3,12 @@
 //!
 //! The file: `schema` 1, `hotkey`, `check_updates`, `blocked_currencies`,
 //! `overlay_position`, `screen_watch`, `reveal_overlay` (*Label the reveal
-//! options*, [`crate::reveal`]), `trade_league` (the league the
+//! options*, [`crate::reveal`]), `reveal_without_craft` (*Show tiers without a
+//! craft*, [`crate::reveal`]), `trade_league` (the league the
 //! trade search opens in, [`crate::league`]), `theme` (`exile` unless it
 //! is saved as `claude`, [`Theme`]) and `show_cost` (*Show average cost*:
-//! the price request at each open, [`crate::prices`]). `check_updates` and
+//! the price request at each open, [`crate::prices`]). `check_updates`,
+//! `reveal_without_craft` and
 //! `show_cost` are each off unless saved as `true`; `screen_watch` and
 //! `reveal_overlay` are each on unless saved as `false`;
 //! `overlay_position` is one of [`OverlayPosition`]'s names, and anything
@@ -20,8 +22,9 @@
 //!
 //! `update_settings` takes a patch of [`CHECK_UPDATES_KEY`],
 //! [`BLOCKED_CURRENCIES_KEY`], [`OVERLAY_POSITION_KEY`],
-//! [`SCREEN_WATCH_KEY`], [`REVEAL_OVERLAY_KEY`], [`TRADE_LEAGUE_KEY`],
-//! [`THEME_KEY`] and [`SHOW_COST_KEY`], any of the eight and nothing else,
+//! [`SCREEN_WATCH_KEY`], [`REVEAL_OVERLAY_KEY`], [`REVEAL_WITHOUT_CRAFT_KEY`],
+//! [`TRADE_LEAGUE_KEY`],
+//! [`THEME_KEY`] and [`SHOW_COST_KEY`], any of the nine and nothing else,
 //! read whole by [`read_patch`] before anything changes; a theme that is not exactly `exile` or `claude` is refused, a
 //! position that is not one of the six names, exactly, is refused, and a
 //! league is trimmed and refused when empty, over 64 characters or holding a
@@ -56,17 +59,21 @@ pub const SCREEN_WATCH_KEY: &str = "screen_watch";
 /// The `reveal_overlay` key of a patch and of the file: *Label the reveal
 /// options*.
 pub const REVEAL_OVERLAY_KEY: &str = "reveal_overlay";
+/// The `reveal_without_craft` key of a patch and of the file: *Show tiers
+/// without a craft*.
+pub const REVEAL_WITHOUT_CRAFT_KEY: &str = "reveal_without_craft";
 /// The `theme` key of a patch and of the file.
 pub const THEME_KEY: &str = "theme";
 /// The `show_cost` key of a patch and of the file: *Show average cost*.
 pub const SHOW_COST_KEY: &str = "show_cost";
 /// The keys a patch may hold.
-const PATCH_KEYS: [&str; 8] = [
+const PATCH_KEYS: [&str; 9] = [
     CHECK_UPDATES_KEY,
     BLOCKED_CURRENCIES_KEY,
     OVERLAY_POSITION_KEY,
     SCREEN_WATCH_KEY,
     REVEAL_OVERLAY_KEY,
+    REVEAL_WITHOUT_CRAFT_KEY,
     TRADE_LEAGUE_KEY,
     THEME_KEY,
     SHOW_COST_KEY,
@@ -82,13 +89,14 @@ pub struct Patch {
     pub overlay_position: Option<OverlayPosition>,
     pub screen_watch: Option<bool>,
     pub reveal_overlay: Option<bool>,
+    pub reveal_without_craft: Option<bool>,
     /// Trimmed.
     pub trade_league: Option<String>,
     pub theme: Option<Theme>,
     pub show_cost: Option<bool>,
 }
 
-/// Reads an `update_settings` patch. Anything but an object of the eight
+/// Reads an `update_settings` patch. Anything but an object of the nine
 /// keys with values of the right shape is refused whole, with the reason.
 pub fn read_patch(patch: &Value) -> Result<Patch, String> {
     let patch = patch
@@ -127,6 +135,11 @@ pub fn read_patch(patch: &Value) -> Result<Patch, String> {
         Some(Value::Bool(on)) => Some(*on),
         Some(_) => return Err(format!("{REVEAL_OVERLAY_KEY} is not true or false")),
     };
+    let reveal_without_craft = match patch.get(REVEAL_WITHOUT_CRAFT_KEY) {
+        None => None,
+        Some(Value::Bool(on)) => Some(*on),
+        Some(_) => return Err(format!("{REVEAL_WITHOUT_CRAFT_KEY} is not true or false")),
+    };
     let trade_league = match patch.get(TRADE_LEAGUE_KEY) {
         None => None,
         Some(v) => Some(patch_league(v)?),
@@ -150,6 +163,7 @@ pub fn read_patch(patch: &Value) -> Result<Patch, String> {
         overlay_position,
         screen_watch,
         reveal_overlay,
+        reveal_without_craft,
         trade_league,
         theme,
         show_cost,
@@ -183,6 +197,12 @@ pub fn load_screen_watch(saved: Option<&Value>) -> bool {
 /// saved `false`.
 pub fn load_reveal_overlay(saved: Option<&Value>) -> bool {
     saved.and_then(Value::as_bool) != Some(false)
+}
+
+/// *Show tiers without a craft* as a saved file holds it: off unless it is
+/// saved `true`.
+pub fn load_reveal_without_craft(saved: Option<&Value>) -> bool {
+    saved.and_then(Value::as_bool) == Some(true)
 }
 
 /// *Show average cost* as a saved file holds it: off unless it is saved

@@ -7,8 +7,14 @@ the files named `install-<state>`: `install-unsigned`,
 `install-failed`), then `hotkey-refused` (`set_hotkey` asked for the game's
 own Ctrl+Alt+C), `blocked-currencies` (a list of three catalogue ids) and
 `overlay-settings` (the overlay at `bottom-right`, not the default
-`top-center`, and the screen watch and the reveal window's labels off;
-every other view has the defaults),
+`top-center`, the screen watch and the reveal window's labels off, and
+*Show tiers without a craft* on, which does nothing with those two off, so
+it has no note;
+every other view but the next has the defaults) and
+`reveal-without-craft-refused` (`reveal_without_craft` saved on, the other
+two on, and a fake screen whose OCR reads no English:
+`reveal_without_craft_note` says `Can't read the screen (no English OCR),
+so no tiers are shown.`, an error),
 then the Trade section's four: `trade-league` (`HC Conquerors of
 Wraeclast` chosen, not the default `Conquerors of Wraeclast`, the shipped
 list offered, no note),
@@ -29,7 +35,8 @@ Each is a `SettingsView` exactly as `ch-app` serialises it and the shell
 sends it as `ch:app-settings`: `ep-update`'s `AppSettingsView` fields
 (`version`, `check_updates`, `update`, `install`) with `hotkey`,
 `hotkey_status`, `blocked_currencies`, `overlay_position`,
-`screen_watch`, `reveal_overlay`, `trade_league`, `trade_leagues`,
+`screen_watch`, `reveal_overlay`, `reveal_without_craft`,
+`reveal_without_craft_note`, `trade_league`, `trade_leagues`,
 `trade_leagues_refreshing`, `trade_league_note`, `show_cost` and
 `show_cost_note` beside them. Nothing
 else may be here:

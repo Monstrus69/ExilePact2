@@ -462,6 +462,7 @@ describe('the craft window', () => {
       'reveal-tie': 'Cord Snare',
       'reveal-reroll': 'Cord Snare',
       'reveal-unread': 'Cord Snare',
+      'reveal-no-craft': 'Last grabbed item',
     });
 
     // Refused: the reason as sent, how to grab another, the grabbed text open.
