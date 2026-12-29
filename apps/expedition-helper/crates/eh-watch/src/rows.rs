@@ -9,8 +9,11 @@
 //!
 //! **Whole or cut** is told by the box. Away from the edges of the view a row
 //! has one of two heights. At an edge it may lack its border and no more; and
-//! because half of a high row is as high as a low one, the runes have to be
-//! those of a low one, too: present at its left end, and five at most.
+//! because half of a high row is as high as a low one, a low one there has to
+//! show what such a half lacks: at the upper edge its first rune, and at the
+//! lower one its reward, on the line of the runes. The number of runes does not
+//! settle it: what makes a row high is not established
+//! (`docs/expedition-helper/expedition-helper-research.md` § "Rows").
 
 use qt_screen::{Image, PixelRect};
 
@@ -35,6 +38,16 @@ const HEIGHT_OFF: i32 = 5;
 /// What a row at the edge of the view may lack and still be whole: its border.
 /// Below the runes' tiles it is this high, above them one less.
 const BORDER: i32 = 4;
+/// The right end of every reward: they end at about 715, and the narrowest one
+/// measured is 148 wide.
+const REWARD_END: (i32, i32) = (640, 716);
+/// Ink is darker than this part of the mean brightness around it, and a reward
+/// has at least this share of it at its right end, over the height of the
+/// runes. Measured there at client heights of 1440, 1417 and 1080: 10 to 16 %
+/// in every low row, 7.7 % and more with the shots scaled to 720; in the high
+/// rows, all of six runes and more, none, their darkest pixel at 0.57.
+const INK: f64 = 0.5;
+const INK_SHARE: f64 = 0.03;
 /// How much lighter a row's ends are than the parchment beside them, at least.
 /// Measured: 40 and more.
 const END_STEP: f64 = 20.0;
@@ -209,6 +222,26 @@ impl<'a> Picture<'a> {
             .map_or(0, |slot| slot + 1)
     }
 
+    /// Whether a row that starts at `top` has its reward on the line of its
+    /// runes, as a low one does: ink at that line's right end. A high one has
+    /// it below that line. So a yes also says that the name is in sight where
+    /// the reader takes a low row's from.
+    fn has_reward_beside(&self, top: i32) -> bool {
+        let area = PixelRect::new(
+            self.layout.x(REWARD_END.0),
+            top + self.layout.len(8),
+            self.layout.x(REWARD_END.1),
+            top + self.layout.len(44),
+        );
+        let dark = INK * self.mean(area);
+        let ink = |y: i32| {
+            let line = self.across(y, area.left, area.right).iter();
+            line.filter(|l| f64::from(**l) < dark).count()
+        };
+        let inked: usize = (area.top..area.bottom).map(ink).sum();
+        inked as f64 >= INK_SHARE * f64::from(area.width() * area.height())
+    }
+
     /// Whether a run of light lines is at the view's upper edge and at its
     /// lower one. Up to a seam's width off it still is, because the seam may be
     /// what the edge cuts; but a list at its start keeps its first row clear of
@@ -233,9 +266,12 @@ impl<'a> Picture<'a> {
             };
             (-off..=most).contains(&missing(*kind))
         })?;
+        // At the lower edge the reward decides. A sixth tile still counts
+        // against a low row, for no low one with six was seen: were there one,
+        // it would pass as cut there and get no label.
         let half_of_a_high_one = kind == Kind::OneLine
             && (at_top && !self.has_tile(bottom - self.layout.len(ONE_LINE), 0)
-                || at_bottom && self.has_tile(top, RUNES_BESIDE));
+                || at_bottom && (!self.has_reward_beside(top) || self.has_tile(top, RUNES_BESIDE)));
         (!half_of_a_high_one).then_some(kind)
     }
 
@@ -379,6 +415,157 @@ impl<'a> Picture<'a> {
                 right,
                 rows.last().map_or(bottom, |r| r.rect.bottom),
             ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ClientSize;
+
+    const SIZES: [(u32, u32); 4] = [(2560, 1440), (1920, 1080), (3440, 1417), (1280, 720)];
+
+    /// Rows drawn alike, one below the other, in greys as bright as the game's.
+    /// A row's height is set apart from its number of runes: what makes the
+    /// game draw a high one is not established.
+    #[derive(Debug, Clone, Copy)]
+    struct Drawn {
+        size: (u32, u32),
+        kind: Kind,
+        runes: i32,
+        /// How wide the reward's name is.
+        reward: i32,
+        scrolled: i32,
+    }
+
+    impl Drawn {
+        fn layout(&self) -> Layout {
+            let (width, height) = self.size;
+            Layout::of(ClientSize { width, height }).expect("a size it places")
+        }
+
+        /// From one row's top to the next one's.
+        fn step(&self) -> i32 {
+            self.kind.height() + 11
+        }
+
+        /// Each row's top and bottom, whether it shows or not.
+        fn rows(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
+            let top = |k: i32| FIRST_TOP - self.scrolled + k * self.step();
+            (0..16).map(move |k| (top(k), top(k) + self.kind.height()))
+        }
+
+        /// What is copied of the list.
+        fn copy(&self) -> Image {
+            let layout = self.layout();
+            let area = layout.areas().list;
+            let (width, height) = (area.width() as usize, area.height() as usize);
+            let mut bgra = vec![104; width * height * 4];
+            // Cut off where the view ends; a thin line covers a pixel at least.
+            let mut fill = |[left, top, right, bottom]: [i32; 4], grey: u8| {
+                let (top, bottom) = (top.clamp(VIEW.0, VIEW.1), bottom.clamp(VIEW.0, VIEW.1));
+                if top == bottom {
+                    return;
+                }
+                let (left, top) = (layout.x(left), layout.y(top));
+                let (right, bottom) = (layout.x(right), layout.y(bottom));
+                for y in top..bottom.max(top + 1) {
+                    let at = |x: i32| ((y - area.top) * area.width() + x - area.left) as usize * 4;
+                    bgra[at(left)..at(right.max(left + 1))].fill(grey);
+                }
+            };
+            for (top, bottom) in self.rows() {
+                fill([ROW.0, top, ROW.1, bottom], 160);
+                for rune in 0..self.runes {
+                    let (left, right) = (TILE.0 + rune * TILE_STEP, TILE.1 + rune * TILE_STEP);
+                    fill([left, top + 3, right, top + 48], 50);
+                    fill([left + 1, top + 4, right - 1, top + 47], 195);
+                }
+                // Thin letters: a tenth of the reward's place is ink, as little
+                // as in the shots.
+                let line = match self.kind {
+                    Kind::OneLine => top,
+                    Kind::TwoLines => bottom - ONE_LINE,
+                };
+                for left in (715 - self.reward..713).step_by(14) {
+                    fill([left, line + 14, left + 2, line + 38], 15);
+                }
+            }
+            Image {
+                width: width as u32,
+                height: height as u32,
+                bgra,
+            }
+        }
+
+        /// Asserts of every row that shows whether it is a whole one, and gives
+        /// how many parts of a high row at the view's lower edge were as high
+        /// as a low one.
+        fn check(&self) -> usize {
+            let layout = self.layout();
+            let copy = self.copy();
+            let shown = Picture::of(&copy, layout).expect("its area").rows();
+            let mut halves = 0;
+            for (top, bottom) in self.rows() {
+                let (top, bottom) = (layout.y(top), layout.y(bottom));
+                let (first, last) = (layout.y(VIEW.0), layout.y(VIEW.1));
+                let middle = |r: &PixelRect| (r.top + r.bottom) / 2;
+                let mut there = shown.iter().filter(|r| r.whole.is_some());
+                let whole = there.any(|r| (top..bottom).contains(&middle(&r.rect)));
+                // In the client's own pixels, as the border's allowance is.
+                let missing = (first - top).max(bottom - last);
+                if missing <= 2 {
+                    assert!(whole, "{self:?}: the row at {top} is whole");
+                } else if missing > layout.len(BORDER).max(3) + 1 {
+                    assert!(!whole, "{self:?}: the row at {top} is cut");
+                }
+                let half = (last - top - layout.len(ONE_LINE)).abs() <= 3;
+                halves += usize::from(self.kind == Kind::TwoLines && half);
+            }
+            halves
+        }
+    }
+
+    /// Few runes and a long name in a high row, cut anywhere: neither half of it
+    /// is a low row.
+    #[test]
+    fn a_high_row_with_few_runes_is_never_half_a_row() {
+        for size in SIZES {
+            for runes in 1..=6 {
+                let mut halves = 0;
+                for scrolled in 0..Kind::TwoLines.height() + 11 {
+                    let list = Drawn {
+                        size,
+                        kind: Kind::TwoLines,
+                        runes,
+                        reward: 480,
+                        scrolled,
+                    };
+                    halves += list.check();
+                }
+                assert!(halves >= 5, "{size:?}, {runes} runes: {halves} halves");
+            }
+        }
+    }
+
+    /// The other side: a low row that lacks its border alone stays a whole one,
+    /// with the narrowest reward seen, a narrower one, and the widest seen.
+    #[test]
+    fn a_low_row_is_whole_while_only_its_border_is_cut() {
+        for size in SIZES {
+            for (runes, reward) in [(1, 110), (2, 148), (3, 148), (4, 203), (5, 203), (5, 360)] {
+                for scrolled in 0..Kind::OneLine.height() + 11 {
+                    let list = Drawn {
+                        size,
+                        kind: Kind::OneLine,
+                        runes,
+                        reward,
+                        scrolled,
+                    };
+                    list.check();
+                }
+            }
         }
     }
 }
