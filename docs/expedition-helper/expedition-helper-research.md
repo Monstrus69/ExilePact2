@@ -85,15 +85,27 @@ panel, the list, every row and the tooltip, and the rows' text.
 - **Where** (measured): rows are drawn between y 198 and 918, half the client's
   height, and cut off there. In a list at its start the first row's top is at
   203; in a list at its end the last row's bottom is at 912.
-- **Two kinds** (measured):
+- **Two heights were seen** (measured):
 
-  | | Runes | Reward | Height | Next row |
-  |---|---|---|---|---|
-  | Low | 5 or fewer | beside the runes | 52 | 63 on |
-  | High | 6 or more | on a line below them | 97 | 108 on |
+  | | Reward | Height | Next row | Runes in the rows seen | Their rewards' widths |
+  |---|---|---|---|---|---|
+  | Low | beside the runes | 52 | 63 on | 3 to 5 | 148 to 203 |
+  | High | on a line below them | 97 | 108 on | 6 to 9 | 183 to 361 |
 
   Both reach from x 68 to about 723. At 1080 a low row is 39 high and the next 47
-  on.
+  on. The widths are of the 20 different rows, from the first to the last pixel
+  darker than about half the paper, and hold to 2 pixels.
+- **What makes a row high is not established.** The rows seen fit at least two
+  rules, and the screenshots cannot tell them apart:
+  - *The number of runes alone*: five or fewer low, six or more high.
+  - *The room beside the runes*: from the last tile to x 715 the low rows have at
+    least 182 pixels more than their reward is wide, and the high ones at most 126
+    more (measured). So a rule that wants some width between those two to spare
+    explains every row as well. By it a row with five runes, which leave 378,
+    would be high once its reward is wider than a limit somewhere from 196 to 252.
+
+  No row with five runes or fewer had a reward wider than 203. One that has may be
+  low, high or of a third height.
 - **Runes** (measured): square tiles 45 wide, the first at x 76-121, each next one
   54 on, from 3 to 47 below the row's top. So the last 4 lines of a low row are
   border and nothing else.
@@ -118,9 +130,25 @@ operator's `.txt` files are stricter and call it cut.
 A cut row has to be told by its box, never by its text: one cut through its
 letters read as `lx Ex ansive Allo` (measured), close enough to a name to be
 mistaken for one. And because half of a high row is about as high as a low one,
-the height alone is not enough at the view's edges. There the runes decide: at
-the top, a low row has a tile at its left end; at the bottom, it has no sixth
-one.
+the height alone is not enough at the view's edges. There the reader looks at the
+runes as well:
+
+- **At the top** a low row must have a tile at its left end. The lower half of a
+  high row holds the reward and no tile (measured, every high row seen), so this
+  check does not depend on how many runes a row has.
+- **At the bottom** a low row must have no sixth tile. This one goes by the number
+  of runes, so it rests on the first of the two rules above, which is **not
+  established**. It is right for every row seen. If a row with five runes or fewer
+  can be high, then one that the view's lower edge cuts near its middle passes as a
+  whole low row. Its reward is out of sight and there is no text where the reader
+  looks for it, so the app would report a row it could not read instead of a cut
+  one (from the reader's code; no such row was seen).
+
+A check at the bottom that needs no count is possible: a low row has its reward at
+the right end of the runes' line, and a high row has nothing there. Right of the
+last tile the darkest pixel on that line is 0.65 of the paper's brightness or more
+in all 11 whole high rows and in the Tome's cut one, and close to 0 in all 9 low
+rows (measured at 2560x1440).
 
 ### Scrollbar
 
@@ -167,7 +195,7 @@ steps of 0-255, the greatest difference of a patch's mean in blue, green or red:
 
 The hideout's **Runeshape Tome** is drawn on the same panel: the title `Currency`,
 five tabs in the band above the parchment, a search box below the list, a
-scrollbar and rows of the same two kinds. Only its tabs tell it from a Remnant's
+scrollbar and rows of the same two heights. Only its tabs tell it from a Remnant's
 list, which is why five of the patches lie there. Its other four tabs were not
 photographed.
 
@@ -226,8 +254,14 @@ one of four templates: `{0}x {1}`, `Skill: {0}`, `Support: {0}`,
 - A UI brightness other than the owner's (+0.0), and HDR. The small check goes by
   colour, so another setting may read as closed.
 - The Tome's other tabs, and any other panel on the same parchment.
+- What makes a row high: the number of runes alone, or also the room its reward
+  needs (§ "Rows"). The reader's check at the view's lower edge goes by the number
+  (§ "Whole or cut"). A screenshot of a row with five runes and a reward wider
+  than 252 would tell the two apart; fewer runes leave more room and need a wider
+  one.
 - A quantity of two digits, a gem, unique or quest row, a list with one row, a row
-  with more than nine runes.
+  with five runes or fewer and a reward wider than 203, a row with fewer than three
+  runes or more than nine.
 - A high row under the mouse, and a list that changes while it is open.
 - Client languages other than English.
 
