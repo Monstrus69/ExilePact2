@@ -1084,11 +1084,11 @@ fn a_watch_that_cannot_work_says_why_in_settings() {
     assert_eq!(c.words(), ["T1 of 1", "T2 of 10"]);
 
     // Which window is in front cannot be told.
-    c.screen.set(Err(failure("GetForegroundWindow")));
+    c.screen.set(Err(failure("window")));
     c.tick();
     assert_eq!(
         note(&c).as_deref(),
-        Some("Can't read the screen (GetForegroundWindow failed), so no tiers are shown.")
+        Some("Can't read the screen (window failed), so no tiers are shown.")
     );
     c.screen.set(in_front(CLIENT));
     c.tick();
