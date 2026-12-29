@@ -1275,9 +1275,8 @@ each was read, the margins and the tests:
   list has plain art) and a search box below the list.
 - **Choosing** a combination closes the list (the owner's word and one shot).
 - **Pause**: every shot of an open list shows `GAME PAUSED` (measured).
-- **Other strings** (static reading, the same files): `Runeshape Combinations`,
-  `Choose a combination to inscribe`, `Inscribe the Runeshapes`, `Open Runeshape
-  Tome`, `Search unlocked Recipes`, `You have not discovered this recipe yet`.
+- **Panel name** (static reading, the same files): `Runeshape Combinations`. Its
+  other captions are not used by the reader and are not copied here.
 - Not established: a client narrower than 16:9 or lower than 1080, another UI
   brightness or HDR, the Tome's other tabs, a quantity of two digits, a gem,
   unique or quest row, a list that changes while it is open, and other client
