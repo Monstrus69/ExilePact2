@@ -1232,3 +1232,53 @@ game".
   looks is not established: Live 2 had no such omen either.
 - Not established: a line too long for its row, window sizes and screen shapes
   other than the three above, and other client languages.
+
+## Runeshape combinations panel (on screen)
+
+The list that an Expedition Remnant opens, and the hideout's Runeshape Tome,
+which draws the same rows. "Measured" is read off the pixels of the owner's 14
+screenshots of 2026-12-28, at 2560 x 1440, 1920 x 1080 and 3440 x 1417. Lengths
+are pixels of a client 1440 high, from the left edge of the game's picture. How
+each was read, the margins and the tests:
+[`expedition-helper/expedition-helper-research.md`](expedition-helper/expedition-helper-research.md)
+§ "The Runeshape Combinations panel".
+
+- **Scale** (measured, the three sizes): the client's height sets every length.
+- **Black bars** (measured): at 3440 x 1417 the game leaves 20 columns black at
+  each side, and the panel starts behind the left bar, so x counts from the
+  picture and not from the client. A picture at most 2.4 times as wide as high
+  would explain it; one size was seen, so the rule is not established.
+- **Panel** (measured): parchment docked left, to an uneven right edge at
+  784-793, from about 44 down to 1039. Its art is the same in every list.
+- **Rows** (measured): drawn from y 198 to 918 and cut off there, x 68 to 723.
+  With five runes or fewer the reward stands beside them, the row is 52 high and
+  the next 63 on. With six or more it stands on a line below them, 97 high and
+  108 on. The first row of a list at its start is at 203; the last one of a list
+  at its end stops at 912.
+- **Runes** (measured): tiles 45 wide, the first at x 76, each next 54 on, 3 below
+  the row's top.
+- **Reward text** (measured): dark, right-aligned, ending at about 715. Its
+  templates in the client's strings are `{0}x {1}`, `Skill: {0}`, `Support: {0}`
+  and `Skill Level {0}: {1}` (static reading, files dated 2026-12-13); only the
+  first was seen on screen, with quantities of 1, 2 and 3.
+- **OCR** (measured, Windows' OCR, en-US): names read right at all three sizes;
+  `1x` reads as `lx`. The handwritten title does not read.
+- **Scrollbar** (measured): only on a list that does not fit, at x 736-748, a flat
+  dark thumb in a lighter track; its flat part goes from 213 at the list's start
+  to 904 at its end.
+- **Row under the mouse** (measured, one row): a lit border, 2 wider on each side,
+  and a paper lighter by 25 of 255 at most; nothing else in the list changes. Its
+  tooltip starts at the panel's right edge, above the row, and is wider than the
+  panel.
+- **Runeshape Tome** (measured, one tab): the same panel, title `Currency`, with
+  five tabs in the band above the parchment (about y 82 to 100, where a Remnant's
+  list has plain art) and a search box below the list.
+- **Choosing** a combination closes the list (the owner's word and one shot).
+- **Pause**: every shot of an open list shows `GAME PAUSED` (measured).
+- **Other strings** (static reading, the same files): `Runeshape Combinations`,
+  `Choose a combination to inscribe`, `Inscribe the Runeshapes`, `Open Runeshape
+  Tome`, `Search unlocked Recipes`, `You have not discovered this recipe yet`.
+- Not established: a client narrower than 16:9 or lower than 1080, another UI
+  brightness or HDR, the Tome's other tabs, a quantity of two digits, a gem,
+  unique or quest row, a list that changes while it is open, and other client
+  languages.

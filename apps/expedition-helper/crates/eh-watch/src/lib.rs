@@ -25,7 +25,9 @@
 //! [`Row`] prints its text's length, as `qt_screen::PixelLine` does. What the
 //! app writes about a row comes from its own data.
 //!
-//! [`scripted`] has a reader that answers what a test tells it to.
+//! [`PanelReader`] is the reader of the app; its numbers were measured in the
+//! owner's client (`docs/expedition-helper/expedition-helper-research.md`).
+//! [`scripted`] has one that answers what a test tells it to.
 
 #![forbid(unsafe_code)]
 
@@ -33,7 +35,13 @@ use std::fmt;
 
 pub use qt_screen::{BackendError, Image, PixelLine, PixelRect};
 
+mod check;
+mod layout;
+mod reader;
+mod rows;
 pub mod scripted;
+
+pub use reader::PanelReader;
 
 /// The size of the game's client area, in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -80,10 +88,12 @@ impl Unseen {
 pub struct Row {
     /// In the client's pixels; of a cut row, the part that shows.
     pub rect: PixelRect,
-    /// Whole, or cut by the list's edge.
+    /// Whole, or cut by the list's edge. A row that lacks no more than its
+    /// border there is whole: its runes and its text are all to be seen.
     pub whole: bool,
-    /// The row's text as the OCR read it; `None` when it gave none. Private:
-    /// see the module's own notes.
+    /// The row's text as the OCR read it; `None` when it gave none, and from
+    /// [`PanelReader`] always `None` for a cut row, whose rest can read like
+    /// another reward's name. Private: see the module's own notes.
     pub text: Option<String>,
 }
 

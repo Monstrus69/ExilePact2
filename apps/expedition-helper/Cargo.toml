@@ -54,3 +54,11 @@ opt-level = 2
 
 [profile.dev.package.eh-core]
 opt-level = 2
+
+# The same for the reader's tests over the owner's screenshots, which go
+# through every pixel of them.
+[profile.dev.package.eh-watch]
+opt-level = 2
+
+[profile.dev.package.qt-capture]
+opt-level = 2
