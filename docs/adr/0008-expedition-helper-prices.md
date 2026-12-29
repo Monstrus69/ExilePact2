@@ -28,8 +28,9 @@ its price rule lived inside Crafting Helper.
 
 1. **A part of Crafting Helper.** One app and one request for both, but the
    labels would need a request behind a switch that is off by default, and
-   Crafting Helper watches the screen only while a craft is guided. Both are
-   promises its guide makes. The owner named a helper of its own.
+   Crafting Helper watched the screen only while a craft was guided (until
+   1.0.9, whose switch for tiers without a craft is off by default). Both were
+   promises its guide made. The owner named a helper of its own.
 2. **An app of its own with a copy of the price rule.** No shared code to
    move, but two copies of about 600 lines drift, and then two apps give one
    item two prices.

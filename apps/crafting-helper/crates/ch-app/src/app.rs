@@ -437,6 +437,8 @@ struct ScreenState {
     generation: u64,
     /// A screen backend was given.
     has_screen: bool,
+    /// The watch thread could not be started: nothing looks at the screen.
+    no_thread: bool,
     /// The OCR reads English (`Some(true)`) or not, once the thread asked.
     ocr: Option<bool>,
     /// What the last read of this generation saw.
@@ -631,6 +633,7 @@ impl Default for ScreenState {
             demand: None,
             generation: 0,
             has_screen: false,
+            no_thread: false,
             ocr: None,
             seen: None,
             unexpected: None,
@@ -744,9 +747,9 @@ impl State {
     }
 
     /// The watch should look for the reveal window with no craft guided: that
-    /// is wanted, and English OCR not refused.
+    /// is wanted, English OCR not refused, and there is a thread to look.
     fn looks_alone(&self) -> bool {
-        self.alone_wanted() && self.screen.ocr != Some(false)
+        self.alone_wanted() && self.screen.ocr != Some(false) && !self.screen.no_thread
     }
 
     /// What the thread should watch now.
@@ -1770,9 +1773,18 @@ impl App {
         let Some(setup) = setup else {
             return;
         };
-        match screen::spawn(self.me.clone(), setup) {
+        self.watch_started(screen::spawn(self.me.clone(), setup));
+    }
+
+    /// Keeps the watch thread, or that there is none ([`alone_note`] says so),
+    /// and sends the first demand.
+    fn watch_started(&self, spawned: std::io::Result<Watch>) {
+        match spawned {
             Ok(watch) => *self.watch.lock().unwrap_or_else(|p| p.into_inner()) = Some(watch),
-            Err(e) => self.diag(&format!("error: the watch thread did not start: {e}")),
+            Err(e) => {
+                self.lock().screen.no_thread = true;
+                self.diag(&format!("error: the watch thread did not start: {e}"));
+            }
         }
         self.send_demand(false);
     }
@@ -3201,7 +3213,9 @@ fn alone_note(st: &State) -> Option<StatusLine> {
     }
     let screen = &st.screen;
     let failed = screen.window_failed.as_ref();
-    let cannot = if screen.ocr == Some(false) {
+    let cannot = if screen.no_thread {
+        "read the screen (the watch did not start)".to_string()
+    } else if screen.ocr == Some(false) {
         "read the screen (no English OCR)".to_string()
     } else if let Some(call) = failed.or(screen.read_failed.as_ref()) {
         format!("read the screen ({call} failed)")
@@ -3514,4 +3528,84 @@ fn start_saver(store: Arc<Store>) -> Saver {
         })
         .expect("ch-app: the saver thread could not start");
     Saver { tx, thread }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::screen::ScreenBackend;
+    use ch_watch::{ReadCounts, TooltipRead};
+
+    struct NoShell;
+
+    impl Shell for NoShell {
+        fn register_hotkey(&self, _hotkey: &str) -> Result<(), HotkeyError> {
+            Ok(())
+        }
+        fn read_clipboard(&self) -> Result<Option<String>, String> {
+            Ok(None)
+        }
+        fn beep(&self) -> Vec<BeepAttempt> {
+            Vec::new()
+        }
+        fn emit_view(&self, _view: &View) {}
+        fn set_overlay_visible(&self, _visible: bool) {}
+    }
+
+    /// A backend no thread ever asks.
+    struct NeverAsked;
+
+    impl ScreenBackend for NeverAsked {
+        fn game_window(&mut self) -> Result<GameWindow, WatchFailure> {
+            unreachable!()
+        }
+        fn ocr_readiness(&mut self) -> Result<OcrReadiness, WatchFailure> {
+            unreachable!()
+        }
+        fn read_tooltips(
+            &mut self,
+            _handle: isize,
+            _client: ClientRect,
+        ) -> Result<TooltipRead, WatchFailure> {
+            unreachable!()
+        }
+        fn take_counts(&mut self) -> ReadCounts {
+            unreachable!()
+        }
+    }
+
+    /// A test cannot make Windows refuse a thread, so the refusal is handed to
+    /// [`App::watch_started`] directly.
+    #[test]
+    fn without_a_thread_the_settings_window_says_so_and_no_watch_is_logged() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app = App::new(AppConfig {
+            store: Store::open(tmp.path()),
+            shell: Box::new(NoShell),
+            screen: Some(ScreenSetup::manual(Box::new(NeverAsked))),
+        });
+        let turn = |on: bool| {
+            app.update_settings(&json!({ REVEAL_WITHOUT_CRAFT_KEY: on }))
+                .unwrap()
+                .reveal_without_craft_note
+        };
+        // The control: with nothing known to be wrong the switch says nothing.
+        assert_eq!(turn(true), None);
+        assert_eq!(app.lock().watching(), Watching::RevealAlone);
+        app.lock().screen.demand = None;
+        let before = std::fs::read_to_string(tmp.path().join("diag.log")).unwrap();
+        assert_eq!(before.matches(REVEAL_ALONE).count(), 1);
+
+        app.watch_started(Err(std::io::Error::other("no thread left")));
+        let note = Some(StatusLine::error(
+            "Can't read the screen (the watch did not start), so no tiers are shown.",
+        ));
+        assert_eq!(app.get_app_settings().reveal_without_craft_note, note);
+        assert_eq!(turn(false), None);
+        assert_eq!(turn(true), note);
+        assert_eq!(app.lock().watching(), Watching::Nothing);
+        let log = std::fs::read_to_string(tmp.path().join("diag.log")).unwrap();
+        assert!(log.contains("error: the watch thread did not start: no thread left"));
+        assert_eq!(log.matches(REVEAL_ALONE).count(), 1, "{log}");
+    }
 }

@@ -1942,8 +1942,10 @@ base, level or side (measured, above). It shows the item's picture, which the
 app does not read; whether that could tell the item was not tried. What
 decides an option's tier beside its text is the item's class, its base variant
 and the hidden modifier's side; call the three a *home*. All options of one
-window are for one hidden modifier, so they have one home, and it is one of
-the data's 112.
+window are for one hidden modifier. The rule takes them all to be of that
+modifier's side, so they have one home, and it is one of the data's 112. That
+they are of one side was measured only on the four reveals whose hidden side
+was known: the belt, the body armour, and the gloves and the helmet of Live 2.
 
 1. For each option, every home whose reveal may offer this text at these
    values, as an ordinary or a desecrated modifier, with the tier and the
@@ -2014,6 +2016,7 @@ The belt has two answers twice because boots could offer the same three
 options, at other tiers of fewer. Its labels read `T1 of 1`, `T2 or T3` and
 `T7 or T8`.
 
-**Not established**: whether the data holds every modifier a reveal can offer,
+**Not established**: that a reveal's options are always of one side,
+whether the data holds every modifier a reveal can offer,
 how often two tiers are left in play, and what the looks cost while no craft
 runs. None of this has run in the game yet.

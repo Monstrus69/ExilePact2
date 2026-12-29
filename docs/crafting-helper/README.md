@@ -1483,9 +1483,10 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
     - `watch: reveal window only (no craft)` (since 1.0.9), where `watch: idle
       (not guiding)` would stand, at start as well, while no craft is guided
       and the app looks for the game's reveal window all the same: *Show tiers
-      without a craft* and the two switches above it are on, and English OCR
-      was not refused. The other lines here follow as with a craft, but for
-      `watch: tooltip`: no tooltip is read then;
+      without a craft* and the two switches above it are on, English OCR
+      was not refused, and the watch thread started. The other lines here
+      follow as with a craft, but for `watch: tooltip`: no tooltip is read
+      then;
     - `watch: game window <w>x<h>`, the game's client area in physical
       pixels, when the game comes to the front or its size changes;
     - `watch: tooltip <state>`: `none`, `unchanged`, `another item`,
@@ -1687,6 +1688,7 @@ closing the main window quits the app with it. From the top:
   two switches above on." The line under it is empty but while the app should
   be looking without a craft and cannot. Then it says why, after a `!`: `Can't
   read the screen (no English OCR), so no tiers are shown.`, `Can't read the
+  screen (the watch did not start), so no tiers are shown.`, `Can't read the
   screen (<call> failed), so no tiers are shown.` or, after ten black copies
   in a row, `Can't copy the game's window, so no tiers are shown.` A switch
   stays enabled when one it needs is off. Each saves itself, and the overlay is
@@ -4851,7 +4853,8 @@ a craft. Open the reveal, and each option says its tier.
   something else, please report it. How much work the extra looking is for
   your computer is not measured.
 - **No labels at all** show for waystones, which the list does not hold, when
-  no option can be read, or when there is no room beside or on the options.
+  no option can be read, when those read fit no one item, or when there is no
+  room beside or on the options.
 
 ### 1.0.8
 

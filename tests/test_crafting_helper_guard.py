@@ -3,9 +3,10 @@ grab and, through the shared `ep-net` alone, GitHub's release list and
 assets and one hour of GGG's exchange data: the one request beside
 GitHub's, sent when the player clicks the League refresh icon (read for
 league names) and, with *Show average cost* on, once at each open.
-It sends no input, watches nothing but, while a craft is guiding, the
-game's window (which window is in front, and a copy of the game's own in
-memory, read with Windows' OCR) and reaches no game file.
+It sends no input, watches nothing but the game's window (which window is
+in front, and a copy of the game's own in memory, read with Windows' OCR),
+while a craft is guiding and, with *Show tiers without a craft* on, for the
+reveal window's options with no craft guiding, and reaches no game file.
 
 Read from the files only (no build, no network), these pin the rules of
 the app (`docs/crafting-helper/README.md`, Privacy). They are the waystone

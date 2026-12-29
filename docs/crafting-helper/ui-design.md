@@ -2556,7 +2556,8 @@ From the top:
     description, with its line's height kept while it is empty. It is empty
     but while the app should be looking without a craft and cannot, and then
     an error in Rust's words, starting with `!`: "Can't read the screen (no
-    English OCR), so no tiers are shown.", "Can't read the screen (<call>
+    English OCR), so no tiers are shown.", "Can't read the screen (the watch
+    did not start), so no tiers are shown.", "Can't read the screen (<call>
     failed), so no tiers are shown." or, after ten black copies in a row,
     "Can't copy the game's window, so no tiers are shown." It goes when the
     app can read again, when a switch is turned off and while a craft is

@@ -835,8 +835,8 @@ impl Dice {
     }
 }
 
-/// Every modifier a reveal can offer, in every home, at both ends of every
-/// tier and in both line orders: the read holds that modifier at that tier in
+/// Every modifier the data lets a reveal offer, in every home, at both ends of
+/// every tier and in both line orders: the read holds that modifier at that tier in
 /// that home, and there nothing but what the item's own pool says.
 #[test]
 fn every_offer_of_every_pool_is_among_its_texts_tiers() {
