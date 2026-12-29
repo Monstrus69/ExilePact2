@@ -34,8 +34,9 @@
 //! - [`read_without_item`] and [`tiers_without_item`]: the same options with no
 //!   item known. One option in, every class, base variant and side whose reveal
 //!   may offer its text at its values out ([`LooseRead`]); then the options of
-//!   one window together, each with the tiers it has on the items that could
-//!   offer them all ([`SetTiers`]): the one tier it is, or each it may be.
+//!   one window together, each with every tier it has on the items that by the
+//!   data could offer them all ([`SetTiers`]). An answer is no better than the
+//!   data: `without_item.rs` says when even a single one can be wrong.
 //!
 //! **Measured on the owner's screenshots** (2026-10-29, 2560 x 1440 and
 //! 1920 x 1080; `docs/crafting-helper/crafting-helper-research.md` §
