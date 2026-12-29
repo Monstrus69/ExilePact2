@@ -1405,10 +1405,12 @@ The window at the Well of Souls that offers the modifiers an unrevealed
 desecrated modifier can become: first what the game's code says of it, a
 **static reading**, most of it of an exe from before 1.0; then what the
 owner's screenshots of the current game show, **measured** on their pixels
-(§ "What the screenshots show" below), and which of the readings held; last,
+(§ "What the screenshots show" below), and which of the readings held; then
 what the app's labels, and the hover that follows a reveal, did in the game (§
-"Live 2: the reveal labels in the game" and the two sections after it). The facts
-alone are in
+"Live 2: the reveal labels in the game" and the two sections after it); last,
+**computed** from the app's data and not measured in the game, which tiers the
+options have when nobody says which item they are for (§ "The tier without the
+item"). The facts alone are in
 [`docs/RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal window
 (Well of Souls)".
 
@@ -1927,3 +1929,89 @@ The helmet's crafted modifier read the same in both readings of the first refusa
 so it was not the cause (measured). It is one that helmets can also roll. The item
 had no modifier that only an essence or an alloy adds, and the reader has met none in
 the game.
+
+### The tier without the item
+
+*Show tiers without a craft* (1.0.9) gives each option its tier with no item
+grabbed. **The rule and every figure here are computed from the shipped data
+(`data/classes/`, the game's 1.0.1), not measured in the game**; the last
+table says which of it was also run on the owner's screenshots.
+
+**The rule** (`ch-watch`'s `without_item.rs`). The window shows no class,
+base, level or side (measured, above). What decides an option's tier beside
+its text is the item's class, its base variant and the hidden modifier's side;
+call the three a *home*. All options of one window are for one hidden
+modifier, so they have one home, and it is one of the data's 112.
+
+1. For each option, every home whose reveal may offer this text at these
+   values, as an ordinary or a desecrated modifier, with the tier and the
+   number of tiers it has there. A modifier that only an essence adds is none.
+2. Only the homes that every option read fits are kept. An option that is
+   unread narrows nothing.
+3. An option's answers are its different tiers, each with its count, over the
+   kept homes. All of them are named.
+
+A text is matched as a craft's is, and never less strictly: exactly, or word
+for word with no other text that might be meant. Otherwise the option is
+unread.
+
+**Why the item level is not needed.** It says which tiers an item can roll,
+not which tier a value is. A tier is the one whose range holds the value on
+that base variant, and the count is the modifier's number of tiers there at
+any level. A craft's labels rest on the same: the tier in the item's copy
+after the Confirm was the one the data gives for the value in the window, on
+the belt and on both items of Live 2 (measured, above).
+
+**What an answer is worth.** The item's own home fits all its options when
+they are read right and the data gives that home every modifier and tier the
+game offers there. Then the true tier is among the answers, and one answer
+alone is the tier. **That the data is complete in this sense is not
+established.** A text, or a roll, that no home has is unread and does no harm.
+One that the item's own home lacks and another has does: the own home is out
+for the whole set, so either no home is left and there are no labels, or the
+tiers are another item's, and any of the options can have one tier and a wrong
+one. Nothing in the window tells. A value misread as one that only other homes
+have does the same. `a_gap_in_the_items_own_home_can_give_one_wrong_tier`
+shows it by taking Strength out of the amulets. A guided craft knows its home,
+and there such an option is no fit and changes no other.
+
+**How often one tier is left.** `most_options_of_a_set_have_one_tier` draws,
+from a fixed seed, 40 sets of three different modifiers of each home, each
+modifier by its weight and its tier by the tier's (a tier without a weight
+counts 1), and prints:
+
+| The three options | Homes | Options | One tier | Two | More |
+|---|---|---|---|---|---|
+| all ordinary | 112 | 13,440 | 79.4% | 17.5% | 3.1% |
+| one desecrated, two ordinary | 81; the other 31 have no such set | 9,720 | 91.7% | 7.5% | 0.9% |
+
+That a reveal draws its options so is an assumption, so the shares say how far
+the texts of different items overlap, and not how often a player will meet two
+tiers. To run it again:
+
+```sh
+cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-watch --locked --test reveal -- --nocapture most_options_of_a_set_have_one_tier
+```
+
+**The five recorded reveals**, by the ids in `data/classes`, each at the tier
+its item gives, in the order of the window
+(`the_recorded_reveals_give_their_tiers`, at 20 rolls of those tiers each).
+The screenshots named gave the same answers, read by the app's reader with the
+item never asked (`every_reveal_shot_gives_its_tiers_without_an_item`,
+2026-12-29); the gloves of Live 2 are on none of the shots that test reads:
+
+| Reveal | The options and their tiers | Without the item | Screenshots |
+|---|---|---|---|
+| Gloves, a suffix | `desecrated-suffix-to-strength-and-intelligence` 1, `suffix-to-dexterity` 3, `suffix-increased-attack-speed` 3 | T1 of 1, T3 of 9, T3 of 4 | 19 |
+| Belt, a suffix | `desecrated-suffix-reduced-ignite-duration-on-you` 1, `suffix-life-regeneration-per-second` 3, `suffix-to-strength` 8 | T1 of 1; **T2 of 8 or T3 of 9**; **T7 of 8 or T8 of 9** | 21, 22, 24 |
+| Body armour, a prefix | `prefix-to-physical-thorns-damage` 7, `prefix-increased-evasion-rating` 8, `prefix-increased-evasion-rating-2` 2 | T7 of 7, T8 of 8, T2 of 6 | 23, 26 |
+| Gloves of Live 2, a prefix | `prefix-increased-armour-and-evasion-2` 6, `prefix-to-maximum-mana` 6, `prefix-adds-to-lightning-damage-to-attacks` 3 | T6 of 6, T6 of 9, T3 of 9 | none |
+| Helmet of Live 2, a prefix | `prefix-increased-armour-and-evasion-3` 4, `prefix-increased-armour-and-evasion-2` 3, `prefix-increased-armour-and-evasion` 3 | T4 of 6, T3 of 6, T3 of 7 | 27 |
+
+The belt has two answers twice because boots could offer the same three
+options, at other tiers of fewer. Its labels read `T1 of 1`, `T2 or T3` and
+`T7 or T8`.
+
+**Not established**: whether the data holds every modifier a reveal can offer,
+how often two tiers are left in play, and what the looks cost while no craft
+runs. None of this has run in the game yet.

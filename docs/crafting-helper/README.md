@@ -18,7 +18,9 @@ works. While a craft is guided and the game is in front, a click-through
 overlay over the game shows the current step, where a hit and a miss go
 and the last outcome. At a craft's reveal step the app also labels the
 modifiers the Well of Souls offers with their tiers and marks the one that
-is best for the craft. The app reads the clipboard once per grab and never
+is best for the craft; with *Show tiers without a craft* on (off by default)
+it gives them their tiers when no craft is started, too. The app reads the
+clipboard once per grab and never
 watches it; copies of the game's window stay in memory. It uses no
 keyboard hook, sends the game no keys, reads no game memory, moves no
 mouse and clicks nothing. You can also plan a craft without an item: pick
@@ -1159,7 +1161,8 @@ start from a bought base.
   default, or *Claude*, the look before it, which every window follows at
   once), *Grab* (the hotkey),
   *Overlay* (where the overlay sits, whether the app reads the item
-  from the screen, and whether it labels a reveal's options), *Blocked
+  from the screen, and whether it labels a reveal's options, at a craft's
+  reveal step and, off by default, without a craft), *Blocked
   currencies*, *Trade* (the league), *Cost*
   (*Show average cost*, off by default) and *Updates*, and the line
   "Created by ST4H". While a
@@ -1260,8 +1263,9 @@ start from a bought base.
   the options stand in, on its right or else on its left, and in the options'
   own rows only when neither side has room. It does so
   only while the conditions of the bullet above hold and *Label the reveal
-  options* is on (the default); at any other step, and with no craft guided,
-  that window is never looked for. A label says:
+  options* is on (the default); at any other step of a guided craft that
+  window is never looked for, and with no craft guided only with *Show tiers
+  without a craft* on (the next bullet). A label says:
   - the tier, and how many tiers the modifier has on this base (`T2 of 8`;
     `T2 or T3 of 9` when the value fits both). The count is there because
     nearly every modifier that only a reveal gives has one tier, so `T1 of 1`
@@ -1300,6 +1304,33 @@ start from a bought base.
   goes on from the item, read or grabbed, as after every step. The words,
   the places and every state are [`ui-design.md`](ui-design.md) § "Reveal
   badges".
+- **Tiers without a craft** (since 1.0.9). With *Show tiers without a craft*
+  on (Settings, *Overlay*; it is off until you turn it on), the options at the
+  Well of Souls get labels when no craft is started, too: the same small ones,
+  in the same places, each with its option's tier and nothing else. None is
+  marked best or called a target, there is no advice to reroll, and no line in
+  the main window speaks of them. It takes no grab. The game's window does not
+  say which item waits for the reveal, so the app goes by the options' own
+  text: it looks in its modifier data for every class, kind of base and side
+  (prefix or suffix) whose reveal can offer all the options it read, and gives
+  each option the tiers it has there. A label says:
+  - `T2 of 8`, when one tier is left;
+  - every tier that is left, when there are several: `T2 or T3 of 9`, `T2 to
+    T4 of 9` for three or more, without the count when they do not share one
+    (`T2 or T3`), and a modifier's only tier spelled out (`T3 of 5 or T1 of
+    1`);
+  - `Can't read this one`, on an option it could not read. The others keep
+    their tiers.
+
+  When it could read no option, or those it read fit no one item, there are no
+  labels. The app looks only while the game is in front, no craft is guided,
+  and *Read the item from the screen* and *Label the reveal options* are on as
+  well. A grab, a planned craft or the open trade panel changes nothing. A
+  craft you start takes over until you end it, also once it is done or stuck,
+  and its labels are the ones of the bullet above. When the app should look
+  and cannot, the Settings window says why under the switch. How often it
+  looks and what it copies: Privacy. What the tiers rest on, and when one can
+  be wrong: Known limitations, *Tiers without a craft*.
 - **An overlay over the game**, a click-through, always-on-top panel, 480
   by 168 at 1x, that shows the guide's status, the step and its try, the
   instruction, what it uses and its odds, where a hit and a miss
@@ -1336,7 +1367,9 @@ start from a bought base.
   (`Windows.Media.Ocr`, en-US), as for the quest tracker. Without it
   the guiding card and the overlay say so (`Can't read the screen (no English OCR): grab the
   item after each step.`) and the guide takes grabs alone. The reveal labels
-  need it too. The game in a
+  need it too; for the ones without a craft it is the Settings window that says
+  so (`Can't read the screen (no English OCR), so no tiers are shown.`). The
+  game in a
   window or borderless; exclusive fullscreen is not supported.
 
 To build it from this checkout you also need the Rust toolchain for the MSVC
@@ -1363,7 +1396,9 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
   `bottom-right`; any other value, or none, loads the default,
   `top-center`), `screen_watch` (*Read the item from the screen*; any
   value but `false`, or none, loads it on), `reveal_overlay` (*Label the
-  reveal options*, since 1.0.8; loaded as `screen_watch` is), `show_cost`
+  reveal options*, since 1.0.8; loaded as `screen_watch` is),
+  `reveal_without_craft` (*Show tiers without a craft*, since 1.0.9; any value
+  but `true`, or none, loads it off), `show_cost`
   (*Show average
   cost*: the price request at each start; any value but `true`, or none,
   loads it off) and `trade_league` (the league
@@ -1444,6 +1479,12 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
       `minimized`; `watch: idle (not guiding)` is also written once at
       start, before any craft, when the app has a screen backend (on
       Windows);
+    - `watch: reveal window only (no craft)` (since 1.0.9), where `watch: idle
+      (not guiding)` would stand, at start as well, while no craft is guided
+      and the app looks for the game's reveal window all the same: *Show tiers
+      without a craft* and the two switches above it are on, and English OCR
+      was not refused. The other lines here follow as with a craft, but for
+      `watch: tooltip`: no tooltip is read then;
     - `watch: game window <w>x<h>`, the game's client area in physical
       pixels, when the game comes to the front or its size changes;
     - `watch: tooltip <state>`: `none`, `unchanged`, `another item`,
@@ -1477,7 +1518,9 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
     - `watch: black: 10 copies in a row`, when the copy of the window
       comes back black;
     - `watch: minute: <n> copies, <n> tooltips, <n> OCR reads, busy <n>
-      ms`, once a minute while guiding (a failed OCR call is not an OCR
+      ms`, once a minute while guiding and, since 1.0.9, without a craft for
+      each minute in which the app looked for the reveal window (a failed OCR
+      call is not an OCR
       read: it is the `error: watch:` line below). Since 1.0.8 it goes on
       `, <n> reads left out text below the tooltip` when there were any in that
       minute: reads in which text under the item's lines was taken for the
@@ -1488,7 +1531,8 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
       `no panel sides`, `no panel bottom`, `no title or button`), `black
       copy`, or `no reason` where none was given. Such a minute's line is
       written early when guiding ends before it is over, since a reveal is
-      often a craft's last step;
+      often a craft's last step, and when a craft or a switch ends the looks
+      without one;
     - `error: watch: <call> failed: <system error>`, once until that call
       succeeds; `error: the watch thread did not start: <e>`; and `error:
       watch: did not end within <n> ms` when the app quits during a slow
@@ -1514,8 +1558,14 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
       those six reads: `T2/8` for tier 2 of 8, `T2-3/9` for a value that fits
       two tiers, `T3/9 or T1/1` for a text two modifiers share, `unread`,
       `under the labels` (unread for the reason above) or `no fit` per option,
-      then ` (may be incomplete)` when it may be;
-    - the answer: `reveal: pick option <k> (target)`, `(more likely)`,
+      then ` (may be incomplete)` when it may be. Without a craft (since
+      1.0.9) every tier an option may be stands in it, `T2/8 or T3/9`;
+    - without a craft (since 1.0.9), what came of that set: `reveal: tiers
+      only (no craft)`, `reveal: no tiers (no option read)` or `reveal: no
+      tiers (no one item fits)`; in the last case the list gives each option's
+      tiers by itself. None of the answers below follows;
+    - at a craft's step, the answer: `reveal: pick option <k> (target)`,
+      `(more likely)`,
       `(cheaper)`, `(better next step)` or `(easier to remove)`; `reveal: tie
       options <k>, <m>`; `reveal: no target, option <k> unless rerolled`
       (`options <k>, <m>` for a tie), these two forms ending in ` (better next
@@ -1527,9 +1577,11 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
       `window gone`, `covered` (an option under the guide overlay), `no
       room`, `reading again`, `not read`, `not ranked`, `not placed` (the
       overlay's size or the display's scale is not known), `game not in
-      front`, `step done` or `off`.
+      front`, `step done`, `off` or, since 1.0.9 and without a craft, `no
+      tiers`.
   - `overlay position: <position>`, `screen watch: on` or `screen watch:
-    off`, since 1.0.8 `reveal overlay: on` or `reveal overlay: off`, and
+    off`, since 1.0.8 `reveal overlay: on` or `reveal overlay: off`, since
+    1.0.9 `reveal without a craft: on` or `reveal without a craft: off`, and
     `theme: exile` or `theme: claude` when the Settings window
     changes them.
   - `opened Craft of Exile` after the button, or `error: opening Craft of
@@ -1622,11 +1674,22 @@ closing the main window quits the app with it. From the top:
   the screen*, a switch, on by default, with the help line "After each
   step, hover the item in the game and the helper reads it. Copies of the
   screen stay in memory; nothing is saved or sent. Off: grab the item
-  after each step."; and since 1.0.8 *Label the reveal options*, a switch,
+  after each step."; since 1.0.8 *Label the reveal options*, a switch,
   on by default, with the help line "On a craft's reveal step, each option
   at the Well of Souls gets its tier, and the best one for your craft is
   marked. Works only with Read the item from the screen on. Off: the options
-  are not read." Each saves itself, and the overlay is placed again
+  are not read."; and since 1.0.9 *Show tiers without a craft*, a switch,
+  **off** by default, with the help line "With no craft started, each option at
+  the Well of Souls still gets its tier, but none is marked best. The tier
+  comes from the options alone; when two fit, the label names both. The app
+  then also reads the game's window while no craft runs. Works only with the
+  two switches above on." The line under it is empty but while the app should
+  be looking without a craft and cannot. Then it says why, after a `!`: `Can't
+  read the screen (no English OCR), so no tiers are shown.`, `Can't read the
+  screen (<call> failed), so no tiers are shown.` or, after ten black copies
+  in a row, `Can't copy the game's window, so no tiers are shown.` A switch
+  stays enabled when one it needs is off. Each saves itself, and the overlay is
+  placed again
   when its position changes. With this section the page is taller than the
   window and scrolls as a whole.
 - **Blocked currencies**: the count, then the catalogue as checkboxes by
@@ -1742,13 +1805,16 @@ craft part carries the screen watch's line. The Settings window's commands
 are `get_app_settings`, `set_hotkey`,
 `update_settings` (an object of `check_updates`, `blocked_currencies`,
 `overlay_position`, `screen_watch`, `trade_league`, `theme`, since
-1.0.1 `show_cost` and since 1.0.8 `reveal_overlay`, any of them, and nothing
+1.0.1 `show_cost`, since 1.0.8 `reveal_overlay` and since 1.0.9
+`reveal_without_craft`, any of them, and nothing
 else; a position the app does
 not know, a league name it would not load, or a theme other than `"exile"`
 or `"claude"`, is refused whole), `refresh_trade_leagues` (no argument;
 the only way the league request is sent), `check_for_updates`, `install_update`
 (the only way an install starts) and `cancel_update`; it is sent
-`ch:app-settings`. The overlay, and since 1.0.8 the window of the reveal
+`ch:app-settings`, since 1.0.9 also when the line under *Show tiers without a
+craft* (`reveal_without_craft_note`) changes. The overlay, and since 1.0.8 the
+window of the reveal
 labels (`reveal.html`, label `reveal`), listen to `ch:view` and send nothing
 but `get_view`. The windows load their pages while the app still sets itself
 up, so a page's first `get_view`, `get_app_settings` or `get_catalogue`
@@ -1861,7 +1927,8 @@ write a row by hand.
   the app when that one combination is pressed, and the app sees no other
   key. It does not poll the keyboard's state either.
 - **The game's window is copied only while a craft is guiding, the game
-  is in front and *Read the item from the screen* is on.** While a craft is
+  is in front and *Read the item from the screen* is on**, unless you turn on
+  *Show tiers without a craft* (the next point). While a craft is
   guiding, the app asks Windows which window is in front, four times a
   second, and compares that window's title with `Path of Exile 2` where it
   reads it: the title of any other window is dropped at once, never kept,
@@ -1876,8 +1943,9 @@ write a row by hand.
   option with its tier in a click-through window of the app's own. Of an
   option the app keeps only the modifier's ids, tiers and
   values and its place on screen; `diag.log` gets `reveal:` lines with
-  numbers, tiers and kinds, never a modifier. Outside a reveal step, or with
-  either switch off, the reveal window is not looked for. No image or video
+  numbers, tiers and kinds, never a modifier. At any other step of a guided
+  craft, or with either switch off, the reveal window is not looked for. No
+  image or video
   is saved or sent. The copies, the crops of a tooltip or of the reveal
   window and the OCR text are
   kept in memory while a read is processed (the last read's crops and
@@ -1886,9 +1954,24 @@ write a row by hand.
   for a tooltip it could not read as well: since 1.0.8 the log says which line
   it was, how far below the one above, how many words and numbers it has and
   which modifiers of the app's data are concerned, never what the line says.
-  Nothing of them is sent anywhere. With no craft guiding, the app looks at no window
-  at all. It reads no window but the game's, and never the cursor's
+  Nothing of them is sent anywhere. With no craft guiding and *Show tiers
+  without a craft* off, as it is until you turn it on, the app looks at no
+  window at all. It reads no window but the game's, and never the cursor's
   position.
+- **Without a craft the game's window is copied only if you ask for it**
+  (since 1.0.9). With *Show tiers without a craft* on, and *Read the item from
+  the screen* and *Label the reveal options* on as well, the app also looks
+  while no craft is guiding, and for the reveal window alone. It asks Windows
+  which window is in front, four times a second, by the rules above. While
+  that is the game, it copies the client area once a second, or twice a second
+  once the reveal window is there, and searches the copy for that window. OCR
+  runs only once the window's frame is found, on its title or its button and
+  on its options. No tooltip is looked for or read, and the item you grabbed
+  is not used. The copies, the crops and the text stay in memory as above, are
+  never saved, logged or sent, and `diag.log` gets the same kind of `reveal:`
+  and `watch:` lines. With the game not in front, minimized or closed, nothing
+  is copied. A craft you start ends these looks until you end it, and so does
+  turning off any of the three switches.
 - **It sends the game nothing.** No key, no mouse input or movement, no
   click, no typed text, no window message, no focus or activation change,
   no simulated Alt, no other process opened (but the web browser Windows
@@ -1908,7 +1991,8 @@ write a row by hand.
   craft's counts, ids, refusal reasons and outcome words.
 - **Its other effects outside its windows** are the overlay over the game
   while a craft is guided and, at its reveal step, the labels on the reveal
-  window, the refusal tone, the
+  window (since 1.0.9 also with no craft guided, with *Show tiers without a
+  craft* on), the refusal tone, the
   update check's requests to GitHub, one hour of GGG's public exchange data
   at each start with *Show average cost* on (off by default) and when you
   click the league refresh icon, opening Craft of Exile or the trade search in
@@ -2034,8 +2118,9 @@ write a row by hand.
   floor, cost total, fractured-base note and trade fill are
   worked out on this machine and send nothing, and so are 1.0.5's carried
   amounts, last-resort offer and Bloodforged targets, 1.0.6's planned
-  base and the plans that decide which rarity a search asks for, and 1.0.8's
-  two-sided slam and the best option of a reveal. The search
+  base and the plans that decide which rarity a search asks for, 1.0.8's
+  two-sided slam and the best option of a reveal, and 1.0.9's tiers without a
+  craft. The search
   for a base to finish a craft is a link your browser opens like the other
   two: the app sends the site nothing and reads no listing. A mark the app does
   not know is shown to you with a request to report it; the app sends no
@@ -2056,7 +2141,8 @@ write a row by hand.
   nothing of GitHub's,
   the trade site's or the exchange data's answers but those counts.
   `settings.json` holds the league you chose and whether *Show average
-  cost* is on; the base price is never saved. An
+  cost* and, since 1.0.9, *Show tiers without a craft* are on; the base price
+  is never saved. An
   install also writes beside the exe, under the running exe's own name:
   `Crafting Helper.exe.download` while
   it downloads (deleted when the install fails or is cancelled) and
@@ -2066,8 +2152,8 @@ write a row by hand.
 
 | Path | What it holds |
 |---|---|
-| `apps/crafting-helper/crates/ch-app/` | The app's logic without Tauri: the store, the grab's checks and normalisation (`grab.rs`), the hotkey's rules (`hotkey.rs`), the saved settings, the blocked currencies and the catalogue grouped for the pickers (`settings.rs`), the craft window (`craft.rs`: its four modes in memory, what a grab does to it, its commands' rules, its view from the engine's plan, guide and outcomes, the copy the design marks Rust's, and `CRAFT_OF_EXILE_URL`), the views (`view.rs`, the IPC contract `src/ipc.ts` mirrors), the commands, the overlay over the game (`overlay.rs`: where it sits from the game's client area, the setting and its size, and the step it shows), the screen watch (`screen.rs`: the `ScreenBackend` trait the glue implements, `GAME_WINDOW_TITLE`, the watch thread with its timings, and the watch's lines; `craft.rs`'s `Craft::screen_change` applies a confirmed read), since 1.0.8 the reveal labels (`reveal.rs`: when several looks at the game's reveal window make a set of options, the words of the labels, the watch line and the log, and where the labels go), and the update commands and ticker (`updates.rs`, over the shared `ep-update`), the *Find a base on trade* panel (`trade.rs`: the selection, its rules and view, `TRADE_SEARCH_URL`, the percent-encoding and the links, one per base type, and since 1.0.6 the question to the engine of which rarities a base to finish a craft may have, asked only when the selection or the craft changes), the trade league (`league.rs`: the `trade_league` setting's rules, the shipped list and `DEFAULT_TRADE_LEAGUE`, and the refresh's league names added to the list), and the prices (`prices.rs`: `data/price-ids.json` embedded, one hour's answer read into a price per catalogue item, and where the open's prices stand in words; the price request at start with `show_cost` on). The rule under both, which hour to ask for, an item's price from one hour's answer and which league names of it count, is the shared crate `apps/shared/crates/ep-prices`, which `prices.rs` and `league.rs` re-export under the names it had there, and with `show_cost` on the craft window's average cost in words (`craft.rs`: each step's, the route's per attempt and per finished item or its partial total, the thin mark, the reroll routes compared by cost, and the base price `set_base_price` keeps for the craft in memory; the numbers are `ch-engine`'s `cost.rs`, which since 1.0.5 also carries each amount between the orbs (`cost::carried`)). Both requests are the shell's `fetch_exchange_hour`. Since 1.0.4 `marks.rs`: the offer to mark a missed modifier and since 1.0.5 the last-resort offer, the words of the mark and forge steps, a mark on a grabbed item, the refusal of an unknown one, and what the watch is told of a step. Tested through a recording fake shell, a fake screen backend, a fake transport and a temporary store. |
-| `apps/crafting-helper/crates/ch-watch/` | The screen watch's pure part, with no thread, clock or Windows call: the locator that finds item tooltips in a copy of the game's client (`locator.rs`), the reader that OCRs each tooltip's crop through the calls it is given and reports one under the overlay as covered (`reader.rs`), the matcher that tells no tooltip, covered, another item, unreadable (with the reason), unchanged or changed from the read lines, the item the step was shown on and what that step can add and remove (`matcher.rs`, `text.rs`), since 1.0.8 the game's reveal window (`reveal_window.rs`: its panel, its rows, whether they are all there and which OCR line belongs to which option) and what an option offers (`reveal.rs`: the modifiers a grabbed item's reveal may offer, an option's text matched to one of them and its tier, and the item it would leave), and `item_key`, what "the same item" means for the guide. Takes the quest tracker's `qt-screen`, and `qt-capture` for its screenshot tests alone. |
+| `apps/crafting-helper/crates/ch-app/` | The app's logic without Tauri: the store, the grab's checks and normalisation (`grab.rs`), the hotkey's rules (`hotkey.rs`), the saved settings, the blocked currencies and the catalogue grouped for the pickers (`settings.rs`), the craft window (`craft.rs`: its four modes in memory, what a grab does to it, its commands' rules, its view from the engine's plan, guide and outcomes, the copy the design marks Rust's, and `CRAFT_OF_EXILE_URL`), the views (`view.rs`, the IPC contract `src/ipc.ts` mirrors), the commands, the overlay over the game (`overlay.rs`: where it sits from the game's client area, the setting and its size, and the step it shows), the screen watch (`screen.rs`: the `ScreenBackend` trait the glue implements, `GAME_WINDOW_TITLE`, the watch thread with its timings, and the watch's lines; `craft.rs`'s `Craft::screen_change` applies a confirmed read), since 1.0.8 the reveal labels (`reveal.rs`: when several looks at the game's reveal window make a set of options, the words of the labels, the watch line and the log, and where the labels go; since 1.0.9 also the words of the labels without a craft), and the update commands and ticker (`updates.rs`, over the shared `ep-update`), the *Find a base on trade* panel (`trade.rs`: the selection, its rules and view, `TRADE_SEARCH_URL`, the percent-encoding and the links, one per base type, and since 1.0.6 the question to the engine of which rarities a base to finish a craft may have, asked only when the selection or the craft changes), the trade league (`league.rs`: the `trade_league` setting's rules, the shipped list and `DEFAULT_TRADE_LEAGUE`, and the refresh's league names added to the list), and the prices (`prices.rs`: `data/price-ids.json` embedded, one hour's answer read into a price per catalogue item, and where the open's prices stand in words; the price request at start with `show_cost` on). The rule under both, which hour to ask for, an item's price from one hour's answer and which league names of it count, is the shared crate `apps/shared/crates/ep-prices`, which `prices.rs` and `league.rs` re-export under the names it had there, and with `show_cost` on the craft window's average cost in words (`craft.rs`: each step's, the route's per attempt and per finished item or its partial total, the thin mark, the reroll routes compared by cost, and the base price `set_base_price` keeps for the craft in memory; the numbers are `ch-engine`'s `cost.rs`, which since 1.0.5 also carries each amount between the orbs (`cost::carried`)). Both requests are the shell's `fetch_exchange_hour`. Since 1.0.4 `marks.rs`: the offer to mark a missed modifier and since 1.0.5 the last-resort offer, the words of the mark and forge steps, a mark on a grabbed item, the refusal of an unknown one, and what the watch is told of a step. Tested through a recording fake shell, a fake screen backend, a fake transport and a temporary store. |
+| `apps/crafting-helper/crates/ch-watch/` | The screen watch's pure part, with no thread, clock or Windows call: the locator that finds item tooltips in a copy of the game's client (`locator.rs`), the reader that OCRs each tooltip's crop through the calls it is given and reports one under the overlay as covered (`reader.rs`), the matcher that tells no tooltip, covered, another item, unreadable (with the reason), unchanged or changed from the read lines, the item the step was shown on and what that step can add and remove (`matcher.rs`, `text.rs`), since 1.0.8 the game's reveal window (`reveal_window.rs`: its panel, its rows, whether they are all there and which OCR line belongs to which option) and what an option offers (`reveal.rs`: the modifiers a grabbed item's reveal may offer, an option's text matched to one of them and its tier, and the item it would leave), since 1.0.9 the same options with no item known (`without_item.rs`: every class, base variant and side whose reveal may offer an option's text at its values, and the tiers the options of one window have on those that fit them all), and `item_key`, what "the same item" means for the guide. Takes the quest tracker's `qt-screen`, and `qt-capture` for its screenshot tests alone. |
 | `apps/quest-tracker/crates/qt-screen/`, `qt-capture/` | The quest tracker's screen crates, taken **by path and unchanged**: `qt-screen` (the image, the boxes, the OCR line, the fuzzy match) by `ch-watch` and the glue, `qt-capture` (the game's client area, the GDI copy, the rects of the app's own two windows over the game and Windows' OCR) by the glue and by `ch-watch`'s tests. Each takes its package keys from its own workspace; a change there is a change to this app ([Maintenance triggers](#maintenance-triggers)). |
 | `apps/crafting-helper/crates/ch-item/` | The item text parser, a std-only crate; the craft window parses each grab with it: [`crates/ch-item/README.md`](../../apps/crafting-helper/crates/ch-item/README.md). |
 | `apps/crafting-helper/crates/ch-data/` | The modifier data under `data/`, embedded at build time: an item's variant from its base type, what it can roll at its item level, the join of each parsed modifier to its data modifier and tier, the affix limits (`AFFIX_LIMITS`), and one step's add and removal odds, or `unknown` with the reason, with the weight overrides (`overrides.rs`); and the `trade` module, pure and offline: the trade stat ids (`trade-stats.json`, embedded), a modifier's start weight or the stated default, what one base type, several or any offer the trade panel, each class's category on the site, and the trade site's search JSON ([`crates/ch-data/README.md`](../../apps/crafting-helper/crates/ch-data/README.md) § "Trade: start weights and the search query"). |
@@ -2109,6 +2195,7 @@ cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-app --locked --
 cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-app --locked --test overlay  # the overlay: when it shows, where it sits, what it says
 cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-app --locked --test watch    # the screen watch, fake backend
 cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-app --locked --test reveal   # the reveal labels: when the window is looked for, what makes a set, the words, the places, the log, fake backend
+cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-app --locked --test reveal_without_craft  # the labels without a craft: when the window is looked for, the tiers in words, no advice, a craft taking over, the note in Settings, fake backend
 cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-app --locked --test two_sided  # the two-sided slam in the preview, the guide and the overlay, fake shell
 cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-app --locked --test imaginary  # planning without an item, and the grab after it, fake shell
 cargo test --manifest-path apps/crafting-helper/Cargo.toml -p ch-app --locked --test trade    # the trade panel and its links, fake shell
@@ -2209,7 +2296,8 @@ suites finish when they run beside each other.
   `overlay_hides_when_the_game_is_not_in_front`), its lines
   (`overlay_lines_follow_the_step_and_the_last_outcome`), its place at
   each position (`overlay_is_placed_at_the_chosen_position`), no backend
-  call unless guiding (`no_backend_call_unless_guiding`), the watch
+  call unless guiding, with *Show tiers without a craft* off
+  (`no_backend_call_unless_guiding`), the watch
   ended at shutdown (`shutdown_stops_the_watch`), the overlay's step
   naming its target modifiers (`overlay_step_names_the_mods_it_targets`)
   and one `watch: idle (not guiding)` at start
@@ -2361,8 +2449,9 @@ suites finish when they run beside each other.
   window's too (`27-reveal-wide-options.png`, 3440 x 1417): the control
   (`ocr_reads_the_options_control`), every option at its modifier and tier,
   no reveal window in the tooltip shots, and labels drawn in place changing
-  no read. `ch-app`'s `tests/reveal.rs` drives the labels with a fake
-  backend, beside two baselines: nothing is read outside a reveal step
+  no read. `ch-app`'s `tests/reveal.rs` drives a craft's labels with a fake
+  backend, beside two baselines: that window is not read at any other step, nor
+  without a craft while *Show tiers without a craft* is off
   (`no_reveal_read_outside_a_reveal_step_baseline`), and with the switch off
   all is as before (`reveal_overlay_off_reads_as_before_baseline`). It holds
   that a set needs two alike reads, that no label covers an option's text or
@@ -2381,8 +2470,55 @@ suites finish when they run beside each other.
   (`with_no_target_the_better_next_step_is_the_pick`,
   `with_no_target_the_easiest_to_remove_is_the_pick`), what they never overrule
   (`a_target_or_a_known_number_is_never_overruled_baseline`), and that it never
-  moves the guide. The page's `src/reveal/reveal.test.ts` renders the four
+  moves the guide. The page's `src/reveal/reveal.test.ts` renders the
   `reveal-*` fixtures.
+- **1.0.9's tiers without a craft.** `ch-watch`'s `tests/reveal.rs` holds the
+  rule of `without_item.rs` over every home, which is a class, a base variant
+  and a side, 112 in all. Every modifier at both ends of every tier, in either
+  line order, has its own tier among its answers
+  (`every_offer_of_every_pool_is_among_its_texts_tiers`), and so has every
+  option of sets drawn from one home
+  (`the_items_own_tiers_are_always_among_the_answers`). The five recorded
+  reveals give their tiers, two for each of two options on the belt
+  (`the_recorded_reveals_give_their_tiers`). An option with a lost or misread
+  word is unread or still itself, unless what is left is another modifier's
+  whole text (`a_lost_word_never_gives_another_texts_tier`), and no read is
+  less strict than on the item itself
+  (`a_read_is_never_less_strict_than_an_items_own_pool`). An unread option
+  narrows nothing (`an_unread_option_narrows_nothing`), and options no one
+  item could offer together have no tier
+  (`options_of_no_common_item_have_no_tier`).
+  `most_options_of_a_set_have_one_tier` prints how often one tier is left (the
+  [research note](crafting-helper-research.md#the-tier-without-the-item) has
+  the figures). All of these draw their options from the data the rule itself
+  reads, so none can show a gap in that data; a unit test in `without_item.rs`
+  shows what one would do
+  (`a_gap_in_the_items_own_home_can_give_one_wrong_tier`).
+  `tests/reveal_shots.rs` gets the tiers off the owner's screenshots without
+  asking for the item (`every_reveal_shot_gives_its_tiers_without_an_item`,
+  `#[ignore]`d like the rest there), and `tests/reveal_window.rs` holds that a
+  look that wants no tooltips reads none
+  (`a_look_without_tooltips_reads_none`). `ch-app`'s
+  `tests/reveal_without_craft.rs` drives the app with a fake backend, beside
+  two baselines: with the switch off nothing is read without a craft
+  (`off_by_default_and_off_nothing_is_read_baseline`), and a guided craft
+  gives the same views, looks and log with it on as with it off
+  (`a_guided_craft_is_unchanged_by_the_switch`). It holds that each option
+  gets its tier and nothing else (`tiers_are_shown_without_a_craft`,
+  `no_advice_without_a_craft`), that several are all named
+  (`two_possible_tiers_are_both_shown`), that no tooltip is read
+  (`no_tooltip_is_read_without_a_craft`), that a craft takes over and gives
+  back (`starting_a_craft_takes_over_and_ending_it_gives_back`,
+  `a_finished_craft_still_counts_as_one`), that a look in flight then is
+  dropped (`a_look_in_flight_when_a_craft_starts_or_ends_is_dropped`), that a
+  grab or a plan leaves the labels alone
+  (`a_grab_or_a_plan_leaves_the_labels_alone`), one look a second while the
+  window is not there
+  (`without_a_craft_the_window_is_looked_for_once_a_second`), the note in the
+  Settings window (`a_watch_that_cannot_work_says_why_in_settings`), and that
+  no line names a modifier (`the_lines_without_a_craft_name_no_modifier`). The
+  page's Settings test sends and shows the switch and its note
+  (`settings_overlay_section_sends_the_tiers_without_a_craft`).
 - **1.0.8's two-sided slam.** The slot model and `ch-engine`'s
   `tests/two_sided.rs` share the cases of
   `tests/items/slots/two-sided-cases.json`; the engine's test also holds the
@@ -3282,6 +3418,13 @@ release already exists, only its assets are replaced.
   gives no time per copy, so placing those 2 before the switch is an
   inference, not a measurement (the research note's § "Live 1",
   watch-off). A slower machine has not been measured.
+  **What the looks without a craft cost is not measured yet** (since 1.0.9).
+  With *Show tiers without a craft* on, the app copies the game's window and
+  searches the copy for the reveal window for as long as the game is in front
+  and no craft is guided: once a second, so about 60 copies a minute at most,
+  and with no OCR until the window's frame is found; twice a second while the
+  window is open. The `watch: minute:` lines say what it comes to on your
+  machine. With the switch off, the default, there is no such look.
 - **What the watch cannot read** it calls unreadable and asks for a grab:
   a modifier the data has no modifier for, on the tooltip or on the item
   the step was shown on (the quarterstaff's `of the Parasite` suffix in
@@ -3457,8 +3600,9 @@ release already exists, only its assets are replaced.
     reroll if it is and what to take if it is not. Nor can it tell which
     option you took: the guide goes on from the item, hovered or grabbed after
     the reveal.
-  - **They need the side of the unrevealed modifier**, which decides what can
-    be offered: from a grab, or from the hover after the bone with what it
+  - **At a craft's step they need the side of the unrevealed modifier**, which
+    decides what can be offered: from a grab, or from the hover after the bone
+    with what it
     assumes (*What the watch cannot read*, above). An item without exactly one
     unrevealed modifier of a known side gets no labels, and the watch
     line says so (`No labels for these options: …`).
@@ -3499,6 +3643,40 @@ release already exists, only its assets are replaced.
     long for its row, and any other number of options than three.
   - The best option is as good as the route's chance and cost behind it, with
     all their limits below.
+- **Tiers without a craft** (since 1.0.9). **They have not been tried in the
+  game yet.** The rule was run on the owner's screenshots of four reveals and
+  over the app's own data; when the app looks and what it shows, on a made-up
+  screen. What the bullet above says of the sizes measured, of a reroll and of
+  a number of options other than three holds here too.
+  - **When two tiers fit, the label names both**, and you decide. The options
+    do not say which item they are for, and the same value can be one tier on
+    a belt and another on boots. The app never picks the likelier one, and an
+    item you grabbed before does not settle it. Of sets of three options drawn
+    from the app's data, about four in five options are left with one tier,
+    and about nine in ten when one of the three comes only from a desecration.
+    That is computed, not seen in the game: how often you meet two tiers is
+    not known ([research
+    note](crafting-helper-research.md#the-tier-without-the-item)).
+  - **A tier is as good as the app's data.** The true tier is among those
+    named as long as the data holds every modifier and tier your item's reveal
+    can offer, and that is not established. Where it lacks one that another
+    item has, a label of that window, not only that option's, can name one
+    tier and be wrong, and nothing on the screen tells. A value misread as one
+    that only other items have does the same. At a craft's step the app knows
+    the item, and says `Doesn't fit your item` instead. The item's copy after
+    the reveal gives the true tier; please report a label it contradicts.
+  - **Waystones and anything else outside the data get no labels.** The data
+    has the text of no waystone modifier, so none of the options can be read.
+  - **A craft that is done or stuck still counts as one.** Until you press
+    *End craft* the app looks at the Well of Souls only at that craft's reveal
+    step, so end it to see the tiers of the next item.
+  - **Nothing in the app says why there are no labels**, but for a screen it
+    cannot read, which the Settings window tells under the switch. When there
+    is no room for them, when no option could be read, or when those read fit
+    no one item, only `diag.log` has the reason (`reveal: badges hidden (no
+    room)`, `reveal: no tiers (…)`).
+  - What it costs your computer is not measured yet (*The watch's cost while
+    guiding*, above).
 - **The overlay does not hide under the game's panels**, has no drag or
   edit mode and no scale setting: its place is one of the six in Settings,
   and its size is fixed.
@@ -3506,7 +3684,8 @@ release already exists, only its assets are replaced.
   game windowed or borderless. Copies of the borderless window were never
   black for the quest tracker; should ten copies in a row come back black,
   the watch says `Can't copy the game's window: grab the item after each
-  step.`
+  step.`, and without a craft the Settings window says it under *Show tiers
+  without a craft*.
 - **The game's window is known by its title**, `Path of Exile 2`
   (measured with the waystone roller, 2026-10-28). Another window with
   exactly that title, in front, would be taken for the game.
@@ -4143,7 +4322,8 @@ release already exists, only its assets are replaced.
   downloads and renames its own file was not measured.
 - **The built exe has run with the game in four sessions**: Live 1 with 0.1.0, and
   Live 2 to 4 with builds of 1.0.8, for the reveal labels and the hover (both
-  above). 0.1.0 is proven by tests
+  above). 1.0.9's tiers without a craft have not run with it yet. 0.1.0 is
+  proven by tests
   with fakes (a fake shell for the clipboard, the hotkey, the browser and
   the overlay, a fake screen backend, a fake transport and loopback
   servers for updates), by the screen reader's run over the owner's
@@ -4393,9 +4573,19 @@ release already exists, only its assets are replaced.
   data ids, never the game's text), and run the `reveal_shots` tests with
   `CH_TOOLTIP_SHOTS` (Working on the app) until every option reads to its
   modifier and tier and no other shot reads as a reveal window; retune
-  `reveal_window.rs` to get there. Fold what changed into the research note
+  `reveal_window.rs` to get there. Since 1.0.9 give a new reveal its tiers
+  without the item too, in `every_reveal_shot_gives_its_tiers_without_an_item`.
+  If the window comes to show the item's class, base or side, or a tier, the
+  labels without a craft can use it (`without_item.rs`). Fold what changed into
+  the research note
   and [`docs/RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal
   window (Well of Souls)".
+- **A tier shown without a craft that the item's copy contradicts** (since
+  1.0.9): the copy after the reveal has the modifier and its tier. When the
+  class's data lacks that modifier or tier, or gives it other values, refresh
+  the data (*A data refresh*, below); when it has them, an option was misread,
+  or the rule of `ch-watch`'s `without_item.rs` is wrong: add the three
+  options to `ch-watch`'s `the_recorded_reveals_give_their_tiers` first.
 - **A two-sided slam tried in the game** (since 1.0.8): write the result into
   the row `greater-one-each-side` of the spec's facts table. One modifier on
   each side supports the inference and does not prove it; anything else means
@@ -4423,7 +4613,13 @@ release already exists, only its assets are replaced.
   fractured ids too. A new item class also needs its one string in `ch-item`'s
   `model.rs`, its tooltip word in `ch-watch`'s `matcher.rs`, a row in
   `poe2db.py`'s class table, a place in one of `trade_stats.py`'s three
-  class sets and its trade category in `ch-data`'s `TRADE_CATEGORIES`. The screen watch
+  class sets and its trade category in `ch-data`'s `TRADE_CATEGORIES`. The
+  tiers without a craft (since 1.0.9) take a new class or base variant in by
+  themselves, but its texts can leave the options of other classes a second
+  tier: the number of homes that `ch-watch`'s `reveal` tests pin (112)
+  changes, and the shares in the research note's [The tier without the
+  item](crafting-helper-research.md#the-tier-without-the-item) are computed
+  again. The screen watch
   matches tooltip lines against the same data, so run `ch-watch`'s tests
   (and the real-shot run where the shots are) after a refresh.
 - **A data refresh**: an essence, alloy or liquid emotion renamed or
@@ -4616,6 +4812,45 @@ release already exists, only its assets are replaced.
   built with the old key cannot install a release signed with the new one.
 
 ## Release notes
+
+### 1.0.9
+
+The helper can now show the tiers of what the Well of Souls offers you without
+a craft. Open the reveal, and each option says its tier.
+
+- **Show tiers without a craft.** This is a new switch in Settings, the last
+  one under *Overlay*, and it is **off** until you turn it on. With it on and
+  no craft started, each option at the Well of Souls gets a small label beside
+  it with its tier and how many tiers there are (`T2 of 8`). You need no grab
+  and no targets.
+- **It marks no best.** Without a craft the helper does not know what you
+  want, so no label says `Best` or `target`, and it does not tell you to
+  reroll. For that, start a craft: its labels are the ones you know from
+  1.0.8.
+- **Sometimes a label names two tiers.** The game's window does not say which
+  item you are revealing, so the helper goes by the options alone. The same
+  value can be one tier on a belt and another on boots. When both fit, the
+  label names both (`T2 or T3`) instead of guessing. A few options can be more
+  than two (`T2 to T4 of 9`).
+- **What it needs.** *Read the item from the screen* and *Label the reveal
+  options* have to be on, as they are unless you turned them off, and Windows
+  needs its English OCR. If the helper cannot read the screen, a line under
+  the new switch says why.
+- **What it looks at.** With the switch on, the helper also copies the game's
+  window while no craft runs: once a second while the game is in front, twice
+  a second while the reveal is open. It looks for the reveal alone and reads
+  no item. The copies stay in memory; nothing is saved or sent. With the
+  switch off it looks at nothing without a craft, as before.
+- **A craft you started comes first**, also when it is done or stuck. End it
+  to see the tiers of another item.
+- **Not certain.** This was not tried in the game yet, only on screenshots and
+  made-up windows. The tiers come from the helper's own list of modifiers: if
+  that lacks one your item can get, a label can be wrong. After the reveal,
+  the item's copy (`Ctrl+Alt+C`) shows the true tier; if a label said
+  something else, please report it. How much work the extra looking is for
+  your computer is not measured.
+- **No labels at all** show for waystones, which the list does not hold, when
+  no option can be read, or when there is no room beside or on the options.
 
 ### 1.0.8
 
