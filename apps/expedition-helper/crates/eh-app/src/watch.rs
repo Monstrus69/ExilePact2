@@ -28,6 +28,12 @@
 //! they stand beside, with the game still in front and the pointer elsewhere,
 //! both asked right before.
 //!
+//! **The app's own labels** are never read as a part of the list. They stand
+//! outside of what is copied; but the game's window may move under them. So
+//! their window's real place is asked for before each copy, and when it lies in
+//! that copy the labels go and the look ends without one. The next look comes
+//! after they left the screen.
+//!
 //! **The memory** of a list that scrolls ([`eh_core::memory`]) takes in every
 //! read, settled or not, so that rows scrolled past count. What a read says of
 //! the list's ends holds until a later one says otherwise. It is lost with the
@@ -36,7 +42,8 @@
 //!
 //! **What a look costs** is counted ([`Minute`]) and logged every
 //! [`MINUTE_EVERY`], in copies, their pixels, reads and this thread's own CPU
-//! time: a copy spends most of its 10 ms waiting.
+//! time: a copy spends most of its 10 ms waiting. What Windows' OCR or the pages
+//! do on other threads is not in that time.
 
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -91,6 +98,7 @@ enum Call {
     Read,
     Scale,
     Pointer,
+    Labels,
 }
 
 impl Call {
@@ -99,7 +107,7 @@ impl Call {
             Call::Window => Task::FindTheWindow,
             Call::Copy => Task::SeeTheGame,
             Call::English | Call::Read => Task::ReadTheList,
-            Call::Scale | Call::Pointer => Task::ShowTheLabels,
+            Call::Scale | Call::Pointer | Call::Labels => Task::ShowTheLabels,
         }
     }
 }
@@ -358,6 +366,8 @@ impl Watch {
 
     fn look(&mut self, app: &App, now: Duration) {
         self.count(|m| m.looks += 1);
+        // Whatever this look comes to, its end puts a window astray right.
+        self.own_labels(app);
         if let Some((client, areas)) = self.find_the_game(app) {
             if self
                 .open
@@ -645,10 +655,34 @@ impl Watch {
     // -----------------------------------------------------------------------
     // The calls.
 
+    /// Where the app's own label window is, `None` inside while it is not shown;
+    /// `None` when that cannot be told.
+    fn own_labels(&mut self, app: &App) -> Option<Option<PixelRect>> {
+        let screen = &mut self.screen;
+        let place = app.labels_are(|| screen.labels_place());
+        self.worked(app, Call::Labels, place)
+    }
+
     /// One copy, or `None` when there is none to go on with: the call failed,
-    /// it came back black, or the switch went off since the look began.
+    /// it came back black, the game's window or the app's labels were in the
+    /// wrong place for it, or the switch went off since the look began.
     fn copy(&mut self, app: &App, client: &Client, area: PixelRect, of: Of) -> Option<Image> {
         if app.permit() != self.permit {
+            return None;
+        }
+        let (left, top) = (client.area.left, client.area.top);
+        let on_screen = PixelRect::new(
+            left + area.left,
+            top + area.top,
+            left + area.right,
+            top + area.bottom,
+        );
+        if self
+            .own_labels(app)?
+            .is_some_and(|w| w.intersects(&on_screen))
+        {
+            self.up = false;
+            self.tell(app);
             return None;
         }
         self.count(|m| {
@@ -664,6 +698,7 @@ impl Watch {
             }
             return None;
         };
+        let copy = copy?;
         if copy.is_black() {
             self.blacks = self.blacks.saturating_add(1);
             return None;
@@ -708,7 +743,9 @@ impl Watch {
                 Some(answer)
             }
             Err(e) => {
-                if self.failed.get(&call) != Some(&e.call) {
+                // While the app closes its windows cannot be reached, which is
+                // no fault.
+                if self.failed.get(&call) != Some(&e.call) && !app.stopped() {
                     app.diag(&format!("error: watch: {e}"));
                 }
                 self.failed.insert(call, e.call);
@@ -778,7 +815,10 @@ impl Watch {
             .cpu
             .and_then(|before| Ok(self.screen.cpu_time()?.saturating_sub(before)));
         let cpu = match cpu {
-            Ok(used) => format!("{:.3} s of CPU time", used.as_secs_f64()),
+            Ok(used) => format!(
+                "{:.3} s of CPU time on the watch's own thread",
+                used.as_secs_f64()
+            ),
             Err(e) => format!("CPU time not known, {e}"),
         };
         app.diag(&format!(

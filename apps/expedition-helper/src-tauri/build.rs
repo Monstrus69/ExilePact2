@@ -10,11 +10,29 @@ fn main() {
     // Helper's did. The same static link is done below, scoped to this
     // crate's binary alone.
     let windows = tauri_build::WindowsAttributes::new().static_vc_runtime(false);
-    if let Err(error) = tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows)) {
+    if let Err(error) =
+        tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows))
+    {
         println!("{error:#}");
         std::process::exit(1);
     }
     static_vc_runtime_for_the_binary();
+    common_controls_for_the_window_test();
+}
+
+/// Tauri's windows need version 6 of Windows' common controls, which a program
+/// gets by its manifest. tauri-build gives one to the binary alone; without it
+/// `tests/real_screen.rs` does not load ("entry point not found").
+fn common_controls_for_the_window_test() {
+    if env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc") {
+        return;
+    }
+    println!("cargo:rustc-link-arg-tests=/MANIFEST:EMBED");
+    println!(
+        "cargo:rustc-link-arg-tests=/MANIFESTDEPENDENCY:type='win32' \
+         name='Microsoft.Windows.Common-Controls' version='6.0.0.0' \
+         processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
+    );
 }
 
 /// The static Visual C++ runtime for the app's binary only: an empty
@@ -34,9 +52,9 @@ fn static_vc_runtime_for_the_binary() {
     };
     let body: &[u8] = &[
         1, 0, 94, 3, 96, 98, 60, 0, 0, 0, 1, 0, 0, 0, 0, 0, 132, 1, 46, 100, 114, 101, 99, 116,
-        118, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 10, 16, 0, 46, 100, 114, 101, 99, 116, 118, 101, 0, 0, 0, 0, 1, 0, 0, 0, 3, 0, 4,
-        0, 0, 0,
+        118, 101, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 10, 16, 0, 46, 100, 114, 101, 99, 116, 118, 101, 0, 0, 0, 0, 1, 0, 0, 0, 3, 0, 4, 0,
+        0, 0,
     ];
     let dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("static-vc-runtime");
     fs::create_dir_all(&dir).expect("create the static runtime folder");

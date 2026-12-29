@@ -6,7 +6,8 @@ synthetic offender it has to report, so that a rule that sees nothing fails.
 - **The game.** No source names a call that sends input, opens a process, reads
   its memory or hooks it. Asking which window is in front, where the pointer is
   and how much CPU time a thread has used, and showing the app's own label
-  window, is for the glue alone; the logic crates have no `unsafe` code at all.
+  window, is for the glue alone, and one file of it reads which window is in
+  front and its title; the logic crates have no `unsafe` code at all.
 - **The screen.** Only the glue takes `qt-capture`, and `eh-watch` for its
   screenshot tests on Windows.
 - **The label window** lets every click through, takes no focus and may only
@@ -55,6 +56,7 @@ GLUE_ONLY_NAMES = [m for m in wr.PASTE_ONLY_NAMES + wr.GAME_NAMES if m[0] in GLU
     ("GetWindowRect", re.compile(r"\bGetWindowRect\b")),
     ("GetClientRect", re.compile(r"\bGetClientRect\b")),
     ("IsWindowVisible", re.compile(r"\bIsWindowVisible\b")),
+    ("GetWindowLong", re.compile(r"\bGetWindowLong(Ptr)?[AW]?\b")),
 ]
 # No source at all.
 NEVER_NAMES = [m for m in wr.PASTE_ONLY_NAMES + wr.GAME_NAMES if m[0] not in GLUE_ONLY_LABELS] + [
@@ -62,6 +64,7 @@ NEVER_NAMES = [m for m in wr.PASTE_ONLY_NAMES + wr.GAME_NAMES if m[0] not in GLU
     ("RegisterHotKey", re.compile(r"\bRegisterHotKey\b")),
     ("RegisterRawInputDevices", re.compile(r"\bRegisterRawInputDevices\b")),
     ("SetWinEventHook", re.compile(r"\bSetWinEventHook\b")),
+    ("SetWindowLong", re.compile(r"\bSetWindowLong(Ptr)?[AW]?\b")),
     ("OpenThread", re.compile(r"\bOpenThread\b")),
     ("OpenProcessToken", re.compile(r"\bOpenProcessToken\b")),
     ("CreateToolhelp32Snapshot", re.compile(r"\bCreateToolhelp32Snapshot\b")),
@@ -72,6 +75,13 @@ NEVER_NAMES = [m for m in wr.PASTE_ONLY_NAMES + wr.GAME_NAMES if m[0] not in GLU
     ("LoadLibrary", re.compile(r"\bLoadLibrary(Ex)?[AW]?\b")),
     ("GetProcAddress", re.compile(r"\bGetProcAddress\b")),
 ]
+# The glue's sources, and its test on the real screen, which no build ships.
+GLUE_FOLDERS = ("src-tauri/src/", "src-tauri/tests/")
+# A page of nothing, for that test's label window: no address.
+NO_PAGE = 'WebviewUrl::External("about:blank"'
+# The one file that asks which window is in front and reads a title.
+GAME_WINDOW = "src-tauri/src/game_window.rs"
+IN_FRONT = re.compile(r"\b(GetForegroundWindow|GetWindowText\w*)\b")
 # How a window may be shown: never activated.
 SHOW_MODE = re.compile(r"(?<!\w)SW_\w+")
 SHOW_MODES = {"SW_SHOWNOACTIVATE", "SW_HIDE"}
@@ -124,6 +134,17 @@ def capture_name_offences(sources: dict[str, str]) -> list[str]:
         f"{name}: names qt_capture"
         for name, text in sources.items()
         if CAPTURE_NAME.search(wr.blank_rust_comments(text)) and not name.startswith(allowed)
+    ]
+
+
+def in_front_offences(sources: dict[str, str]) -> list[str]:
+    """Each source the app is built of that asks for the window in front, or for
+    a title, but [`GAME_WINDOW`], where another window's title is dropped."""
+    return [
+        f"{name}: {m.group(1)}"
+        for name, text in sources.items()
+        if name.startswith("src-tauri/src/") and name != GAME_WINDOW
+        for m in IN_FRONT.finditer(blank_strings(wr.blank_rust_comments(text)))
     ]
 
 
@@ -321,9 +342,19 @@ class NoInputNoNetworkNoGame(unittest.TestCase):
         self.assertGreaterEqual(len(sources), 12)
         offences = []
         for name, text in sources.items():
-            offences += name_offences(name, text, name.startswith("src-tauri/src/"))
+            offences += name_offences(name, text, name.startswith(GLUE_FOLDERS))
+            if name.startswith("src-tauri/tests/"):
+                text = text.replace(NO_PAGE, "")
             offences += wr.rust_offences(name, text, wr.RUST_NETWORK_NAMES)
         self.assertEqual(offences, [])
+
+    def test_one_file_alone_reads_the_window_in_front(self):
+        for call in ("GetForegroundWindow()", "GetWindowTextW(h, p, 9)", "GetWindowTextLengthW(h)"):
+            self.assertEqual(in_front_offences({GAME_WINDOW: call}), [])
+            self.assertEqual(len(in_front_offences({"src-tauri/src/screen.rs": call})), 1)
+        sources = rust_sources()
+        self.assertTrue(IN_FRONT.search(sources[GAME_WINDOW]), "the control")
+        self.assertEqual(in_front_offences(sources), [])
 
     def test_the_network_matchers_see_their_names(self):
         for label, _ in wr.RUST_NETWORK_NAMES:

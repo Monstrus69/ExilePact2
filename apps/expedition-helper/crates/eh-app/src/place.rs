@@ -169,19 +169,21 @@ mod tests {
     use super::*;
     use crate::view::{note_lines, NoValue, RowAnswer, Tag};
 
-    const PANEL: PixelRect = PixelRect::new(0, 60, 698, 980);
+    /// The game's panel in a 2560x1440 client, as measured there.
+    const PANEL: PixelRect = PixelRect::new(0, 44, 794, 1039);
 
-    /// Rows with their middles there, on a 1920x1080 client at the screen's
-    /// corner.
+    /// Rows of one line with their middles there, in such a client at the
+    /// screen's corner. In a list at its start the first one's is at 229, and
+    /// the next 63 on.
     fn rows(middles: &[i32]) -> Place {
-        let row = |m: &i32| PixelRect::new(30, m - 20, 680, m + 20);
+        let row = |m: &i32| PixelRect::new(68, m - 26, 723, m + 26);
         Place {
-            client: PixelRect::new(0, 0, 1920, 1080),
+            client: PixelRect::new(0, 0, 2560, 1440),
             scale_percent: 100,
             panel: PANEL,
             copied: [
-                PixelRect::new(40, 70, 90, 90),
-                PixelRect::new(20, 100, 698, 980),
+                PixelRect::new(388, 82, 768, 162),
+                PixelRect::new(52, 190, 794, 926),
             ],
             rows: middles.iter().map(row).collect(),
         }
@@ -227,7 +229,7 @@ mod tests {
     /// The numbers of `fixtures/views/labels-best.json`.
     #[test]
     fn a_label_is_level_with_its_row_and_right_of_the_panel() {
-        let at = rows(&[250, 313, 376, 439]);
+        let at = rows(&[229, 292, 355, 418]);
         let words = vec![
             value("9 Exalted", None),
             value("10 Divine", Some(Tag::Best)),
@@ -236,7 +238,7 @@ mod tests {
         ];
         let l = place(&at, &set(words, &[], false)).unwrap();
         assert_eq!((l.type_size, l.scale_percent), (TypeSize::Full, 100));
-        assert_eq!(window(&l), (700, 236, 102, 217));
+        assert_eq!(window(&l), (796, 215, 102, 217));
         assert_eq!(
             boxes(&l),
             [
@@ -251,10 +253,10 @@ mod tests {
         }
         // The window follows the game's.
         let mut moved = at.clone();
-        moved.client = PixelRect::new(-1920, 30, 0, 1110);
+        moved.client = PixelRect::new(-2560, 30, 0, 1470);
         let words = vec![value("9 Exalted", None); 4];
         let l = place(&moved, &set(words, &[], false)).unwrap();
-        assert_eq!((l.window.left, l.window.top), (-1220, 266));
+        assert_eq!((l.window.left, l.window.top), (-1764, 245));
     }
 
     #[test]
@@ -272,7 +274,7 @@ mod tests {
             (
                 Some(0),
                 vec![(6, 0, 180, 28), (6, 36, 180, 28), (6, 99, 180, 28)],
-                (700, 200, 186, 127)
+                (796, 200, 186, 127)
             )
         );
         // No room above: below the last.
@@ -284,7 +286,7 @@ mod tests {
             (
                 Some(2),
                 vec![(6, 0, 180, 28), (6, 63, 180, 28), (6, 99, 180, 46)],
-                (700, 16, 186, 145)
+                (796, 16, 186, 145)
             )
         );
         // For neither: left out, and the labels are narrow again.
@@ -295,7 +297,7 @@ mod tests {
             (
                 None,
                 vec![(6, 0, 96, 28), (6, 63, 96, 28)],
-                (700, 16, 102, 91)
+                (796, 16, 102, 91)
             )
         );
     }
@@ -313,7 +315,7 @@ mod tests {
             [(5, 0, 155, 24), (5, 37, 155, 40), (5, 82, 155, 40)]
         );
         assert_eq!(l.items[1].notch, Some(Notch { depth: 5, at: 20 }));
-        assert_eq!((l.window.left, l.window.width), (700, 160));
+        assert_eq!((l.window.left, l.window.width), (796, 160));
 
         let two = |apart: i32, scale_percent: u32| {
             let at = Place {
@@ -326,7 +328,8 @@ mod tests {
         assert_eq!(two(49, 100), Some(TypeSize::Small));
         assert_eq!(two(44, 100), Some(TypeSize::Small));
         assert_eq!(two(43, 100), None);
-        // The game at 1920x1080, by what the plan measured: rows 47 px apart.
+        // The game at 1920x1080, where rows of one line are 47 px apart
+        // (measured).
         assert_eq!(two(47, 100), Some(TypeSize::Small));
         assert_eq!(two(47, 125), None);
     }
@@ -345,7 +348,7 @@ mod tests {
         assert_eq!((l.items[1].height, l.items[2].height), (35, 58));
         assert_eq!(l.items[1].notch, Some(Notch { depth: 8, at: 17 }));
         assert_eq!(l.items[1].top - l.items[0].top, 35 + 10);
-        assert_eq!(l.window.left, 698 + 10 - 8);
+        assert_eq!(l.window.left, 794 + 10 - 8);
     }
 
     #[test]
@@ -353,19 +356,22 @@ mod tests {
         let at = rows(&[250, 313]);
         let words = || set(vec![value("9 Exalted", None); 2], &[], false);
         assert!(place(&at, &words()).is_some(), "the control");
-        // Right of the panel there are 104 px at least, or no label.
+        // Right of the panel there are 104 px, or 90 for the small set.
         let narrow = |right| Place {
-            client: PixelRect::new(0, 0, right, 1080),
+            client: PixelRect::new(0, 0, right, 1440),
             ..at.clone()
         };
-        assert!(place(&narrow(802), &words()).is_some());
-        assert!(place(&narrow(720), &words()).is_none());
+        let room = |px| place(&narrow(794 + px), &words()).map(|l| l.type_size);
+        assert_eq!(room(104), Some(TypeSize::Full));
+        assert_eq!(room(103), Some(TypeSize::Small));
+        assert_eq!(room(90), Some(TypeSize::Small));
+        assert_eq!(room(89), None);
         // A row at the client's very edge.
         assert!(place(&rows(&[8, 200]), &words()).is_none());
-        assert!(place(&rows(&[200, 1075]), &words()).is_none());
+        assert!(place(&rows(&[200, 1435]), &words()).is_none());
         // The copied area reaches past the panel.
         let mut wide = at.clone();
-        wide.copied[1].right = 710;
+        wide.copied[1].right = 806;
         assert!(place(&wide, &words()).is_none());
         // Nothing to label.
         assert!(place(&rows(&[]), &set(vec![], &["one"], false)).is_none());

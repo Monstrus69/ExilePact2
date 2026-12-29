@@ -156,7 +156,9 @@ pub trait ListReader: Send {
 
     /// Whether `now` shows the list as `before` did, both copies of
     /// [`Areas::list`]: the same rows in the same places, whatever the mouse
-    /// lights up.
+    /// lights up, and the same scrollbar. One that came or moved makes it
+    /// another picture: the app reads a list again only when this says so, and
+    /// its scrollbar tells whether rows are hidden.
     fn same_list(&mut self, client: ClientSize, before: &Image, now: &Image) -> bool;
 }
 

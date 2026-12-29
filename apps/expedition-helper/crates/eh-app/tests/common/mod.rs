@@ -12,7 +12,9 @@ use std::time::{Duration, Instant};
 
 use eh_app::eh_core::Rewards;
 use eh_app::eh_watch::scripted::{ScriptedReader, SAMPLE_AREAS};
-use eh_app::eh_watch::{Image, List, ListRead, PixelLine, PixelRect, Row, Unseen};
+use eh_app::eh_watch::{
+    Image, List, ListRead, ListReader, PanelReader, PixelLine, PixelRect, Row, Unseen,
+};
 use eh_app::watch::LOOK_EVERY;
 use eh_app::{
     Answer, App, AppConfig, AskError, CallFailed, Client, Looking, Screen, Shell, Store, View,
@@ -46,9 +48,9 @@ pub struct FakeShell {
     /// Set while a view is being sent, to catch two at once.
     sending: AtomicBool,
     pub overlapped: AtomicBool,
-    /// Where the label window is up; what was called about it, by name; and
-    /// the calls that fail.
-    pub window: Mutex<Option<PixelRect>>,
+    /// Where the label window is up, which the screen sees too; what was
+    /// called about it, by name; and the calls that fail.
+    pub window: Arc<Mutex<Option<PixelRect>>>,
     pub window_calls: Mutex<Vec<&'static str>>,
     pub window_fails: Mutex<Vec<&'static str>>,
 }
@@ -146,10 +148,15 @@ impl Rig {
 
     /// Not started, over a folder an earlier run may have left something in.
     pub fn over(now: u64, dir: TempDir) -> Rig {
-        Rig::looking(now, dir, None)
+        Rig::looking(now, dir, Arc::default(), None)
     }
 
-    fn looking(now: u64, dir: TempDir, looking: Option<Looking>) -> Rig {
+    fn looking(
+        now: u64,
+        dir: TempDir,
+        window: Arc<Mutex<Option<PixelRect>>>,
+        looking: Option<Looking>,
+    ) -> Rig {
         let (reply, replies) = channel();
         let shell = Arc::new(FakeShell {
             now: AtomicU64::new(now),
@@ -160,7 +167,7 @@ impl Rig {
             replies: Mutex::new(replies),
             sending: AtomicBool::new(false),
             overlapped: AtomicBool::new(false),
-            window: Mutex::default(),
+            window,
             window_calls: Mutex::default(),
             window_fails: Mutex::default(),
         });
@@ -270,6 +277,11 @@ pub struct World {
     pub cpu: Call<Duration>,
     pub copying: Call<()>,
     pub reading: Call<()>,
+    pub finding_the_labels: Call<()>,
+    /// The client is not where it was when it was asked for.
+    pub moved: bool,
+    /// The reader's small area: any other copy is of the list's.
+    pub small_area: PixelRect,
     /// The shade of the small area and of the list's: another shade is another
     /// picture, 0 a black copy.
     pub small: u8,
@@ -282,7 +294,8 @@ pub struct World {
     pub meanwhile: Option<Box<dyn FnOnce() + Send>>,
 }
 
-struct FakeScreen(Arc<Mutex<World>>);
+/// The world, and where the label window is up.
+struct FakeScreen(Arc<Mutex<World>>, Arc<Mutex<Option<PixelRect>>>);
 
 impl Screen for FakeScreen {
     fn game_in_front(&mut self) -> Call<Option<Client>> {
@@ -293,21 +306,24 @@ impl Screen for FakeScreen {
         lock(&self.0).scale.clone()
     }
 
-    fn copy(&mut self, _client: &Client, area: PixelRect) -> Call<Image> {
+    fn copy(&mut self, _client: &Client, area: PixelRect) -> Call<Option<Image>> {
         let mut w = lock(&self.0);
         w.copies.push(area);
         w.copying.clone()?;
-        let shade = if area == SAMPLE_AREAS.small {
+        if w.moved {
+            return Ok(None);
+        }
+        let shade = if area == w.small_area {
             w.small
         } else {
             w.list
         };
         let (width, height) = (area.width() as u32, area.height() as u32);
-        Ok(Image {
+        Ok(Some(Image {
             width,
             height,
             bgra: vec![shade; (width * height * 4) as usize],
-        })
+        }))
     }
 
     fn reads_english(&mut self) -> Call<bool> {
@@ -335,7 +351,8 @@ impl Screen for FakeScreen {
     }
 
     fn labels_place(&mut self) -> Call<Option<PixelRect>> {
-        Ok(None)
+        lock(&self.0).finding_the_labels.clone()?;
+        Ok(*lock(&self.1))
     }
 }
 
@@ -375,6 +392,9 @@ impl Game {
             cpu: Ok(Duration::ZERO),
             copying: Ok(()),
             reading: Ok(()),
+            finding_the_labels: Ok(()),
+            moved: false,
+            small_area: SAMPLE_AREAS.small,
             small: 100,
             list: 100,
             copies: Vec::new(),
@@ -382,9 +402,10 @@ impl Game {
             asked_english: 0,
             meanwhile: None,
         }));
+        let window = Arc::default();
         let script = ScriptedReader::new();
         let looking = Looking {
-            screen: Box::new(FakeScreen(world.clone())),
+            screen: Box::new(FakeScreen(world.clone(), Arc::clone(&window))),
             reader: Box::new(script.clone()),
         };
         let dir = tempfile::tempdir().unwrap();
@@ -392,7 +413,7 @@ impl Game {
             std::fs::write(dir.path().join("settings.json"), file.to_string()).unwrap();
         }
         Game {
-            rig: Rig::looking(now, dir, Some(looking)),
+            rig: Rig::looking(now, dir, window, Some(looking)),
             world,
             script,
             watch: None,
@@ -409,6 +430,27 @@ impl Game {
 
     pub fn status(&self) -> String {
         self.view().status.text
+    }
+
+    /// The game's client is there on the screen, and the app copies of it what
+    /// its own reader asks for; the pointer is in its far corner.
+    pub fn real_client(&self, area: PixelRect) {
+        let client = client(area);
+        let areas = PanelReader.areas(client.size()).expect("a size it places");
+        self.script.set(|s| s.areas = Some(areas));
+        let mut w = self.world();
+        w.small_area = areas.small;
+        w.pointer = Ok((area.right - 5, area.bottom - 5));
+        w.front = Ok(Some(client));
+    }
+
+    /// Opens the panel with this in it, and looks until it settled.
+    pub fn settle_on(&mut self, read: ListRead) {
+        self.show(read);
+        self.script.set(|s| s.open = true);
+        self.world().small = 200;
+        self.look();
+        self.look();
     }
 
     /// Shows another picture of the list's area, which holds this.
@@ -475,7 +517,7 @@ impl Game {
     pub fn spent(&self) -> (usize, usize, usize) {
         let mut w = self.world();
         let copies = std::mem::take(&mut w.copies);
-        let small = copies.iter().filter(|a| **a == SAMPLE_AREAS.small).count();
+        let small = copies.iter().filter(|a| **a == w.small_area).count();
         let ocr = std::mem::take(&mut w.ocr_calls);
         (small, copies.len() - small, ocr)
     }

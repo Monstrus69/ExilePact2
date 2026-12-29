@@ -307,7 +307,7 @@ fn the_minute_line_counts_copies_reads_and_cpu_time() {
         minutes(&game),
         [
             "60 s, 120 looks, 61 small copies of 48800 px, 60 list copies of 3600000 px, \
-          1 reads with 1 OCR calls, 0.047 s of CPU time"
+          1 reads with 1 OCR calls, 0.047 s of CPU time on the watch's own thread"
         ]
     );
 
@@ -1002,7 +1002,7 @@ fn ten_black_copies_in_a_row_are_said() {
 #[test]
 fn a_failed_call_is_said_until_it_works() {
     type Fail = fn(&Game, bool);
-    let cases: [(Fail, &str); 5] = [
+    let cases: [(Fail, &str); 6] = [
         (
             |g, fails| {
                 g.world().front = match fails {
@@ -1041,6 +1041,16 @@ fn a_failed_call_is_said_until_it_works() {
                 };
             },
             "! Can't show the labels: GetCursorPos failed.",
+        ),
+        (
+            |g, fails| {
+                g.world().finding_the_labels = if fails {
+                    failing("GetWindowRect")
+                } else {
+                    Ok(())
+                };
+            },
+            "! Can't show the labels: GetWindowRect failed.",
         ),
         (
             |g, fails| {
@@ -1115,6 +1125,109 @@ fn labels_that_do_not_follow_are_taken_away() {
     game.look();
     assert!(!game.up());
     assert_eq!(game.status(), READY);
+}
+
+/// The game's window moves so that the labels stand over its list.
+#[test]
+fn the_apps_own_labels_are_never_read_as_the_list() {
+    let mut game = Game::new();
+    game.settle(&THREE, WHOLE);
+    assert!(game.up());
+    let moved = PixelRect::new(CLIENT.left + 300, CLIENT.top, 2000, CLIENT.bottom);
+    let list = SAMPLE_AREAS.list;
+    let on_screen = PixelRect::new(
+        moved.left + list.left,
+        moved.top + list.top,
+        moved.left + list.right,
+        moved.top + list.bottom,
+    );
+    let labels = lock(&game.rig.shell.window).unwrap();
+    assert!(labels.intersects(&on_screen), "the control: in the way");
+
+    // They go, and nothing is copied while they may still be on the screen.
+    game.world().front = Ok(Some(client(moved)));
+    game.spent();
+    game.look();
+    assert!(!game.up());
+    assert_eq!(game.spent(), (0, 0, 0));
+    assert!(game.status().starts_with("3 labels "), "{}", game.status());
+    // The next look sees the list as it was, and puts them beside it.
+    game.look();
+    assert_eq!(game.spent(), (0, 1, 0));
+    assert_eq!(game.labels(), THREE_LABELS);
+    let labels = lock(&game.rig.shell.window).unwrap();
+    assert_eq!(labels.left, moved.left + PANEL.right + 2);
+    assert!(!game.rig.log().contains("error: "));
+
+    // One that cannot be taken away is not read either, however often.
+    *lock(&game.rig.shell.window_fails) = vec!["hide", "move"];
+    game.world().front = Ok(Some(client(CLIENT)));
+    *lock(&game.rig.shell.window) = Some(PixelRect::new(150, 120, 252, 300));
+    for _ in 0..5 {
+        game.look();
+    }
+    assert_eq!(game.spent(), (0, 0, 0));
+    assert_eq!(game.status(), "! Can't show the labels: hide failed.");
+}
+
+#[test]
+fn a_label_window_astray_is_put_right_at_the_next_look() {
+    let mut game = Game::new();
+    game.settle(&THREE, WHOLE);
+    let place = *lock(&game.rig.shell.window);
+    let said = |g: &Game| g.rig.log().matches("not where it was put").count();
+    assert_eq!(said(&game), 0);
+
+    // Moved, made larger, or hidden, by something other than the app.
+    let elsewhere = PixelRect::new(900, 300, 1002, 400);
+    let PixelRect { left, top, .. } = place.unwrap();
+    let larger = PixelRect::new(left, top, left + 136, top + 300);
+    for (k, astray) in [Some(elsewhere), Some(larger), None]
+        .into_iter()
+        .enumerate()
+    {
+        *lock(&game.rig.shell.window) = astray;
+        game.look();
+        assert_eq!(*lock(&game.rig.shell.window), place, "{astray:?}");
+        assert_eq!(game.labels(), THREE_LABELS, "{astray:?}");
+        game.look();
+        assert_eq!(said(&game), k + 1, "{}", game.rig.log());
+    }
+
+    // Shown with no list open, and with another window in front.
+    game.close();
+    game.look();
+    for front in [Some(client(CLIENT)), None] {
+        game.world().front = Ok(front);
+        *lock(&game.rig.shell.window) = Some(elsewhere);
+        game.look();
+        assert!(!game.up());
+    }
+}
+
+/// The game's window can move between the question where it is and the copy.
+#[test]
+fn a_copy_of_another_place_is_no_look_and_no_failure() {
+    let mut game = Game::new();
+    game.world().moved = true;
+    game.look();
+    assert_eq!(game.status(), FIRST_LOOK);
+    game.world().moved = false;
+    game.settle(&THREE, WHOLE);
+    game.spent();
+    game.world().moved = true;
+    game.look();
+    assert!(!game.up(), "the labels may stand beside nothing");
+    assert!(game.status().starts_with("3 labels "), "{}", game.status());
+    game.world().moved = false;
+    game.look();
+    assert_eq!(game.labels(), THREE_LABELS);
+    assert_eq!(
+        game.spent(),
+        (0, 2, 0),
+        "the same picture is not read again"
+    );
+    assert!(!game.rig.log().contains("error: "));
 }
 
 #[test]
@@ -1224,6 +1337,32 @@ fn the_watch_runs_on_its_own_thread_and_ends_with_the_app() {
         "{log}"
     );
     assert!(!log.contains("error"), "{log}");
+}
+
+/// The main thread waits for the watch then, and answers none of its calls.
+#[test]
+fn a_call_that_fails_because_the_app_closes_is_not_logged() {
+    for closes in [false, true] {
+        let mut game = Game::new();
+        game.open(&THREE, WHOLE);
+        game.look();
+        game.script.set(|s| s.same = Some(false));
+        let app = game.rig.app.clone();
+        game.world().meanwhile = Some(Box::new(move || {
+            if closes {
+                app.shutdown();
+            }
+        }));
+        // The list is read, and then asked beside what its labels go.
+        game.world().scale = failing("run_on_main_thread");
+        game.look();
+        assert!(game.world().meanwhile.is_none(), "it was read");
+        let log = game.rig.log();
+        let last = log.lines().last().unwrap();
+        let said = log.contains("error: watch: run_on_main_thread failed");
+        assert_eq!(said, !closes, "{log}");
+        assert_eq!(last.contains(" stop: after "), closes, "{log}");
+    }
 }
 
 #[test]

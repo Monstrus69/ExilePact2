@@ -18,7 +18,7 @@
   },
   "last": {
     "result": {
-      "text": "Best: 10x Divine Orb, 10 Divine.",
+      "text": "Equal best: 10x Divine Orb and 1x Aldur's Saga, 10 Divine each.",
       "warning": false
     },
     "because": null,
@@ -34,7 +34,7 @@
       },
       {
         "tag": {
-          "text": "Best",
+          "text": "Equal best",
           "plate": "filled"
         },
         "reward": {
@@ -45,12 +45,15 @@
         "detail": null
       },
       {
-        "tag": null,
+        "tag": {
+          "text": "Equal best",
+          "plate": "filled"
+        },
         "reward": {
-          "text": "2x Runic Alloy",
+          "text": "1x Aldur's Saga",
           "warning": false
         },
-        "value": "45 Exalted",
+        "value": "10 Divine",
         "detail": null
       },
       {
@@ -77,10 +80,10 @@
     "scale_percent": 100,
     "type_size": "small",
     "window": {
-      "left": 700,
-      "top": 238,
+      "left": 598,
+      "top": 160,
       "width": 160,
-      "height": 204
+      "height": 212
     },
     "items": [
       {
@@ -106,7 +109,7 @@
       },
       {
         "left": 5,
-        "top": 37,
+        "top": 39,
         "width": 155,
         "height": 40,
         "notch": {
@@ -114,7 +117,7 @@
           "at": 20
         },
         "tag": {
-          "text": "Best",
+          "text": "Equal best",
           "plate": "filled"
         },
         "lines": [
@@ -130,19 +133,22 @@
       },
       {
         "left": 5,
-        "top": 90,
+        "top": 86,
         "width": 155,
-        "height": 24,
+        "height": 40,
         "notch": {
           "depth": 5,
-          "at": 12
+          "at": 20
         },
-        "tag": null,
+        "tag": {
+          "text": "Equal best",
+          "plate": "filled"
+        },
         "lines": [
           {
             "parts": [
               {
-                "text": "45 Exalted",
+                "text": "10 Divine",
                 "tone": "value"
               }
             ]
@@ -151,7 +157,7 @@
       },
       {
         "left": 5,
-        "top": 135,
+        "top": 141,
         "width": 155,
         "height": 24,
         "notch": {
@@ -172,7 +178,7 @@
       },
       {
         "left": 5,
-        "top": 180,
+        "top": 188,
         "width": 155,
         "height": 24,
         "notch": {

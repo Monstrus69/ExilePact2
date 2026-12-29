@@ -23,7 +23,7 @@ use eh_watch::{ListReader, PixelRect};
 use ep_prices::PriceTable;
 use serde_json::Value;
 
-use crate::glue::{Screen, Shell};
+use crate::glue::{CallFailed, Screen, Shell};
 use crate::league::offered;
 use crate::list::Judged;
 use crate::prices::{read_reply, Prices};
@@ -68,6 +68,8 @@ struct State {
     watch_broke: bool,
     /// Where the label window is up. Written under the lock views go out under.
     window: Option<ScreenBox>,
+    /// The last look found the label window elsewhere ([`App::labels_are`]).
+    window_astray: bool,
     /// The label window's call that failed, by its own name, until one works.
     window_failed: Option<String>,
     /// The label window was shown once, and no call about it failed since.
@@ -119,7 +121,7 @@ impl State {
         match (told, &self.window_failed) {
             (Status::NoEnglishOcr | Status::CallFailed { .. }, _) => return told.clone(),
             (_, Some(call)) => return failed(Task::ShowTheLabels, call),
-            (Status::BlackCopies, _)
+            (Status::UnplacedSize { .. } | Status::BlackCopies, _)
             | (Status::NoRowsFound | Status::NoTextRead { .. } | Status::Unsettled, _) => {
                 return told.clone()
             }
@@ -171,6 +173,15 @@ fn on_the_screen(b: ScreenBox) -> PixelRect {
     PixelRect::new(b.left, b.top, far(b.left, b.width), far(b.top, b.height))
 }
 
+fn screen_box(r: PixelRect) -> ScreenBox {
+    ScreenBox {
+        left: r.left,
+        top: r.top,
+        width: r.width().unsigned_abs(),
+        height: r.height().unsigned_abs(),
+    }
+}
+
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }
@@ -215,6 +226,7 @@ impl App {
             watched: not_looked(),
             watch_broke: false,
             window: None,
+            window_astray: false,
             window_failed: None,
             window_worked: false,
         };
@@ -337,6 +349,29 @@ impl App {
             s.watched = Watched { list, ..watched };
         }
         self.send();
+    }
+
+    /// Where the label window really is, by `ask`. What the app believed of it
+    /// is set right by that, so that the next view sent puts the window where it
+    /// has to be: a call can fail halfway, and other programs move and hide
+    /// windows. Asked under the lock the window is moved under, or one on its
+    /// way would pass for one astray.
+    pub(crate) fn labels_are(
+        &self,
+        ask: impl FnOnce() -> Result<Option<PixelRect>, CallFailed>,
+    ) -> Result<Option<PixelRect>, CallFailed> {
+        let _still = lock(&self.sent);
+        let place = ask()?;
+        let news = {
+            let mut s = lock(&self.state);
+            let astray = s.window.map(on_the_screen) != place;
+            s.window = place.map(screen_box);
+            !std::mem::replace(&mut s.window_astray, astray) && astray
+        };
+        if news {
+            self.diag("labels: their window is not where it was put");
+        }
+        Ok(place)
     }
 
     /// The log's line about `count` rows of `memory` from `first` on.
@@ -543,12 +578,14 @@ impl App {
             s.window_failed = call;
             news
         };
-        if let (true, Some(e)) = (news, failed) {
+        // While the app closes its windows cannot be reached, which is no fault.
+        if let (true, Some(e), false) = (news, failed, self.stopped()) {
             self.diag(&format!("error: labels: {e}"));
         }
     }
 
-    pub(crate) fn stopped(&self) -> bool {
+    /// Whether the run has ended, or is about to ([`App::shutdown`]).
+    pub fn stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)
     }
 
