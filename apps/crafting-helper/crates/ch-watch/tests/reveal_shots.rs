@@ -1,7 +1,8 @@
 //! The owner's screenshots of the reveal window (the Well of Souls), read as
 //! the app reads the game: decoded with `qt-capture`'s decoder, the window
 //! found by the locator, its words and options read by Windows' own OCR
-//! (en-US), and each option matched to the item that waited for the reveal.
+//! (en-US), and each option matched to the item that waited for the reveal,
+//! and to no item at all.
 //!
 //! As with the tooltip shots (`tests/shots.rs`), the images stay on the
 //! owner's machine: these tests read them from the folder `CH_TOOLTIP_SHOTS`
@@ -24,8 +25,9 @@ use std::path::PathBuf;
 use ch_engine::ch_data;
 use ch_engine::ch_item::{Item, ItemClass};
 use ch_watch::{
-    OptionBox, OptionRead, ReadCalls, Reader, RevealPool, RevealRead, RevealWindow, TooltipRead,
-    UnreadOption,
+    read_without_item, tiers_without_item, why_unread_without_item, LooseRead, OptionBox,
+    OptionRead, ReadCalls, Reader, RevealPool, RevealRead, RevealWindow, SetTiers, TierOf,
+    TooltipRead, UnreadOption,
 };
 use common::fill;
 use qt_capture::WindowsBackend;
@@ -264,7 +266,7 @@ impl ShotCalls {
     fn look(&mut self, badges: &[PixelRect], text: bool) -> RevealRead {
         let client = PixelRect::new(0, 0, self.image.width as i32, self.image.height as i32);
         Reader::new()
-            .look(self, WindowHandle(0), client, badges, text)
+            .look(self, WindowHandle(0), client, badges, text, true)
             .unwrap_or_else(|e| panic!("{}", e.message))
     }
 
@@ -312,7 +314,9 @@ impl ReadCalls for ShotCalls {
 
 fn kind(read: &RevealRead) -> String {
     match read {
-        RevealRead::NoWindow { gave_up, .. } => format!("no window ({gave_up})"),
+        RevealRead::NoWindow { gave_up, .. } | RevealRead::NotThere { gave_up } => {
+            format!("no window ({gave_up})")
+        }
         RevealRead::There => "there, no text".to_string(),
         RevealRead::Covered => "covered".to_string(),
         RevealRead::Black => "black".to_string(),
@@ -534,6 +538,51 @@ fn every_option_reads_to_its_modifier_and_tier() {
             "{}",
             shot.file
         );
+    }
+}
+
+/// The options alone, with the item never asked: each gives its one tier but
+/// for the belt's (20's reveal), where boots could offer the same three and
+/// two of them could be either's. The tier its item says is always among them.
+#[test]
+#[ignore = "reads the owner's screenshots: set CH_TOOLTIP_SHOTS"]
+fn every_reveal_shot_gives_its_tiers_without_an_item() {
+    for shot in reveals() {
+        let answers: [&[(u32, u32)]; 3] = match &shot.file[..2] {
+            "19" => [&[(1, 1)], &[(3, 9)], &[(3, 4)]],
+            "21" | "22" | "24" => [&[(1, 1)], &[(2, 8), (3, 9)], &[(7, 8), (8, 9)]],
+            "23" | "26" => [&[(7, 7)], &[(8, 8)], &[(2, 6)]],
+            "27" => [&[(4, 6)], &[(3, 6)], &[(3, 7)]],
+            _ => panic!("{}: no tiers listed", shot.file),
+        };
+        let window = ShotCalls::new(shot.image()).options(&[], &shot.file);
+        let mut reads: Vec<LooseRead> = Vec::new();
+        for (option, want) in window.set.options.iter().zip(&shot.options) {
+            let read = read_without_item(option);
+            let named = |tier| {
+                let mut fits = read.fits().iter();
+                fits.any(|f| f.mod_id == want.id && f.tier == tier)
+            };
+            assert!(
+                named(want.tier),
+                "{}: {} T{} not read ({:?})",
+                shot.file,
+                want.id,
+                want.tier,
+                why_unread_without_item(option)
+            );
+            reads.push(read);
+        }
+        let want = answers.map(|option| {
+            let tiers = option.iter().map(|&(tier, of)| TierOf { tier, of });
+            tiers.collect::<Vec<_>>()
+        });
+        let got = tiers_without_item(&reads);
+        println!("{}: {got:?}", shot.file);
+        assert_eq!(got, SetTiers::Tiers(want.to_vec()), "{}", shot.file);
+        for (want, tiers) in shot.options.iter().zip(&want) {
+            assert!(tiers.iter().any(|t| t.tier == want.tier), "{}", shot.file);
+        }
     }
 }
 

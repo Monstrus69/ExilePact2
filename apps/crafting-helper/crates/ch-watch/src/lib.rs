@@ -12,7 +12,8 @@
 //!   lines, its other lines and the rarity its name colour says.
 //!   [`Reader::look`] looks for the reveal window (the Well of Souls) first
 //!   and returns a [`RevealRead`]: its options with their places, that it is
-//!   there or covered, or, without it, the tooltips of the same copy.
+//!   there or covered, or, without it, the tooltips of the same copy. Asked for
+//!   no tooltips, it says only that the window is not there.
 //! - [`classify`]: a read and the item in, a [`ReadKind`] out (no tooltip,
 //!   covered, another item, unreadable with an [`Unreadable`] reason,
 //!   unchanged, or changed with the read item). The matcher prefers
@@ -30,6 +31,11 @@
 //!   An option of the reveal window (an [`OptionBox`] of a [`RevealRead`])
 //!   in, what it offers out ([`OptionRead`]), and the item revealing it
 //!   would leave.
+//! - [`read_without_item`] and [`tiers_without_item`]: the same options with no
+//!   item known. One option in, every class, base variant and side whose reveal
+//!   may offer its text at its values out ([`LooseRead`]); then the options of
+//!   one window together, each with the tiers it has on the items that could
+//!   offer them all ([`SetTiers`]): the one tier it is, or each it may be.
 //!
 //! **Measured on the owner's screenshots** (2026-10-29, 2560 x 1440 and
 //! 1920 x 1080; `docs/crafting-helper/crafting-helper-research.md` §
@@ -60,6 +66,7 @@ mod reader;
 mod reveal;
 mod reveal_window;
 mod text;
+mod without_item;
 
 use ch_engine::ch_item::Rarity;
 use qt_screen::{PixelLine, PixelRect};
@@ -72,6 +79,10 @@ pub use matcher::{
 };
 pub use reader::{ReadCalls, ReadCounts, Reader};
 pub use reveal::{Offer, OptionRead, RevealPool, UnreadOption};
+pub use without_item::{
+    read_without_item, tiers_without_item, why_unread_without_item, Fit, Home, LooseRead, SetTiers,
+    TierOf,
+};
 
 /// One read of the game's client.
 #[derive(Clone, Debug, PartialEq)]
@@ -146,6 +157,12 @@ pub enum RevealRead {
         gave_up: &'static str,
         /// The item tooltips of the same copy instead.
         tooltips: TooltipRead,
+    },
+    /// The same, asked for no tooltips: none was looked for, which does not
+    /// say that none is there.
+    NotThere {
+        /// As in [`RevealRead::NoWindow`].
+        gave_up: &'static str,
     },
     /// The window is there, and either its options' text was not asked for,
     /// or it was and no row of the panel showed any.

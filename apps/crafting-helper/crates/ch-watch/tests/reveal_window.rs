@@ -222,7 +222,15 @@ impl Calls {
     fn look_with(&mut self, reader: &mut Reader, badges: &[PixelRect], text: bool) -> RevealRead {
         let client = self.client();
         reader
-            .look(self, GAME, client, badges, text)
+            .look(self, GAME, client, badges, text, true)
+            .expect("the fake calls do not fail")
+    }
+
+    /// The same, asked for no tooltips.
+    fn look_for_window(&mut self, reader: &mut Reader, text: bool) -> RevealRead {
+        let client = self.client();
+        reader
+            .look(self, GAME, client, &[], text, false)
             .expect("the fake calls do not fail")
     }
 }
@@ -393,6 +401,72 @@ fn without_the_window_the_same_copy_gives_the_tooltips() {
 
     let mut black = Calls::new(&drawn, plain_image(1280, 720, [0, 0, 0]));
     assert_eq!(black.look(&[], true), RevealRead::Black);
+}
+
+/// A look asked for no tooltips says that the window is not there and nothing
+/// of a tooltip that is: none is located, counted or read, and it is not "no
+/// tooltip". Where the window is, it reads as any look does.
+#[test]
+fn a_look_without_tooltips_reads_none() {
+    let drawn = Drawn::new(487, 647, 1440);
+    let mut image = noisy_scene(1280, 720, 7);
+    let tip = PixelRect::new(420, 140, 780, 470);
+    draw_tooltip(&mut image, tip, &Rarity::Rare, 8, 0);
+    let mut calls = Calls::new(&drawn, image);
+    for text in [true, false] {
+        let mut reader = Reader::new();
+        let read = calls.look_for_window(&mut reader, text);
+        let RevealRead::NotThere { gave_up } = read else {
+            panic!("not asked for: {read:?}");
+        };
+        assert!(gave_up.starts_with("no panel"), "{gave_up}");
+        let counts = reader.take_counts();
+        assert_eq!(
+            (counts.copies, counts.tooltips, counts.ocr_reads),
+            (1, 0, 0)
+        );
+    }
+    assert_eq!(calls.asked, [0; 4]);
+
+    // Control: the same copy has a tooltip, for a look that asks. The next
+    // look that does not ask forgets what was read of it.
+    let mut reader = Reader::new();
+    for asked in [1, 2] {
+        let read = calls.look_with(&mut reader, &[], true);
+        assert!(matches!(
+            read,
+            RevealRead::NoWindow {
+                tooltips: TooltipRead::Boxes(_),
+                ..
+            }
+        ));
+        assert_eq!(calls.asked, [0, 0, 0, asked]);
+        assert_eq!(reader.take_counts().tooltips, 1);
+        calls.look_for_window(&mut reader, true);
+    }
+
+    // A frame like the panel's in another window: its title and its button
+    // are read to tell, and nothing else.
+    let mut calls = Calls::new(&drawn, drawn.scene(2560));
+    (calls.title, calls.button) = ("SOMETHING ELSE", "REVEAL");
+    assert_eq!(
+        calls.look_for_window(&mut Reader::new(), true),
+        RevealRead::NotThere {
+            gave_up: "no title or button"
+        }
+    );
+    assert_eq!(calls.asked, [1, 1, 0, 0]);
+
+    // The window itself.
+    let mut calls = Calls::new(&drawn, drawn.scene(2560));
+    for text in [true, false] {
+        let read = calls.look_for_window(&mut Reader::new(), text);
+        assert_eq!(read, calls.look(&[], text));
+        assert_eq!(matches!(read, RevealRead::Options(_)), text);
+    }
+    let mut black = Calls::new(&drawn, plain_image(1280, 720, [0, 0, 0]));
+    let read = black.look_for_window(&mut Reader::new(), true);
+    assert_eq!(read, RevealRead::Black);
 }
 
 /// How far a look got is one of four fixed words.

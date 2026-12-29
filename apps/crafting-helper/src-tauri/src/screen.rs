@@ -154,6 +154,12 @@ mod win {
             RevealRead::NoWindow { gave_up, tooltips } => {
                 RevealLook::NoWindow(clear_of(tooltips, labels), Some(gave_up))
             }
+            // Never the answer today: every look asks for the tooltips. Not
+            // `NoTooltip`, which would say that none is there; this one says
+            // that nothing was read.
+            RevealRead::NotThere { gave_up } => {
+                RevealLook::NoWindow(TooltipRead::Covered, Some(gave_up))
+            }
             RevealRead::Black => RevealLook::NoWindow(TooltipRead::Black, None),
             RevealRead::There => RevealLook::There,
             RevealRead::Covered => RevealLook::Covered,
@@ -272,7 +278,7 @@ mod win {
             let astray = astray(labels, &ours);
             ours.extend(astray);
             self.reader
-                .look(&mut self.capture, WindowHandle(handle), area, &ours, ask.text)
+                .look(&mut self.capture, WindowHandle(handle), area, &ours, ask.text, true)
                 .map(|read| answer(read, labels, astray))
                 .map_err(|e| failure("the reveal window's read", e))
         }

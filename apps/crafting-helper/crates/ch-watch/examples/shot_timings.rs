@@ -106,7 +106,7 @@ fn main() {
         for _ in 0..5 {
             calls.ocr_ms.clear();
             let start = Instant::now();
-            let look = Reader::new().look(&mut calls, WindowHandle(0), area, &[], text);
+            let look = Reader::new().look(&mut calls, WindowHandle(0), area, &[], text, true);
             let ms = start.elapsed().as_millis();
             looks.push((ms, calls.ocr_ms.iter().sum()));
             last = Some(look);
@@ -127,6 +127,7 @@ fn main() {
             Some(Ok(RevealRead::NoWindow { gave_up, .. })) => {
                 format!("no window ({gave_up}); the time includes the tooltips'")
             }
+            Some(Ok(RevealRead::NotThere { gave_up })) => format!("no window ({gave_up})"),
             Some(Ok(RevealRead::Covered)) => "covered".to_string(),
             Some(Ok(RevealRead::Black)) => "black".to_string(),
             Some(Err(e)) => format!("failed: {}", e.message),
