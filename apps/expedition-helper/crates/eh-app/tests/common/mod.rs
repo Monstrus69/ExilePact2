@@ -19,7 +19,7 @@ use eh_app::eh_watch::scripted::{ScriptedReader, SAMPLE_AREAS};
 use eh_app::eh_watch::{
     Image, List, ListRead, ListReader, PanelReader, PixelLine, PixelRect, Row, Unseen,
 };
-use eh_app::ep_update::{AppSettingsView, UpdateConfig};
+use eh_app::ep_update::{AppSettingsView, UpdateConfig, UpdateState};
 use eh_app::watch::LOOK_EVERY;
 use eh_app::{
     Answer, App, AppConfig, AskError, CallFailed, Client, Looking, Screen, Shell, Store,
@@ -74,6 +74,9 @@ pub struct FakeShell {
     replies: Mutex<Receiver<Reply>>,
     /// Happens once, on the next request's own thread, before it is sent.
     pub before_the_request: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// Happens once, as the window is told that an update check runs: the check
+    /// has begun, and the thread that sends its request is not started yet.
+    pub as_a_check_begins: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     /// Set while a view is being sent, to catch two at once.
     sending: AtomicBool,
     pub overlapped: AtomicBool,
@@ -134,6 +137,12 @@ impl Shell for FakeShell {
 
     fn send_app_settings(&self, view: &AppSettingsView) {
         lock(&self.app_settings).push(view.clone());
+        if view.update.state == UpdateState::Checking {
+            let meanwhile = lock(&self.as_a_check_begins).take();
+            if let Some(happens) = meanwhile {
+                happens();
+            }
+        }
     }
 
     fn quit_to_restart(&self) {
@@ -231,6 +240,7 @@ impl Rig {
             quits: AtomicUsize::new(0),
             replies: Mutex::new(replies),
             before_the_request: Mutex::default(),
+            as_a_check_begins: Mutex::default(),
             sending: AtomicBool::new(false),
             overlapped: AtomicBool::new(false),
             window,

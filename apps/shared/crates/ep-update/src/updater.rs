@@ -10,6 +10,12 @@
 //! automatic one failed [`RETRY_AFTER_FAILURE_MS`] ago. Times are the app's
 //! clock; nothing about checks is persisted but the app's setting.
 //!
+//! An app may look at its setting once more right before the request goes
+//! out ([`Updater::spawn_if`]) and take a check back that may not
+//! ([`Updater::withdraw`]): everything is then as it was before that check
+//! began, and the next one is due when it was. An app that uses
+//! [`Updater::spawn`] sends every check it begins.
+//!
 //! An install is reached from one place only, [`Updater::install`], which
 //! the app calls from its `install_update` command, never from a tick or the
 //! tray. Checks and installs are single-flight together: neither starts
@@ -37,6 +43,7 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufWriter};
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -93,13 +100,20 @@ pub struct InstallRefused {
     pub reason: String,
 }
 
+/// What a check's beginning changes, as it was before.
+struct Before {
+    outcome: Outcome,
+    last_start_ms: Option<u64>,
+    auto_failed_ms: Option<u64>,
+}
+
 struct Core {
     outcome: Outcome,
     /// The newest release known newer than the running one, from any
     /// successful check this run.
     newer: Option<Release>,
-    /// A check's thread is between its start and its end.
-    in_flight: bool,
+    /// Set while a check's thread is between its start and its end.
+    in_flight: Option<Before>,
     /// When the last check, manual or automatic, started.
     last_start_ms: Option<u64>,
     /// When the last automatic check failed, while no check started since.
@@ -159,7 +173,7 @@ impl Updater {
                 core: Mutex::new(Core {
                     outcome: Outcome::Idle,
                     newer: None,
-                    in_flight: false,
+                    in_flight: None,
                     last_start_ms: None,
                     auto_failed_ms: None,
                     phase: InstallPhase::Idle,
@@ -263,17 +277,18 @@ impl Updater {
     }
 
     fn begin(&self, core: &mut Core, now_ms: u64) -> Begin {
-        if core.in_flight
+        if core.in_flight.is_some()
             || core.installing.is_some()
             || core.phase == InstallPhase::Restarting
             || self.is_stopped()
         {
             return Begin::Skip;
         }
-        core.in_flight = true;
-        core.last_start_ms = Some(now_ms);
-        core.auto_failed_ms = None;
-        core.outcome = Outcome::Checking;
+        core.in_flight = Some(Before {
+            outcome: mem::replace(&mut core.outcome, Outcome::Checking),
+            last_start_ms: core.last_start_ms.replace(now_ms),
+            auto_failed_ms: core.auto_failed_ms.take(),
+        });
         core.seq += 1;
         Begin::Run(self.shared.transport.clone())
     }
@@ -301,10 +316,24 @@ impl Updater {
         if matches!(core.phase, InstallPhase::Failed { .. }) {
             core.phase = InstallPhase::Idle;
         }
-        core.in_flight = false;
+        core.in_flight = None;
         core.outcome = outcome.clone();
         core.seq += 1;
         Some(outcome)
+    }
+
+    /// Takes back the check that was begun and whose request did not go out,
+    /// because what allowed it ended first: all is as if it had not begun.
+    /// Nothing happens while no check runs.
+    pub fn withdraw(&self) {
+        let mut core = self.lock();
+        let Some(before) = core.in_flight.take() else {
+            return;
+        };
+        core.outcome = before.outcome;
+        core.last_start_ms = before.last_start_ms;
+        core.auto_failed_ms = before.auto_failed_ms;
+        core.seq += 1;
     }
 
     /// A check's request on a thread of its own, whose answer goes to
@@ -313,9 +342,24 @@ impl Updater {
         transport: Arc<dyn UpdateTransport>,
         done: impl FnOnce(Result<Answer, TransportError>) + Send + 'static,
     ) -> io::Result<()> {
+        Updater::spawn_if(transport, || true, done)
+    }
+
+    /// [`Updater::spawn`], but the thread asks `may` right before the
+    /// request. On a no it sends nothing and does not call `done`; a `may`
+    /// that says no takes the check back ([`Updater::withdraw`]).
+    pub fn spawn_if(
+        transport: Arc<dyn UpdateTransport>,
+        may: impl FnOnce() -> bool + Send + 'static,
+        done: impl FnOnce(Result<Answer, TransportError>) + Send + 'static,
+    ) -> io::Result<()> {
         thread::Builder::new()
             .name("ep-update-check".to_string())
-            .spawn(move || done(transport.fetch_releases()))
+            .spawn(move || {
+                if may() {
+                    done(transport.fetch_releases());
+                }
+            })
             .map(|_| ())
     }
 
@@ -389,7 +433,7 @@ impl Updater {
         if core.phase == InstallPhase::Restarting {
             return Err("the app is restarting".to_string());
         }
-        if core.in_flight {
+        if core.in_flight.is_some() {
             return Err("a check is running".to_string());
         }
         let Some(release) = &core.newer else {

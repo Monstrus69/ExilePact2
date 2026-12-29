@@ -7,6 +7,8 @@ synthetic offender it has to report, so that a rule that sees nothing fails.
   every request: the glue names what sends one only where `eh-app` or a command
   calls it (`ONLY_CALLED_IN`), since `eh-app`'s tests count requests in a fake
   that stands in for the glue and cannot see one the glue starts by itself.
+  `eh-app` in its turn starts each in one place (`CALLS_IN_EH_APP`), since those
+  tests count only on the ways through the app that they take.
 - **The restart.** One process is ever started: the app's own exe, once an
   install asked for it and the app has shut down.
 - **The updates** are the main window's: the label window gets neither their
@@ -118,6 +120,18 @@ ONLY_CALLED_IN = {
     "start_the_new_version": "run",
 }
 COMMAND_LIST = re.compile(r"\bgenerate_handler!\s*\[[^\]]*\]")
+#: What in `eh-app` begins or sends a request or an install, and how often its
+#: sources name each, by a method call or a path. The transport's own two are for
+#: `ep-update` to call, once a check or an install has begun.
+CALLS_IN_EH_APP = [
+    ("ask_for_hour", re.compile(r"(?:\.|::)\s*ask_for_hour\b"), 1),
+    ("begin_manual", re.compile(r"(?:\.|::)\s*begin_manual\b"), 1),
+    ("begin_auto", re.compile(r"(?:\.|::)\s*begin_auto\b"), 1),
+    ("Updater::spawn", re.compile(r"\bUpdater\s*::\s*spawn\w*"), 1),
+    ("install", re.compile(r"(?:\.|::)\s*install\b"), 1),
+    ("fetch_releases", re.compile(r"(?:\.|::)\s*fetch_releases\b"), 0),
+    ("download", re.compile(r"(?:\.|::)\s*download\b"), 0),
+]
 # The one file that starts a process, and how.
 RESTART = "src-tauri/src/restart.rs"
 STARTS = re.compile(r"\bprocess\s*::\s*Command\b|\bCommand\s*::\s*new\b")
@@ -235,6 +249,14 @@ def call_offences(sources: dict[str, str]) -> list[str]:
         if caller and in_place != 1:
             offences.append(f"{called} is named {in_place} times in {caller}")
     return offences
+
+
+def eh_app_call_offences(sources: dict[str, str]) -> list[str]:
+    """Each of [`CALLS_IN_EH_APP`] that the sources of `eh-app` name more or less
+    often than that."""
+    ours = [bare(text) for name, text in sources.items() if name.startswith("crates/eh-app/src/")]
+    counts = [(label, sum(len(call.findall(code)) for code in ours), want) for label, call, want in CALLS_IN_EH_APP]
+    return [f"eh-app names {label} {found} times, not {want}" for label, found, want in counts if found != want]
 
 
 def start_offences(sources: dict[str, str]) -> list[str]:
@@ -566,6 +588,45 @@ class NoInputNoNetworkNoGame(unittest.TestCase):
         # A word in a comment or a text is no call.
         harmless = sources[NET] + '\n// ask_for_hour(0)\nconst A: &str = "check_for_updates()";\n'
         self.assertEqual(call_offences({**sources, NET: harmless}), [])
+
+    def test_eh_app_starts_each_request_in_one_place(self):
+        sources = rust_sources()
+        self.assertEqual(eh_app_call_offences(sources), [])
+        app, updates = "crates/eh-app/src/app.rs", "crates/eh-app/src/app/updates.rs"
+        # Each planted beside the one there is, in a file that has none.
+        for planted, name, found, want in (
+            ("let _ = app.shell.ask_for_hour(0);", "ask_for_hour", 2, 1),
+            ("let _ = crate::Shell::ask_for_hour(&*app.shell, 0);", "ask_for_hour", 2, 1),
+            ("let ask = Shell::ask_for_hour;", "ask_for_hour", 2, 1),
+            ("app.check(true, app.updater.begin_manual(0));", "begin_manual", 2, 1),
+            ("let begin = Updater::begin_manual(&app.updater, 0);", "begin_manual", 2, 1),
+            ("app.check(false, app.updater.begin_auto(0, true));", "begin_auto", 2, 1),
+            ("app.check(false, app.updater\n        .begin_auto(0, true));", "begin_auto", 2, 1),
+            ("let _ = app.updater.install(events);", "install", 2, 1),
+            ("let _ = Updater::install(&app.updater, events);", "install", 2, 1),
+            ("let _ = Updater::spawn(transport, |_| ());", "Updater::spawn", 2, 1),
+            ("let _ = Updater::spawn_if(transport, || true, |_| ());", "Updater::spawn", 2, 1),
+            ("let _ = transport.fetch_releases();", "fetch_releases", 1, 0),
+            ("let _ = transport.download(v, a, 1, &mut s, &mut p, &c);", "download", 1, 0),
+        ):
+            offender = {**sources, "crates/eh-app/src/again.rs": f"fn again(app: &App) {{\n    {planted}\n}}\n"}
+            self.assertEqual(eh_app_call_offences(offender), [f"eh-app names {name} {found} times, not {want}"], planted)
+        # And not at all.
+        for name, call in (
+            (app, "shell.ask_for_hour(hour)"),
+            (updates, "self.updater.begin_manual(self.steady_ms())"),
+            (updates, "self.updater.begin_auto(self.steady_ms(), on)"),
+            (updates, "Updater::spawn_if("),
+            (updates, ".install(events)"),
+        ):
+            self.assertEqual(sources[name].count(call), 1, call)
+            gone = {**sources, name: sources[name].replace(call, "(")}
+            self.assertEqual(len(eh_app_call_offences(gone)), 1, call)
+        # A definition, a comment, a text and a test of the crate are no call.
+        harmless = 'fn begin_auto() {} // app.updater.begin_auto(0, true)\nconst A: &str = "x.install(y)";\n'
+        for name in ("crates/eh-app/src/again.rs", "crates/eh-app/tests/again.rs"):
+            text = harmless if "/src/" in name else "fn f() { shell.ask_for_hour(0); }"
+            self.assertEqual(eh_app_call_offences({**sources, name: text}), [])
 
     def test_the_app_starts_nothing_but_itself(self):
         sources = rust_sources()

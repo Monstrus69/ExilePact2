@@ -219,11 +219,16 @@ figures. At scale 1:
   `Highest known`, `Equal highest known` or `under 0.1 Exalted`. Measured in
   the theme's font, with 9 px of padding a side: the widest words of the first
   group need 95 px, of the second 175 (`under 0.1 Exalted, few trades`), and
-  the longest ordinary note 151, the one for prices turned off 172. In a box of
-  160 px that ordinary cheap row would shrink the whole set, the 12 px one to
-  less than 12 px. The built page measures the same
-  ([review](design/review-pages.md) § "The longest words"), the note for prices
-  turned off included (its longer line is 153 px).
+  the longest ordinary note 151, the one for prices turned off 172. All four
+  include the padding, 18 px together. In a box of 160 px that ordinary cheap row
+  would shrink the whole set, the 12 px one to less than 12 px. The built page
+  measures the same to within a pixel. Its figures are of the words alone, without
+  the padding: 76.8 and 157.0 px for the widest of the two groups
+  ([review](design/review-pages.md) § "The longest words"), and 153.2 px for the
+  longer line of the note for prices turned off. That one is in no review: it was
+  read on 2026-12-29 from what `corner-safety` measures of its set of the longest
+  words (`npm run corner-safety -- --only labels-longest-wide`), which checks that
+  the line fits and prints only the widest one of the set.
 - The box is fixed by the kind of words, because Rust places the labels before
   the page draws them. Words that outgrow it all the same are drawn at the
   size that fits, one factor for the set, as on the reveal badges; `12500
@@ -480,12 +485,16 @@ switch on, and no check or install running, as soon as one of these holds:
 - the last check started 24 hours ago;
 - the last check was an automatic one that failed an hour ago. If that one fails too,
   the next is again an hour later, so while GitHub cannot be reached the app asks
-  about once an hour and not once a day.
+  about once an hour and not once a day. A *Check now* ends that, whether it works
+  or fails: the next automatic check is then due 24 hours after it.
 
 So turning the switch on sends nothing by itself when a check already started in this
 run: the next one waits for the 24 hours, or for the hour after a failed automatic
-one. A *Check now* that failed does not bring it forward. The app keeps no time
-between runs, so the next start with the switch on checks again.
+one. The app keeps no time between runs, so the next start with the switch on checks
+again. An automatic check looks at the switch once more right before its request
+leaves (`eh-app`'s `updates.rs`). Turned off by then, it sends nothing and counts as
+not started: the line goes back to what it said before, and turning the switch on
+again checks at once.
 
 How they behave:
 
@@ -561,9 +570,12 @@ contrast theme keeps the native bar.
 | Update lines | § "Updates" |
 
 **A failure line says what really brings the next request** (§ "The prices
-switch"). `in an hour` is always enough, because the app asks for whole hours: an
-hour later a newer one is out. Until then turning prices off and on sends nothing,
-so the line does not send the player to try it at once.
+switch"). `in an hour` is enough if the PC's clock was right when the request went
+out, because the app asks for whole hours: an hour later a newer one is out. Until
+then turning prices off and on sends nothing, so the line does not send the player to
+try it at once. If the clock was ahead then and has been set right since, turning
+prices off and on sends nothing until, by the clock, a later hour than the one asked
+for is out, which can take longer than the line says. The next start asks at once.
 
 The status line does not change when the labels step aside: it would flicker
 with every move of the mouse. The app never switches league by itself, and

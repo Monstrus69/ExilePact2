@@ -9,6 +9,7 @@ mod common;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use std::time::Duration;
 
 use common::github::{self, a_newer_one, payload, releases, signing, status, NEWER, RUNNING};
@@ -31,10 +32,11 @@ fn checks_on() -> Option<Value> {
 }
 
 /// The requests sent: for prices, for the release list and for a file of a
-/// release. Waits first for every one the log says was begun.
+/// release. Waits first until every check the log says was begun has sent its
+/// request or was taken back.
 fn sent(rig: &Rig) -> (usize, usize, usize) {
-    until("every check begun has sent its request", || {
-        begun(rig) == rig.github.lists()
+    until("every check begun is sent or taken back", || {
+        begun(rig) == rig.github.lists() + taken_back(rig)
     });
     (
         rig.asked().len(),
@@ -48,8 +50,35 @@ fn begun(rig: &Rig) -> usize {
     log.matches("updates: check started").count()
 }
 
+fn taken_back(rig: &Rig) -> usize {
+    let log = rig.log_of_this_run();
+    log.matches("updates: not sent, automatic checks were turned off first")
+        .count()
+}
+
 fn switch(rig: &Rig, on: bool) {
     rig.set(json!({ "check_updates": on }));
+}
+
+/// Moves the switch once the next check has begun and before its request can go
+/// out. On threads of their own, since the window is told one thing at a time.
+fn once_begun(rig: &Rig, moves: &'static [bool]) {
+    let app = Arc::clone(&rig.app);
+    *lock(&rig.shell.as_a_check_begins) = Some(Box::new(move || {
+        for on in moves {
+            let mover = Arc::clone(&app);
+            let patch = json!({ "check_updates": on });
+            std::thread::spawn(move || mover.update_settings(&patch).unwrap());
+            until("the switch moves", || {
+                app.app_settings().check_updates == *on
+            });
+        }
+    }));
+}
+
+/// Whether what [`once_begun`] was told to do was done.
+fn it_happened(rig: &Rig) -> bool {
+    lock(&rig.shell.as_a_check_begins).is_none()
 }
 
 /// What the section shows, once the check that runs is over and the window was
@@ -429,6 +458,86 @@ fn switching_updates_off_stops_the_automatic_checks() {
     );
     ticks(&rig, 4 * A_DAY, 6 * A_DAY);
     assert_eq!(sent(&rig), (0, 3, 0));
+}
+
+#[test]
+fn a_check_switched_off_before_its_request_sends_nothing() {
+    let rig = started(None);
+    once_begun(&rig, &[false]);
+    switch(&rig, true);
+    assert_eq!(sent(&rig), (0, 0, 0));
+    assert!(it_happened(&rig));
+    // The section is as if the check had not run: no wait, and no failure.
+    let view = rest(&rig);
+    assert_eq!(view.update.text, "Not checked yet.");
+    assert!(!view.check_updates);
+    let log = rig.log();
+    assert!(!log.contains("check failed"), "{log}");
+    assert_eq!((begun(&rig), taken_back(&rig)), (1, 1), "{log}");
+    ticks(&rig, Duration::ZERO, 2 * AN_HOUR);
+    assert_eq!(sent(&rig), (0, 0, 0));
+}
+
+#[test]
+fn switched_on_again_after_that_checks_at_once() {
+    let rig = started(None);
+    once_begun(&rig, &[false]);
+    switch(&rig, true);
+    assert_eq!(sent(&rig), (0, 0, 0));
+    switch(&rig, true);
+    assert_eq!(rest(&rig).update.state, UpdateState::UpToDate);
+    assert_eq!(sent(&rig), (0, 1, 0));
+
+    // The one a day later, the same: what the last check found stays, and the
+    // day it waited is not waited again.
+    rig.shell.set_clock(A_DAY);
+    once_begun(&rig, &[false]);
+    rig.app.tick();
+    assert_eq!(sent(&rig), (0, 1, 0));
+    assert_eq!(rest(&rig).update.state, UpdateState::UpToDate);
+    switch(&rig, true);
+    rest(&rig);
+    assert_eq!(sent(&rig), (0, 2, 0));
+
+    // Off and on again within that moment are the one check that had begun.
+    rig.shell.set_clock(2 * A_DAY);
+    once_begun(&rig, &[false, true]);
+    rig.app.tick();
+    assert!(rest(&rig).check_updates);
+    assert_eq!(sent(&rig), (0, 3, 0));
+    assert!(it_happened(&rig));
+    assert_eq!((begun(&rig), taken_back(&rig)), (5, 2), "{}", rig.log());
+}
+
+#[test]
+fn a_check_by_hand_goes_out_whatever_the_switch_does_meanwhile() {
+    let moves: [&'static [bool]; 3] = [&[], &[true], &[true, false]];
+    for moves in moves {
+        let rig = started(None);
+        once_begun(&rig, moves);
+        rig.app.check_for_updates();
+        assert_eq!(rest(&rig).update.state, UpdateState::UpToDate);
+        assert!(it_happened(&rig));
+        assert_eq!(sent(&rig), (0, 1, 0), "{moves:?}");
+        assert_eq!(taken_back(&rig), 0);
+    }
+}
+
+#[test]
+fn an_automatic_check_of_an_app_that_stops_first_sends_nothing() {
+    let rig = started(None);
+    let app = Arc::clone(&rig.app);
+    *lock(&rig.shell.as_a_check_begins) = Some(Box::new(move || app.shutdown()));
+    switch(&rig, true);
+    // The slow tick's thread and the check's each hold the app weakly.
+    until("the check's thread ends", || Arc::weak_count(&rig.app) == 0);
+    assert_eq!((begun(&rig), rig.github.lists()), (1, 0));
+    assert_eq!(rig.app.app_settings().update.state, UpdateState::Idle);
+    let log = rig.log();
+    assert!(
+        log.lines().last().unwrap().contains(" stop: after "),
+        "{log}"
+    );
 }
 
 #[test]

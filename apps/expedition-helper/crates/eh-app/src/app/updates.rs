@@ -7,10 +7,13 @@
 //!   the switch goes on, and on the app's slow tick. Due is what `ep-update`
 //!   says: no check has started in this run yet, the last one started a day
 //!   ago, or the last was an automatic one that failed an hour ago. So the
-//!   switch sends nothing if a check already started in this run.
+//!   switch sends nothing by itself if a check already started in this run.
 //! - **The permission** is read and the automatic check begun under one lock,
 //!   the state's ([`App::begin_automatic`]): many moves of the switch at once
-//!   are one check, and none begins once it is off.
+//!   are one check, and none begins once it is off. The check's own thread
+//!   looks at the switch once more right before it sends
+//!   ([`App::may_still_check`]); one that may not go out counts as never
+//!   started. *Check now* is a permission of its own, for one request.
 //! - **An install** starts from its command alone, and so does a download.
 //!   Finished, it asks the shell to quit; the glue starts the new version once
 //!   the app has shut down ([`App::restart_requested`]).
@@ -96,7 +99,8 @@ impl App {
         self.check(false, begin);
     }
 
-    /// Sends the request of a check that was begun, on a thread of its own.
+    /// Sends the request of a check that was begun, on a thread of its own; an
+    /// automatic one only if it still may.
     pub(super) fn check(self: &Arc<Self>, manual: bool, begin: Begin) {
         let Begin::Run(transport) = begin else {
             return;
@@ -106,17 +110,42 @@ impl App {
         let Some(transport) = transport else {
             return self.checked(manual, Err(TransportError::Unsupported));
         };
-        let app = Arc::downgrade(self);
-        let spawned = Updater::spawn(transport, move |answer| {
-            if let Some(app) = app.upgrade() {
-                app.checked(manual, answer);
-            }
-        });
+        // Neither keeps the app alive while the request is out.
+        let (asked, app) = (Arc::downgrade(self), Arc::downgrade(self));
+        let spawned = Updater::spawn_if(
+            transport,
+            move || manual || asked.upgrade().is_some_and(|app| app.may_still_check()),
+            move |answer| {
+                if let Some(app) = app.upgrade() {
+                    app.checked(manual, answer);
+                }
+            },
+        );
         if let Err(e) = spawned {
             self.diag(&format!("error: updates: no thread: {e}"));
             let code = e.raw_os_error().unwrap_or_default().unsigned_abs();
             self.checked(manual, Err(TransportError::Other(code)));
         }
+    }
+
+    /// Whether the automatic check that was begun may still go out, asked by its
+    /// thread right before it sends. One that may not is taken back under the
+    /// lock the switch moves under, so that the switch checks at once the next
+    /// time it goes on.
+    fn may_still_check(&self) -> bool {
+        let stopped = self.stopped();
+        {
+            let s = lock(&self.state);
+            if s.settings.check_updates && !stopped {
+                return true;
+            }
+            self.updater.withdraw();
+        }
+        if !stopped {
+            self.diag("updates: not sent, automatic checks were turned off first");
+            self.send_app_settings();
+        }
+        false
     }
 
     /// What a check came to; dropped once the app has stopped.

@@ -176,11 +176,14 @@ Takes no arguments.
     running exe with <version>, restarting` and, after the `stop` line, `started the
     new version`, or `install failed: <reason>`, `install cancelled`, `install
     refused: <reason>` or `restart failed: ...`. At every start one `cleanup: ...`
-    line says what was left of an install.
+    line says what was left of an install. One line is this app's own: `not sent,
+    automatic checks were turned off first`, when the switch went off before the
+    request of an automatic check had left.
 
-  No line holds text read off the screen, the name of a league, a web address,
-  anything of GitHub's answer but the version it names, or anything about your
-  account or character.
+  No line holds text read off the screen, the name of a league, a web address, or
+  anything about your account or character. Of GitHub's answers a line can hold the
+  version they name, the status of one the app cannot use (`GitHub answered 500`)
+  and, when an install fails over it, the size listed for the exe.
 
 **When an automatic check goes out.** With *Automatically check for updates* on,
 and no check or install running:
@@ -188,8 +191,13 @@ and no check or install running:
 - when you turn it on and at each start, if no check has started yet in this run of
   the app. So turning it on after *Check now* sends nothing at once;
 - 24 hours after the last check started, by either way;
-- an hour after an automatic check failed, and again each hour while they fail. A
-  *Check now* that failed does not bring the next one forward.
+- an hour after an automatic check failed, and again each hour while they fail.
+  Pressing *Check now* ends that, whether the press works or fails: the next
+  automatic check is then due 24 hours after it.
+
+An automatic check looks at the switch once more right before its request leaves.
+If you have turned it off by then, nothing is sent and the check counts as not
+started, so turning the switch on again checks at once.
 
 The app saves no time of a check. The newest version is the highest one published
 under a tag `expedition-helper-v<major>.<minor>.<patch>`, drafts and prereleases
@@ -318,7 +326,7 @@ high (measured 2026-12-29).
   https://api.github.com/repos/S-Borkowski/ExilePact2/releases?per_page=30`, with
   `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28` and the
   same `User-Agent`. The answer is read up to 2 MiB within 20 s, used only to find
-  the newest release, and never saved or logged.
+  the newest release, and never saved; what the log can hold of it is named above.
 - **An install: two downloads, and only after you press its button**, the signature
   and then the exe: `GET
   https://github.com/S-Borkowski/ExilePact2/releases/download/expedition-helper-v<version>/Expedition.Helper.exe.minisig`
@@ -326,9 +334,10 @@ high (measured 2026-12-29).
   application/octet-stream` and the same `User-Agent`. GitHub answers each with a
   redirect; the app follows that one alone, only over HTTPS to
   `release-assets.githubusercontent.com` or `objects.githubusercontent.com`, and
-  never logs the address. Each download stops at the size the release lists (at most
-  64 MiB for the exe, 4 KiB for the signature), after 30 s without a byte, or after
-  15 minutes in all.
+  never logs the address. The exe's download stops at the size the release lists,
+  which may be 64 MiB at most, and the signature's at 4 KiB, whatever size the
+  release lists for it. Each also stops after 30 s without a byte, or after 15
+  minutes in all.
 - **Every request** goes over HTTPS on port 443 through Windows' own WinHTTP and
   proxy settings, with no app version, no machine detail, no cookie and no
   credential in its headers. The server sees your IP address, the address asked for
@@ -416,10 +425,11 @@ Two more have to be asked for:
 `tests.test_expedition_helper_guard` reads the sources only: no input, memory or
 hook call anywhere; one file that asks which window is in front; one file that
 reaches the network, with the three requests and no other, which the glue never
-sends by itself; one process started, the app's own exe after an install; a label
-window that passes every click on, takes no focus and is told nothing of the
-updates; one version everywhere; every package at the quest tracker's version; and
-no picture outside the theme and the icons, so no screenshot is committed.
+sends by itself and `eh-app` starts from one place each; one process started, the
+app's own exe after an install; a label window that passes every click on, takes no
+focus and is told nothing of the updates; one version everywhere; every package at
+the quest tracker's version; and no picture outside the theme and the icons, so no
+screenshot is committed.
 
 **Changing the icon**: `src-tauri/icons/source.png` (the owner's own image) is the
 one source. Regenerate the icon files with
@@ -546,8 +556,11 @@ already exists, only its assets are replaced.
   on ([its guide](../quest-tracker/README.md) § "Known limitations"). It was not
   measured for this app, and the same is to be expected.
 - **An install has not yet run from a real release**, in this app or in its sister
-  apps. `ep-update`'s tests prove its steps, the exchange of a running exe included,
-  against fakes and servers of their own.
+  apps. The tests cover it in parts that no test joins. `ep-update`'s run every step
+  up to the restart, with a fake GitHub and files in a temporary folder, and
+  exchange the exe of a small program while it runs. `ep-net`'s run the download and
+  its redirect against a server on the same PC. No test covers the start of the new
+  version.
 - **The update check reads the 30 most recent releases** of the repository, every
   app's together; an older one is not seen. A network that blocks `api.github.com`,
   `github.com` or GitHub's asset host makes a check or an install fail with its

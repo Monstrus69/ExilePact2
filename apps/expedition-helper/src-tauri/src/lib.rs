@@ -32,9 +32,12 @@
 //! - its own folder;
 //! - with *Get prices* on, a request to GGG's public exchange data when that goes
 //!   on and at each start;
-//! - with *Automatically check for updates* on, a request to GitHub when that
-//!   goes on, at each start and then once a day, and one for each press of *Check
-//!   now*;
+//! - one request to GitHub for each press of *Check now*, and with *Automatically
+//!   check for updates* on one whenever a check is due: when that goes on and at
+//!   each start, if no check has started in this run yet; a day after the last
+//!   check started, whichever kind it was; and an hour after the last one failed,
+//!   if that was an automatic one. None starts while a check or an install runs,
+//!   and an automatic one looks at the switch again right before it sends;
 //! - on the press of the install button alone, the download of the new version,
 //!   which takes its exe's place, and its start.
 //!
