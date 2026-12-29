@@ -1309,11 +1309,12 @@ start from a bought base.
   Well of Souls get labels when no craft is started, too: the same small ones,
   in the same places, each with its option's tier and nothing else. None is
   marked best or called a target, there is no advice to reroll, and no line in
-  the main window speaks of them. It takes no grab. The game's window does not
-  say which item waits for the reveal, so the app goes by the options' own
-  text: it looks in its modifier data for every class, kind of base and side
-  (prefix or suffix) whose reveal can offer all the options it read, and gives
-  each option the tiers it has there. A label says:
+  the main window speaks of them. It takes no grab. The game's window shows
+  the item's picture and names neither its class nor its base, and the app
+  does not read the picture, so it goes by the options' own text: it looks in
+  its modifier data for every class, kind of base and side (prefix or suffix)
+  whose reveal can offer all the options it read, and gives each option the
+  tiers it has there. A label says:
   - `T2 of 8`, when one tier is left;
   - every tier that is left, when there are several: `T2 or T3 of 9`, `T2 to
     T4 of 9` for three or more, without the count when they do not share one
@@ -4575,7 +4576,7 @@ release already exists, only its assets are replaced.
   modifier and tier and no other shot reads as a reveal window; retune
   `reveal_window.rs` to get there. Since 1.0.9 give a new reveal its tiers
   without the item too, in `every_reveal_shot_gives_its_tiers_without_an_item`.
-  If the window comes to show the item's class, base or side, or a tier, the
+  If the window comes to name the item's class, base or side, or a tier, the
   labels without a craft can use it (`without_item.rs`). Fold what changed into
   the research note
   and [`docs/RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal
@@ -4827,11 +4828,11 @@ a craft. Open the reveal, and each option says its tier.
   want, so no label says `Best` or `target`, and it does not tell you to
   reroll. For that, start a craft: its labels are the ones you know from
   1.0.8.
-- **Sometimes a label names two tiers.** The game's window does not say which
-  item you are revealing, so the helper goes by the options alone. The same
-  value can be one tier on a belt and another on boots. When both fit, the
-  label names both (`T2 or T3`) instead of guessing. A few options can be more
-  than two (`T2 to T4 of 9`).
+- **Sometimes a label names two tiers.** The game's window shows your item's
+  picture, not its name or type, and the helper does not read the picture, so
+  it goes by the options alone. The same value can be one tier on a belt and
+  another on boots. When both fit, the label names both (`T2 or T3`) instead
+  of guessing. A few options can be more than two (`T2 to T4 of 9`).
 - **What it needs.** *Read the item from the screen* and *Label the reveal
   options* have to be on, as they are unless you turned them off, and Windows
   needs its English OCR. If the helper cannot read the screen, a line under

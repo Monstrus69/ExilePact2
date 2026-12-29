@@ -617,10 +617,10 @@ its opening by a second or two.
 
 **What a badge says**: the tier line and nothing else, so each is one line
 high. Its ground, edge, notch, sizes and places are the ones above, except
-that there is no guide overlay to keep clear of. The game's window names no
-item, so the tier comes from the options' own text; where that leaves several,
-all are named (§ "Principles", "Refuse, never guess"), and the app never shows
-the likelier one alone.
+that there is no guide overlay to keep clear of. The game's window shows the
+item's picture but names no class or base, so the tier comes from the options'
+own text; where that leaves several, all are named (§ "Principles", "Refuse,
+never guess"), and the app never shows the likelier one alone.
 
 | State | The badges |
 |---|---|

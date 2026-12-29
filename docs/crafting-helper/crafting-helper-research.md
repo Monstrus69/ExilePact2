@@ -1937,11 +1937,13 @@ grabbed. **The rule and every figure here are computed from the shipped data
 (`data/classes/`, the game's 1.0.1), not measured in the game**; the last
 table says which of it was also run on the owner's screenshots.
 
-**The rule** (`ch-watch`'s `without_item.rs`). The window shows no class,
-base, level or side (measured, above). What decides an option's tier beside
-its text is the item's class, its base variant and the hidden modifier's side;
-call the three a *home*. All options of one window are for one hidden
-modifier, so they have one home, and it is one of the data's 112.
+**The rule** (`ch-watch`'s `without_item.rs`). The window names no class,
+base, level or side (measured, above). It shows the item's picture, which the
+app does not read; whether that could tell the item was not tried. What
+decides an option's tier beside its text is the item's class, its base variant
+and the hidden modifier's side; call the three a *home*. All options of one
+window are for one hidden modifier, so they have one home, and it is one of
+the data's 112.
 
 1. For each option, every home whose reveal may offer this text at these
    values, as an ordinary or a desecrated modifier, with the tier and the
