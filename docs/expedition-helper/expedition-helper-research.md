@@ -26,7 +26,8 @@ panel, the list, every row and the tooltip, and the rows' text.
 Seven more were taken on 2026-12-29 with the app running (§ "Live 2"). A figure
 from them says so. They stay on the owner's machine too and no test reads them:
 their figures come from throwaway scripts that follow the same rules, and those
-of the tiles and the ink from the reader's own code run over the shots.
+of the tiles and the ink from the reader's own code run over the shots. No figure
+here comes from the one screenshot of § "Live 3".
 
 ### How it was read, and how to repeat it
 
@@ -392,3 +393,58 @@ The game's settings file was neither backed up nor touched, at the owner's wish.
 - **Not seen**: `Best` alone over the game, since every list photographed had a row
   without a price; the labels when the switch is turned off with a list open; a list
   that changes while it is open.
+
+### Live 3
+
+2026-12-29, the built app, version 1.0.0, with *Get prices* and the section
+*Updates* in it, for six and a half minutes over the owner's client at 2560x1440.
+The app started with an empty folder, so on its defaults. No debugger on the game
+and nothing sent to it; the owner's game and app settings were not touched. The
+owner opened the list and took one screenshot. The operator moved the app's own
+switches, read its log and the text of its two windows, and listed the connections of
+the app's process from outside about five times a second, from before its window was
+up until it ended. All eleven checks passed.
+
+- **Control**: the log's first list names two rewards, `3x Perfect Orb of
+  Augmentation` and `1x Thrud's Might`, the two in the screenshot.
+- **With prices off and automatic checks off**, as the app starts, nothing was asked:
+  the log has no request, and the poll no connection, in the 3 minutes 50 seconds
+  before *Get prices* was turned on. The list was open for the last two of them. That
+  the poll can see a connection is shown by the two below, caught in the same run.
+- **What the labels say with prices off**: `No price` on both rows, and the note
+  `Prices are off:` / `turn on in Expedition Helper` (the screenshot).
+- **Prices on, with the list open**: one request, answered in 356 ms with status 200
+  and 4,869 markets. The labels then said `247 Exalted`, with `Best`, and `18
+  Exalted`, and the main window named the hour, `14:00 UTC`, and its age.
+- **Off, and on again 22 seconds later**: `No price` and the note came back, then the
+  values. The second turning on sent nothing, since the answer held was the latest
+  there is (the log). The owner confirmed that the values appeared, went and came back
+  while the list stayed open.
+- ***Check now***: one request, and the window said `No Expedition Helper release is
+  published yet.`
+- **Connections**: two in all, both to port 443. One was there from the second of
+  the price request and stayed open for 60 seconds, long after its answer; the other
+  from the second after *Check now*, open for about 8 seconds and closing for about 19
+  more. The log has one request for each.
+- **Closing the main window** ended the process by itself, with the log's `stop`
+  line, in this run and in a second one of 6 seconds.
+- **The label window was closed from outside**, by a mistake of the operator's: a
+  close request meant for the main window reached it. The app logged that the window
+  was gone, its status line said `! Can't show the labels: get_webview_window
+  failed.`, and it did not bring the window back in the 31 seconds until it was closed
+  itself. Labels were shown again after a new start. Whether a player can close that
+  window is not established, nor whether the app would have brought it back later.
+- **CPU of the watch's thread** with this list open and left alone: 0.906, 1.000 and
+  0.953 s in three minutes, each with 117 copies of the list and no OCR. That is more
+  than the 0.656 to 0.672 s of Live 2; why is not established. The switches were moved
+  in the last two of the three.
+
+**Limits of the instruments.** The poll sees the app's own process and not WebView2's,
+whose connections were not measured for this app, and could miss a connection shorter
+than its step of about a fifth of a second. The values, and what the labels said after the first screenshot,
+are from the log, the label window's text and the owner's word; no screenshot has them.
+The second run was not polled.
+
+**Not tried**: another hour, so no second price request was seen; a price request at a
+start; an automatic check; an install; a failed request; a list of another length;
+another size of the game's window; another league.

@@ -127,8 +127,12 @@ What the app does with a release, in order:
 
 A failed or cancelled install deletes the staging file and leaves the
 running exe where it was. Every step writes one `updates:` line to the app's
-diagnostic log (each guide's Command reference lists them); no line holds a
-URL, a query or anything of GitHub's answer.
+diagnostic log (each guide's Command reference lists them). No line holds a
+URL or a query. Of GitHub's answers a line can hold the version they name,
+the status of one the app cannot use (`GitHub answered 500`) and, when an
+install fails over the exe's size, the size the release lists and how much
+arrived. `ep-update` writes the words of all of these, so this is the same in
+all four apps.
 
 ## The threat model
 

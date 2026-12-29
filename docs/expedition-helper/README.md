@@ -18,10 +18,10 @@ downloads as `Expedition.Helper.exe`. There is no installer: run the file. A new
 version installs from the app ([Overview](#overview)). To build it yourself, see
 [Working on the app](#working-on-the-app).
 
-The app was tried in the game in one session, on 2026-12-29
-([what it showed](expedition-helper-research.md) § "Live 2"), before *Get prices*
-and the section *Updates* were built. What it did not show is under
-[Known limitations](#known-limitations).
+The app was tried in the game in two sessions, both on 2026-12-29: an hour with the
+labels, and a few minutes with *Get prices* and *Check now*
+([what they showed](expedition-helper-research.md) § "Live 2" and § "Live 3"). What
+they did not show is under [Known limitations](#known-limitations).
 
 - UI design, with every word on a label or a line: [`ui-design.md`](ui-design.md);
   its reviews: [before the pages](design/review-direction.md),
@@ -266,8 +266,9 @@ switch is off, it copies nothing. Otherwise it looks twice a second:
   it is gets read once. While labels are up the app also asks Windows for the
   mouse pointer's place ten times a second.
 
-**Measured on the running app** (2026-12-29, one session on the owner's PC, the game
-2560 × 1440; [research](expedition-helper-research.md) § "Live 2"):
+**Measured on the running app** (2026-12-29, on the owner's PC, the game 2560 × 1440;
+[research](expedition-helper-research.md) § "Live 2", and § "Live 3" for the row that
+names it):
 
 | What the app was doing | CPU time in a minute | Read from |
 |---|---|---|
@@ -275,6 +276,7 @@ switch is off, it copies nothing. Otherwise it looks twice a second:
 | *Label the combinations* off | 0 s | the same, the next minute |
 | Looking, no list open | 0 to 0.094 s, 0.047 s on average | its watch thread, 30 minutes of the log |
 | A list open and left alone | 0.66 to 0.67 s, 1.1 % of one core, no OCR | the same, 3 minutes |
+| The same in Live 3, with another list; why it took more is not established | 0.91 to 1.0 s, 1.5 to 1.7 % of one core, no OCR | the same, 3 minutes |
 | A list of 19 rows open and scrolled through | 1.1 s, with 10 OCR calls | the same, one minute |
 | Another window in front | 0 to 0.016 s, no copies | the same, 3 minutes |
 
@@ -483,14 +485,20 @@ already exists, only its assets are replaced.
 
 ## Known limitations
 
-- **Tried in one session only**, of an hour, on one PC. Not seen there: `Best`
-  alone, since every list photographed had a row without a price; a label for more
-  than one of an item, which only the log has; and the labels when *Label the
-  combinations* is turned off with a list open. The values were compared with the
-  prices the app had loaded, not with what the items sold for.
-- **The switch *Get prices*, the labels without prices and the section *Updates*
-  came after that session** and were not tried in the game. Tests hold them, with
-  GGG and GitHub played by the tests.
+- **Tried in two sessions only**, of an hour and of six and a half minutes, on one
+  PC. A plain `Best`, and the value of more than one of an item, were up in the
+  second one but not photographed. Not tried: turning *Label the combinations* off
+  with a list open. The values were compared with the prices the app had loaded, not
+  with what the items sold for.
+- ***Get prices* and *Check now* were tried once**, with one list of two rows, in one
+  league and within one hour of prices. Not tried in the game: a price request in a
+  later hour or at a start, one that fails, and an automatic update check. Tests hold
+  them, with GGG and GitHub played by the tests.
+- **If the label window is closed from outside, the labels are gone**, and the status
+  line says `! Can't show the labels: get_webview_window failed.` It happened once, by
+  a mistake in a test; the app did not bring the window back in the 31 seconds before
+  it was closed too, and a new start showed labels again. Whether a player can close
+  that window is not established.
 - **Windows' display scale above 100 %.** The labels grow with it and the game's
   rows do not. When two neighbouring rows both need two lines (a tag, or a reason
   under `No price`) and have no room for them, no label shows at all; the status
