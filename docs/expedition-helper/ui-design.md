@@ -2,15 +2,19 @@
 
 Expedition Helper has two windows: **labels** over the game, one beside each
 Runeshape combination while the list of an Expedition Remnant is open, and one
-ordinary **main window** with the switch, the league, where the prices are from
-and the last list in words. The labels answer one question, *"which of these is
-worth the most, and how sure is that?"*; the main window answers *"is it
-working, with which prices, and what did the last list hold?"*.
+ordinary **main window** with the switches, the league, where the prices are
+from, the last list in words and the updates. The labels answer one question,
+*"which of these is worth the most, and how sure is that?"*; the main window
+answers *"is it working, with which prices, and what did the last list hold?"*,
+and holds the two switches that allow the app its requests.
 
 The direction was written before the pages, and the pages are built to it. Its
 critique, the alternatives and what was decided:
 [`design/review-direction.md`](design/review-direction.md); the audit of the built
-pages: [`design/review-pages.md`](design/review-pages.md). The product brief:
+pages: [`design/review-pages.md`](design/review-pages.md). The prices switch, what
+is said while it is off, and the updates section came after both, the same way,
+direction first: [`design/review-release.md`](design/review-release.md). The
+product brief:
 [`PRODUCT.md`](../../apps/expedition-helper/PRODUCT.md); the guide:
 [`README.md`](README.md). The labels start from
 Crafting Helper's reveal badges
@@ -33,6 +37,10 @@ and what it did not is under § "Not established".
   and a heavier edge. Unread rows and failures are told by words.
 - **Every row gets an answer.** A row with no price says why: an empty place
   would look like a bug, or like "worth nothing".
+- **Nothing is sent without permission.** Two switches, both off until the player
+  turns them on, allow the app's requests: prices from GGG, the update check from
+  GitHub. Beside each stands who is asked and when. Apart from them only a button
+  the player presses sends anything.
 - **The game comes first.** No label covers the reward text, the rune tiles or
   the game's tooltip; no click or key is taken from the game; nothing moves.
 
@@ -145,14 +153,22 @@ one.
 
 | State | A row with an exchange id | The note |
 |---|---|---|
+| Prices are off, as they are until the player turns them on | `No price` | `Prices are off:` / `turn on in Expedition Helper` |
 | Prices asked for, not in yet | `No price yet` | `Asking for prices` |
 | The request failed | `No price` | `No prices this time:` and the short reason |
 | The hour's answer holds no trades for the league: it does not name it, or names it without trades | `No price` | `No prices this time:` / `none for this league` |
 | The PC's clock reads a time before the first hour the app asks for, so nothing was sent | `No price` | `No prices this time:` / `PC clock is behind` |
 
-A row without an exchange id keeps its own reason in all four, and an
+A row without an exchange id keeps its own reason in all five, and an
 unread row its own words. The shared reason is said once, in the note, not on
 every label. When the prices arrive, the values replace the words in place.
+
+**With prices off no price is used anywhere**, not even one the app holds from
+before the switch was turned off: no value, no tag, no `few trades`. Looking,
+reading and labelling go on under *Label the combinations*. The labels then name
+no best row, and the note is where the player learns why, beside the list. Turned
+off with a list open, the values give way to `No price` in place, and come back in
+place.
 
 The short reasons:
 
@@ -200,9 +216,11 @@ figures. At scale 1:
   `Highest known`, `Equal highest known` or `under 0.1 Exalted`. Measured in
   the theme's font, with 9 px of padding a side: the widest words of the first
   group need 95 px, of the second 175 (`under 0.1 Exalted, few trades`), and
-  the longest ordinary note 151. In a box of 160 px that ordinary cheap row
-  would shrink the whole set, the 12 px one to less than 12 px. The built page
-  measures the same ([review](design/review-pages.md) § "The longest words").
+  the longest ordinary note 151, the one for prices turned off 172. In a box of
+  160 px that ordinary cheap row would shrink the whole set, the 12 px one to
+  less than 12 px. The built page measures the same
+  ([review](design/review-pages.md) § "The longest words"); the note for prices
+  turned off was measured in the direction's mock.
 - The box is fixed by the kind of words, because Rust places the labels before
   the page draws them. Words that outgrow it all the same are drawn at the
   size that fits, one factor for the set, as on the reveal badges; `12500
@@ -300,7 +318,7 @@ Both are kept as they are. The guide has the others
 
 ### Label states
 
-One view fixture and one preview each.
+One view fixture, `labels-<state>.json`, and one preview each.
 
 | State | What it shows |
 |---|---|
@@ -314,13 +332,14 @@ One view fixture and one preview each.
 | `no-ids` | rows without an exchange id, each with its own reason, no tag, no note |
 | `waiting` | `No price yet` on each row but one without an exchange id, `Asking for prices` |
 | `no-prices` | `No price`, the note with a short reason |
+| `prices-off` | `No price`, one row with its own reason, the note `Prices are off:` / `turn on in Expedition Helper`, no tag |
 | `tight` | rows 45 px apart: the 12 px set |
 | `away` | nothing: the pointer is on the list |
 
 ## Main window
 
 `index.html`, titled "Expedition Helper", in the taskbar, one instance.
-480 × 680 by default, resizable, usable from 400 × 480. Exile draws the steel
+480 × 720 by default, resizable, usable from 400 × 480. Exile draws the steel
 frame flush with the window's edges, 48 px corners, over the masonry; nothing
 is painted over the frame's art. Title, status line and foot stay; the middle
 is the one part that scrolls. Two exceptions, from the audit of the built pages
@@ -331,25 +350,143 @@ to plain ones. From the top:
 
 1. **Expedition Helper** (`h1`), and under it the **status line**: what the app
    is doing now, or what keeps it from working.
-2. **Label the combinations**: the switch, on by default. Help: "When a list
+2. **Label the combinations**: a switch, on by default. Help: "When a list
    opens at an Expedition Remnant. Off: the app does not look at the screen."
-3. **League**: a native select. It offers the leagues of the answer, and always
-   the saved one. A change re-prices the last list and the labels from the
-   answer already held.
-4. **The prices line**, under the league: the hour, its date and its age. Under
-   it, the help "Asked for once, at the start, from GGG's exchange data
-   (web.poecdn.com)."
-5. **Last list** (`h2`): the last list read, in words. This is the way to read
+3. **Get prices**: a switch, off by default (§ "The prices switch"). Help: "Asks
+   GGG's public exchange data (web.poecdn.com) when turned on, then once at each
+   start. Sends nothing about you, the game or the screen."
+4. **League**: a native select. It offers the leagues of the answer, and always
+   the saved one; with prices off, the saved one alone. A change re-prices the last
+   list and the labels from the answer already held, and sends nothing.
+5. **The prices line**, under the league: that prices are off, or the hour, its
+   date and its age, or why there are none.
+6. **Last list** (`h2`): the last list read, in words. This is the way to read
    it without the labels.
-6. The foot: **Theme**, a native select, Exile or Claude; the version; "Created
-   by ST4H".
+7. **Updates** (`h2`): the switch *Automatically check for updates*, off by
+   default, and *Check now* (§ "Updates").
+8. The foot: **Theme**, a native select, Exile or Claude; the version, and a newer
+   one when a check found it; "Created by ST4H".
 
-2 to 4 are one section, 5 the other; in Exile each is a panel, black at 45 %
-with a fine steel edge. Every control saves itself. Text is `--size-row` for
-the status, control labels and result, `--size-step` for help and rows,
-`--size-caption` for column heads and the foot, each on its token's line
-height. Titles are in the theme's caps face, 13 px or more. No updates section:
-this version does not check for updates.
+2 to 5 are one section, 6 the next, 7 the last; in Exile each is a panel, black at
+45 % with a fine steel edge. Every control saves itself. Text is `--size-row` for
+the status, control labels and result, `--size-step` for help, rows and the update
+lines, `--size-caption` for column heads and the foot, each on its token's line
+height. Titles are in the theme's caps face, 13 px or more.
+
+**The switches do not depend on each other.** *Label the combinations* says
+whether the app looks at the screen, *Get prices* whether it asks GGG,
+*Automatically check for updates* whether it asks GitHub by itself. Each works, and
+says what it says, whatever the others are.
+
+**Why 720 high.** Scrolled to its top, the window shows a list of seven priced
+rows whole. Drawn in the direction's mock, the seventh row then ends 58 px above
+the edge of the part that scrolls in Exile and 100 in Claude, and the heading
+*Updates* shows below, which tells that there is more. With the line under a
+qualified result it ends 38 and 82 px above; at 680 that line would cut the seventh
+row by 2 px in Exile. On a first start everything fits without scrolling.
+
+### The prices switch
+
+Off until the player turns it on; a settings file without it, from a version
+before the switch, means off. It stands above the league and the prices line
+because it governs both.
+
+**When a request goes out**, one at most at any time:
+
+- when the switch is turned on, unless the app already holds the answer for the
+  hour it would ask for, or GGG has asked it to wait, or sent something it could not
+  read, for that same hour;
+- once at each start, with the switch on.
+
+Nothing else sends one: no timer, no league, no list, no other setting. So the
+help's "when turned on" is the most it can be. Turned off and on within the hour,
+the answer held is used again at once; after a newer hour is out, off and on asks
+for that one. Turned off while a request is out, the answer is kept and not shown.
+
+With prices off:
+
+- the prices line says so in the primary colour, without `!`: nothing went wrong.
+  It names the switch, in quotes, for a player who came from the note beside a list;
+- the league stays where it is, with the saved league alone: the others' names come
+  with GGG's answer, and the line says that too;
+- the status line is what it would be with prices on. It tells about looking.
+
+### Updates
+
+The shared update flow ([`app-updates.md`](../app-updates.md)), in the words and
+states of the sister apps, below the last list: it is looked at rarely, and may be
+scrolled to. From the top:
+
+1. **Automatically check for updates**: a switch, off by default. Help: "Asks
+   GitHub whether a newer version is out: when turned on, at each start, then once a
+   day. Downloads nothing until you press the install button. Off: contacts GitHub
+   only when you press a button here." The help leaves out one thing the guide has
+   to say: after an automatic check that failed, the next one is an hour later.
+2. **The check's line**, and under it **the install's line** when it has one, as
+   the two tables below give them. An available version's line has 500 weight. A
+   failure starts with `!`, in the warning colour, and its wrapped lines hang after
+   the mark.
+3. **The download**, only while one runs: a flat bar, the numbers (`6.7 MB of
+   12.3 MB`) and **Cancel**, in one row that may wrap. If the size is not known
+   there are the numbers of what came and no bar.
+4. **The buttons**: the install's own first, when there is one, then **Check now**,
+   which is always there.
+
+| Check | Line |
+|---|---|
+| `idle` | `Not checked yet.` |
+| `checking` | `Checking for updates…` |
+| `up-to-date` | `You have the latest version (1.0.0).` |
+| `available` | `Expedition Helper 1.1.0 is available. You have 1.0.0.` |
+| `no-release` | `No Expedition Helper release is published yet.` |
+| `failed` | `! Could not check for updates: <reason>.` A newer version already known stays, with its button |
+
+| Install | Line | Button |
+|---|---|---|
+| `none`: no newer version is known | none | none |
+| `ready` | none | **Install 1.1.0 and restart**, the primary one |
+| `unsigned` | `1.1.0 is available but cannot be installed: the release is not signed.` | none |
+| `downloading` | `Downloading Expedition Helper 1.1.0…` | **Cancel**, beside the bar |
+| `verifying` | `Checking the signature of Expedition Helper 1.1.0…` | none |
+| `restarting` | `Expedition Helper 1.1.0 is installed. Restarting…` | none |
+| `failed` | `! Could not install Expedition Helper 1.1.0: <reason>.` | **Try again**, the primary one |
+
+The lines, the reasons and the label of the install button are `ep-update`'s, the
+same in all the apps that update themselves. The reasons:
+
+- of a check: `GitHub did not answer in time`, `GitHub could not be reached`, `the
+  connection to GitHub was not secure`, `GitHub's answer was too large`, `GitHub's
+  answer could not be read`, `GitHub refused the check for now (rate limit), try
+  again later`, `GitHub answered 500`, `the request failed (error 12345)`, `the
+  request stopped unexpectedly`, `this build cannot check for updates`;
+- of an install: a request's again, or what is wrong with the download (`the
+  download ended early`), the signature (`the update is signed with another key`),
+  the app's folder (`the app's folder cannot be written (permission denied)`) or
+  the exchange of the two files (`the new version could not be put in place
+  (permission denied)`). `ep-update` holds the whole list (`check.rs`,
+  `signature.rs`, `swap.rs`, `updater.rs`).
+
+How they behave:
+
+- **Nothing is downloaded before the install button is pressed**, and that button
+  says that the app restarts. No link and no button opens a web page.
+- ***Check now* rests** while a check or an install runs, and the install button
+  while a check runs. A resting button keeps its place, its words and the focus, is
+  announced as unavailable (`aria-disabled`), and a press sends nothing. It is drawn
+  in `--color-text-secondary` on the plain button's ground, with
+  `--color-panel-divider` for its edge; the line above says what is going on. The
+  family's disabled colours are not used: their words would have 2.3:1 in Exile.
+- ***Cancel* is beside the bar and not where the install button was**, so a second
+  click on that button cannot stop what the first one began. If the button with the
+  focus goes away, the focus moves to *Check now*, which is resting then.
+- **A newer version is said in the foot too**, which never scrolls away:
+  `Version 1.0.0, 1.1.0 is available`. Under a long list the section is out of sight.
+  Nothing about an update is ever said beside the game's list.
+
+The buttons are the family's, `--size-button` high (28 px in Claude, 32 in Exile):
+plain ones on `--color-action-secondary-bg`, the primary one on
+`--color-action-primary-bg` at 700 weight, one primary at most. The bar is 8 px
+high, `--color-edit-accent` on `--color-panel-sunken`.
 
 ### Last list
 
@@ -361,10 +498,14 @@ this version does not check for updates.
   as on its label. Right, the value; under it `few trades` or the reason.
 - An unread row keeps its place: `Row 4: can't read this one`, in the warning
   colour. Rows are counted from the first one seen.
+- With prices off, or not in, each row keeps its place and says `No price` or `No
+  price yet`, as on its label.
 - It stays when the panel closes and is replaced by the next list. It shows
   while the labels are away, have no room, or stand over a game on another
   screen.
-- Seven rows fit at the default size without scrolling.
+- Seven priced rows show at the default size without scrolling: with the window
+  at its top, the seventh ends above the edge of the part that scrolls. *Updates*
+  follows below and may be scrolled to.
 
 ### Words
 
@@ -376,19 +517,29 @@ this version does not check for updates.
 | Status, the last look that worked saw no list | `Ready: no list seen. Open one at an Expedition Remnant.` |
 | Status, a list is open and its first read under way, 5 seconds at most. It stays while the pointer has been on the list since before any label was shown in this run | `Reading the list.` |
 | Status, labels up or away | `5 labels beside the list; they step aside for the mouse.`; one: `1 label beside the list; it steps aside for the mouse.` |
-| Status, no room | `No room for the labels: the values are below.` |
+| Status, no room | `No room for the labels: the last list is below.` True without prices too |
 | Status, the app cannot look or read | § "When the app cannot look or read" |
+| Prices, off | `Prices are off. Turn on "Get prices" for values and other leagues.` |
 | Prices, asked | `Asking GGG's exchange data for the hour to 15:00 UTC, 2026-12-28.` |
 | Prices, in | `Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.`; the age counts from the hour's end, in whole hours, then days |
-| Prices, failed | `! No prices: <reason>. The app asks again the next time it starts.`, in the warning colour |
-| Prices, the PC's clock reads a time before the first hour the app asks for; nothing is sent | `! No prices: this PC's clock is behind the first hour the app asks for. Set the clock, then start the app again.`, in the warning colour |
-| Prices, none for the league | `! No prices for <league>: GGG's data for the hour to 15:00 UTC, 2026-12-28 holds no trades for it. The app asks again the next time it starts. If you play in another league, pick it above.` |
+| Prices, no answer | `! No prices: no answer from GGG. The app asks again at its next start, or when you turn prices off and on.`, in the warning colour |
+| Prices, GGG asked to wait, or sent something else than the feed's answer | `! No prices: GGG asked to wait. The app asks again at its next start, or when you turn prices off and on in an hour.`, in the warning colour; the other with `answer not understood` |
+| Prices, the PC's clock reads a time before the first hour the app asks for; nothing is sent | `! No prices: this PC's clock is behind the first hour the app asks for. Set the clock, then turn prices off and on.`, in the warning colour |
+| Prices, none for the league | `! No prices for <league>: GGG's data for the hour to 15:00 UTC, 2026-12-28 holds no trades for it. If you play in another league, pick it above. The app asks again at its next start, or when you turn prices off and on in an hour.`, in the warning colour |
 | Result, best | `Best: 10x Divine Orb, 10 Divine.` |
 | Result, tie | `Equal best: <reward> and <reward>, 1.25 Divine each.` |
 | Result, qualified | `Highest known: <reward>, 1.25 Divine.` (`Equal highest known: …`), then `2 rows have no price and 1 row did not read, so none is marked best.`; `More rows were not seen, so …`; `There may be more rows, so …` |
 | Result, one row | `One row: <reward>, 45 Exalted.` |
 | Result, none priced | `No row has a price.` |
+| Result, none priced because prices are off: a row has an exchange id | `No row has a price: prices are off.` |
 | Nothing read yet | `None read yet. The next list you open is written here, with every value the labels show.` |
+| Nothing read yet, prices off | `None read yet. The next list you open is written here, without values while prices are off.` |
+| Update lines | § "Updates" |
+
+**A failure line says what really brings the next request** (§ "The prices
+switch"). `in an hour` is always enough, because the app asks for whole hours: an
+hour later a newer one is out. Until then turning prices off and on sends nothing,
+so the line does not send the player to try it at once.
 
 The status line does not change when the labels step aside: it would flicker
 with every move of the mouse. The app never switches league by itself, and
@@ -461,18 +612,49 @@ fit); and for the app that cannot look or read, `no-ocr`, `call-failed`,
 without a known place and the watch's end have none: the page draws them as it
 does `black-copies`, in other words.
 
+For the prices switch, two more, by their fixtures' full names:
+
+| State | What it shows |
+|---|---|
+| `window-prices-off` | a first start: prices off, nothing read, `Ready` |
+| `window-prices-off-list` | prices off, a list read: `No price` on each row, `No row has a price: prices are off.` |
+
+And for the updates section one per state, `window-updates-<state>`, each drawn
+over the view of `window-prices-off`, its own part in
+`fixtures/app-settings/<state>.json`:
+
+| State | Check | Install |
+|---|---|---|
+| `window-updates-idle` | not checked yet | none |
+| `window-updates-checking` | checking, *Check now* resting | none |
+| `window-updates-up-to-date` | the latest version | none |
+| `window-updates-available` | 1.1.0 is available, in the foot too | the install button |
+| `window-updates-no-release` | no release published | none |
+| `window-updates-failed` | `!` and the reason, 1.1.0 still known | the install button |
+| `window-updates-install-unsigned` | available | the line, no button |
+| `window-updates-install-downloading` | available | the bar, the numbers, *Cancel*; *Check now* resting |
+| `window-updates-install-verifying` | available | the line; *Check now* resting |
+| `window-updates-install-restarting` | available | the line; *Check now* resting |
+| `window-updates-install-failed` | available | `!` and the reason, *Try again* |
+
 ## Accessibility
 
-- Native controls (checkbox with `role="switch"`, select, table), each with a
-  visible label, 28 px high or more, with the theme's focus ring.
-- The status line and the last list's result are the window's two polite live
-  regions. The rows are not announced; the table is there to be read.
+- Native controls (checkbox with `role="switch"`, select, button, progress,
+  table), each with a visible label or, for the bar, the name "Download", 28 px
+  high or more but for the bar, with the theme's focus ring. Each switch is
+  described by its help.
+- The window has four polite live regions: the status line, the prices line, the
+  last list's result, and the update lines. The prices line is one because it is the
+  answer to the switch above it. The rows and the download's numbers are not
+  announced; they are there to be read.
 - The labels take no focus and are not announced. Everything they say is in the
   last list, which follows Windows' text size setting, as the labels cannot.
 - Text contrast at least 4.5:1 (measured on the built pages: 6.4:1 at the least on
   a label, 7.6:1 in the main window), no text under 12 px but for the case in
-  § "Sizes", usable at text 200 %.
-- No motion beyond the family's 120 ms control transitions, none under
+  § "Sizes", usable at text 200 %. Of the new controls, computed: 6.8:1 at the least,
+  a resting button in Exile.
+- No motion beyond the family's 120 ms control transitions, so no bar that runs
+  back and forth for a download of unknown size; none under
   `prefers-reduced-motion`, and none on the labels.
 
 ## Not established
@@ -506,10 +688,14 @@ Open:
 | Whether the small area can come back black with nothing wrong (a loading screen, a dark map). The line for it showed once in the session, for two seconds; what the game showed then was not noted (§ "Live 2") | how often the line for black copies shows without cause; its words are true either way | not planned; a known limit until seen again |
 | Whether one answer of the feed lists everything that traded in its hour | no words here: a reward or a league missing from the answer is said to be missing from the data (§ "Why a row has no price") | not planned; [`rewards-data.md`](rewards-data.md) § "Not established" |
 | How the labels that the shots do not hold look over the game: `Best` alone, the two for a tie, `few trades`, and the ones before the prices came or without any. Only the previews and the page tests show them | nothing but their look; they share the form of the ones seen | not planned |
+| How the note for prices turned off looks over the game. Only its mock was seen, over flat colours | nothing but its look; it has the form of the notes that were | the first session with the switch |
+| An update installed by the running app. None of the family's apps has run one from a real release ([`app-updates.md`](../app-updates.md)) | the lines from `verifying` on, and the restart; `ep-update`'s tests hold the steps | the second release of the app |
 | Whether the labels leave when the switch is turned off with a list open. No list was open when it was (§ "Live 2") | nothing drawn; `eh-app`'s tests hold it (`nothing_is_copied_with_the_switch_off`) | not planned |
 
 ## Not in this version
 
 Which runes a row needs or whether you own them, the price of one, a price
-history, the Runeshape Tome, labels on vendors or items, a hotkey, a size
+history, prices asked for on a timer or kept from one start to the next, a button to
+refresh them, updates installed without a press, word of an update beside the
+game's list, the Runeshape Tome, labels on vendors or items, a hotkey, a size
 setting for the labels, and any motion.
