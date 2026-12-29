@@ -183,6 +183,10 @@ first try, `replaced`.
   2026-12-29, at 11:38:19 UTC. The answer had status 200 and held 4,317 markets,
   3,507 of them in `Conquerors of Wraeclast`. The body was not saved, and its size
   and cache headers were not noted.
+- `measured` (the app's own log, one answer): in a later session that day it asked
+  for the hour `1798549200` (2026-12-29 13:00 UTC, ended) at 15:36:17 UTC. The
+  answer had status 200 and held 4,869 markets, 3,894 of them in the league chosen
+  ([Live 3](../expedition-helper/expedition-helper-research.md#live-3)).
 - `not established`: whether 5,000 is a cap that cuts the list. A round number
   twice suggests one and does not prove it, an hour with fewer markets fits a cap
   as well as none, and the reading of GGG's reference

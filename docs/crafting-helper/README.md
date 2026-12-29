@@ -1572,7 +1572,10 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
     and at every start one `updates: cleanup: ...` line
     (`removed Crafting Helper.exe.old` when an install left one, the
     running exe's name with `.old`). No line
-    holds a URL or anything of GitHub's answer.
+    holds a URL. Of GitHub's answers a line can hold the version they name,
+    the status of one the app cannot use and, when an install fails over the
+    exe's size, the size listed and how much arrived
+    ([`docs/app-updates.md`](../app-updates.md)).
   - `stop` when the app quits.
 
   Rotated at 1 MB into `diag.log.1`.

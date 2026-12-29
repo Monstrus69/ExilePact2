@@ -670,7 +670,10 @@ named, or `none`. The lines to look for when a quest did not advance:
   the new exe did not start (<error>)`, `error: restart: the app's own path
   is unknown`, `error: the app's own path is unknown (<error>); updates
   cannot be installed` and `error: the update cleanup thread did not start:
-  <reason>`. Nothing of GitHub's answer, and no URL, is ever logged.
+  <reason>`. No URL is ever logged. Of GitHub's answers a line
+  can hold the version they name, the status of one the app cannot use and,
+  when an install fails over the exe's size, the size listed and how much
+  arrived ([`docs/app-updates.md`](../app-updates.md)).
 - `quit: from the tray` or `quit: the window was closed`: the first quit
   request (a second writes nothing), followed by the `stop: ...` line of
   the shutdown. With the screen reader running, that line names it too

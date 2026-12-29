@@ -139,8 +139,11 @@ holds and not what was traded or what a reward is worth
   cost a value and not show a wrong price.
 - **Whether poe2db lists every reward**, or the ones the current patch offers.
 - **Whether the feed's answer is complete.** This hour held exactly 5,000
-  markets, and so did the hour 1798470000 read earlier the same day. A round
-  number twice may be a cap that cuts the list, so "not listed" is not proof
+  markets, and so did the hour 1798470000 read earlier the same day. The
+  hour 1798549200 (2026-12-29, 13:00 to 14:00 UTC), which the app asked for in
+  [research](expedition-helper-research.md) § "Live 3", held 4,869. A round
+  number twice may be a cap that cuts the list, and an hour below it fits a cap
+  as well as none, so "not listed" is not proof
   that an item cannot be sold. A cut could also take one of an item's markets
   and leave the others: its price would then rest on a part of its trades, and
   nothing would show it.

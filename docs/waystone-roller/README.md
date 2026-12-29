@@ -171,7 +171,10 @@ A build makes `target/release/Waystone Roller.exe`; a release download is
     known (<error>); updates cannot be installed`, `updates: cleanup did
     not start (<error>)`, `error: the update check thread did not start:
     <error>` and `error: the update ticker did not start: <error>`. No line
-    holds a URL or anything of GitHub's answer.
+    holds a URL. Of GitHub's answers a line can hold the version they name,
+    the status of one the app cannot use and, when an install fails over the
+    exe's size, the size listed and how much arrived
+    ([`docs/app-updates.md`](../app-updates.md)).
   - `stop` when the app quits.
 
   Rotated at 1 MB into `diag.log.1`.
@@ -364,7 +367,8 @@ HTML, no value ranges. To refresh it, see "Working on the app".
 - **What it writes**: `settings.json` and `diag.log` in its folder
   (Command reference). The log holds the shortcut, the copied search strings,
   refusals, the paste lines and the `updates:` lines; nothing about your account or
-  character, and nothing of GitHub's answers. An install also writes beside
+  character, and of GitHub's answers only what the Command reference
+  names. An install also writes beside
   the exe: `<exe>.download` while it downloads (deleted when the install
   fails or is cancelled) and `<exe>.old`, the replaced exe, which the next
   start removes. Both take the running exe's own name, so a build that runs
