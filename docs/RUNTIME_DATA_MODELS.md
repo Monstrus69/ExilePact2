@@ -1251,10 +1251,19 @@ each was read, the margins and the tests:
 - **Panel** (measured): parchment docked left, to an uneven right edge at
   784-793, from about 44 down to 1039. Its art is the same in every list.
 - **Rows** (measured): drawn from y 198 to 918 and cut off there, x 68 to 723.
-  With five runes or fewer the reward stands beside them, the row is 52 high and
-  the next 63 on. With six or more it stands on a line below them, 97 high and
-  108 on. The first row of a list at its start is at 203; the last one of a list
-  at its end stops at 912.
+  The first row of a list at its start is at 203; the last one of a list at its
+  end stops at 912. Two heights were seen:
+  - *Low*, 52 high and the next row 63 on, the reward beside the runes: every row
+    seen with three to five runes. All of them had short rewards, 203 wide at
+    most, where five runes leave about 378.
+  - *High*, 97 high and the next row 108 on, the reward on a line below the runes:
+    every row seen with six to nine, rewards 183 to 361 wide. With six and seven
+    runes it stood below even where it would have fitted beside them.
+
+  What decides between the two is **not established**: the number of runes alone,
+  or also whether the reward fits. So do not take five runes or fewer to mean a
+  low row; a long reward there was not seen, and it may stand below the runes or
+  make a row of a third height.
 - **Runes** (measured): tiles 45 wide, the first at x 76, each next 54 on, 3 below
   the row's top.
 - **Reward text** (measured): dark, right-aligned, ending at about 715. Its
@@ -1279,5 +1288,6 @@ each was read, the margins and the tests:
   other captions are not used by the reader and are not copied here.
 - Not established: a client narrower than 16:9 or lower than 1080, another UI
   brightness or HDR, the Tome's other tabs, a quantity of two digits, a gem,
-  unique or quest row, a list that changes while it is open, and other client
-  languages.
+  unique or quest row, a row with five runes or fewer and a reward wider than 203,
+  a row with fewer than three runes or more than nine, a list that changes while
+  it is open, and other client languages.
