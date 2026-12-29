@@ -2,17 +2,17 @@
 names the releases the release tooling makes, and checks them with the
 owner's key.
 
-The three apps take their update code from this workspace: `ep-net`, the
+The four apps take their update code from this workspace: `ep-net`, the
 only network code of any of them, and `ep-update`, the check, the signature
 check and the swap of the running exe. Its third crate, `ep-prices`, is the
 rule from one hour of GGG's exchange data to a price, taken by the apps that
 show prices and by neither the quest tracker nor the waystone roller. Each
 app's own guard
 (`tests/test_quest_tracker_network.py`, `tests/test_waystone_roller_guard.py`,
-`tests/test_crafting_helper_guard.py`) pins what that app reaches; this file
-pins what the shared crates are, by reading files only (no build, no
-network), because a mistake here reaches every app at once and an install
-runs whatever these crates accept.
+`tests/test_crafting_helper_guard.py`, `tests/test_expedition_helper_guard.py`)
+pins what that app reaches; this file pins what the shared crates are, by
+reading files only (no build, no network), because a mistake here reaches
+every app at once and an install runs whatever these crates accept.
 
 `OneNetworkCrate`:
 
@@ -31,10 +31,11 @@ runs whatever these crates accept.
 `ReleaseContract`:
 
 - `ep-net`'s release-list path and download path prefix are those of the
-  repository the three `release.py` modules name (`REPO_URL`), and its
-  three tag prefixes are their `TAG_PREFIX`es, as are those of
-  `ep-update`'s `QUEST_TRACKER`, `WAYSTONE_ROLLER` and `CRAFTING_HELPER`
-  products;
+  repository the four `release.py` modules name (`REPO_URL`), and its
+  four tag prefixes are their `TAG_PREFIX`es, as are those of
+  `ep-update`'s `QUEST_TRACKER`, `WAYSTONE_ROLLER`, `CRAFTING_HELPER` and
+  `EXPEDITION_HELPER` products; a product missing from either crate's
+  source, or misnamed there, is an offence, tried on each of the four;
 - the two crates agree on each product's exe name and on the signature
   suffix, `.minisig`, the asset the release workflows publish beside each
   exe;
@@ -43,7 +44,8 @@ runs whatever these crates accept.
   included, becomes one dot): the name its Collect step copies the built
   exe (`mainBinaryName` and `.exe`) to, or the built name when it keeps
   it. The crafting helper builds `Crafting Helper.exe` and fetches
-  `Crafting.Helper.exe`; the quest tracker builds `Quest Tracker.exe` and
+  `Crafting.Helper.exe`, and the expedition helper does the same under its
+  own name; the quest tracker builds `Quest Tracker.exe` and
   its workflow copies it to `quest-tracker.exe`, the name 0.1.x installs
   fetch; the waystone roller keeps its kebab name;
 - a download's one redirect may go to exactly two hosts,
@@ -66,7 +68,8 @@ runs whatever these crates accept.
   (`=`) and equals the quest tracker's, except `minisign-verify =0.2.5`,
   the one crate no app carried before, at the version the quest
   tracker's lock holds; the members take every dependency with
-  `workspace = true` and none depends on a `qt-*`, `wr-*` or `ch-*` crate.
+  `workspace = true` and none depends on a `qt-*`, `wr-*`, `ch-*` or `eh-*`
+  crate.
 
 Every matcher runs on a synthetic offender (and a clean source) first, so a
 matcher that sees nothing cannot pass, and every walk must find files. Rust
@@ -91,6 +94,7 @@ from tests import test_quest_tracker_network as qtnet  # noqa: E402
 from tools.quest_tracker import release as qt_release  # noqa: E402
 from tools.waystone_roller import release as wr_release  # noqa: E402
 from tools.crafting_helper import release as ch_release  # noqa: E402
+from tools.expedition_helper import release as eh_release  # noqa: E402
 
 SHARED = qtnet.SHARED
 NET_CRATE = qtnet.NET_CRATE
@@ -114,11 +118,12 @@ MEMBERS = {
 QT = ROOT / "apps" / "quest-tracker"
 WR = ROOT / "apps" / "waystone-roller"
 CH = ROOT / "apps" / "crafting-helper"
+EH = ROOT / "apps" / "expedition-helper"
 QT_MANIFEST = QT / "Cargo.toml"
 QT_LOCK = QT / "Cargo.lock"
-GLUES = [QT / "src-tauri", WR / "src-tauri", CH / "src-tauri"]
+GLUES = [QT / "src-tauri", WR / "src-tauri", CH / "src-tauri", EH / "src-tauri"]
 # The prefix of every app's own crates, none of which a shared crate takes.
-APP_CRATE_PREFIXES = ("qt-", "wr-", "ch-")
+APP_CRATE_PREFIXES = ("qt-", "wr-", "ch-", "eh-")
 
 # The local packages of the shared lock: its three members, and the one of
 # them the quest tracker does not take.
@@ -138,6 +143,7 @@ PRODUCTS = [
     ("quest tracker", qt_release, "QUEST_TRACKER_TAG_PREFIX", "QUEST_TRACKER_EXE", "QUEST_TRACKER"),
     ("waystone roller", wr_release, "WAYSTONE_ROLLER_TAG_PREFIX", "WAYSTONE_ROLLER_EXE", "WAYSTONE_ROLLER"),
     ("crafting helper", ch_release, "CRAFTING_HELPER_TAG_PREFIX", "CRAFTING_HELPER_EXE", "CRAFTING_HELPER"),
+    ("expedition helper", eh_release, "EXPEDITION_HELPER_TAG_PREFIX", "EXPEDITION_HELPER_EXE", "EXPEDITION_HELPER"),
 ]
 
 UNSAFE = re.compile(r"\bunsafe\b")
@@ -378,8 +384,8 @@ def pin_offences(shared: dict, quest: dict, quest_lock: dict, new: tuple[str, st
 
 
 def member_offences(name: str, manifest: dict, members: set[str]) -> list[str]:
-    """Where a member manifest names a version of its own, or depends on a
-    `qt-*`, `wr-*` or `ch-*` crate."""
+    """Where a member manifest names a version of its own, or depends on an
+    app's crate (`APP_CRATE_PREFIXES`)."""
     offences = []
     for label, table in qtnet.dependency_tables(manifest):
         for dep, spec in table.items():
@@ -580,13 +586,30 @@ class ReleaseContract(unittest.TestCase):
             (label, module.REPO_URL, module.TAG_PREFIX, tag_const, exe_const, product_const)
             for label, module, tag_const, exe_const, product_const in PRODUCTS
         ]
-        self.assertEqual([qtnet.repo_of(p[1]) for p in real], ["S-Borkowski/ExilePact2"] * 3)
-        self.assertEqual([p[2] for p in real], ["quest-tracker-v", "waystone-roller-v", "crafting-helper-v"])
-        offences = contract_offences(
-            rel(NET_LIB_RS), NET_LIB_RS.read_text(encoding="utf-8"),
-            rel(VERSION_RS), VERSION_RS.read_text(encoding="utf-8"), real,
-        )
+        self.assertEqual([qtnet.repo_of(p[1]) for p in real], ["S-Borkowski/ExilePact2"] * 4)
+        self.assertEqual([p[2] for p in real],
+                         ["quest-tracker-v", "waystone-roller-v", "crafting-helper-v", "expedition-helper-v"])
+        net_rs, version_rs = NET_LIB_RS.read_text(encoding="utf-8"), VERSION_RS.read_text(encoding="utf-8")
+        offences = contract_offences(rel(NET_LIB_RS), net_rs, rel(VERSION_RS), version_rs, real)
         self.assertEqual(offences, [], "the shared crates disagree with the release contract:\n" + "\n".join(offences))
+        # Each of the four products, dropped from the real sources or given a
+        # tag no release has, is seen.
+        for label, _, tag_prefix, tag_const, exe_const, product_const in real:
+            broken = {
+                f"n: const {tag_const} defined 0 times outside tests":
+                    (net_rs.replace(f"const {tag_const}:", f"const {tag_const}_2:"), version_rs),
+                f"n: const {exe_const} defined 0 times outside tests":
+                    (net_rs.replace(f"const {exe_const}:", f"const {exe_const}_2:"), version_rs),
+                f"n: {tag_const} 'app-v', not the {label}'s TAG_PREFIX {tag_prefix!r}":
+                    (net_rs.replace(f'{tag_const}: &str = "{tag_prefix}"', f'{tag_const}: &str = "app-v"'), version_rs),
+                f"v: {product_const}.tag_prefix defined 0 times outside tests":
+                    (net_rs, version_rs.replace(f"const {product_const}:", f"const {product_const}_2:")),
+                f"v: {product_const}.tag_prefix 'app-v', not the {label}'s TAG_PREFIX {tag_prefix!r}":
+                    (net_rs, version_rs.replace(f'tag_prefix: "{tag_prefix}"', 'tag_prefix: "app-v"')),
+            }
+            for expected, (net_text, product_text) in broken.items():
+                with self.subTest(expected=expected):
+                    self.assertIn(expected, contract_offences("n", net_text, "v", product_text, real))
 
     def test_each_exe_asset_is_the_built_exe_as_github_stores_it(self):
         # GitHub stores an asset name with each run of characters outside
@@ -618,7 +641,7 @@ class ReleaseContract(unittest.TestCase):
         _, net = qtnet.non_test_rust(NET_LIB_RS.read_text(encoding="utf-8"))
         _, product = qtnet.non_test_rust(VERSION_RS.read_text(encoding="utf-8"))
         built, released = {}, {}
-        for app, (_, _, _, exe_const, product_const) in zip((QT, WR, CH), PRODUCTS):
+        for app, (_, _, _, exe_const, product_const) in zip((QT, WR, CH, EH), PRODUCTS, strict=True):
             conf = json.loads((app / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
             built[product_const] = conf["mainBinaryName"] + ".exe"
             workflow = ROOT / ".github" / "workflows" / f"{app.name}-release.yml"
@@ -627,18 +650,20 @@ class ReleaseContract(unittest.TestCase):
             with self.subTest(app=app.name):
                 self.assertEqual(qtnet.rust_const(net, exe_const, "str"), [asset])
                 self.assertEqual(product_fields(product, product_const, "exe_name"), [asset])
-        # All three apps build title-case exes; the quest tracker's and the
+        # All four apps build title-case exes; the quest tracker's and the
         # waystone roller's workflows upload their build as the kebab name
         # every installed copy fetches.
         self.assertEqual(built, {
             "QUEST_TRACKER": "Quest Tracker.exe",
             "WAYSTONE_ROLLER": "Waystone Roller.exe",
             "CRAFTING_HELPER": "Crafting Helper.exe",
+            "EXPEDITION_HELPER": "Expedition Helper.exe",
         })
         self.assertEqual(released, {
             "QUEST_TRACKER": "quest-tracker.exe",
             "WAYSTONE_ROLLER": "waystone-roller.exe",
             "CRAFTING_HELPER": "Crafting.Helper.exe",
+            "EXPEDITION_HELPER": "Expedition.Helper.exe",
         })
 
 
@@ -846,6 +871,11 @@ class KeyAndPins(unittest.TestCase):
             member_offences("m", tomllib.loads(
                 member_good + '[dependencies.item]\npackage = "ch-item"\nworkspace = true\n'), members),
             ["m: [dependencies] ch-item is an app's crate"],
+        )
+        self.assertEqual(
+            member_offences("m", tomllib.loads(member_good + "[dev-dependencies]\neh-core = { workspace = true }\n"),
+                            members),
+            ["m: [dev-dependencies] eh-core is an app's crate"],
         )
 
         shared = tomllib.loads(SHARED_MANIFEST.read_text(encoding="utf-8"))

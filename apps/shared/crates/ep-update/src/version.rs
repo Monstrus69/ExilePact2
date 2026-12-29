@@ -44,6 +44,17 @@ pub const CRAFTING_HELPER: Product = Product {
     exe_name: "Crafting.Helper.exe",
 };
 
+/// The expedition helper, as its releases name it. Its exe is built as
+/// `Expedition Helper.exe` and attached and signed as
+/// `Expedition.Helper.exe`, the name GitHub stores, and under no other name.
+/// The release page shows it under a display label; the update reads the
+/// asset's name and never the label.
+pub const EXPEDITION_HELPER: Product = Product {
+    name: "Expedition Helper",
+    tag_prefix: "expedition-helper-v",
+    exe_name: "Expedition.Helper.exe",
+};
+
 impl Product {
     /// The file name of the exe's signature asset, `<exe>.minisig`.
     pub fn signature_name(&self) -> String {

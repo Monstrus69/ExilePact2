@@ -23,9 +23,10 @@
 //! - The release list: `GET` [`PATH`] on [`HOST`], port [`PORT`], over TLS
 //!   ([`SCHEME`]), with three headers: `Accept: `[`ACCEPT`],
 //!   `X-GitHub-Api-Version: `[`API_VERSION`] and `User-Agent: ` the
-//!   product's ([`QUEST_TRACKER_USER_AGENT`], [`WAYSTONE_ROLLER_USER_AGENT`]
-//!   or [`CRAFTING_HELPER_USER_AGENT`]; GitHub refuses a request without one;
-//!   it names no version and no machine detail).
+//!   product's ([`QUEST_TRACKER_USER_AGENT`], [`WAYSTONE_ROLLER_USER_AGENT`],
+//!   [`CRAFTING_HELPER_USER_AGENT`] or [`EXPEDITION_HELPER_USER_AGENT`];
+//!   GitHub refuses a request without one; it names no version and no machine
+//!   detail).
 //! - One hour of the Currency Exchange feed: `GET` [`EXCHANGE_PATH_PREFIX`]
 //!   `<hour>` on [`EXCHANGE_HOST`], port [`PORT`], over TLS, where `<hour>`
 //!   is the unix time an hour starts at, in decimal: the only part of any
@@ -134,9 +135,7 @@ pub const QUEST_TRACKER_USER_AGENT: &str = "ExilePact2-quest-tracker";
 pub const WAYSTONE_ROLLER_USER_AGENT: &str = "ExilePact2-waystone-roller";
 /// The crafting helper's `User-Agent`, in the same form.
 pub const CRAFTING_HELPER_USER_AGENT: &str = "ExilePact2-crafting-helper";
-/// The expedition helper's `User-Agent`, in the same form. That app asks for
-/// the feed alone, so it is not a [`Product`]: a product also names release
-/// tags and an exe, and the expedition helper has neither.
+/// The expedition helper's `User-Agent`, in the same form.
 pub const EXPEDITION_HELPER_USER_AGENT: &str = "ExilePact2-expedition-helper";
 /// The quest tracker's release tags: this prefix and `<major>.<minor>.<patch>`.
 pub const QUEST_TRACKER_TAG_PREFIX: &str = "quest-tracker-v";
@@ -144,6 +143,8 @@ pub const QUEST_TRACKER_TAG_PREFIX: &str = "quest-tracker-v";
 pub const WAYSTONE_ROLLER_TAG_PREFIX: &str = "waystone-roller-v";
 /// The crafting helper's release tags, in the same form.
 pub const CRAFTING_HELPER_TAG_PREFIX: &str = "crafting-helper-v";
+/// The expedition helper's release tags, in the same form.
+pub const EXPEDITION_HELPER_TAG_PREFIX: &str = "expedition-helper-v";
 /// The quest tracker's exe, as its releases name the asset.
 pub const QUEST_TRACKER_EXE: &str = "quest-tracker.exe";
 /// The waystone roller's exe, as its releases name the asset.
@@ -154,6 +155,10 @@ pub const WAYSTONE_ROLLER_EXE: &str = "waystone-roller.exe";
 /// 0.2.0 also carry the same exe as `crafting-helper.exe`, the name 0.1.x
 /// copies look up; this build never fetches that one.
 pub const CRAFTING_HELPER_EXE: &str = "Crafting.Helper.exe";
+/// The expedition helper's exe, as its releases name the asset. The built
+/// file is `Expedition Helper.exe`, stored with a dot in the same way; its
+/// releases carry it under this name alone.
+pub const EXPEDITION_HELPER_EXE: &str = "Expedition.Helper.exe";
 /// The suffix of an exe's signature asset (minisign's signature text).
 pub const SIGNATURE_SUFFIX: &str = ".minisig";
 
@@ -186,6 +191,7 @@ pub enum Product {
     QuestTracker,
     WaystoneRoller,
     CraftingHelper,
+    ExpeditionHelper,
 }
 
 impl Product {
@@ -195,6 +201,7 @@ impl Product {
             Product::QuestTracker => QUEST_TRACKER_USER_AGENT,
             Product::WaystoneRoller => WAYSTONE_ROLLER_USER_AGENT,
             Product::CraftingHelper => CRAFTING_HELPER_USER_AGENT,
+            Product::ExpeditionHelper => EXPEDITION_HELPER_USER_AGENT,
         }
     }
 
@@ -204,6 +211,7 @@ impl Product {
             Product::QuestTracker => QUEST_TRACKER_TAG_PREFIX,
             Product::WaystoneRoller => WAYSTONE_ROLLER_TAG_PREFIX,
             Product::CraftingHelper => CRAFTING_HELPER_TAG_PREFIX,
+            Product::ExpeditionHelper => EXPEDITION_HELPER_TAG_PREFIX,
         }
     }
 
@@ -213,6 +221,7 @@ impl Product {
             Product::QuestTracker => QUEST_TRACKER_EXE,
             Product::WaystoneRoller => WAYSTONE_ROLLER_EXE,
             Product::CraftingHelper => CRAFTING_HELPER_EXE,
+            Product::ExpeditionHelper => EXPEDITION_HELPER_EXE,
         }
     }
 }
@@ -786,6 +795,7 @@ mod tests {
             (Product::QuestTracker, QUEST_TRACKER_USER_AGENT),
             (Product::WaystoneRoller, WAYSTONE_ROLLER_USER_AGENT),
             (Product::CraftingHelper, CRAFTING_HELPER_USER_AGENT),
+            (Product::ExpeditionHelper, EXPEDITION_HELPER_USER_AGENT),
         ] {
             let t = Target::release_list(product);
             assert_eq!(t.host, HOST);
@@ -855,6 +865,7 @@ mod tests {
             Product::QuestTracker,
             Product::WaystoneRoller,
             Product::CraftingHelper,
+            Product::ExpeditionHelper,
         ] {
             assert_eq!(Target::release_list(product).request, Request::RELEASE_LIST);
         }
@@ -1029,9 +1040,32 @@ mod tests {
             ch.download_path(Asset::Signature),
             "/S-Borkowski/ExilePact2/releases/download/crafting-helper-v0.2.0/Crafting.Helper.exe.minisig"
         );
+
+        // The expedition helper's exe is `Expedition Helper.exe`, stored with
+        // a dot in the same way.
+        let eh = ReleaseTag::new(Product::ExpeditionHelper, 1, 0, 0);
+        assert_eq!(eh.tag(), "expedition-helper-v1.0.0");
+        assert_eq!(eh.asset_name(Asset::Exe), "Expedition.Helper.exe");
+        assert_eq!(
+            eh.asset_name(Asset::Signature),
+            "Expedition.Helper.exe.minisig"
+        );
+        assert_eq!(
+            eh.download_path(Asset::Exe),
+            "/S-Borkowski/ExilePact2/releases/download/expedition-helper-v1.0.0/Expedition.Helper.exe"
+        );
+        assert_eq!(
+            eh.download_path(Asset::Signature),
+            "/S-Borkowski/ExilePact2/releases/download/expedition-helper-v1.0.0/Expedition.Helper.exe.minisig"
+        );
         // No asset name holds a character a request path would have to
         // escape, so the path above is sent as it stands.
-        for name in [QUEST_TRACKER_EXE, WAYSTONE_ROLLER_EXE, CRAFTING_HELPER_EXE] {
+        for name in [
+            QUEST_TRACKER_EXE,
+            WAYSTONE_ROLLER_EXE,
+            CRAFTING_HELPER_EXE,
+            EXPEDITION_HELPER_EXE,
+        ] {
             assert!(
                 name.bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)),
@@ -1045,6 +1079,7 @@ mod tests {
             (Product::QuestTracker, QUEST_TRACKER_USER_AGENT),
             (Product::WaystoneRoller, WAYSTONE_ROLLER_USER_AGENT),
             (Product::CraftingHelper, CRAFTING_HELPER_USER_AGENT),
+            (Product::ExpeditionHelper, EXPEDITION_HELPER_USER_AGENT),
         ] {
             let t = Target::download(product);
             assert_eq!(t.host, "github.com");
@@ -1386,6 +1421,7 @@ mod tests {
                 (Product::QuestTracker, QUEST_TRACKER_USER_AGENT),
                 (Product::WaystoneRoller, WAYSTONE_ROLLER_USER_AGENT),
                 (Product::CraftingHelper, CRAFTING_HELPER_USER_AGENT),
+                (Product::ExpeditionHelper, EXPEDITION_HELPER_USER_AGENT),
             ] {
                 let (listener, port) = listen();
                 let server = thread::spawn(move || {

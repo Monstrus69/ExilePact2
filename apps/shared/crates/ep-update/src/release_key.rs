@@ -1,10 +1,10 @@
 //! The owner's release public key.
 //!
-//! Every `quest-tracker.exe`, `waystone-roller.exe`, `Crafting.Helper.exe`
-//! and legacy `crafting-helper.exe` a release workflow publishes carries a
-//! `<exe>.minisig` signature made with
-//! this key's private half, and the app installs a downloaded update only when that signature
-//! checks out against the key below. The private half is the owner's alone:
+//! Every `quest-tracker.exe`, `waystone-roller.exe`, `Crafting.Helper.exe`,
+//! legacy `crafting-helper.exe` and `Expedition.Helper.exe` a release
+//! workflow drafts carries a `<exe>.minisig` signature made with this key's
+//! private half, and the app installs a downloaded update only when that
+//! signature checks out against the key below. The private half is the owner's alone:
 //! it lives in the repository secret `TAURI_SIGNING_PRIVATE_KEY` (with its
 //! password in `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) and is never committed.
 //!
