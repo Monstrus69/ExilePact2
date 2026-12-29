@@ -108,6 +108,16 @@ impl fmt::Debug for Row {
     }
 }
 
+/// A row that no edge of the view cuts and that has neither of the heights a
+/// row is known to have. Whether the game has such a row is not established,
+/// none of the owner's screenshots shows one; the log says when one is met.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OddRow {
+    /// In the client's pixels, as are the known ones.
+    pub height: i32,
+    pub known: [i32; 2],
+}
+
 /// What an open list holds, as one copy shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct List {
@@ -120,6 +130,10 @@ pub struct List {
     /// Top to bottom, whole and cut. May be empty: a panel that is there and
     /// in which no row was found.
     pub rows: Vec<Row>,
+    /// Of the rows that are not whole, the ones that no edge cuts, top to
+    /// bottom. They are among [`List::rows`] as cut ones all the same. A panel
+    /// without one whole row is no list and says nothing of them.
+    pub odd: Vec<OddRow>,
     /// Rows hidden above the first one shown.
     pub above: Unseen,
     /// Rows hidden below the last one shown.
@@ -177,6 +191,7 @@ mod tests {
             panel: PixelRect::new(0, 0, 320, 400),
             list: PixelRect::new(10, 20, 310, 380),
             rows: vec![row.clone(), Row { text: None, ..row }],
+            odd: vec![],
             above: Unseen::No,
             below: Unseen::Unknown,
         });

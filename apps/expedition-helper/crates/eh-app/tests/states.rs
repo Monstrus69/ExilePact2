@@ -220,6 +220,7 @@ fn list(texts: &[&str], (above, below): (Unseen, Unseen), height: i32) -> ListRe
         panel,
         list: PixelRect::new(across.0, top, across.1, rows[rows.len() - 1].rect.bottom),
         rows,
+        odd: vec![],
         above,
         below,
     })

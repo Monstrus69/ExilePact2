@@ -54,6 +54,7 @@ impl ListReader for PanelReader {
             panel: picture.layout.panel(),
             list: picture.list(&shown, thumb),
             rows: rows.collect(),
+            odd: picture.odd(&shown),
             above,
             below,
         }))

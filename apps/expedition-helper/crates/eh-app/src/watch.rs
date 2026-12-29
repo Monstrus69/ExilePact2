@@ -50,9 +50,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use eh_core::{read_row, End, Memory, Rewards, Stretch};
+use eh_core::{read_or_why, End, Memory, Rewards, Stretch, WhyUnread};
 use eh_watch::{
-    Areas, BackendError, ClientSize, Image, List, ListRead, ListReader, PixelRect, Unseen,
+    Areas, BackendError, ClientSize, Image, List, ListRead, ListReader, OddRow, PixelRect, Unseen,
 };
 
 use crate::app::{App, Looking};
@@ -120,8 +120,14 @@ struct Read {
     boxes: Vec<PixelRect>,
     /// What they give, row for row.
     rows: Stretch<'static>,
+    /// Why each of them did not read; `None` for one that did. For the log
+    /// alone: another reason makes no other read ([`Read::like`]).
+    unread: Vec<Option<WhyUnread>>,
     /// How many of them gave any text.
     with_text: usize,
+    /// Rows that neither the view's edge cuts nor a known height fits. For the
+    /// log alone, too.
+    odd: Vec<OddRow>,
 }
 
 impl Read {
@@ -138,14 +144,20 @@ impl Read {
             Unseen::Unknown => End::Unknown,
         };
         let text = |r: &&eh_watch::Row| r.text.as_deref().is_some_and(|t| !t.trim().is_empty());
-        let read = |r: &&eh_watch::Row| read_row(Rewards::shipped(), r.text.as_deref()?);
+        let read = |r: &&eh_watch::Row| match r.text.as_deref() {
+            Some(text) => read_or_why(Rewards::shipped(), text),
+            None => Err(WhyUnread::NoText),
+        };
+        let read: Vec<_> = whole.iter().map(read).collect();
         Some(Read {
             panel: list.panel,
             list: list.list,
             boxes: whole.iter().map(|r| r.rect).collect(),
             with_text: whole.iter().copied().filter(text).count(),
+            odd: list.odd,
+            unread: read.iter().map(|r| r.err()).collect(),
             rows: Stretch {
-                rows: whole.iter().map(read).collect(),
+                rows: read.iter().map(|r| r.ok()).collect(),
                 above: end(first > 0, list.above),
                 below: end(first + whole.len() < list.rows.len(), list.below),
             },
@@ -251,6 +263,9 @@ pub struct Watch {
     up: bool,
     /// The log's line about the open list, so that it is written once.
     logged: String,
+    /// The heights the log named of the open list's odd rows, so that each is
+    /// named once.
+    odd_logged: Vec<i32>,
     minute: Option<Minute>,
     /// The last minute line said that nothing was copied: no need to repeat it.
     said_idle: bool,
@@ -289,6 +304,7 @@ impl Watch {
             beside: None,
             up: false,
             logged: String::new(),
+            odd_logged: Vec::new(),
             minute: None,
             said_idle: false,
         }
@@ -359,6 +375,7 @@ impl Watch {
         self.beside = None;
         self.up = false;
         self.logged.clear();
+        self.odd_logged.clear();
     }
 
     // -----------------------------------------------------------------------
@@ -585,10 +602,31 @@ impl Watch {
     /// for prices that came since; the same line is not written twice.
     fn log_the_list(&mut self, app: &App) {
         let Some(open) = &self.open else { return };
-        let line = app.list_line(&self.memory, open.first, open.read.boxes.len());
+        let line = app.list_line(&self.memory, open.first, &open.read.unread);
         if line != self.logged {
             app.diag(&line);
             self.logged = line;
+        }
+        if open.unsettled.is_none() {
+            self.log_odd_rows(app);
+        }
+    }
+
+    /// One line in the log for each height of an odd row, once per list. Only
+    /// once the list settled: one look may show a row half drawn.
+    fn log_odd_rows(&mut self, app: &App) {
+        let Some(open) = &self.open else { return };
+        for OddRow { height, known } in &open.read.odd {
+            // The same row under the mouse is higher by its two borders.
+            let near = |h: &i32| h.abs_diff(*height) <= 2 * STILL.unsigned_abs();
+            if !self.odd_logged.iter().any(near) {
+                app.diag(&format!(
+                    "watch: a row of the list is {height} px high and clear of the view's edges; \
+                     the known heights are {} and {} px, so it counts as cut",
+                    known[0], known[1]
+                ));
+                self.odd_logged.push(*height);
+            }
         }
     }
 
@@ -646,6 +684,7 @@ impl Watch {
     /// are known to be in it, once two reads are alike again.
     fn start_the_memory_over(&mut self, now: Duration) {
         self.memory.forget();
+        self.odd_logged.clear();
         if let Some(open) = &mut self.open {
             open.first = self.memory.see(open.read.rows.clone());
             open.unsettled = Some(now);

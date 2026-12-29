@@ -149,6 +149,7 @@ mod tests {
             panel: PixelRect::new(0, 0, 220, 360),
             list: PixelRect::new(10, 50, 210, 350),
             rows,
+            odd: vec![],
             above: Unseen::No,
             below: Unseen::Yes,
         })

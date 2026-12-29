@@ -30,6 +30,7 @@ fn list(shot: &Shot) -> ListRead {
                 text: r.text.clone().filter(|_| r.whole),
             })
             .collect(),
+        odd: vec![],
         above: unseen(shot.hidden.0),
         below: unseen(shot.hidden.1),
     })

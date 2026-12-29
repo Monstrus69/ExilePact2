@@ -2,7 +2,7 @@
 //! now, as the main window's last list, as the labels beside it and as the
 //! log's line. What the words are is [`crate::view`]'s.
 
-use eh_core::{End, Mark, Memory, Ranking, RowRead, Worth};
+use eh_core::{End, Mark, Memory, Ranking, RowRead, WhyUnread, Worth};
 use eh_watch::Unseen;
 use ep_prices::PriceTable;
 
@@ -185,11 +185,18 @@ impl<'a> Judged<'a> {
     }
 
     /// The log's line about the rows on the screen: each one's reward,
-    /// quantity, price and value, from the app's data and the prices alone.
-    pub(crate) fn log_line(&self, first: usize, count: usize) -> String {
+    /// quantity, price and value, from the app's data and the prices alone, or
+    /// why it did not read. `unread` has that of each row the last read shows,
+    /// `None` for one it read; `first` is the first of them.
+    pub(crate) fn log_line(&self, first: usize, unread: &[Option<WhyUnread>]) -> String {
         let row = |k: usize| {
             let said = match &self.worths[k] {
-                Worth::Unread => return format!("row {} did not read", k + 1),
+                Worth::Unread => {
+                    // One that read and has no worth all the same lacks its
+                    // quantity (`Worth::of`).
+                    let why = unread[k - first].unwrap_or(WhyUnread::NoQuantity);
+                    return format!("row {} did not read ({})", k + 1, why.words());
+                }
                 Worth::Value {
                     each,
                     exalted,
@@ -209,7 +216,7 @@ impl<'a> Judged<'a> {
             };
             format!("{} ({said})", self.reward(k))
         };
-        let rows: Vec<String> = (first..first + count)
+        let rows: Vec<String> = (first..first + unread.len())
             .filter(|k| *k < self.rows.len())
             .map(row)
             .collect();

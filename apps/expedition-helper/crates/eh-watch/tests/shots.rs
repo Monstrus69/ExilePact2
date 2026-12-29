@@ -451,6 +451,52 @@ fn at_every_scroll_position_only_whole_rows_are_whole() {
     assert!(cut_rows > 300, "{cut_rows}");
 }
 
+/// In every shot, and in the long list at every scroll position between two of
+/// them, a row that counts as cut is one the view's edge cuts: none is told as
+/// a row of another height.
+#[test]
+#[ignore = "reads the owner's screenshots: set EH_SHOTS"]
+fn no_row_of_the_shots_has_another_height() {
+    let read = |what: &str, image: &Image| {
+        let no_text = &mut |_: &Image| Ok(Vec::new());
+        let read = PanelReader.read_list(size_of(image), &list_copy(image), no_text);
+        let Ok(ListRead::List(list)) = read else {
+            panic!("{what}: {read:?}");
+        };
+        assert_eq!(list.odd, [], "{what}: {list:?}");
+        list.rows.iter().filter(|r| !r.whole).count()
+    };
+    let mut cut = 0;
+    for (shot, image) in images(|s| s.state != State::Other) {
+        cut += read(&shot.file, &image);
+        for height in [720u32, 900, 1200, 2160] {
+            let width = (f64::from(image.width * height) / f64::from(image.height)).round();
+            let image = qt_capture::pixels::resize(&image, width as u32, height);
+            read(&format!("{} at {height}", shot.file), &image);
+        }
+    }
+    assert_eq!(cut, 5, "the control: the shots' cut rows");
+
+    // The second shot is the first, scrolled by 179.
+    let [top, middle] = ["many-rows-top.png", "many-rows-middle.png"].map(|file| one(file).1);
+    let bytes = top.width as usize * 4;
+    let mut cut = 0;
+    for scrolled in 0..=179 {
+        let mut image = top.clone();
+        for y in 198..918 {
+            // From the shot that has it further from the view's edges.
+            let (from, y_there) = match y + scrolled < 558 + 90 {
+                true => (&top, y + scrolled),
+                false => (&middle, y + scrolled - 179),
+            };
+            let line = &from.bgra[y_there * bytes..][..bytes];
+            image.bgra[y * bytes..][..bytes].copy_from_slice(line);
+        }
+        cut += read(&format!("scrolled by {scrolled}"), &image);
+    }
+    assert!(cut > 150, "the control: {cut} cut rows");
+}
+
 /// The three scroll positions of the long list, read and remembered as the app
 /// does it: fourteen rows in order, both ends seen, and the seven of the short
 /// list among them.

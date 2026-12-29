@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use common::{client, failing, list, lock, Game, CLIENT, LIST, NOW, PANEL};
 use eh_app::eh_watch::scripted::SAMPLE_AREAS;
-use eh_app::eh_watch::{ListRead, PixelRect, Unseen};
+use eh_app::eh_watch::{ListRead, OddRow, PixelRect, Unseen};
 use eh_app::view::BLACK_COPIES;
 use eh_app::watch::{LOOK_EVERY, MINUTE_EVERY, NO_LOOK_FOR, POINTER_EVERY};
 use eh_app::WATCH_STOP_DEADLINE;
@@ -205,6 +205,160 @@ fn a_still_list_is_read_once() {
     );
     // What the OCR read is in no line.
     assert!(!log.contains("lx Swift"), "{log}");
+}
+
+/// The log's lines that have this in them, each from there on.
+fn logged(game: &Game, what: &str) -> Vec<String> {
+    let log = game.rig.log();
+    let from = |l: &str| l.find(what).map(|at| l[at..].to_string());
+    log.lines().filter_map(from).collect()
+}
+
+/// In the app's own words; the labels and the main window say what they did.
+#[test]
+fn the_log_says_why_a_row_did_not_read() {
+    let mut game = Game::new();
+    let texts = [
+        "",
+        "Swift Alloy",
+        "1x Tattered Banner",
+        "1x Storn Rune",
+        "1x Greatar Orb of Transmutation",
+        "1x Swift Alloy 2",
+        "1x L Storm Rune",
+        "10x Divine Orb",
+    ];
+    game.settle(&texts, WHOLE);
+    assert_eq!(
+        logged(&game, "list: "),
+        ["list: rows 1 to 8 of 8 read, all of the list: \
+          row 1 did not read (no text); \
+          row 2 did not read (no quantity); \
+          row 3 did not read (no name near enough); \
+          row 4 did not read (two names too close); \
+          row 5 did not read (a tier that does not fit); \
+          row 6 did not read (a number that does not fit); \
+          row 7 did not read (an extra word); \
+          10x Divine Orb (400.0000 each, 4000.0000 in all, shown as 10 Divine)"]
+    );
+    // Nothing of what the OCR read is in the log.
+    let log = game.rig.log();
+    for read in ["Swift", "Tattered", "Storn", "Greatar", "Transm", " L "] {
+        assert!(!log.contains(read), "{read}: {log}");
+    }
+    let labels = game.labels();
+    assert_eq!(labels[0], "7 rows did not read");
+    assert_eq!(labels[1..8], ["Can't read this one"; 7]);
+}
+
+/// Two reads that differ in a reason alone are alike, as they were before the
+/// log said any: no read more, and the labels as soon.
+#[test]
+fn another_reason_does_not_keep_a_list_from_settling() {
+    let mut game = Game::new();
+    game.script.set(|s| s.same = Some(false));
+    let with = |third: &'static str| [THREE[0], THREE[1], third, "1x Orb of Alchemy"];
+    game.open(&with("Runic Alloy"), WHOLE);
+    game.look();
+    assert!(!game.up());
+    game.show(list(&with(""), WHOLE));
+    game.look();
+    assert!(game.up());
+    let lines = logged(&game, "row 3 ");
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for (line, why) in lines.iter().zip(["no quantity", "no text"]) {
+        let said = format!("row 3 did not read ({why}); 1x Orb");
+        assert!(line.starts_with(&said), "{line}");
+    }
+
+    // A row that read before stays read, and has no reason.
+    game.show(list(&with("2x Runic Alloy"), WHOLE));
+    game.look();
+    game.show(list(&[THREE[0], "", "", "1x Orb of Alchemy"], WHOLE));
+    game.look();
+    let lines = logged(&game, "list: ");
+    assert_eq!(lines.len(), 3, "the fourth read says the same: {lines:?}");
+    assert!(!lines[2].contains("did not read"), "{}", lines[2]);
+
+    // Scrolled: the reason is the row's own, not that of its place.
+    let more = (Unseen::No, Unseen::Yes);
+    let mut game = Game::new();
+    game.settle(
+        &["10x Divine Orb", "1x Swift Alloy", "2x Runic Alloy"],
+        more,
+    );
+    game.settle(
+        &["1x Swift Alloy", "2x Runic Alloy", "Swift Alloy", ""],
+        (Unseen::Yes, Unseen::No),
+    );
+    assert_eq!(
+        logged(&game, "row 4 "),
+        ["row 4 did not read (no quantity); row 5 did not read (no text)"]
+    );
+}
+
+/// The log says once per list that a row has neither known height; the list
+/// reads, and its labels stand, as with any cut row.
+#[test]
+fn a_row_of_another_height_is_logged_once_per_list() {
+    let with_odd = |height: i32, texts: &[&str]| {
+        let ListRead::List(mut l) = list(texts, WHOLE) else {
+            unreachable!()
+        };
+        let known = [33, 61];
+        l.odd = vec![OddRow { height, known }];
+        let last = l.rows.len() - 1;
+        (l.rows[last].whole, l.rows[last].text) = (false, None);
+        ListRead::List(l)
+    };
+    let said = |g: &Game| logged(g, "watch: a row ");
+    let line = |height: i32| {
+        format!(
+            "watch: a row of the list is {height} px high and clear of the view's edges; the \
+             known heights are 33 and 61 px, so it counts as cut"
+        )
+    };
+    let two = ["10x Divine Orb", "1x Swift Alloy", ""];
+
+    // The control: a list with a cut row and no odd one.
+    let mut game = Game::new();
+    let ListRead::List(mut cut) = with_odd(47, &two) else {
+        unreachable!()
+    };
+    cut.odd.clear();
+    game.settle_on(ListRead::List(cut));
+    assert_eq!(said(&game), [""; 0]);
+    let without = game.view();
+
+    let mut game = Game::new();
+    game.show(with_odd(47, &two));
+    game.script.set(|s| s.open = true);
+    game.world().small = 200;
+    game.look();
+    assert_eq!(said(&game), [""; 0], "not before the list settled");
+    game.look();
+    assert_eq!(said(&game), [line(47)]);
+    assert_eq!(game.view(), without, "nothing on the screen says so");
+
+    // Not again while the list is open: still, read again, with the mouse on
+    // the row, whose border is wider then.
+    game.run(seconds(10));
+    game.settle_on(with_odd(47, &["1x Swift Alloy", "2x Runic Alloy", ""]));
+    game.settle_on(with_odd(51, &two));
+    assert_eq!(said(&game), [line(47)]);
+    // Another height is another row.
+    game.settle_on(with_odd(80, &two));
+    assert_eq!(said(&game), [line(47), line(80)]);
+
+    // Closed and opened, it is another list.
+    game.close();
+    game.look();
+    game.settle_on(with_odd(47, &two));
+    assert_eq!(said(&game), [line(47), line(80), line(47)]);
+    // So it is after a time without looks.
+    game.pass(NO_LOOK_FOR);
+    game.look();
+    assert_eq!(said(&game).len(), 4);
 }
 
 #[test]

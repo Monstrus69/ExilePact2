@@ -565,6 +565,7 @@ pub fn list(rows: &[&str], (above, below): (Unseen, Unseen)) -> ListRead {
         panel: PANEL,
         list: LIST,
         rows: rows.iter().enumerate().map(row).collect(),
+        odd: vec![],
         above,
         below,
     })

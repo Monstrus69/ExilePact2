@@ -16,5 +16,5 @@ pub mod worth;
 
 pub use memory::{End, Memory, Stretch};
 pub use rewards::{Kind, Reward, Rewards};
-pub use row::{read_row, RowRead};
+pub use row::{read_or_why, read_row, RowRead, WhyUnread};
 pub use worth::{amount_words, Mark, Ranking, Worth};

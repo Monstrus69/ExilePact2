@@ -22,7 +22,7 @@ use crate::layout::{
     Layout, BAR, FIRST_TOP, LAST_BOTTOM, ONE_LINE, ROW, RUNES_BESIDE, THUMB, THUMB_BOTTOM,
     THUMB_TOP, TILE, TILE_STEP, TWO_LINES, VIEW,
 };
-use crate::Unseen;
+use crate::{OddRow, Unseen};
 
 /// The least median brightness (0-255) of a row's line. Measured: the parchment
 /// beside the rows reaches 115, right under the view's upper edge, and a row's
@@ -310,6 +310,20 @@ impl<'a> Picture<'a> {
         };
         let runs = self.runs().into_iter();
         runs.filter(|run| self.has_ends(*run)).map(row).collect()
+    }
+
+    /// Of `rows`, the ones clear of the view's edges that have neither known
+    /// height: they count as cut, and no edge cuts them.
+    pub(crate) fn odd(&self, rows: &[Shown]) -> Vec<OddRow> {
+        let known = [Kind::OneLine, Kind::TwoLines].map(|kind| self.layout.len(kind.height()));
+        let clear = |r: &PixelRect| self.at_edge((r.top, r.bottom)) == (false, false);
+        rows.iter()
+            .filter(|r| r.whole.is_none() && clear(&r.rect))
+            .map(|r| OddRow {
+                height: r.rect.height(),
+                known,
+            })
+            .collect()
     }
 
     /// The top and the bottom of the scrollbar's thumb, if there is one.

@@ -4,8 +4,8 @@
 //! game itself draws is `tests/shots.rs`'s.
 
 use eh_watch::{
-    BackendError, ClientSize, Image, List, ListRead, ListReader, PanelReader, PixelLine, PixelRect,
-    Unseen,
+    BackendError, ClientSize, Image, List, ListRead, ListReader, OddRow, PanelReader, PixelLine,
+    PixelRect, Unseen,
 };
 
 const SIZES: [(u32, u32); 6] = [
@@ -29,6 +29,9 @@ struct Drawn {
     /// in every row seen in the game; that is not known to be the game's rule,
     /// and the tests in `src/rows.rs` set the two apart.
     runes: Vec<i32>,
+    /// A row that is this high, whatever its runes say: none of the owner's
+    /// screenshots has one.
+    odd: Option<(usize, i32)>,
     scrolled: i32,
     thumb: Option<Thumb>,
     mouse_on: Option<usize>,
@@ -63,6 +66,7 @@ impl Drawn {
         Drawn {
             size: ClientSize { width, height },
             runes: runes.to_vec(),
+            odd: None,
             scrolled: 0,
             thumb: None,
             mouse_on: None,
@@ -86,13 +90,17 @@ impl Drawn {
     /// Each row's top and bottom, whether it shows or not.
     fn rows(&self) -> Vec<(i32, i32)> {
         let mut top = 203 - self.scrolled;
-        let row = |runes: &i32| {
-            let height = if *runes > 5 { 97 } else { 52 };
+        let row = |(k, runes): (usize, &i32)| {
+            let height = match self.odd {
+                Some((odd, height)) if odd == k => height,
+                _ if *runes > 5 => 97,
+                _ => 52,
+            };
             let row = (top, top + height);
             top += height + 11;
             row
         };
-        self.runes.iter().map(row).collect()
+        self.runes.iter().enumerate().map(row).collect()
     }
 
     /// The whole client.
@@ -298,6 +306,84 @@ fn a_cut_row_keeps_its_box_and_gives_no_text() {
     assert_eq!(shown[6], (791, 888, true, true));
     assert_eq!(shown[7], (899, 918, false, false));
     assert_eq!(list.list, PixelRect::new(68, 198, 751, 918));
+}
+
+/// A row of a third height is told with its own and the two known ones, and
+/// stays a cut row: no text, and rows beyond it that are whole.
+#[test]
+fn a_row_of_neither_known_height_is_told_and_stays_cut() {
+    for size in SIZES {
+        for height in [62, 75, 86, 120] {
+            for mouse_on in [None, Some(2)] {
+                let drawn = Drawn {
+                    odd: Some((2, height)),
+                    mouse_on,
+                    ..Drawn::new(size, &[3, 7, 4, 8, 2])
+                };
+                let list = drawn.read();
+                let what = format!("{size:?}, {height} high, mouse on {mouse_on:?}: {list:?}");
+                let [odd] = list.odd[..] else {
+                    panic!("{what}");
+                };
+                // Its border is 2 wider on each side under the mouse.
+                let real = drawn.px(height + if mouse_on.is_some() { 4 } else { 0 });
+                assert!((odd.height - real).abs() <= 2, "{what}");
+                assert_eq!(odd.known, [drawn.px(52), drawn.px(97)], "{what}");
+                let whole: Vec<bool> = list.rows.iter().map(|r| r.whole).collect();
+                assert_eq!(whole, [true, true, false, true, true], "{what}");
+                assert_eq!(list.rows[2].text, None, "{what}");
+                assert_eq!(list.rows[2].rect.height(), odd.height, "{what}");
+            }
+            // The control: the same list with its row as high as the others.
+            assert_eq!(Drawn::new(size, &[3, 7, 4, 8, 2]).read().odd, []);
+        }
+    }
+}
+
+/// At the view's edges any height is that of a row the edge cuts: none is told
+/// there, at any scroll position, and a row of a third height is told while it
+/// is clear of them.
+#[test]
+fn a_row_the_edge_cuts_has_no_odd_height() {
+    for size in [(2560, 1440), (1920, 1080), (1280, 720)] {
+        for runes in [9, 5] {
+            let list = Drawn::new(size, &[runes; 16]).with_thumb(400, 600);
+            let step = if runes > 5 { 108 } else { 63 };
+            let mut cut = 0;
+            for scrolled in 0..step {
+                let list = list.scrolled(scrolled + step).read();
+                let what = format!("{size:?}, {runes} runes, scrolled by {scrolled}: {list:?}");
+                assert_eq!(list.odd, [], "{what}");
+                cut += list.rows.iter().filter(|r| !r.whole).count();
+            }
+            assert!(cut > step as usize / 2, "the control: {cut} cut rows");
+        }
+        let list = Drawn {
+            odd: Some((11, 75)),
+            ..Drawn::new(size, &[4; 20]).with_thumb(400, 600)
+        };
+        let (mut told, mut not_told) = (0, 0);
+        // Every position at either edge, and some between them.
+        let between = (80..680).step_by(40);
+        for scrolled in (0..80).chain(between).chain(680..780) {
+            let drawn = list.scrolled(scrolled);
+            let (top, bottom) = drawn.rows()[11];
+            let known = [drawn.px(52), drawn.px(97)];
+            let odd = drawn.read().odd;
+            let what = format!("{size:?}, scrolled by {scrolled}: {odd:?}");
+            if top >= 198 + 6 && bottom <= 918 - 6 {
+                let [OddRow { height, known: k }] = odd[..] else {
+                    panic!("{what}");
+                };
+                assert!((height - drawn.px(75)).abs() <= 2 && k == known, "{what}");
+                told += 1;
+            } else if top < 198 || bottom > 918 {
+                assert_eq!(odd, [], "{what}");
+                not_told += 1;
+            }
+        }
+        assert!(told > 40 && not_told > 100, "{told} told, {not_told} not");
+    }
 }
 
 #[test]

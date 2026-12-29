@@ -3,7 +3,8 @@
 //!
 //! **A row that is not sure is not read** ([`read_row`] gives `None`): the
 //! price of another reward beside a row is the worst this app could show, an
-//! unread row only says so. Three rules follow.
+//! unread row only says so, and the log says why ([`WhyUnread`]). Three rules
+//! follow.
 //!
 //! - **A quantity is digits, then `x`**, with the look-alikes the OCR gives
 //!   for the digits 1 and 0 (`lx` is what it reads in every `1x`). Nothing
@@ -52,19 +53,65 @@ impl RowRead<'_> {
     }
 }
 
+/// Why a row did not read. The log says it, so it holds nothing of the row's
+/// text, which is private.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhyUnread {
+    NoText,
+    /// The nearest name is of a kind that is worded with one. Said before any
+    /// other fault of the name: what the OCR made of the quantity is still in
+    /// front of it, and would pass for an extra word.
+    NoQuantity,
+    NoNameNear,
+    /// The nearest name is not nearer than every other by [`CLEARLY`].
+    TwoNamesNear,
+    /// The row's tier is not the nearest name's, or only one of them has any.
+    /// No other name is tried, here and for the next two.
+    Tier,
+    Number,
+    /// The row has more words than the nearest name.
+    ExtraWord,
+}
+
+impl WhyUnread {
+    /// The app's own words for it.
+    pub fn words(self) -> &'static str {
+        match self {
+            WhyUnread::NoText => "no text",
+            WhyUnread::NoQuantity => "no quantity",
+            WhyUnread::NoNameNear => "no name near enough",
+            WhyUnread::TwoNamesNear => "two names too close",
+            WhyUnread::Tier => "a tier that does not fit",
+            WhyUnread::Number => "a number that does not fit",
+            WhyUnread::ExtraWord => "an extra word",
+        }
+    }
+}
+
 /// What `text`, a row as the OCR read it, gives; `None`: it did not read.
 pub fn read_row<'r>(rewards: &'r Rewards, text: &str) -> Option<RowRead<'r>> {
+    read_or_why(rewards, text).ok()
+}
+
+/// What `text`, a row as the OCR read it, gives, or why it did not read.
+pub fn read_or_why<'r>(rewards: &'r Rewards, text: &str) -> Result<RowRead<'r>, WhyUnread> {
     let text = text.trim();
+    if text.is_empty() {
+        return Err(WhyUnread::NoText);
+    }
     let (quantity, name) = match split_quantity(text) {
         Some((quantity, name)) => (Some(quantity), name),
         None => (None, text),
     };
-    let reward = read_name(rewards, name)?;
+    let (reward, why) = nearest(rewards, name).ok_or(WhyUnread::NoNameNear)?;
     let worded_without = match reward.kind {
         Kind::Gem | Kind::Unique | Kind::Random => true,
         Kind::Item | Kind::Quest => false,
     };
-    (quantity.is_some() || worded_without).then_some(RowRead { quantity, reward })
+    if quantity.is_none() && !worded_without {
+        return Err(WhyUnread::NoQuantity);
+    }
+    why.map_or(Ok(RowRead { quantity, reward }), Err)
 }
 
 /// The quantity `text` starts with, and what follows its `x`.
@@ -86,13 +133,14 @@ fn digit(c: char) -> Option<char> {
     }
 }
 
-/// The reward `text` names.
-fn read_name<'r>(rewards: &'r Rewards, text: &str) -> Option<&'r Reward> {
+/// The reward whose name is nearest to `text`, if one is near enough, and why
+/// `text` does not name it all the same; `None` for that when it does.
+fn nearest<'r>(rewards: &'r Rewards, text: &str) -> Option<(&'r Reward, Option<WhyUnread>)> {
     let text = Name::of(text);
     let names = rewards.names();
     let reward = |k: usize| &rewards.rows()[k];
     if let Some(k) = names.iter().position(|n| n.text == text.text) {
-        return Some(reward(k));
+        return Some((reward(k), None));
     }
     // The likeliest first, and no name that cannot come within reach of the
     // nearest so far: the match itself is slow.
@@ -111,16 +159,27 @@ fn read_name<'r>(rewards: &'r Rewards, text: &str) -> Option<&'r Reward> {
             (nearest, score) = (k, this);
         }
     }
-    let name = &names[nearest];
-    if score < MATCH_THRESHOLD || name.exact != text.exact || name.words < text.words {
+    if score < MATCH_THRESHOLD {
         return None;
     }
+    let name = &names[nearest];
     // A name that differs in its numbers alone is ruled out by them.
     let others = scores
         .iter()
         .filter(|(k, _)| names[*k].without_numbers != name.without_numbers);
     let next = others.map(|(_, s)| *s).fold(0.0, f64::max);
-    (score - next >= CLEARLY).then(|| reward(nearest))
+    let why = if !name.tiers().eq(text.tiers()) {
+        Some(WhyUnread::Tier)
+    } else if name.exact != text.exact {
+        Some(WhyUnread::Number)
+    } else if name.words < text.words {
+        Some(WhyUnread::ExtraWord)
+    } else if score - next < CLEARLY {
+        Some(WhyUnread::TwoNamesNear)
+    } else {
+        None
+    };
+    Some((reward(nearest), why))
 }
 
 /// A name or a row's text as it is compared: its letters, digits and spaces,
@@ -160,6 +219,11 @@ impl Name {
             words: words().count(),
             text,
         }
+    }
+
+    /// Its words of [`TIERS`], in order.
+    fn tiers(&self) -> impl Iterator<Item = &String> {
+        self.exact.iter().filter(|w| TIERS.contains(&w.as_str()))
     }
 
     /// How well the two match, 0..=1: the worse of the two ways to ask.
@@ -316,6 +380,38 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_row_that_did_not_read_says_why() {
+        use WhyUnread::*;
+        for (text, why) in [
+            ("", NoText),
+            ("  ", NoText),
+            ("Swift Alloy", NoQuantity),
+            ("1 Swift Alloy", NoQuantity),
+            // What was read for the quantity is not taken for a word or a
+            // number of the name.
+            ("Sx Swift Alloy", NoQuantity),
+            ("0x Swift Alloy", NoQuantity),
+            ("1x", NoNameNear),
+            ("1x Tattered Banner", NoNameNear),
+            ("Tattered Banner", NoNameNear),
+            ("1x Storn Rune", TwoNamesNear),
+            ("1x Lessr Storm Rune", Tier),
+            ("1x Greatar Orb of Transmutation", Tier),
+            ("1x Thaumaturgic Flux (Level 4)", Number),
+            ("1x Swift Alloy 2", Number),
+            ("1x 2x Swift Alloy", Number),
+            ("1x L Storm Rune", ExtraWord),
+        ] {
+            assert_eq!(read_or_why(Rewards::shipped(), text), Err(why), "{text}");
+            assert_eq!(read(text), None, "{text}");
+        }
+        // The control: one that reads has none.
+        let row = read_or_why(Rewards::shipped(), "2x Runic Alloy").unwrap();
+        assert_eq!(row.words(), "2x Runic Alloy");
+        assert_eq!(read_row(Rewards::shipped(), "2x Runic Alloy"), Some(row));
+    }
+
     /// What the OCR takes for what, in the names of the table.
     const LOOK_ALIKES: [(&str, &str); 17] = [
         ("l", "1"),
@@ -366,6 +462,10 @@ mod tests {
             }
         }
         out
+    }
+
+    fn read_name<'r>(rewards: &'r Rewards, text: &str) -> Option<&'r Reward> {
+        nearest(rewards, text).and_then(|(reward, why)| why.is_none().then_some(reward))
     }
 
     /// The strongest check of the reading: every name of the table, misread
