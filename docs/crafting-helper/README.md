@@ -1484,7 +1484,8 @@ Takes no arguments. A 0.1.x copy updated in place keeps its old name,
       (not guiding)` would stand, at start as well, while no craft is guided
       and the app looks for the game's reveal window all the same: *Show tiers
       without a craft* and the two switches above it are on, English OCR
-      was not refused, and the watch thread started. The other lines here
+      was not refused, and the watch thread started. If it did not, `error:
+      the watch thread did not start: <error>` says so. The other lines here
       follow as with a craft, but for `watch: tooltip`: no tooltip is read
       then;
     - `watch: game window <w>x<h>`, the game's client area in physical
@@ -1929,11 +1930,14 @@ write a row by hand.
   `RegisterHotKey`, through Tauri's global-shortcut plugin): Windows tells
   the app when that one combination is pressed, and the app sees no other
   key. It does not poll the keyboard's state either.
-- **The game's window is copied only while a craft is guiding, the game
-  is in front and *Read the item from the screen* is on**, unless you turn on
-  *Show tiers without a craft* (the next point). While a craft is
-  guiding, the app asks Windows which window is in front, four times a
-  second, and compares that window's title with `Path of Exile 2` where it
+- **The game's window is copied in two cases, each only with the game in
+  front and *Read the item from the screen* on**: while a craft is guiding,
+  to read the item's tooltip or the reveal window; and, since 1.0.9, while no
+  craft is guiding, to look for the reveal window alone, if *Show tiers
+  without a craft* and the two switches above it (*Read the item from the
+  screen* and *Label the reveal options*) are on (the next point; off until
+  you turn it on). While a craft is guiding, the app asks Windows which
+  window is in front, four times a second, and compares that window's title with `Path of Exile 2` where it
   reads it: the title of any other window is dropped at once, never kept,
   logged or passed on. Only when it is the game, the guide is active and
   the setting is on does it copy the game's client area (a GDI copy, at
@@ -1957,10 +1961,10 @@ write a row by hand.
   for a tooltip it could not read as well: since 1.0.8 the log says which line
   it was, how far below the one above, how many words and numbers it has and
   which modifiers of the app's data are concerned, never what the line says.
-  Nothing of them is sent anywhere. With no craft guiding and *Show tiers
-  without a craft* off, as it is until you turn it on, the app looks at no
-  window at all. It reads no window but the game's, and never the cursor's
-  position.
+  Nothing of them is sent anywhere. With no craft guiding and any of those
+  three switches off, as *Show tiers without a craft* is until you turn it
+  on, the app looks at no window at all. It reads no window but the game's,
+  and never the cursor's position.
 - **Without a craft the game's window is copied only if you ask for it**
   (since 1.0.9). With *Show tiers without a craft* on, and *Read the item from
   the screen* and *Label the reveal options* on as well, the app also looks

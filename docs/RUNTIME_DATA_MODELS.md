@@ -1167,7 +1167,8 @@ game".
   title's plate 273 x 46 at 1147, 269 and the Confirm button 224 x 52 at 1172,
   974 (measured, Live 2, `27-reveal-wide-options.png`). No text in the window
   names the item's class, base type, item level or the hidden modifier's side;
-  it shows the item's picture (measured, the same shots).
+  it shows the item's picture (measured, the shots of both sizes and of Live
+  2). What pointing at that picture shows is not established.
 - **Scale**: on the clients measured, 16:9 and one wider, the height sets it.
   The lengths at 1080 are three quarters of those at 1440 (measured; both sizes
   are 16:9), and at 3440 x 1417 the frame is 1417/1440 of its size at 1440,
