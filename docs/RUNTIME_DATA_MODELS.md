@@ -1236,8 +1236,9 @@ game".
 ## Runeshape combinations panel (on screen)
 
 The list that an Expedition Remnant opens, and the hideout's Runeshape Tome,
-which draws the same rows. "Measured" is read off the pixels of the owner's 14
-screenshots of 2026-12-28, at 2560 x 1440, 1920 x 1080 and 3440 x 1417. Lengths
+which draws the same rows. "Measured" is read off the pixels of the owner's
+screenshots: 14 of 2026-12-28, at 2560 x 1440, 1920 x 1080 and 3440 x 1417, and
+seven of 2026-12-29, which add 3440 x 1440 and the rows of runes and gems. Lengths
 are pixels of a client 1440 high, from the left edge of the game's picture. How
 each was read, the margins and the tests:
 [`expedition-helper/expedition-helper-research.md`](expedition-helper/expedition-helper-research.md)
@@ -1246,48 +1247,57 @@ each was read, the margins and the tests:
 - **Scale** (measured, the three sizes): the client's height sets every length.
 - **Black bars** (measured): at 3440 x 1417 the game leaves 20 columns black at
   each side, and the panel starts behind the left bar, so x counts from the
-  picture and not from the client. A picture at most 2.4 times as wide as high
-  would explain it; one size was seen, so the rule is not established.
+  picture and not from the client. At 3440 x 1440 there are none. A picture at most
+  2.4 times as wide as high explains both, and a widest picture of 3400 pixels does
+  not; no wider size was seen, so the rule is not established.
 - **Panel** (measured): parchment docked left, to an uneven right edge at
   784-793, from about 44 down to 1039. Its art is the same in every list.
 - **Rows** (measured): drawn from y 198 to 918 and cut off there, x 68 to 723.
   The first row of a list at its start is at 203; the last one of a list at its
   end stops at 912. Two heights were seen:
   - *Low*, 52 high and the next row 63 on, the reward beside the runes: every row
-    seen with three to five runes. All of them had short rewards, 203 wide at
-    most, where five runes leave about 378.
+    seen with two to five runes, rewards 146 to 338 wide.
   - *High*, 97 high and the next row 108 on, the reward on a line below the runes:
-    every row seen with six to nine, rewards 183 to 361 wide. With six and seven
+    every row seen with six to nine, rewards 183 to 435 wide. With six and seven
     runes it stood below even where it would have fitted beside them.
 
-  What decides between the two is **not established**: the number of runes alone,
-  or also whether the reward fits. So do not take five runes or fewer to mean a
-  low row; a long reward there was not seen, and it may stand below the runes or
-  make a row of a third height.
+  The number of runes fits all 45 different rows seen. The width left beside them
+  does not: a reward after five runes stayed on their line with 45 to spare, and one
+  in a high row stood below with 126 to spare. **Not established** is what a reward
+  does that does not fit beside five runes or fewer (five leave about 378): it was
+  not seen, and may stand below the runes or make a row of a third height. So do not
+  take five runes or fewer to mean a low row.
 - **Runes** (measured): tiles 45 wide, the first at x 76, each next 54 on, 3 below
   the row's top.
 - **Reward text** (measured): dark, right-aligned, ending at about 715. Its
   templates in the client's strings are `{0}x {1}`, `Skill: {0}`, `Support: {0}`
-  and `Skill Level {0}: {1}` (static reading, files dated 2026-12-13); only the
-  first was seen on screen, with quantities of 1, 2 and 3.
+  and `Skill Level {0}: {1}` (static reading, files dated 2026-12-13). All four were
+  seen on screen (measured), with quantities of 1, 2 and 3 and the level 20.
+  `Verisium Pile` stands there as its name alone, with no quantity.
 - **OCR** (measured, Windows' OCR, en-US): names read right at all three sizes;
   `1x` reads as `lx`. The handwritten title does not read.
 - **Scrollbar** (measured): only on a list that does not fit, at x 736-748, a flat
   dark thumb in a lighter track; its flat part goes from 213 at the list's start
-  to 904 at its end.
+  to 904 at its end. A list scrolled to its end and closed stood at its end when it
+  was opened again (measured, three times).
 - **Row under the mouse** (measured, one row): a lit border, 2 wider on each side,
   and a paper lighter by 25 of 255 at most; nothing else in the list changes. Its
-  tooltip starts at the panel's right edge, above the row, and is wider than the
-  panel.
+  tooltip starts at the panel's right edge, above the row; two were seen, about
+  1092 and 594 wide.
+- **Beside the panel** (measured, in both sessions): the game goes on drawing its
+  world there, and in it parts of the Remnant itself. Its own bar of runes and the
+  button at the bar's end can lie right of the panel, level with a row of the list,
+  so whatever a mod draws beside the panel can cover them.
 - **Runeshape Tome** (measured, one tab): the same panel, title `Currency`, with
   five tabs in the band above the parchment (about y 82 to 100, where a Remnant's
   list has plain art) and a search box below the list.
 - **Choosing** a combination closes the list (the owner's word and one shot).
-- **Pause**: every shot of an open list shows `GAME PAUSED` (measured).
+- **Pause**: every shot of an open list shows `GAME PAUSED` (measured, both
+  sessions).
 - **Panel name** (static reading, the same files): `Runeshape Combinations`. Its
   other captions are not used by the reader and are not copied here.
 - Not established: a client narrower than 16:9 or lower than 1080, another UI
-  brightness or HDR, the Tome's other tabs, a quantity of two digits, a gem,
-  unique or quest row, a row with five runes or fewer and a reward wider than 203,
-  a row with fewer than three runes or more than nine, a list that changes while
-  it is open, and other client languages.
+  brightness or HDR, the Tome's other tabs, a quantity of two digits, what a unique
+  or quest row looks like, a reward too wide for the room beside five runes or
+  fewer, a row with one rune or with more than nine, a list that changes while it is
+  open, and other client languages.

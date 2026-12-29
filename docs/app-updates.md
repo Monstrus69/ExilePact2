@@ -198,11 +198,13 @@ next version is downloaded by hand, from a build that carries a new key.
 
 ## The shared crates
 
-The update code is a Cargo workspace of its own, `apps/shared/`, that the
-three apps take as path dependencies (none lists it among its own members).
-It also holds the price rule, `ep-prices`, which has nothing to do with
-updates: only an app that shows prices takes it (the crafting helper; the
-quest tracker and the waystone roller do not):
+The update code is a Cargo workspace of its own, `apps/shared/`, that four
+apps take as path dependencies (none lists it among its own members). The
+quest tracker, the waystone roller and the crafting helper take `ep-net` and
+`ep-update`; the expedition helper, which has no in-app update, takes `ep-net`
+and `ep-prices`. That last crate, the price rule, has nothing to do with
+updates: only an app that shows prices takes it (the crafting helper and the
+expedition helper):
 
 | Crate | What it is |
 |---|---|
@@ -211,8 +213,8 @@ quest tracker and the waystone roller do not):
 | `crates/ep-prices/` | The rule from one hour of GGG's Currency Exchange feed to a price, with no network and no `unsafe`, on `serde_json` alone: the hour to ask for (`hour_to_ask`, `ASK_AFTER_END`, the floor `FEED_FLOOR`) and its end in words, an answer taken or refused with a reason that names no league (its status, `MAX_PRICE_BODY`, its shape), an item's price in Exalted Orbs by the feed's own item id or why it has none (`price_table`, `NoPrice`; the rule is [`crafting-cost-spec.md`](models/crafting-cost-spec.md) § "From the answer to a price", and the crate's tests hold it to the same `price-cases.json` as the crafting helper's), and in `league.rs` the league names an answer holds and which are left out. One answer holds every league, so an app can read it again for another league without a second request. When to ask, which items to price, the settings and the words stay in each app. The crafting helper's `prices.rs` and `league.rs` re-export it. |
 | `fixtures/` | The signature fixtures, made once with `tauri signer` and a throwaway key that was discarded (`fixtures/README.md` says how). |
 
-Each app keeps its own glue (the transport over `ep-net`, the restart) and
-its own Settings window UI; none depends on another.
+Each app that updates itself keeps its own glue (the transport over `ep-net`,
+the restart) and its own Settings window UI; none depends on another.
 
 Tests (none reaches the internet):
 
@@ -231,10 +233,12 @@ real and only the built-in one is used, and that every dependency is the
 quest tracker's pin except `minisign-verify`. Each app's own guard
 (`tests.test_quest_tracker_network`, `tests.test_waystone_roller_guard`,
 `tests.test_crafting_helper_guard`) reads the shared workspace beside the
-app.
+app. `tests.test_expedition_helper_guard` reads its own app's sources, and pins
+that `ep-net` and `ep-prices` come from this workspace.
 
-A change here reaches the three apps at once: run every app's test suite too
-(each guide's "Working on the app").
+A change here reaches the four apps at once: run every app's test suite too
+(each guide's "Working on the app"), the expedition helper's included
+([its guide](expedition-helper/README.md#working-on-the-app)).
 
 **Maintenance triggers.** GitHub changing its release flow or asset host
 (the `/releases/download/` redirect, the asset hosts, the release list's

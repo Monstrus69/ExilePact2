@@ -20,7 +20,8 @@ keep their shape, type and grounds, so the two apps read as one family.
 Every size below is the label's own. The game's panel, its places, sizes and
 colours, was measured in the owner's screenshots
 ([research](expedition-helper-research.md) § "The Runeshape Combinations panel").
-**The labels have not been seen over the game yet** (§ "Not established").
+The labels were seen over the game in one session, on 2026-12-29; what it showed
+and what it did not is under § "Not established".
 
 ## Principles
 
@@ -476,9 +477,10 @@ does `black-copies`, in other words.
 
 ## Not established
 
-What the screenshots of 2026-12-28 answered, and what stays open. The sections
-named are the [research doc](expedition-helper-research.md)'s; a session in the
-game is written down in its § "Live sessions".
+What the screenshots of 2026-12-28 and the session of 2026-12-29 answered, and
+what stays open. The sections named are the
+[research doc](expedition-helper-research.md)'s; both sessions are written down in
+its § "Live sessions".
 
 Answered:
 
@@ -488,19 +490,23 @@ Answered:
 | Whether the panel is docked left | Yes, at the left edge of the game's picture, which at 3440 × 1417 starts behind a black bar | the same |
 | Whether other parts of the game's screen stand right of the panel | Yes: a Remnant's own rune bar and its button (§ "Known limits") | § "Live 1" |
 | Whether the scrollbar shows that all rows were seen | It shows on the list of 14 rows and not on the one of 7, and its thumb tells which end is reached. The app calls an end reached only when the outermost row agrees | § "Scrollbar" |
+| How the labels look over the game | In five shots at three sizes each stood beside its own row, readable, and nothing lay over the list, its runes or the game's text. At 1920 × 1080 labels of two lines stood on neighbouring rows in the 12 px set without touching. The owner saw nothing wrong | § "Live 2" |
+| Whether they give way | Yes: with the mouse on a row and its tooltip open no label and no note showed | § "Live 2" |
+| Whether an open list reads twice alike well within 5 seconds | Yes, in every list left open: the labels came within about a second of the first look, and about a second after a list of 19 rows had been scrolled through. The line for unsettled rows never came | § "Live 2" |
+| 3440 × 1440 without a title bar | The list is found there. There is no black bar, and the panel starts at the client's left edge | § "Sizes, scale and the black bars" |
 
 Open:
 
 | Open | What rests on it | Closed by |
 |---|---|---|
-| Whether every tooltip opens only for the row under the mouse, right of the panel. One was seen: from the panel's right edge, starting above its row and reaching below it (§ "The row under the mouse, and its tooltip") | giving way by the pointer | a session in the game |
+| Whether every tooltip opens only for the row under the mouse, right of the panel. Two were seen: both from the panel's right edge, starting above the row and reaching below it (§ "The row under the mouse, and its tooltip") | giving way by the pointer | not planned; two rows were tried |
 | What a gamepad does: a row chosen with no mouse on the list may open the tooltip under the labels | the same | not planned; a known limit until tried |
 | Whether the list can change in place while it is open. It was **not observed**: choosing a combination closes the list, and the first eight rows were the same when it was opened again (§ "Live 1") | the rows remembered since the panel opened. If it does change, a row that is gone could keep `Best` from a visible one until the list closes | not planned; a known limit until seen |
-| Other sizes: 3440 × 1440 without a title bar, clients lower than 1080, and when the game draws black bars (§ "Not established") | whether the list is found there. Where its place is wrong, no label shows | a screenshot at that size |
-| Whether the small area can come back black with nothing wrong (a loading screen, a dark map) | how often the line for black copies shows without cause; its words are true either way | not planned; a known limit until tried |
-| Whether an open list reads twice alike well within 5 seconds | whether the line for unsettled rows shows only when something is wrong | a session in the game |
+| Other sizes: clients lower than 1080, and when the game draws black bars beyond the two wide sizes seen (§ "Not established") | whether the list is found there. Where its place is wrong, no label shows | a screenshot at that size |
+| Whether the small area can come back black with nothing wrong (a loading screen, a dark map). The line for it showed once in the session, for two seconds; what the game showed then was not noted (§ "Live 2") | how often the line for black copies shows without cause; its words are true either way | not planned; a known limit until seen again |
 | Whether one answer of the feed lists everything that traded in its hour | no words here: a reward or a league missing from the answer is said to be missing from the data (§ "Why a row has no price") | not planned; [`rewards-data.md`](rewards-data.md) § "Not established" |
-| How the labels look over the game | every choice of form here | a session in the game |
+| How the labels that the shots do not hold look over the game: `Best` alone, the two for a tie, `few trades`, and the ones before the prices came or without any. Only the previews and the page tests show them | nothing but their look; they share the form of the ones seen | not planned |
+| Whether the labels leave when the switch is turned off with a list open. No list was open when it was (§ "Live 2") | nothing drawn; `eh-app`'s tests hold it (`nothing_is_copied_with_the_switch_off`) | not planned |
 
 ## Not in this version
 

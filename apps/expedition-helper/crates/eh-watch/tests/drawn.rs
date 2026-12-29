@@ -25,7 +25,9 @@ struct Thumb(i32, i32);
 #[derive(Clone)]
 struct Drawn {
     size: ClientSize,
-    /// Each row's number of runes: more than five make it a high one.
+    /// Each row's number of runes. More than five make it a high one here, as
+    /// in every row seen in the game; that is not known to be the game's rule,
+    /// and the tests in `src/rows.rs` set the two apart.
     runes: Vec<i32>,
     scrolled: i32,
     thumb: Option<Thumb>,

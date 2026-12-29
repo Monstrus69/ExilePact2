@@ -12,7 +12,8 @@
 //! because half of a high row is as high as a low one, a low one there has to
 //! show what such a half lacks: at the upper edge its first rune, and at the
 //! lower one its reward, on the line of the runes. The number of runes does not
-//! settle it: what makes a row high is not established
+//! settle it: it fits every row seen, but whether a reward too wide for the room
+//! beside few runes makes a high one is not established
 //! (`docs/expedition-helper/expedition-helper-research.md` § "Rows").
 
 use qt_screen::{Image, PixelRect};
@@ -38,14 +39,20 @@ const HEIGHT_OFF: i32 = 5;
 /// What a row at the edge of the view may lack and still be whole: its border.
 /// Below the runes' tiles it is this high, above them one less.
 const BORDER: i32 = 4;
-/// The right end of every reward: they end at about 715, and the narrowest one
-/// measured is 148 wide.
+/// The right end of every reward seen: they end at about 715, and the narrowest
+/// one measured is 146 wide.
 const REWARD_END: (i32, i32) = (640, 716);
-/// Ink is darker than this part of the mean brightness around it, and a reward
-/// has at least this share of it at its right end, over the height of the
-/// runes. Measured there at client heights of 1440, 1417 and 1080: 10 to 16 %
-/// in every low row, 7.7 % and more with the shots scaled to 720; in the high
-/// rows, all of six runes and more, none, their darkest pixel at 0.57.
+/// Ink is darker than this part of the mean brightness around it, and a low row
+/// has at least this share of it at its reward's right end, over the height of
+/// the runes. Measured there at client heights of 1440, 1417 and 1080: 10 to
+/// 12 % in every low row, 9.5 % and more with the shots scaled to heights from
+/// 720 to 2160; in the high rows, all of six runes and more, none, their darkest
+/// pixel at 0.57.
+///
+/// **Both limits hold for the rewards seen**: alloys, orbs, runes and gems, all
+/// in dark text. A complete low row at the view's lower edge whose reward is
+/// lighter or coloured could have too little ink. It would count as cut and get
+/// no label until it is scrolled up.
 const INK: f64 = 0.5;
 const INK_SHARE: f64 = 0.03;
 /// How much lighter a row's ends are than the parchment beside them, at least.

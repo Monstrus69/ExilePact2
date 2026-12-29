@@ -52,7 +52,9 @@ pub(crate) const TWO_LINES: i32 = 97;
 /// The first rune's tile: left and right edge; the next stands 54 on.
 pub(crate) const TILE: (i32, i32) = (76, 121);
 pub(crate) const TILE_STEP: i32 = 54;
-/// With more runes than these the reward stands below them.
+/// The most runes seen in a row with its reward beside them; every row seen with
+/// more has it below. That is what was seen and not the game's rule, so no row
+/// counts as whole for its number of runes alone.
 pub(crate) const RUNES_BESIDE: i32 = 5;
 /// The scrollbar with its track's border, and the inside of its thumb.
 pub(crate) const BAR: (i32, i32) = (731, 751);

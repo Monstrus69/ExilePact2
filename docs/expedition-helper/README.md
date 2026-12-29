@@ -7,9 +7,10 @@ row is marked. Prices come from Grinding Gear Games' public Currency Exchange
 data, asked for once when the app starts. The app reads the screen and that one
 answer; it sends the game no key, click or movement and reads no game memory.
 
-**Not yet tried in the game, and not released.** What this guide says of the app
-rests on its tests, which read 14 screenshots of the game, and on its code. There
-is no download, update check or installer: build it from this checkout
+**Not released.** The app was tried in the game in one session, on 2026-12-29
+([what it showed](expedition-helper-research.md) § "Live 2"); what it did not show
+is under [Known limitations](#known-limitations). There is no download, update
+check or installer: build it from this checkout
 ([Working on the app](#working-on-the-app)).
 
 - UI design, with every word on a label or a line: [`ui-design.md`](ui-design.md);
@@ -66,7 +67,9 @@ where the most valuable row is when it is scrolled out of view.
 still count: scroll through it once and `Best` can stand alone. The app forgets
 them and starts over when the list closes, another window comes to the front, the
 game's window changes size, the switch moves, more than two seconds pass without a
-look that saw the list, or a jump leaves fewer than two known rows in view.
+look that saw the list, or a jump leaves fewer than two known rows in view. The
+game can open a list where it was left, already scrolled down: the rows above then
+count as not seen until you scroll up.
 
 ## Platforms and prerequisites
 
@@ -180,7 +183,29 @@ switch is off, it copies nothing. Otherwise it looks twice a second:
   it is gets read once. While labels are up the app also asks Windows for the
   mouse pointer's place ten times a second.
 
-**Measured**, all on the owner's PC, and none of it by the running app:
+**Measured on the running app** (2026-12-29, one session on the owner's PC, the game
+2560 × 1440; [research](expedition-helper-research.md) § "Live 2"):
+
+| What the app was doing | CPU time in a minute | Read from |
+|---|---|---|
+| Looking twice a second, no list open, the game in front | 0.047 s, 0.08 % of one core | the app's process, from outside, one minute |
+| *Label the combinations* off | 0 s | the same, the next minute |
+| Looking, no list open | 0 to 0.094 s, 0.047 s on average | its watch thread, 30 minutes of the log |
+| A list open and left alone | 0.66 to 0.67 s, 1.1 % of one core, no OCR | the same, 3 minutes |
+| A list of 19 rows open and scrolled through | 1.1 s, with 10 OCR calls | the same, one minute |
+| Another window in front | 0 to 0.016 s, no copies | the same, 3 minutes |
+
+**Not in these figures**: the WebView2 processes that draw the two windows, and,
+where only the watch thread was read, what the OCR and the pages use on the app's
+other threads. The whole process was not timed with a list open.
+
+You can read the same of your own PC: `watch: minute:` in the log gives the looks,
+the copies and their pixels, the reads and the watch thread's CPU time. Windows
+counts that time in steps of 15.6 ms, so for such short work it is a rough figure:
+against known busy times it came out between a third too low and three quarters too
+high (measured 2026-12-29).
+
+**The parts**, measured on the same PC before the session, outside the running app:
 
 | What | Cost | How |
 |---|---|---|
@@ -190,18 +215,6 @@ switch is off, it copies nothing. Otherwise it looks twice a second:
 | Finding the rows in a copy of the list | 1.7 ms | the same |
 | Comparing two copies of the list | 2.6 ms | the same |
 | OCR of a list of 7 rows | about 190 ms elapsed | 41 pictures through the quest tracker's `ocr.ps1` |
-
-**Estimated from these, not measured**, taking a copy's cost to grow evenly with its
-size: about 0.06 s of CPU time a minute with no list open, 0.1 % of one core, and
-about 1 % of one core while a list stays open, the OCR not counted.
-
-**Not measured yet**: what the running app costs, with the game in front or
-without. Its log is made for that: `watch: minute:` gives the looks, the copies and
-their pixels, the reads and the CPU time. That time is the watch's own thread
-alone; what the OCR or the pages use on other threads is not in it. Windows counts
-it in steps of 15.6 ms, so for such short work it is a rough figure: against known
-busy times it came out between a third too low and three quarters too high
-(measured 2026-12-29).
 
 ## Privacy
 
@@ -308,8 +321,11 @@ this app yet.
 
 ## Known limitations
 
-- **Not yet tried in the game.** How the labels look over it, whether they keep up
-  with scrolling and what the app costs there are not established.
+- **Tried in one session only**, of an hour, on one PC. Not seen there: `Best`
+  alone, since every list photographed had a row without a price; a label for more
+  than one of an item, which only the log has; and the labels when the switch is
+  turned off with a list open. The values were compared with the prices the app had
+  loaded, not with what the items sold for.
 - **Windows' display scale above 100 %.** The labels grow with it and the game's
   rows do not. When two neighbouring rows both need two lines (a tag, or a reason
   under `No price`) and have no room for them, no label shows at all; the status
@@ -322,14 +338,14 @@ this app yet.
 - **A gamepad.** The labels step aside for the mouse pointer alone. Whether a row
   chosen with a gamepad opens its tooltip under the labels was not tried.
 - **Window sizes and shapes.** The panel was measured at 2560 × 1440, 1920 × 1080
-  and 3440 × 1417. Other sizes from 720 high on follow by scaling, and were tried
-  only on screenshots scaled to them. A window narrower than 16:9, such as 1920 × 1200,
-  gets no labels, and the status line names its size.
+  and 3440 × 1417, and the labels were seen beside their rows at 2560 × 1440,
+  1920 × 1080 and 3440 × 1440. Other sizes from 720 high on follow by scaling, and
+  were tried only on screenshots scaled to them. A window narrower than 16:9, such
+  as 1920 × 1200, gets no labels, and the status line names its size.
 - **Very wide windows.** At 3440 × 1417 the game leaves a black bar at each side,
-  and the panel starts after it. The app expects bars beyond 2.4 times the height, a
-  rule that rests on that one size. Where it is wrong the list reads as closed: no
-  labels, and none in a wrong place. 3440 × 1440 without a title bar was not
-  seen.
+  and the panel starts after it; at 3440 × 1440 there is none. The app expects bars
+  beyond 2.4 times the height, which fits both, and no wider window was seen. Where
+  the rule is wrong the list reads as closed: no labels, and none in a wrong place.
 - **Another UI brightness, or HDR.** The app knows the panel by its colours, measured
   with the game's UI brightness at +0.0. With other settings it may not see the list;
   the status line then stays at `Ready: no list seen.`
@@ -341,10 +357,16 @@ this app yet.
 - **Rewards without a price.** Uniques, `Random Currency`, skill and support gems,
   quest items, and uncut gems that name no level have none, so a list with one of
   them never has a plain `Best`. They may be the best choice all the same.
-- **Rows not seen yet**: a quantity of two digits, a gem, unique or quest reward, a
-  list with one row, and a row of five runes or fewer with a long name. The app
-  expects them as the game's own row templates word them; a row that differs is
-  `Can't read this one`.
+- **`Verisium Pile` is always `Can't read this one`.** The game shows it without a
+  quantity, and the app takes no item without one. It would have no price either
+  way. In the session three rows of two other lists did not read either; what they
+  said was not noted.
+- **Rows not seen yet**: a quantity of two digits, a quest reward, a list with one
+  row, and a row of five runes or fewer whose name is too long for the room beside
+  them. The app expects them as the game's own row templates word them; a row that
+  differs is `Can't read this one`.
+- **`10 black copies in a row`** came up once in the session and went by itself two
+  seconds later. What the game showed then was not noted.
 - **A failed price request is not repeated.** The reason stands in the window, and
   the next start asks again. `no answer from GGG` is also said when the server
   answered with an error; the log has its status.
