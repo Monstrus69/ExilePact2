@@ -3,8 +3,8 @@
 <!-- impeccable:product-schema 1 -->
 
 > Expedition Helper's product brief, tracked, written before the app was built
-> and brought in line with it on 2026-12-29. The app has not been tried in the
-> game yet.
+> and brought in line with it on 2026-12-29. The app was tried in the game in one
+> session, on that day, and is not released.
 > Every fact below is taken from
 > [`docs/expedition-helper/ui-design.md`](../../docs/expedition-helper/ui-design.md)
 > and the owner's request of 2026-12-28. Where this brief and `ui-design.md`
@@ -50,7 +50,9 @@ player picked. A row that cannot be priced says why.
 - What the panel looks like (sizes, colours, whether it shows that all rows
   were seen) was measured in the owner's screenshots at three window sizes:
   [`expedition-helper-research.md`](../../docs/expedition-helper/expedition-helper-research.md).
-  How the labels look over it is **not established** until they are seen there.
+  How the labels look over it was seen in one session, at 2560 × 1440, 1920 × 1080
+  and 3440 × 1440 (§ "Live 2" there): each stood beside its own row, clear of the
+  list.
 
 ## Capabilities and Constraints
 

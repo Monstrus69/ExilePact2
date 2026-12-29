@@ -359,12 +359,19 @@ this app yet.
   them never has a plain `Best`. They may be the best choice all the same.
 - **`Verisium Pile` is always `Can't read this one`.** The game shows it without a
   quantity, and the app takes no item without one. It would have no price either
-  way. In the session three rows of two other lists did not read either; what they
-  said was not noted.
+  way. In the session three rows of two other lists did not read either, at any
+  opening the log has. What they said was not noted, and whether the OCR misread
+  them or the app's reward table or row rules turned them away is not established.
 - **Rows not seen yet**: a quantity of two digits, a quest reward, a list with one
   row, and a row of five runes or fewer whose name is too long for the room beside
   them. The app expects them as the game's own row templates word them; a row that
   differs is `Can't read this one`.
+- **A row of another height.** Every row seen had one of two heights. From reading
+  the code, not from the game: a row of a clearly different height counts as cut off, so it
+  gets no label. Unless it is the topmost row in view, the rows below it get none
+  either. The app also takes it that rows are still unseen, so `More rows: scroll
+  the list` stays while that row is in view, and scrolling does not clear it. No
+  such row was seen; a long name beside five runes or fewer might make one.
 - **`10 black copies in a row`** came up once in the session and went by itself two
   seconds later. What the game showed then was not noted.
 - **A failed price request is not repeated.** The reason stands in the window, and

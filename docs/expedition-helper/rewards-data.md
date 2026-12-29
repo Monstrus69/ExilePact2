@@ -123,11 +123,17 @@ holds and not what was traded or what a reward is worth
 
 ## Not established
 
-- **How the game words a row beyond its templates.** That a `(Level 20)` gem
-  entry shows as `Skill Level 20: <name>`, that `Animus Splinters` (page class
-  `Meta Skill Gem`) shows as `Skill:`, and that rows such as `Unique Ring` show
-  poe2db's exact words, and with or without a quantity, has not been seen in
-  our client. The app leaves a row it cannot match unread (`eh-core`'s `row.rs`:
+- **How the game words every row.** Seen in one session, on 2026-12-29
+  ([research](expedition-helper-research.md) § "Live 2"):
+  - In its screenshots: a `(Level 20)` gem entry shows as `Skill Level 20: <name>`
+    (six rows), and `Animus Splinters` (page class `Meta Skill Gem`) as `Skill:`.
+  - In the app's log alone: rows of `Unique Ring`, `Unique Belt`, `Unique Amulet`
+    and `Rare Unique Item` read, each without a quantity. The log gives the app's
+    own name for a row that read, so it does not show that the game's words are
+    poe2db's to the letter. No such row was photographed.
+
+  No row of `Random Currency` or of a quest item was seen. The app leaves a row it
+  cannot match unread (`eh-core`'s `row.rs`:
   the nearest name has to be near and clearly nearer than any other, with the same
   `Lesser`, `Greater` or `Perfect` and the same numbers), so a wrong wording should
   cost a value and not show a wrong price.

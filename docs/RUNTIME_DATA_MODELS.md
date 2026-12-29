@@ -1275,7 +1275,11 @@ each was read, the margins and the tests:
   seen on screen (measured), with quantities of 1, 2 and 3 and the level 20.
   `Verisium Pile` stands there as its name alone, with no quantity.
 - **OCR** (measured, Windows' OCR, en-US): names read right at all three sizes;
-  `1x` reads as `lx`. The handwritten title does not read.
+  `1x` reads as `lx`. The handwritten title does not read. That holds for the
+  screenshots. In the live session of 2026-12-29 three rows of two lists did not
+  read at any opening logged (the app's log; not photographed). Whether the OCR
+  misread them or the app's reward table or row rules turned them away is not
+  established.
 - **Scrollbar** (measured): only on a list that does not fit, at x 736-748, a flat
   dark thumb in a lighter track; its flat part goes from 213 at the list's start
   to 904 at its end. A list scrolled to its end and closed stood at its end when it
@@ -1290,7 +1294,8 @@ each was read, the margins and the tests:
   so whatever a mod draws beside the panel can cover them.
 - **Runeshape Tome** (measured, one tab): the same panel, title `Currency`, with
   five tabs in the band above the parchment (about y 82 to 100, where a Remnant's
-  list has plain art) and a search box below the list.
+  list has plain art) and a search box below the list. Only high rows were seen in
+  that tab.
 - **Choosing** a combination closes the list (the owner's word and one shot).
 - **Pause**: every shot of an open list shows `GAME PAUSED` (measured, both
   sessions).

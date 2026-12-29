@@ -178,8 +178,14 @@ first try, `replaced`.
 - `measured` (both answers, counted in the saved bodies): each holds exactly
   5,000 markets. The two hours of 2026-12-17 counted above held 3,779 and
   3,863, over 9 leagues each.
+- `measured` (the app's own log, one answer): Expedition Helper asked for the hour
+  `1798534800` (2026-12-29 09:00 UTC, ended) at its start in the game session of
+  2026-12-29, at 11:38:19 UTC. The answer had status 200 and held 4,317 markets,
+  3,507 of them in `Conquerors of Wraeclast`. The body was not saved, and its size
+  and cache headers were not noted.
 - `not established`: whether 5,000 is a cap that cuts the list. A round number
-  twice suggests one and does not prove it, and the reading of GGG's reference
+  twice suggests one and does not prove it, an hour with fewer markets fits a cap
+  as well as none, and the reading of GGG's reference
   above notes no limit. Until it is closed, an item or a league missing from an
   answer is missing from that answer, and may have traded all the same.
 - `measured` (both answers, `Conquerors of Wraeclast`): the feed lists uncut

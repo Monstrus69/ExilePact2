@@ -3126,6 +3126,13 @@ Revisit this feature when:
   `qt-capture`'s own tests and OCR self-test (`-- --include-ignored`), as
   the crafting helper's guide says
   ([`docs/crafting-helper/README.md`](../crafting-helper/README.md) §
+  "Maintenance triggers"). Both are built into the expedition helper by path
+  too, unchanged: its `eh-core` (the name match), `eh-watch` and `eh-app` take
+  `qt-screen`, its glue takes both, and `eh-watch` takes `qt-capture` for its
+  screenshot tests. Run its `eh-core`, `eh-watch` and `eh-app` tests, the
+  `eh-watch` ones over the real shots too (`EH_SHOTS`, `-- --include-ignored`),
+  and its guard (`tests.test_expedition_helper_guard`), as its guide says
+  ([`docs/expedition-helper/README.md`](../expedition-helper/README.md) §
   "Maintenance triggers").
 - **A Rust type behind `View` or `RowChange` changes**: regenerate the view
   fixtures, update `src/ipc.ts`, and update the brief if a frame, icon or

@@ -194,9 +194,9 @@ Windows' own OCR: two looks a second at one small spot while no list is open,
 none while the game is not in front. Its window holds the switch, the league and
 the last list in words. At every start it asks GGG's public Currency Exchange
 data (`web.poecdn.com`) once for one hour's prices; otherwise it makes no network
-request. It sends the game nothing and reads no game memory. **It is not released
-and has not been tried in the game yet**; there is no download and no update
-check.
+request. It sends the game nothing and reads no game memory. **It is not
+released**; it was tried in the game in one session, on 2026-12-29. There is no
+download and no update check.
 
 - Guide (what the labels mean, what a look costs, privacy, known limitations):
   [`docs/expedition-helper/README.md`](docs/expedition-helper/README.md)

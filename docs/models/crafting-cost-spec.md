@@ -62,7 +62,9 @@ is in this repository, and the case files' answers are written by hand
 - **not established**: whether an answer lists every market of its hour.
   **measured**: the answers for the hours that start 15:00 and 18:00 UTC on
   2026-12-28 (ids `1798470000` and `1798480800`) held exactly 5,000 markets
-  each, over all their leagues, which may be a cap that cuts the list
+  each, over all their leagues, which may be a cap that cuts the list; the
+  answer for 09:00 UTC on 2026-12-29 (id `1798534800`) held 4,317, which does
+  not settle it
   ([`price-feed-research.md`](../crafting-helper/price-feed-research.md)
   § "Measurements of 2026-12-28"). An item or a league an answer does not
   hold may have traded all the same. No rule below changes by it.

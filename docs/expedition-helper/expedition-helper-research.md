@@ -229,9 +229,9 @@ steps of 0-255, the greatest difference of a patch's mean in blue, green or red:
 
 The hideout's **Runeshape Tome** is drawn on the same panel: the title `Currency`,
 five tabs in the band above the parchment, a search box below the list, a
-scrollbar and rows of the same two heights. Only its tabs tell it from a Remnant's
-list, which is why five of the patches lie there. Its other four tabs were not
-photographed.
+scrollbar and rows of the high kind; no low row was seen in the one tab
+photographed. Only its tabs tell it from a Remnant's list, which is why five of the
+patches lie there. Its other four tabs were not photographed.
 
 ### OCR
 
@@ -374,8 +374,11 @@ The game's settings file was neither backed up nor touched, at the owner's wish.
 - **Rows that did not read**: `Verisium Pile`, at all three sizes. Windows' OCR reads
   the name right in the screenshot (measured); the game shows it without a quantity,
   and the app leaves a counted reward without one unread (`eh-core`'s `row.rs`). Three
-  rows in two other lists did not read either. They were not photographed, so what
-  they said is not known.
+  rows in two other lists did not read either: one in a list of nine, at both
+  openings the log has, and two in a list of four, at all three. They were not
+  photographed, so what they said is not known, nor whether the OCR misread them or
+  the app's reward table or row rules turned them away: the log says only that a row
+  did not read.
 - **A list opened again stood where it had been left**, at its end: the first look
   at each of three openings found it there (the log). The app had not seen the rows
   above since it opened, said so, and put `Highest known` on a row of 8.9 Exalted

@@ -8,9 +8,10 @@
 //! - **A quantity is digits, then `x`**, with the look-alikes the OCR gives
 //!   for the digits 1 and 0 (`lx` is what it reads in every `1x`). Nothing
 //!   else is one, and a counted reward without one is unread, never one of it.
-//!   Skills and supports are worded without; so may be the rewards that name
-//!   no one item, whose rows have not been seen in the game. Neither kind ever
-//!   has a price a quantity could change.
+//!   Skills and supports are worded without (seen in screenshots). So are
+//!   uniques, by the app's log of one session alone; a row of `Random Currency`
+//!   has not been seen in the game. None of these ever has a price a quantity
+//!   could change.
 //! - **The nearest name has to be near, and nearer than every other by a
 //!   clear step** ([`CLEARLY`]), by the quest tracker's fuzzy match asked both
 //!   ways round: one way, `Rune of the Hunt` is found whole in `Farrul's Rune
