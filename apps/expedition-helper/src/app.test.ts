@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import './app.css';
 import App from './App.svelte';
-import { type FakeBridge, fakeBridge, fixtureView, namesOf, render, words } from './test-support';
+import { type FakeBridge, fakeBridge, fakeUpdates, fixtureView, namesOf, render, words } from './test-support';
 
 const nextTurn = () => new Promise((resolve) => setTimeout(resolve));
 let close: (() => void) | null = null;
 
 function open(state: string): { root: HTMLElement; bridge: FakeBridge } {
   const bridge = fakeBridge(fixtureView(`window-${state}`));
-  const page = render(App, bridge);
+  const page = render(App, { bridge, updates: fakeUpdates() });
   close = page.close;
   return { root: page.root, bridge };
 }
@@ -127,13 +127,13 @@ describe('the main window', () => {
       const { height, minHeight } = getComputedStyle(get(root, `#${id}`));
       expect([height, minHeight], id).toContain('28px');
     }
-    // The status line, the prices line and the last list's result.
-    expect(root.querySelectorAll('[role="status"]')).toHaveLength(3);
+    // The status line, the prices line, the last list's result and the update lines.
+    expect(root.querySelectorAll('[role="status"]')).toHaveLength(4);
     expect(get(root, '.prices').getAttribute('role')).toBe('status');
   });
 
   it('before_the_first_view_there_is_only_the_title', () => {
-    const page = render(App, fakeBridge(null));
+    const page = render(App, { bridge: fakeBridge(null), updates: fakeUpdates() });
     close = page.close;
     expect(words(page.root)).toBe('Expedition Helper');
   });

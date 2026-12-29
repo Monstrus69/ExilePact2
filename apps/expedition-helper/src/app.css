@@ -65,6 +65,54 @@ select:hover {
   border-color: var(--color-hover-outline);
 }
 
+/* The family's buttons. One that rests (`aria-disabled`) keeps the focus, and its
+   words are the secondary colour: the family's disabled ones are too faint. */
+.button {
+  min-height: var(--size-button);
+  padding: 0 calc(var(--space-unit) * 3);
+  border: var(--border-width) solid var(--color-panel-border);
+  border-radius: var(--radius-button);
+  background: var(--color-action-secondary-bg);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--size-button-text);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.button:hover {
+  border-color: var(--color-hover-outline);
+  background: var(--color-action-secondary-hover);
+}
+
+.button:active {
+  background: var(--color-action-secondary-pressed);
+}
+
+.button.primary {
+  border-color: var(--color-action-primary-bg);
+  background: var(--color-action-primary-bg);
+  color: var(--color-text-on-light);
+  font-weight: 700;
+}
+
+.button.primary:hover {
+  border-color: var(--color-action-primary-hover);
+  background: var(--color-action-primary-hover);
+}
+
+.button.primary:active {
+  background: var(--color-action-primary-pressed);
+}
+
+.button[aria-disabled='true'][aria-disabled='true'] {
+  border-color: var(--color-panel-divider);
+  background: var(--color-action-secondary-bg);
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
 /* The switch: the box is 28 px high, the track drawn in it is the family's. */
 .switch {
   position: relative;
@@ -138,6 +186,11 @@ select:hover {
 
   .switch:checked::after {
     background: HighlightText;
+  }
+
+  .button[aria-disabled='true'][aria-disabled='true'] {
+    border-color: GrayText;
+    color: GrayText;
   }
 }
 

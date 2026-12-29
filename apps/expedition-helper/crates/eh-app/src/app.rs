@@ -17,6 +17,11 @@
 //! state's lock ([`Prices::ask_anew`]), so that many moves at once are one
 //! request; and the request's own thread looks at the switch once more right
 //! before it sends ([`App::may_still_ask`]).
+//!
+//! The third, *Automatically check for updates*, is the permission to ask
+//! GitHub by itself; everything about updates is in [`updates`].
+
+mod updates;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -27,6 +32,7 @@ use std::time::Duration;
 use eh_core::{Memory, Rewards, WhyUnread};
 use eh_watch::{ListReader, PixelRect};
 use ep_prices::PriceTable;
+use ep_update::{turned_line, AppSettingsView, Updater, Version};
 use serde_json::Value;
 
 use crate::glue::{CallFailed, Screen, Shell};
@@ -38,7 +44,10 @@ use crate::store::{Store, StoreError};
 use crate::view::{Labels, LastList, Line, NoPrices, PricesState, ScreenBox, Status, Task, View};
 use crate::watch::{self, Watch, Watched};
 
-/// How often the app looks whether the prices' age reads differently.
+pub use updates::UpdateSetup;
+
+/// How often the app looks whether the prices' age reads differently, and
+/// whether an update check is due.
 pub const TICK_EVERY: Duration = Duration::from_secs(60);
 /// How long [`App::shutdown`] waits for the watch's thread to end.
 pub const WATCH_STOP_DEADLINE: Duration = Duration::from_secs(2);
@@ -60,6 +69,7 @@ pub struct AppConfig {
     pub version: String,
     /// `None`: the app never looks at the screen, whatever the switch says.
     pub looking: Option<Looking>,
+    pub updates: UpdateSetup,
 }
 
 /// What changes while the app runs.
@@ -200,6 +210,12 @@ pub struct App {
     state: Mutex<State>,
     /// The last view sent, and the lock views go out under.
     sent: Mutex<Option<View>>,
+    /// Checks and installs, behind a lock of its own that calls nothing.
+    updater: Updater,
+    /// The same as `sent`, for what the section *Updates* shows.
+    sent_app_settings: Mutex<Option<AppSettingsView>>,
+    /// An install put a new version in place and asked for it to be started.
+    restart_requested: AtomicBool,
     /// Held while the settings are written, so the newest are written last.
     saving: Mutex<()>,
     started: AtomicBool,
@@ -253,7 +269,9 @@ impl App {
             shell,
             version,
             looking,
+            updates,
         } = config;
+        let running = Version::of_package(&version);
         let store = match store {
             Ok(store) => Some(store),
             Err(e) => {
@@ -288,6 +306,9 @@ impl App {
             looking: Mutex::new(looking),
             state: Mutex::new(state),
             sent: Mutex::new(None),
+            updater: Updater::new(updates.product, running, updates.config),
+            sent_app_settings: Mutex::new(None),
+            restart_requested: AtomicBool::new(false),
             saving: Mutex::new(()),
             started: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
@@ -297,24 +318,26 @@ impl App {
     }
 
     /// Starts the run: the log's start line, a price request if *Get prices* is
-    /// on, the slow tick and the watch, each of the three on a thread of its
-    /// own. Only the first call does anything.
+    /// on, an update check if *Automatically check for updates* is, the slow tick
+    /// and the watch, each of the four on a thread of its own. Only the first
+    /// call does anything.
     pub fn start(self: &Arc<Self>) {
         if self.started.swap(true, Ordering::SeqCst) {
             return;
         }
-        let (settings, asking) = {
+        let (settings, asking, check) = {
             let mut s = lock(&self.state);
             // A page that turned the switch on before this has asked already.
             let asks = s.settings.prices && s.prices == Prices::NotAsked;
             let asking = asks.then(|| s.prices.ask_anew(self.shell.now_utc()));
-            (s.settings.clone(), asking)
+            (s.settings.clone(), asking, self.begin_automatic(&s))
         };
         self.diag(&format!(
-            "start: Expedition Helper {}, labels {}, prices {}, theme {}, screen {}",
+            "start: Expedition Helper {}, labels {}, prices {}, update checks {}, theme {}, screen {}",
             self.version,
             on_or_off(settings.enabled),
             on_or_off(settings.prices),
+            on_or_off(settings.check_updates),
             settings.theme.name(),
             if lock(&self.looking).is_some() {
                 "given"
@@ -325,6 +348,7 @@ impl App {
         if let Some(asking) = asking {
             self.ask(asking);
         }
+        self.check(false, check);
         self.tick_slowly();
         self.watch_the_game();
         self.send();
@@ -521,8 +545,10 @@ impl App {
         }
     }
 
-    /// Sends the view if it reads differently by now: the prices' age.
-    pub fn tick(&self) {
+    /// Sends the view if it reads differently by now, the prices' age, and checks
+    /// for updates if that is due.
+    pub fn tick(self: &Arc<Self>) {
+        self.check_if_due();
         self.send();
     }
 
@@ -535,6 +561,7 @@ impl App {
             prices: prices_on,
             league,
             theme,
+            check_updates: _,
         } = s.settings.clone();
         View {
             theme,
@@ -560,7 +587,8 @@ impl App {
     }
 
     /// Changes settings, saves them and tells the pages; *Get prices* going on
-    /// asks for them. A patch that does not fit is refused whole, with the
+    /// asks for them, and *Automatically check for updates* going on checks if
+    /// that is due. A patch that does not fit is refused whole, with the
     /// reason; so is a league that is not offered, since the app could not say
     /// what the answer holds for it.
     pub fn update_settings(self: &Arc<Self>, patch: &Value) -> Result<(), String> {
@@ -569,6 +597,8 @@ impl App {
         // Where *Get prices* moved to, and what was decided with it.
         let mut switched = None;
         let mut asking = None;
+        // The same for *Automatically check for updates*.
+        let mut turned = None;
         {
             let mut s = lock(&self.state);
             if let Some(league) = patch.league {
@@ -597,6 +627,13 @@ impl App {
                 switched = Some(on);
                 asking = on.then(|| s.prices.ask_anew(self.shell.now_utc()));
             }
+            if let Some(on) = patch
+                .check_updates
+                .filter(|on| *on != s.settings.check_updates)
+            {
+                s.settings.check_updates = on;
+                turned = Some((on, self.begin_automatic(&s)));
+            }
             if let Some(theme) = patch.theme {
                 s.settings.theme = theme;
             }
@@ -606,6 +643,11 @@ impl App {
         }
         if let Some(asking) = asking {
             self.ask(asking);
+        }
+        if let Some((on, check)) = turned {
+            self.diag(turned_line(on));
+            self.check(false, check);
+            self.send_app_settings();
         }
         self.save();
         self.send();
@@ -689,12 +731,15 @@ impl App {
     }
 
     /// Ends the run: the watch, within [`WATCH_STOP_DEADLINE`], then the log's
-    /// stop line, and nothing after it. A request that is still out is left to
-    /// end on its own, and its answer is dropped.
+    /// stop line, and nothing of the app after it. A request that is still out is
+    /// left to end on its own, and its answer is dropped. An install that runs is
+    /// told to stop and not waited for; what it leaves is removed at the next
+    /// start.
     pub fn shutdown(&self) {
         if self.stopped.swap(true, Ordering::SeqCst) {
             return;
         }
+        self.updater.stop();
         lock(&self.ticking).take();
         let watching = lock(&self.watching).take();
         if let Some(Watching { wake, ended }) = watching {

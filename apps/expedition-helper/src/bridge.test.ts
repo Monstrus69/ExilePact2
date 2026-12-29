@@ -71,6 +71,8 @@ describe('the bridge', () => {
     expect(previewName('labels', '?state=tight')).toBe('labels-tight');
     expect(previewName('labels', '?state=off')).toBe('labels-best');
     expect(previewName('window', '')).toBe('window-best');
+    // A state of the section Updates is over a first start.
+    expect(previewName('window', '?state=updates-available')).toBe('window-prices-off');
     let view: View | null = null;
     await previewBridge('window', '?state=off&theme=claude').start((v) => (view = v));
     expect(view).toEqual({ ...fixtureView('window-off'), theme: 'claude' });

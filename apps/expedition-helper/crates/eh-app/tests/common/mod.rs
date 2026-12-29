@@ -1,11 +1,15 @@
 //! Shared test support: a shell that records what the app asked of it and
-//! answers a price request when the test says so, a store in a temporary
-//! folder, answers in the feed's shape, and a game on a screen that counts
-//! what is copied of it ([`Game`]).
+//! answers a price request when the test says so, a GitHub that counts what it
+//! is asked ([`github`]), a store and an exe in a temporary folder, answers in
+//! the feed's shape, and a game on a screen that counts what is copied of it
+//! ([`Game`]). Nothing here reaches the internet.
 
 #![allow(dead_code)]
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+pub mod github;
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -15,10 +19,11 @@ use eh_app::eh_watch::scripted::{ScriptedReader, SAMPLE_AREAS};
 use eh_app::eh_watch::{
     Image, List, ListRead, ListReader, PanelReader, PixelLine, PixelRect, Row, Unseen,
 };
+use eh_app::ep_update::{AppSettingsView, UpdateConfig};
 use eh_app::watch::LOOK_EVERY;
 use eh_app::{
-    Answer, App, AppConfig, AskError, CallFailed, Client, Looking, Screen, Shell, Store, View,
-    Watch,
+    Answer, App, AppConfig, AskError, CallFailed, Client, Looking, Screen, Shell, Store,
+    UpdateSetup, View, Watch,
 };
 use serde_json::{json, Value};
 use tempfile::TempDir;
@@ -40,6 +45,10 @@ pub fn prices_on() -> Option<Value> {
     Some(json!({ "prices": true }))
 }
 
+fn log_in(dir: &TempDir) -> String {
+    std::fs::read_to_string(dir.path().join("diag.log")).unwrap_or_default()
+}
+
 /// Waits until `holds`.
 pub fn until(what: &str, holds: impl Fn() -> bool) {
     let end = Instant::now() + PATIENCE;
@@ -58,6 +67,10 @@ pub struct FakeShell {
     /// The hour of every request sent, in order.
     pub asks: Mutex<Vec<u64>>,
     pub views: Mutex<Vec<View>>,
+    /// What the main window was sent for its section *Updates*.
+    pub app_settings: Mutex<Vec<AppSettingsView>>,
+    /// How often the app asked to quit for a new version.
+    pub quits: AtomicUsize,
     replies: Mutex<Receiver<Reply>>,
     /// Happens once, on the next request's own thread, before it is sent.
     pub before_the_request: Mutex<Option<Box<dyn FnOnce() + Send>>>,
@@ -80,8 +93,17 @@ impl FakeShell {
         lock(&self.views).clone()
     }
 
+    pub fn app_settings(&self) -> Vec<AppSettingsView> {
+        lock(&self.app_settings).clone()
+    }
+
     pub fn set_now(&self, now: u64) {
         self.now.store(now, Ordering::SeqCst);
+    }
+
+    /// Sets the steady clock, which stands still from then on.
+    pub fn set_clock(&self, since_the_start: Duration) {
+        *lock(&self.clock) = Some(since_the_start);
     }
 
     /// The label window's part: `call` as it is told, and `after` when it does
@@ -108,6 +130,14 @@ impl Shell for FakeShell {
         std::thread::yield_now();
         lock(&self.views).push(view.clone());
         self.sending.store(false, Ordering::SeqCst);
+    }
+
+    fn send_app_settings(&self, view: &AppSettingsView) {
+        lock(&self.app_settings).push(view.clone());
+    }
+
+    fn quit_to_restart(&self) {
+        self.quits.fetch_add(1, Ordering::SeqCst);
     }
 
     fn show_labels(&self, at: PixelRect) -> Result<(), CallFailed> {
@@ -150,9 +180,18 @@ impl Shell for FakeShell {
 pub struct Rig {
     pub app: Arc<App>,
     pub shell: Arc<FakeShell>,
+    pub github: Arc<github::GitHub>,
     reply: Sender<Reply>,
     pub dir: TempDir,
+    /// The exe the app runs from, alone in its folder.
+    pub exe: PathBuf,
+    _bin: TempDir,
+    /// How long the log was before this run.
+    log_before: usize,
 }
+
+/// What stands in the exe until an install replaces it.
+pub const RUNNING_EXE: &[u8] = b"the running expedition helper";
 
 impl Rig {
     /// Not started; *Get prices* on, all else at its default; the clock at
@@ -188,6 +227,8 @@ impl Rig {
             clock: Mutex::default(),
             asks: Mutex::default(),
             views: Mutex::default(),
+            app_settings: Mutex::default(),
+            quits: AtomicUsize::new(0),
             replies: Mutex::new(replies),
             before_the_request: Mutex::default(),
             sending: AtomicBool::new(false),
@@ -196,17 +237,35 @@ impl Rig {
             window_calls: Mutex::default(),
             window_fails: Mutex::default(),
         });
+        let log_before = log_in(&dir).len();
+        let github = github::GitHub::new();
+        let bin = tempfile::tempdir().unwrap();
+        let exe = bin.path().join("Expedition Helper.exe");
+        std::fs::write(&exe, RUNNING_EXE).unwrap();
         let app = App::new(AppConfig {
             store: Store::open(dir.path()),
             shell: shell.clone(),
-            version: "1.0.0".to_string(),
+            version: github::RUNNING.to_string(),
             looking,
+            updates: UpdateSetup {
+                config: UpdateConfig {
+                    transport: Some(Box::new(github::WayTo(github.clone()))),
+                    running: None,
+                    exe_path: Some(exe.clone()),
+                    public_key: Some(github::test_key()),
+                },
+                product: github::PRODUCT,
+            },
         });
         Rig {
             app,
             shell,
+            github,
             reply,
             dir,
+            exe,
+            _bin: bin,
+            log_before,
         }
     }
 
@@ -257,7 +316,12 @@ impl Rig {
     }
 
     pub fn log(&self) -> String {
-        std::fs::read_to_string(self.dir.path().join("diag.log")).unwrap_or_default()
+        log_in(&self.dir)
+    }
+
+    /// What this run wrote of it.
+    pub fn log_of_this_run(&self) -> String {
+        self.log()[self.log_before..].to_string()
     }
 
     pub fn saved(&self) -> Value {

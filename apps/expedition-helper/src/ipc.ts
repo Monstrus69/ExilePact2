@@ -6,6 +6,8 @@
 // `viewProblems` checks a view as it arrives against these types. The page
 // tests run it over every fixture in `fixtures/views/`, and a Rust test reads
 // the same files into the Rust view and back, so neither side can drift.
+// `appSettingsProblems` does it for the section *Updates*, whose fixtures in
+// `fixtures/app-settings/` a Rust test writes.
 
 export const THEMES = ['exile', 'claude'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -30,6 +32,45 @@ export interface View {
   last: LastList;
   /** The labels over the game; null while none is shown. */
   labels: Labels | null;
+}
+
+/**
+ * What the section *Updates* shows, on `eh:app-settings` to the main window
+ * alone: `ep_update::AppSettingsView` (apps/shared/crates/ep-update), field for
+ * field.
+ */
+export interface AppSettingsView {
+  /** The running version. */
+  version: string;
+  /** *Automatically check for updates*. */
+  check_updates: boolean;
+  update: UpdateStatus;
+  install: InstallStatus;
+}
+
+export const UPDATE_STATES = ['idle', 'checking', 'up-to-date', 'available', 'no-release', 'failed'] as const;
+
+export interface UpdateStatus {
+  state: (typeof UPDATE_STATES)[number];
+  text: string;
+  /** The newer version known, `1.1.0`; a failed check keeps it. */
+  newer: string | null;
+}
+
+export const INSTALL_STATES = ['none', 'ready', 'unsigned', 'downloading', 'verifying', 'restarting', 'failed'] as const;
+
+export interface InstallStatus {
+  state: (typeof INSTALL_STATES)[number];
+  /** Its line, or for `ready` the install button's words. */
+  text: string;
+  /** While it downloads. */
+  progress: InstallProgress | null;
+}
+
+export interface InstallProgress {
+  bytes: number;
+  /** Null: the size is not known. */
+  total: number | null;
 }
 
 /** One line of the main window; `warning`: in the warning colour. */
@@ -108,6 +149,8 @@ export interface SettingsPatch {
   enabled?: boolean;
   /** *Get prices*: turned on, the app may ask GGG for them. */
   prices?: boolean;
+  /** *Automatically check for updates*: turned on, the app may ask GitHub by itself. */
+  check_updates?: boolean;
   league?: string;
   theme?: Theme;
 }
@@ -193,6 +236,24 @@ const view = record<View>({
     }),
   ),
 });
+
+const appSettings = record<AppSettingsView>({
+  version: str,
+  check_updates: bool,
+  update: record<UpdateStatus>({ state: oneOf(UPDATE_STATES), text: str, newer: nullable(str) }),
+  install: record<InstallStatus>({
+    state: oneOf(INSTALL_STATES),
+    text: str,
+    progress: nullable(record<InstallProgress>({ bytes: uint, total: nullable(uint) })),
+  }),
+});
+
+/** Where `value` differs from `AppSettingsView`; empty when it does not. */
+export function appSettingsProblems(value: unknown): string[] {
+  const out: string[] = [];
+  appSettings(value, 'appSettings', out);
+  return out;
+}
 
 /** Where `value` differs from `View`; empty when it does not. */
 export function viewProblems(value: unknown): string[] {

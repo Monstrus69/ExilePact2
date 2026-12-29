@@ -14,15 +14,18 @@
 // Beside the fixtures, `labels-longest-*` say the longest words of a set of
 // each width and type size; the run ends with how much room they had.
 //
-// The main window (`window-*`), scrolled to its top and to its end, at its
+// The main window (`window-*`), scrolled from its top to its end, at its
 // default and at its smallest size, and at text 200 %: no words past its sides
-// or under 12 px, nothing to scroll sideways, controls 28 px high or more,
-// nothing over the frame's art, and a list of seven priced rows that needs no
-// scrolling at the default size.
+// or under 12 px, nothing to scroll sideways, controls 28 px high or more, and
+// nothing over the frame's art. At the default size, scrolled to its top, a list
+// of seven priced rows ends above the edge of the part that scrolls, and a first
+// start needs no scrolling at all. `window-updates-<state>` is the first start
+// with the section *Updates* in each of its states.
 //
-// The control: on the first case of each page at each scale the words are drawn
-// at twice their size on lines that do not wrap, and that must be reported, or
-// the run fails.
+// The controls: on the first case of each page at each scale the words are drawn
+// at twice their size on lines that do not wrap; and each case with a rule about
+// the default size is drawn again in a window 200 px lower. Both must be
+// reported, or the run fails.
 //
 // `--only <substring>` runs the cases whose name contains it: a case is
 // `<state> <theme> @<display scale>%` with ` text <size>%` where it is not 100,
@@ -65,6 +68,15 @@ for (const width of ['narrow', 'wide']) {
 }
 const long = views['window-long-list'];
 views['window-seven-rows'] = { ...long, last: { ...long.last, rows: long.last.rows.slice(-7) } };
+/** What the section *Updates* shows, by its state; `idle` in every other case. */
+const updates = {};
+for (const file of fs.readdirSync(new URL('../fixtures/app-settings/', import.meta.url)).filter((name) => name.endsWith('.json'))) {
+  const state = `window-updates-${file.slice(0, -'.json'.length)}`;
+  updates[state] = JSON.parse(fs.readFileSync(new URL(`../fixtures/app-settings/${file}`, import.meta.url), 'utf8'));
+  views[state] = views['window-prices-off'];
+}
+/** What holds at the default size, the window scrolled to its top. */
+const AT_THE_TOP = { 'window-seven-rows': 'seventh row', 'window-prices-off': 'still', 'window-updates-idle': 'still' };
 
 const named = (state, theme, size, [scale, text]) => `${state} ${theme} ${size}@${scale}%${text === 100 ? '' : ` text ${text}%`}`;
 const cases = Object.keys(views)
@@ -79,10 +91,10 @@ const cases = Object.keys(views)
   )
   .filter((c) => c.name.includes(only));
 
-/** Makes the page think it is in the app, and answers its commands with `view`. */
-function inTheApp(view) {
+/** Makes the page think it is in the app, and answers its two questions. */
+function inTheApp(answers) {
   window.isTauri = true;
-  window.__TAURI_INTERNALS__ = { transformCallback: () => 1, invoke: async (command) => (command === 'get_view' ? view : 1) };
+  window.__TAURI_INTERNALS__ = { transformCallback: () => 1, invoke: async (command) => answers[command] ?? 1 };
 }
 
 /** Every run of text in `el` with its box: the lines of a wrapped one apart, `<option>`s left out. */
@@ -158,7 +170,7 @@ function labelProblems(labels) {
 }
 
 /** Runs in the main window, as it is scrolled: what is out of its place, one line each. */
-function windowProblems({ theme, still }) {
+function windowProblems({ theme }) {
   const found = [];
   const slack = 0.5;
   // `steel.css`: where the frame's art ends, from each edge and in the corners.
@@ -190,15 +202,37 @@ function windowProblems({ theme, still }) {
   }
   for (const el of document.querySelectorAll('html, .body, main')) {
     if (el.scrollWidth > el.clientWidth) found.push(`<${el.localName}> scrolls sideways by ${el.scrollWidth - el.clientWidth} px`);
-    if (still && el.scrollHeight > el.clientHeight) found.push(`<${el.localName}> has to be scrolled by ${el.scrollHeight - el.clientHeight} px`);
   }
-  if (!document.querySelector('#league')) found.push('the settings are not drawn');
+  for (const control of ['#league', '#check-now']) if (!document.querySelector(control)) found.push(`${control} is not drawn`);
   return found;
 }
 
-const scrollTo = (end) => {
-  for (const el of document.querySelectorAll('.body, main')) el.scrollTop = end ? el.scrollHeight : 0;
-};
+/** Runs in the main window: scrolls what scrolls to its top, or on by most of what it shows; false when it was at its end. */
+function scrollOn(toTheTop) {
+  let moved = false;
+  for (const el of document.querySelectorAll('.body, main')) {
+    const before = el.scrollTop;
+    el.scrollTop = toTheTop ? 0 : before + el.clientHeight * 0.8;
+    moved ||= el.scrollTop > before;
+  }
+  return moved;
+}
+
+/** Runs in the main window at its top: what of `rule` (`AT_THE_TOP`) does not hold. */
+function topProblems(rule) {
+  const found = [];
+  for (const el of document.querySelectorAll('html, .body, main')) {
+    const by = el.scrollHeight - el.clientHeight;
+    if (by > 0 && (rule === 'still' || el.localName !== 'main')) found.push(`<${el.localName}> has to be scrolled by ${by} px`);
+  }
+  if (rule === 'seventh row') {
+    const rows = document.querySelectorAll('tbody tr');
+    const past = rows[rows.length - 1].getBoundingClientRect().bottom - document.querySelector('main').getBoundingClientRect().bottom;
+    if (rows.length !== 7) found.push(`${rows.length} rows are drawn, not 7`);
+    if (past > 0) found.push(`the seventh row ends ${past.toFixed(1)} px under the edge`);
+  }
+  return found;
+}
 
 /** The controls: words that cannot keep their place. */
 const CONTROL = {
@@ -208,6 +242,8 @@ const CONTROL = {
 
 let failures = 0;
 const controlled = new Set();
+/** How many cases were drawn in a lower window too. */
+let lowered = 0;
 const keyOf = (c) => `${c.page} at ${c.at.join('/')}`;
 const widest = {};
 
@@ -230,20 +266,23 @@ async function run(browser, base, c, control) {
   // The pages have no icon of their own, which the browser asks for.
   page.on('console', (m) => ['warning', 'error'].includes(m.type()) && !m.location().url.endsWith('/favicon.ico') && errors.push(`${m.type()}: ${m.text()}`));
   await page.addInitScript(runsInPage);
-  await page.addInitScript(inTheApp, view);
+  await page.addInitScript(inTheApp, { get_view: view, get_app_settings: updates[c.state] ?? updates['window-updates-idle'] });
 
   const measure = async () => {
     if (!isWindow) {
       if (view.labels) return page.evaluate(labelProblems, view.labels);
       return { found: await page.evaluate(() => (document.querySelector('.label') || document.body.innerText.trim() ? ['something is drawn'] : [])), widths: [] };
     }
-    const still = c.state === 'window-seven-rows' && c.width === 480 && text === 100;
     const found = new Set();
-    for (const end of [false, true]) {
-      await page.evaluate(scrollTo, end);
-      for (const problem of await page.evaluate(windowProblems, { theme: c.theme, still })) found.add(problem);
-    }
+    await page.evaluate(scrollOn, true);
+    do {
+      for (const problem of await page.evaluate(windowProblems, { theme: c.theme })) found.add(problem);
+    } while (await page.evaluate(scrollOn, false));
     return { found: [...found], widths: [] };
+  };
+  const atTheTop = async (rule) => {
+    await page.evaluate(scrollOn, true);
+    return page.evaluate(topProblems, rule);
   };
 
   // A page that never draws its view times out here, which fails the run.
@@ -253,12 +292,24 @@ async function run(browser, base, c, control) {
   await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
   const { found, widths } = await measure();
   found.unshift(...errors);
+  const rule = isWindow && c.width === 480 && text === 100 ? AT_THE_TOP[c.state] : undefined;
+  if (rule) found.push(...(await atTheTop(rule)));
   if (c.state.startsWith('labels-longest-')) {
     for (const w of widths) if (!widest[c.state] || w.width > widest[c.state].width) widest[c.state] = w;
   }
   if (found.length > 0) failures += 1;
   let out = `${found.length > 0 ? 'FAIL' : 'ok  '} ${c.name}${found.map((f) => `\n       ${f}`).join('')}`;
 
+  if (rule) {
+    lowered += 1;
+    const { width, height } = page.viewportSize();
+    await page.setViewportSize({ width, height: height - 200 });
+    if ((await atTheTop(rule)).length === 0) {
+      failures += 1;
+      out += `\nFAIL control: a window too low for ${c.name} was not reported`;
+    }
+    await page.setViewportSize({ width, height });
+  }
   if (control) {
     await page.addStyleTag({ content: CONTROL[c.page] });
     if ((await measure()).found.length === 0) {
@@ -301,6 +352,6 @@ for (const [state, w] of Object.entries(widest)) {
 }
 const uncontrolled = [...new Set(cases.map(keyOf))].filter((key) => !controlled.has(key));
 for (const key of uncontrolled) console.log(`FAIL control: none ran for the ${key}`);
-console.log(`corner-safety: ${cases.length} cases, ${failures} failures, ${controlled.size} controls`);
+console.log(`corner-safety: ${cases.length} cases, ${failures} failures, ${controlled.size + lowered} controls`);
 if (cases.length === 0) console.log('no case has that name');
 process.exit(cases.length > 0 && failures === 0 && uncontrolled.length === 0 ? 0 : 1);

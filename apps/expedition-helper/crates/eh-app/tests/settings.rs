@@ -65,7 +65,9 @@ fn a_file_without_the_key_means_prices_off() {
     // It is written with the first change, and the rest of the file is kept.
     let rig = Rig::with(NOW, Some(first.clone()));
     rig.set(json!({ "enabled": true }));
-    assert_eq!(rig.saved(), with(json!(false)));
+    let mut file = with(json!(false));
+    file["check_updates"] = json!(false);
+    assert_eq!(rig.saved(), file);
 }
 
 #[test]

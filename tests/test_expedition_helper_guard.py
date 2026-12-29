@@ -1,8 +1,16 @@
 """What the Expedition Helper may do, read off its sources: each rule beside a
 synthetic offender it has to report, so that a rule that sees nothing fails.
 
-- **Network.** Only the Tauri glue names `ep_net`, once, and nothing in the app
-  names another way out; its manifests take no network crate or feature.
+- **Network.** One file of the Tauri glue names `ep_net`, once, for its three
+  requests and this app's releases alone, and nothing in the app names another
+  way out; its manifests take no network crate or feature. `eh-app` starts
+  every request: the glue names what sends one only where `eh-app` or a command
+  calls it (`ONLY_CALLED_IN`), since `eh-app`'s tests count requests in a fake
+  that stands in for the glue and cannot see one the glue starts by itself.
+- **The restart.** One process is ever started: the app's own exe, once an
+  install asked for it and the app has shut down.
+- **The updates** are the main window's: the label window gets neither their
+  event nor their commands.
 - **The game.** No source names a call that sends input, opens a process, reads
   its memory or hooks it. Asking which window is in front, where the pointer is
   and how much CPU time a thread has used, and showing the app's own label
@@ -71,7 +79,9 @@ NEVER_NAMES = [m for m in wr.PASTE_ONLY_NAMES + wr.GAME_NAMES if m[0] not in GLU
     ("NtReadVirtualMemory", re.compile(r"\bNt(Read|Write)VirtualMemory\b")),
     ("CreateProcess", re.compile(r"\bCreateProcess[AW]?\b")),
     ("ShellExecute", re.compile(r"\bShellExecute(Ex)?[AW]?\b")),
-    ("process::Command", re.compile(r"\bprocess\s*::\s*Command\b|\bCommand\s*::\s*new\b")),
+    # Tauri's own ways to start the app again; ours is `start_offences`'.
+    ("restart()", re.compile(r"\.\s*restart\s*\(|\bprocess\s*::\s*restart\b")),
+    ("request_restart", re.compile(r"\brequest_restart\b")),
     ("LoadLibrary", re.compile(r"\bLoadLibrary(Ex)?[AW]?\b")),
     ("GetProcAddress", re.compile(r"\bGetProcAddress\b")),
 ]
@@ -85,6 +95,48 @@ IN_FRONT = re.compile(r"\b(GetForegroundWindow|GetWindowText\w*)\b")
 # How a window may be shown: never activated.
 SHOW_MODE = re.compile(r"(?<!\w)SW_\w+")
 SHOW_MODES = {"SW_SHOWNOACTIVATE", "SW_HIDE"}
+
+# The one file that names `ep_net`, and all of it that sends a request.
+NET = "src-tauri/src/net.rs"
+REQUESTS = {"fetch_exchange_hour_for_expedition_helper", "fetch_release_list", "download_asset"}
+NET_IMPORT = re.compile(r"\buse\s+ep_net\s*::\s*\{([^{}]*)\}\s*;")
+#: What sends a request or starts a process, and the one function of the glue
+#: that names it, once; `None`: only `eh-app` calls it. Beside that, the glue
+#: names each where it is defined, imported from `ep_net` or listed as a command.
+ONLY_CALLED_IN = {
+    "fetch_exchange_hour_for_expedition_helper": "exchange_hour",
+    "fetch_release_list": "fetch_releases",
+    "download_asset": "download",
+    "exchange_hour": "ask_for_hour",
+    "ask_for_hour": None,
+    "fetch_releases": None,
+    "download": None,
+    "Updater": None,
+    "update_settings": "update_settings",
+    "check_for_updates": "check_for_updates",
+    "install_update": "install_update",
+    "start_the_new_version": "run",
+}
+COMMAND_LIST = re.compile(r"\bgenerate_handler!\s*\[[^\]]*\]")
+# The one file that starts a process, and how.
+RESTART = "src-tauri/src/restart.rs"
+STARTS = re.compile(r"\bprocess\s*::\s*Command\b|\bCommand\s*::\s*new\b")
+THE_START = re.compile(
+    r"\bif\s+!app\.restart_requested\(\)\s*\{\s*return;\s*\}\s*"
+    r"let started = match &self\.path \{\s*Ok\(path\) => std::process::Command::new\(path\)"
+)
+AFTER_THE_END = re.compile(r"\bRunEvent::Exit\b.*\bshutdown\(\);.*\bstart_the_new_version\(", re.DOTALL)
+# What the glue sends the pages: the event, and to which window.
+EMIT = re.compile(r"\.\s*emit\w*\s*\(\s*(\w+)\s*,\s*(\w+)|\.\s*emit\w*\b")
+EMITTED = {("window", "VIEW_EVENT"), ("MAIN", "APP_SETTINGS_EVENT")}
+# What the label window's page may not name.
+UPDATE_NAMES = [
+    (name, re.compile(rf"\b{name}\b"))
+    for name in (
+        "get_app_settings", "check_for_updates", "install_update", "cancel_update",
+        "app-settings", "tauriUpdates", "previewUpdates", "UpdatesSection",
+    )
+]
 
 RUST_STRING = re.compile(r'r(#*)".*?"\1|"(?:\\.|[^"\\])*"', re.DOTALL)
 FORBID_UNSAFE = "#![forbid(unsafe_code)]"
@@ -113,17 +165,100 @@ def name_offences(name: str, text: str, glue: bool) -> list[str]:
     return offences
 
 
+def bare(text: str) -> str:
+    """The code of a Rust source: its comments and strings turned to spaces."""
+    return blank_strings(wr.blank_rust_comments(text))
+
+
+def glue_code(sources: dict[str, str]) -> dict[str, str]:
+    return {name: bare(text) for name, text in sources.items() if name.startswith("src-tauri/src/")}
+
+
 def network_crate_offences(sources: dict[str, str]) -> list[str]:
-    """`ep_net` is named exactly once in `sources` (path in the app: text), and
-    that is in the glue."""
+    """`ep_net` is named exactly once in `sources` (path in the app: text), in
+    [`NET`], by an import that lists what it takes: the three requests, and
+    nothing renamed but an error."""
     hits = []
     for name, text in sources.items():
-        code = blank_strings(wr.blank_rust_comments(text))
-        hits += [name] * len(wr.NETWORK_CRATE_NAME.findall(code))
-    offences = [f"{name}: names ep_net" for name in hits if not name.startswith("src-tauri/src/")]
+        hits += [name] * len(wr.NETWORK_CRATE_NAME.findall(bare(text)))
+    offences = [f"{name}: names ep_net" for name in hits if name != NET]
     if len(hits) != 1:
         offences.append(f"ep_net is named {len(hits)} times: {hits}")
+    listed = NET_IMPORT.search(bare(sources.get(NET, "")))
+    if not listed:
+        return offences + [f"{NET}: does not list what it takes of ep_net"]
+    taken = [" ".join(item.split()) for item in listed.group(1).split(",") if item.strip()]
+    plain = {item for item in taken if not re.fullmatch(r"[A-Z]\w*|[A-Z]\w*Error as \w+", item)}
+    return offences + [f"{NET}: takes {item}" for item in sorted(plain ^ REQUESTS)]
+
+
+def product_offences(sources: dict[str, str]) -> list[str]:
+    """Each release the glue reads that is not this app's."""
+    named = re.findall(r"\bProduct\s*::\s*(\w+|\*|\{)", "\n".join(glue_code(sources).values()))
+    offences = [f"Product::{name}" for name in named if name != "ExpeditionHelper"]
+    return offences if named else ["no product is named"]
+
+
+def bodies(code: str, function: str) -> list[tuple[int, int]]:
+    """Where each function of that name in bare Rust `code` has its body."""
+    found = []
+    for m in re.finditer(rf"\bfn\s+{function}\b[^{{;]*\{{", code):
+        depth, end = 1, m.end()
+        while depth and end < len(code):
+            depth += {"{": 1, "}": -1}.get(code[end], 0)
+            end += 1
+        found.append((m.end(), end))
+    return found
+
+
+def call_offences(sources: dict[str, str]) -> list[str]:
+    """Each place of the glue that names one of [`ONLY_CALLED_IN`] where it may
+    not, and each that is not named once in the function it is for."""
+    offences = []
+    code = glue_code(sources)
+    listed = {
+        name: [m.span() for rule in (NET_IMPORT, COMMAND_LIST) for m in rule.finditer(text)]
+        for name, text in code.items()
+    }
+    for called, caller in ONLY_CALLED_IN.items():
+        in_place = 0
+        for name, text in code.items():
+            home = bodies(text, caller) if caller else []
+            for m in re.finditer(rf"(\bfn\s+)?\b{called}\b", text):
+                if m.group(1) or any(a <= m.start() < b for a, b in listed[name]):
+                    continue
+                if any(a <= m.start() < b for a, b in home):
+                    in_place += 1
+                else:
+                    line = text.count("\n", 0, m.start()) + 1
+                    offences.append(f"{name}:{line}: {called}")
+        if caller and in_place != 1:
+            offences.append(f"{called} is named {in_place} times in {caller}")
     return offences
+
+
+def start_offences(sources: dict[str, str]) -> list[str]:
+    """The app starts one process: its own exe, in [`RESTART`], if an install
+    asked for it, and only once it has shut down."""
+    starts = [name for name, text in sources.items() for _ in STARTS.findall(bare(text))]
+    offences = [f"{name}: starts a process" for name in starts if name != RESTART]
+    if len(starts) != 1:
+        offences.append(f"{len(starts)} process starts")
+    code = glue_code(sources)
+    restart = code.get(RESTART, "")
+    if not any(THE_START.search(restart[a:b]) for a, b in bodies(restart, "start_the_new_version")):
+        offences.append(f"{RESTART}: not the app's own exe, or not only when an install asked")
+    if not AFTER_THE_END.search(code.get("src-tauri/src/lib.rs", "")):
+        offences.append("the new version is not started after the end")
+    return offences
+
+
+def emit_offences(sources: dict[str, str]) -> list[str]:
+    """The glue sends the view to a window it names and the updates to the main
+    one, and no other event."""
+    sent = [m.groups() for text in glue_code(sources).values() for m in EMIT.finditer(text)]
+    offences = [f"emits {event} to {window}" for window, event in sent if (window, event) not in EMITTED]
+    return offences + [f"never emits {event} to {window}" for window, event in EMITTED - set(sent)]
 
 
 def capture_name_offences(sources: dict[str, str]) -> list[str]:
@@ -169,6 +304,7 @@ WINDOWS_DEV_TABLE = "target.cfg(windows).dev-dependencies"
 #: Where a crate may be taken, by its package: (package, table).
 ONLY_TAKEN_BY = {
     "ep-net": {("src-tauri", "dependencies")},
+    "ep-update": {("eh-app", "dependencies")},
     "qt-capture": {("src-tauri", WINDOWS_TABLE), ("eh-watch", WINDOWS_DEV_TABLE)},
     "windows-sys": {("src-tauri", WINDOWS_TABLE)},
 }
@@ -176,6 +312,7 @@ ONLY_TAKEN_BY = {
 SHARED_PATHS = {
     "ep-net": ROOT / "apps" / "shared" / "crates" / "ep-net",
     "ep-prices": ROOT / "apps" / "shared" / "crates" / "ep-prices",
+    "ep-update": ROOT / "apps" / "shared" / "crates" / "ep-update",
     "qt-screen": QT / "crates" / "qt-screen",
     "qt-capture": QT_CAPTURE,
 }
@@ -311,7 +448,7 @@ class NoInputNoNetworkNoGame(unittest.TestCase):
     def test_every_name_is_seen_in_the_glue_and_out_of_it(self):
         spelled = {
             "MapVirtualKey": "MapVirtualKeyW", "KeyboardAndMouse": "KeyboardAndMouse::x",
-            "PathOfExile": "PathOfExile.exe", "process::Command": "std::process::Command::new",
+            "PathOfExile": "PathOfExile.exe", "restart()": "app.restart()",
             "Client.txt": "Client.txt", "Content.ggpk": "Content.ggpk",
         }
         for label, _ in NEVER_NAMES:
@@ -363,20 +500,112 @@ class NoInputNoNetworkNoGame(unittest.TestCase):
         for label, _ in wr.UI_NETWORK_NAMES:
             self.assertEqual(len(wr.text_offences("x.ts", label, wr.UI_NETWORK_NAMES)), 1, label)
 
-    def test_only_the_glue_names_ep_net_and_once(self):
-        glue, app = "src-tauri/src/lib.rs", "crates/eh-app/src/app.rs"
-        once = "use ep_net::{a, b}; // ep_net\n"
-        self.assertEqual(network_crate_offences({glue: once, app: "// ep_net"}), [])
-        self.assertTrue(network_crate_offences({glue: once + "ep_net::c();"}))
-        self.assertTrue(network_crate_offences({glue: once, app: "ep_net::c();"}))
-        self.assertTrue(network_crate_offences({app: once}))
-        self.assertTrue(network_crate_offences({glue: "fn f() {}"}))
+    def test_one_file_of_the_glue_names_ep_net_and_once(self):
+        app = "crates/eh-app/src/app.rs"
+        requests = ", ".join(sorted(REQUESTS))
+        once = f"use ep_net::{{{requests}, Asset,\n DownloadError as FileError}}; // ep_net\n"
+        self.assertEqual(network_crate_offences({NET: once, app: "// ep_net"}), [])
+        for offender in (
+            {NET: once + "ep_net::c();"},
+            {NET: once, app: "ep_net::c();"},
+            {app: once},
+            {"src-tauri/src/lib.rs": once},
+            {NET: "fn f() {}"},
+            {NET: "use ep_net::*;"},
+            {NET: "use ep_net;"},
+            # The three and no other, by their own names.
+            {NET: once.replace("Asset", "fetch_exchange_hour")},
+            {NET: once.replace("download_asset, ", "")},
+            {NET: once.replace("download_asset", "download_asset as get")},
+            {NET: once.replace("Asset", "Product as Any")},
+        ):
+            self.assertTrue(network_crate_offences(offender), offender)
         self.assertEqual(network_crate_offences(rust_sources()), [])
 
-    def test_the_one_request_is_this_apps_own(self):
-        glue = "".join(wr.read(p) for p in wr.walk(GLUE, {".rs"}))
-        asks = re.findall(r"\bfetch_\w+", wr.blank_rust_comments(glue))
-        self.assertEqual(set(asks), {"fetch_exchange_hour_for_expedition_helper"})
+    def test_the_releases_are_this_apps_own(self):
+        self.assertEqual(product_offences({NET: "Product::ExpeditionHelper"}), [])
+        for offender in ("Product::WaystoneRoller", "use Product::*;", "use Product::{A};", ""):
+            self.assertTrue(product_offences({NET: "// Product::ExpeditionHelper\n" + offender}))
+        self.assertEqual(product_offences(rust_sources()), [])
+
+    def test_the_glue_starts_no_request_by_itself(self):
+        sources = rust_sources()
+        self.assertEqual(call_offences(sources), [])
+        lib = "src-tauri/src/lib.rs"
+        start = "            shell.start();\n"
+        self.assertEqual(sources[lib].count(start), 1)
+        # Each planted where the glue sets the app up.
+        for planted, name in (
+            ("let _ = eh_app::Shell::ask_for_hour(&*glue, 0);", "ask_for_hour"),
+            ("std::thread::spawn(move || glue.ask_for_hour(0));", "ask_for_hour"),
+            ("let _ = net::exchange_hour(0);", "exchange_hour"),
+            ("let ask = net::exchange_hour;", "exchange_hour"),
+            ("let _ = net::GitHub.fetch_releases();", "fetch_releases"),
+            ("net::GitHub.download(v, a, 1, &mut s, &mut p, &c);", "download"),
+            ("Updater::spawn(Arc::new(net::GitHub), |_| ());", "Updater"),
+            ("shell.check_for_updates();", "check_for_updates"),
+            ("App::check_for_updates(&shell);", "check_for_updates"),
+            ("let _ = shell.install_update();", "install_update"),
+            ("let _ = shell.update_settings(&on);", "update_settings"),
+            ("OwnExe::taken_now().start_the_new_version(&shell);", "start_the_new_version"),
+        ):
+            offender = {**sources, lib: sources[lib].replace(start, f"{start}            {planted}\n")}
+            # `run` is the function that starts the new version, once.
+            line = sources[lib][: sources[lib].index(start)].count("\n") + 2
+            twice = f"{name} is named 2 times in run"
+            want = twice if name == "start_the_new_version" else f"{lib}:{line}: {name}"
+            self.assertEqual(call_offences(offender), [want], planted)
+        # In the right function, but twice; and not at all.
+        for call in ("fetch_release_list(PRODUCT)", "download_asset(release, asset, limit, sink, progress, cancel)"):
+            self.assertEqual(sources[NET].count(call), 1)
+            for changed in (f"{call}; {call}", "()"):
+                offender = {**sources, NET: sources[NET].replace(call, changed)}
+                self.assertEqual(len(call_offences(offender)), 1, changed)
+        more = sources[NET] + "\npub fn again() { let _ = fetch_release_list(PRODUCT); }\n"
+        self.assertEqual(len(call_offences({**sources, NET: more})), 1)
+        # A word in a comment or a text is no call.
+        harmless = sources[NET] + '\n// ask_for_hour(0)\nconst A: &str = "check_for_updates()";\n'
+        self.assertEqual(call_offences({**sources, NET: harmless}), [])
+
+    def test_the_app_starts_nothing_but_itself(self):
+        sources = rust_sources()
+        self.assertEqual(start_offences(sources), [])
+        lib, app = "src-tauri/src/lib.rs", "crates/eh-app/src/app.rs"
+        changes = [
+            (lib, "shell.start();", 'shell.start(); std::process::Command::new("cmd");'),
+            (app, "self.tick_slowly();", 'Command::new("cmd").spawn();'),
+            (RESTART, "Command::new(path)", 'Command::new("cmd")'),
+            (RESTART, "if !app.restart_requested() {", "if app.stopped() {"),
+            (RESTART, "std::process::Command::new(path)", "Err(String::new())"),
+            (lib, "shell.shutdown();", ""),
+        ]
+        for name, old, new in changes:
+            self.assertIn(old, sources[name])
+            offender = {**sources, name: sources[name].replace(old, new, 1)}
+            self.assertTrue(start_offences(offender), new)
+
+    def test_the_label_window_gets_nothing_of_the_updates(self):
+        sources = rust_sources()
+        self.assertEqual(emit_offences(sources), [])
+        lib = "src-tauri/src/lib.rs"
+        good = "self.app.emit_to(MAIN, APP_SETTINGS_EVENT, view)"
+        self.assertEqual(sources[lib].count(good), 1)
+        for bad in (
+            "self.app.emit_to(LABELS, APP_SETTINGS_EVENT, view)",
+            "self.app.emit(APP_SETTINGS_EVENT, view)",
+            "self.app.emit_filter(APP_SETTINGS_EVENT, view, |_| true)",
+            f"{good}; self.app.emit_to(LABELS, APP_SETTINGS_EVENT, view)",
+            "()",
+        ):
+            self.assertTrue(emit_offences({lib: sources[lib].replace(good, bad)}), bad)
+
+        for label, _ in UPDATE_NAMES:
+            offender = f"import x from './{label}';"
+            self.assertEqual(wr.text_offences("x.ts", offender, UPDATE_NAMES), [f"x.ts:1: {label}"])
+        pages = wr.walk(APP / "src" / "labels", wr.UI_SUFFIXES) + [APP / "labels.html"]
+        self.assertGreaterEqual(len(pages), 3)
+        for path in pages:
+            self.assertEqual(wr.text_offences(wr.rel(path), wr.read(path), UPDATE_NAMES), [])
 
     def test_only_the_glue_and_the_shot_tests_name_the_capture(self):
         use = "use qt_capture::WindowsBackend;"
@@ -426,6 +655,8 @@ class Manifests(unittest.TestCase):
         bad = [
             ("eh-app", '[dependencies]\nep-net = { path = "../../../shared/crates/ep-net" }'),
             ("src-tauri", '[dependencies]\nep-net = { path = "../ep-net" }'),
+            ("src-tauri", '[dependencies]\nep-update = { path = "../../shared/crates/ep-update" }'),
+            ("eh-app", '[dependencies]\nep-update = { path = "../ep-update" }'),
             ("eh-watch", f"[target.'cfg(windows)'.dependencies]\n{capture}"),
             ("eh-watch", f"[dev-dependencies]\n{capture}"),
             ("eh-app", f"[target.'cfg(windows)'.dev-dependencies]\n{capture}"),

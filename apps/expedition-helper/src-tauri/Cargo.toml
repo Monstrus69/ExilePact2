@@ -15,9 +15,10 @@ tauri-build = { workspace = true }
 
 [dependencies]
 eh-app = { path = "../crates/eh-app" }
-# The app's only network code, shared with the sister apps (apps/shared): one
-# ended hour of GGG's public exchange data, over WinHTTP. Named by this glue
-# alone, once.
+# The app's only network code, shared with the sister apps (apps/shared), over
+# WinHTTP: one ended hour of GGG's public exchange data, the list of the app's
+# releases on GitHub, and the two files of one of them. Named by this glue's
+# src/net.rs alone, once.
 ep-net = { path = "../../shared/crates/ep-net" }
 tauri = { workspace = true }
 tauri-plugin-single-instance = { workspace = true }

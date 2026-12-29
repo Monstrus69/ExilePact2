@@ -1,10 +1,11 @@
 //! What `settings.json` holds and what the main window may change: the switch
 //! *Label the combinations* (`enabled`, on unless saved as `false`), the switch
 //! *Get prices* (`prices`, off unless saved as `true`: it is the permission to
-//! ask GGG, so only that word gives it), the league ([`crate::league`]) and the
-//! theme (Exile unless saved as `claude`).
+//! ask GGG, so only that word gives it), the switch *Automatically check for
+//! updates* (`check_updates`, the same for GitHub), the league
+//! ([`crate::league`]) and the theme (Exile unless saved as `claude`).
 //!
-//! A change comes as a patch of any of the four keys and nothing else, read
+//! A change comes as a patch of any of the five keys and nothing else, read
 //! whole before anything changes ([`read_patch`]). Whether the league is one
 //! that is offered is the app's to say, since only it knows the answer.
 
@@ -17,9 +18,16 @@ use crate::view::Theme;
 /// The keys of a patch and of the file.
 pub const ENABLED_KEY: &str = "enabled";
 pub const PRICES_KEY: &str = "prices";
+pub const CHECK_UPDATES_KEY: &str = "check_updates";
 pub const LEAGUE_KEY: &str = "league";
 pub const THEME_KEY: &str = "theme";
-const KEYS: [&str; 4] = [ENABLED_KEY, PRICES_KEY, LEAGUE_KEY, THEME_KEY];
+const KEYS: [&str; 5] = [
+    ENABLED_KEY,
+    PRICES_KEY,
+    CHECK_UPDATES_KEY,
+    LEAGUE_KEY,
+    THEME_KEY,
+];
 
 /// The saved settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +36,9 @@ pub struct Settings {
     pub enabled: bool,
     /// *Get prices*. Off, the app asks GGG nothing and uses no price.
     pub prices: bool,
+    /// *Automatically check for updates*. Off, the app asks GitHub nothing by
+    /// itself.
+    pub check_updates: bool,
     pub league: String,
     pub theme: Theme,
 }
@@ -37,6 +48,7 @@ impl Default for Settings {
         Settings {
             enabled: true,
             prices: false,
+            check_updates: false,
             league: DEFAULT_LEAGUE.to_string(),
             theme: Theme::Exile,
         }
@@ -46,9 +58,11 @@ impl Default for Settings {
 impl Settings {
     /// The settings a file holds; each value that does not fit is its default.
     pub fn load(file: &Value) -> Settings {
+        let switch = |key: &str| file.get(key).and_then(Value::as_bool);
         Settings {
-            enabled: file.get(ENABLED_KEY).and_then(Value::as_bool) != Some(false),
-            prices: file.get(PRICES_KEY).and_then(Value::as_bool) == Some(true),
+            enabled: switch(ENABLED_KEY) != Some(false),
+            prices: switch(PRICES_KEY) == Some(true),
+            check_updates: switch(CHECK_UPDATES_KEY) == Some(true),
             league: load_league(file.get(LEAGUE_KEY)),
             theme: file
                 .get(THEME_KEY)
@@ -64,6 +78,7 @@ impl Settings {
             "schema": SETTINGS_SCHEMA,
             ENABLED_KEY: self.enabled,
             PRICES_KEY: self.prices,
+            CHECK_UPDATES_KEY: self.check_updates,
             LEAGUE_KEY: self.league,
             THEME_KEY: self.theme.name(),
         })
@@ -75,12 +90,13 @@ impl Settings {
 pub struct Patch {
     pub enabled: Option<bool>,
     pub prices: Option<bool>,
+    pub check_updates: Option<bool>,
     /// As sent; the app checks that it is offered.
     pub league: Option<String>,
     pub theme: Option<Theme>,
 }
 
-/// Reads a patch. Anything but an object of the four keys with values of the
+/// Reads a patch. Anything but an object of the five keys with values of the
 /// right shape is refused whole, with the reason.
 pub fn read_patch(patch: &Value) -> Result<Patch, String> {
     let patch = patch.as_object().ok_or("the change is not an object")?;
@@ -97,6 +113,7 @@ pub fn read_patch(patch: &Value) -> Result<Patch, String> {
     };
     let enabled = switch(ENABLED_KEY)?;
     let prices = switch(PRICES_KEY)?;
+    let check_updates = switch(CHECK_UPDATES_KEY)?;
     let league = match patch.get(LEAGUE_KEY) {
         None => None,
         Some(Value::String(name)) => Some(name.clone()),
@@ -113,6 +130,7 @@ pub fn read_patch(patch: &Value) -> Result<Patch, String> {
     Ok(Patch {
         enabled,
         prices,
+        check_updates,
         league,
         theme,
     })
@@ -127,35 +145,46 @@ mod tests {
         let set = Settings {
             enabled: false,
             prices: true,
+            check_updates: true,
             league: "Standard".to_string(),
             theme: Theme::Claude,
         };
         assert_eq!(Settings::load(&set.to_file()), set);
         assert_eq!(Settings::load(&json!({})), Settings::default());
         let bad = json!({
-            "enabled": "no", "prices": "true", "league": 4, "theme": "steel", "more": 1,
+            "enabled": "no", "prices": "true", "check_updates": 1, "league": 4, "theme": "steel",
+            "more": 1,
         });
         assert_eq!(Settings::load(&bad), Settings::default());
         assert!(Settings::default().enabled, "on by default");
         assert!(!Settings::default().prices, "off by default");
+        assert!(!Settings::default().check_updates, "off by default");
     }
 
     #[test]
     fn a_patch_is_read_whole_or_refused() {
         let one = read_patch(&json!({"theme": "claude"})).unwrap();
         assert_eq!(
-            (one.enabled, one.prices, one.league, one.theme),
-            (None, None, None, Some(Theme::Claude))
+            (one.enabled, one.prices, one.check_updates, one.league),
+            (None, None, None, None)
         );
-        let all = json!({"enabled": false, "prices": true, "league": "A", "theme": "exile"});
-        let all = read_patch(&all).unwrap();
-        assert_eq!((all.enabled, all.prices), (Some(false), Some(true)));
+        assert_eq!(one.theme, Some(Theme::Claude));
+        let all = read_patch(&json!({
+            "enabled": false, "prices": true, "check_updates": true, "league": "A",
+            "theme": "exile",
+        }))
+        .unwrap();
+        assert_eq!(
+            (all.enabled, all.prices, all.check_updates),
+            (Some(false), Some(true), Some(true))
+        );
         for bad in [
             json!({}),
             json!([]),
             json!({"enabled": 1}),
             json!({"prices": "true"}),
             json!({"prices": null}),
+            json!({"check_updates": "on"}),
             json!({"league": null}),
             json!({"theme": "Exile"}),
             json!({"enabled": true, "hotkey": "Ctrl+D"}),

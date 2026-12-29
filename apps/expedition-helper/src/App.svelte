@@ -1,18 +1,22 @@
 <script lang="ts">
   // The main window (`ui-design.md` § "Main window"): the two switches, the
-  // league and where the prices are from, then the last list in words. Every
-  // sentence but the labels of the controls and their help is Rust's. Exile's
-  // look, its frame and masonry included, is `steel.css`; the rules here are
-  // Claude's and the layout both share.
+  // league and where the prices are from, then the last list in words, then the
+  // updates (`UpdatesSection.svelte`). Every sentence but the labels of the
+  // controls and their help is Rust's. Exile's look, its frame and masonry
+  // included, is `steel.css`; the rules here are Claude's and the layout both
+  // share.
   import { onMount } from 'svelte';
   import type { Bridge } from './bridge';
-  import type { SettingsPatch, Theme, View } from './ipc';
+  import type { AppSettingsView, SettingsPatch, Theme, View } from './ipc';
   import TagPlate from './TagPlate.svelte';
   import { applyTheme } from './theme';
+  import type { Updates } from './updates';
+  import UpdatesSection from './UpdatesSection.svelte';
 
-  let { bridge }: { bridge: Bridge } = $props();
+  let { bridge, updates }: { bridge: Bridge; updates: Updates } = $props();
 
   let view = $state<View | null>(null);
+  let appSettings = $state<AppSettingsView | null>(null);
 
   $effect(() => {
     applyTheme(document.documentElement, view?.theme);
@@ -20,21 +24,19 @@
 
   onMount(() => {
     let live = true;
-    let stop: (() => void) | null = null;
-    bridge
-      .start((next) => {
-        view = next;
-      })
-      .then(
+    const stops: Array<() => void> = [];
+    for (const started of [bridge.start((next) => (view = next)), updates.start((next) => (appSettings = next))]) {
+      started.then(
         (off) => {
-          if (live) stop = off;
+          if (live) stops.push(off);
           else off();
         },
         (error) => console.error('expedition-helper: the bridge did not start', error),
       );
+    }
     return () => {
       live = false;
-      stop?.();
+      for (const stop of stops) stop();
     };
   });
 
@@ -128,6 +130,8 @@
             </table>
           {/if}
         </section>
+
+        {#if appSettings}<UpdatesSection settings={appSettings} {updates} {bridge} />{/if}
       </main>
 
       <footer>
@@ -138,7 +142,7 @@
             <option value="claude">Claude</option>
           </select>
         </div>
-        <span>Version {view.version}</span>
+        <span>Version {view.version}{appSettings?.update.newer ? `, ${appSettings.update.newer} is available` : ''}</span>
         <span>Created by ST4H</span>
       </footer>
     {/if}
@@ -177,20 +181,18 @@
     scroll-padding: var(--space-unit);
   }
 
-  section {
+  /* What is global from here on is for `UpdatesSection.svelte` too. */
+  :global(section) {
     padding: calc(var(--space-unit) * 3) 0;
     border-top: var(--border-width) solid var(--color-panel-divider);
   }
 
-  h1,
-  h2,
-  p {
+  :global(:is(h1, h2, p)) {
     margin: 0;
     text-wrap: pretty;
   }
 
-  h1,
-  h2 {
+  :global(:is(h1, h2)) {
     font-family: var(--font-family-caps);
     font-weight: 700;
     letter-spacing: 0.02em;
@@ -201,7 +203,7 @@
     line-height: 28px;
   }
 
-  h2 {
+  :global(h2) {
     margin-bottom: var(--space-unit);
     font-size: var(--size-title);
     line-height: var(--line-title);
@@ -209,7 +211,7 @@
 
   /* A control's label at the left, the control at the right end; at a large
      text size the control goes under its label. */
-  .control {
+  :global(.control) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -217,12 +219,12 @@
     gap: 0 calc(var(--space-unit) * 3);
   }
 
-  .control label {
+  :global(.control label) {
     font-weight: 500;
   }
 
   /* Under the help of the one above it. */
-  .help + .control {
+  :global(.help + .control) {
     margin-top: calc(var(--space-unit) * 3);
   }
 
@@ -231,14 +233,14 @@
   }
 
   .prices,
-  .help,
+  :global(.help),
   .because,
   table {
     font-size: var(--size-step);
     line-height: var(--line-step);
   }
 
-  .help,
+  :global(.help),
   .because,
   .detail,
   footer {

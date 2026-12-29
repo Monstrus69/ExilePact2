@@ -11,6 +11,7 @@ import App from './App.svelte';
 import './steel.css';
 import { previewBridge, tauriBridge } from './bridge';
 import { applyTheme } from './theme';
+import { previewUpdates, tauriUpdates } from './updates';
 
 const target = document.getElementById('app');
 if (!target) {
@@ -20,6 +21,9 @@ if (!target) {
 // Exile until the first view says otherwise.
 applyTheme(document.documentElement, undefined);
 
-const bridge = isTauri() ? tauriBridge() : previewBridge('window', window.location.search);
+const search = window.location.search;
+const props = isTauri()
+  ? { bridge: tauriBridge(), updates: tauriUpdates() }
+  : { bridge: previewBridge('window', search), updates: previewUpdates(search) };
 
-export default mount(App, { target, props: { bridge } });
+export default mount(App, { target, props });

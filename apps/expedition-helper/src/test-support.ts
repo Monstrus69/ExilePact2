@@ -1,19 +1,21 @@
-// Shared by the page tests (`*.test.ts`): the view fixtures under
-// `fixtures/views/`, a bridge that delivers them as the app would and records
-// every change asked for, a mount helper and file reads. Never imported by the
-// app.
+// Shared by the page tests (`*.test.ts`): the fixtures under `fixtures/views/`
+// and `fixtures/app-settings/`, a bridge and an updates door that deliver them as
+// the app would and record what is asked for, a mount helper and file reads.
+// Never imported by the app.
 
 import { type Component, flushSync, mount, unmount } from 'svelte';
 import type { Bridge } from './bridge';
-import type { SettingsPatch, View } from './ipc';
+import type { AppSettingsView, SettingsPatch, View } from './ipc';
+import type { UpdateCommand, Updates } from './updates';
+
+const byName = (files: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(files).map(([path, json]) => [path.replace(/^.*\/([^/]+)\.json$/, '$1'), json]));
 
 /** Each view fixture by name (`window-best`, `labels-best`, ...), as parsed JSON. */
-export const FIXTURES: Record<string, unknown> = Object.fromEntries(
-  Object.entries(import.meta.glob('../fixtures/views/*.json', { eager: true, import: 'default' })).map(([path, json]) => [
-    path.replace(/^.*\/([^/]+)\.json$/, '$1'),
-    json,
-  ]),
-);
+export const FIXTURES = byName(import.meta.glob('../fixtures/views/*.json', { eager: true, import: 'default' }));
+
+/** Each fixture of the section *Updates* by name (`idle`, `install-downloading`, ...). */
+export const UPDATE_FIXTURES = byName(import.meta.glob('../fixtures/app-settings/*.json', { eager: true, import: 'default' }));
 
 /** The fixtures of one page: every `window-*`, or every `labels-*`. */
 export function namesOf(page: 'window' | 'labels'): string[] {
@@ -25,6 +27,40 @@ export function fixtureView(name: string): View {
   const json = FIXTURES[name];
   if (json === undefined) throw new Error(`no fixture views/${name}.json`);
   return structuredClone(json) as View;
+}
+
+/** The same, of the section *Updates*. */
+export function fixtureUpdates(name: string): AppSettingsView {
+  const json = UPDATE_FIXTURES[name];
+  if (json === undefined) throw new Error(`no fixture app-settings/${name}.json`);
+  return structuredClone(json) as AppSettingsView;
+}
+
+export interface FakeUpdates extends Updates {
+  sent: UpdateCommand[];
+  push(view: AppSettingsView): void;
+}
+
+/** A door that delivers `initial` as the app would. */
+export function fakeUpdates(initial: AppSettingsView = fixtureUpdates('idle')): FakeUpdates {
+  let onView: ((view: AppSettingsView) => void) | null = null;
+  return {
+    sent: [],
+    async start(deliver) {
+      onView = deliver;
+      deliver(initial);
+      return () => {
+        onView = null;
+      };
+    },
+    async send(command) {
+      this.sent.push(command);
+    },
+    push(view) {
+      onView?.(view);
+      flushSync();
+    },
+  };
 }
 
 export interface FakeBridge extends Bridge {
@@ -60,10 +96,10 @@ export function fakeBridge(initial: View | null): FakeBridge {
 }
 
 /** Mounts a page into the document; call what it returns to take it down. */
-export function render(page: Component<{ bridge: Bridge }>, bridge: Bridge): { root: HTMLElement; close: () => void } {
+export function render<Props extends Record<string, unknown>>(page: Component<Props>, props: Props): { root: HTMLElement; close: () => void } {
   const root = document.createElement('div');
   document.body.append(root);
-  const app = mount(page, { target: root, props: { bridge } });
+  const app = mount(page as Component<Record<string, unknown>>, { target: root, props });
   flushSync();
   return {
     root,

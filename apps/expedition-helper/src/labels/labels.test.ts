@@ -15,7 +15,7 @@ describe('the labels', () => {
     let drawn = 0;
     for (const name of namesOf('labels')) {
       const view = fixtureView(name);
-      const page = render(Labels, fakeBridge(view));
+      const page = render(Labels, { bridge: fakeBridge(view) });
       const boxes = [...page.root.querySelectorAll<HTMLElement>('.label')];
       const items = view.labels?.items ?? [];
       expect(boxes.length, name).toBe(items.length);
@@ -39,7 +39,7 @@ describe('the labels', () => {
 
   it('without_labels_the_page_is_empty', () => {
     const bridge = fakeBridge(fixtureView('labels-best'));
-    const page = render(Labels, bridge);
+    const page = render(Labels, { bridge });
     close = page.close;
     expect(page.root.querySelectorAll('.label')).toHaveLength(4);
     bridge.push(fixtureView('labels-away'));
@@ -52,7 +52,7 @@ describe('the labels', () => {
     if (!view.labels) throw new Error('labels-one-row has no labels');
     view.labels.scale_percent = 125;
     view.labels.items[0].width = 120;
-    const page = render(Labels, fakeBridge(view));
+    const page = render(Labels, { bridge: fakeBridge(view) });
     close = page.close;
     expect(page.root.querySelector<HTMLElement>('.label')?.style.width).toBe('96px');
   });

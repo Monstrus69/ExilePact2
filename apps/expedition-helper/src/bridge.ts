@@ -10,9 +10,11 @@
 //   http://127.0.0.1:1423/labels.html?state=highest-known&theme=claude
 //
 // The main window shows `window-<state>`, the labels `labels-<state>`, and
-// `theme` overrides the fixture's own. Commands are logged, not acted on. The
-// fixtures are reached only behind `import.meta.env.DEV`, which is false in
-// `vite build`, so the release bundle carries none of them.
+// `theme` overrides the fixture's own. A state of the section *Updates*
+// (`updates.ts`) is drawn over `window-prices-off`, a first start. Commands are
+// logged, not acted on. The fixtures are reached only behind
+// `import.meta.env.DEV`, which is false in `vite build`, so the release bundle
+// carries none of them.
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -64,22 +66,25 @@ export async function untilManaged<T>(call: () => Promise<T>, timing: RetryTimin
   }
 }
 
+/** Delivers what `command` answers now and every push of `event`, each through `check`; resolves to an unsubscribe. */
+export async function follow<T>(event: string, command: string, check: (what: string, view: T) => T, onView: (view: T) => void): Promise<() => void> {
+  let pushed = false;
+  const off = await listen<T>(event, ({ payload }) => {
+    pushed = true;
+    onView(check(event, payload));
+  });
+  const view = await untilManaged(() => invoke<T>(command));
+  // Every change is pushed, so a view that came while the question was out is
+  // as new as its answer or newer.
+  if (!pushed) onView(check(command, view));
+  return off;
+}
+
 /** The bridge inside the app, for both windows. */
 export function tauriBridge(): Bridge {
   return {
     kind: 'tauri',
-    async start(onView) {
-      let pushed = false;
-      const off = await listen<View>(VIEW_EVENT, (event) => {
-        pushed = true;
-        onView(checked(VIEW_EVENT, event.payload));
-      });
-      const view = await untilManaged(() => invoke<View>('get_view'));
-      // Every change is pushed, so a view that came while the question was
-      // out is as new as its answer or newer.
-      if (!pushed) onView(checked('get_view', view));
-      return off;
-    },
+    start: (onView) => follow(VIEW_EVENT, 'get_view', checked, onView),
     async update(patch) {
       try {
         await invoke('update_settings', { patch });
@@ -101,7 +106,8 @@ export type Page = 'window' | 'labels';
 
 /** The fixture a query's `state` names on `page`; `best` for none or an unknown one. */
 export function previewName(page: Page, search: string): string {
-  const name = `${page}-${new URLSearchParams(search).get('state')}`;
+  const state = new URLSearchParams(search).get('state');
+  const name = page === 'window' && state?.startsWith('updates-') ? 'window-prices-off' : `${page}-${state}`;
   return PREVIEW_FIXTURES[`../fixtures/views/${name}.json`] ? name : `${page}-best`;
 }
 

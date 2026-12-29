@@ -1,7 +1,8 @@
 //! What the app needs of the world, as two traits the Tauri glue implements.
 //!
 //! [`Shell`] is everything but the screen: the pages, the label window, the
-//! price request and the clocks. [`Screen`] is everything about the screen; the
+//! price request, the clocks and the way out for a restart. The requests about
+//! updates are `ep-update`'s own trait ([`crate::UpdateSetup`]). [`Screen`] is everything about the screen; the
 //! app takes it as an option ([`crate::Looking`]), and without one it never
 //! looks. Tests implement both with fakes.
 //!
@@ -12,6 +13,7 @@ use std::fmt;
 use std::time::Duration;
 
 use eh_watch::{ClientSize, Image, PixelLine, PixelRect};
+use ep_update::AppSettingsView;
 
 /// A system call that failed: its own name (`BitBlt`), which the status line
 /// gives, and the system's error, for the log. Neither ever holds text read
@@ -71,6 +73,9 @@ pub trait Shell: Send + Sync {
     /// Sends the view to both windows. The app calls it one view at a time,
     /// the newest last.
     fn send_view(&self, view: &crate::View);
+    /// Sends what the section *Updates* shows to the main window, and to no
+    /// other. One at a time, the newest last.
+    fn send_app_settings(&self, view: &AppSettingsView);
 
     /// Puts the label window at `at`, physical pixels of the screen, and shows
     /// it there without activating it. `Ok` only when it is up, there and that
@@ -86,6 +91,11 @@ pub trait Shell: Send + Sync {
     /// seconds): one request, no retry. Blocks; the app calls it on a thread of
     /// its own, only while *Get prices* is on and never twice at once.
     fn ask_for_hour(&self, hour: u64) -> Result<Answer, AskError>;
+
+    /// Quits the app as closing its main window does. After
+    /// [`crate::App::shutdown`] the new version has to be started
+    /// ([`crate::App::restart_requested`]).
+    fn quit_to_restart(&self);
 
     /// The time now in UTC, as seconds since the Unix epoch.
     fn now_utc(&self) -> u64;
