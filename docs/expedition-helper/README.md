@@ -311,10 +311,14 @@ network call, in the glue; a label window that passes every click on and takes n
 focus; one version everywhere; every package at the quest tracker's version; and no
 picture outside the theme and the icons, so no screenshot is committed.
 
-**The icon** is a plain placeholder of our own. To change it, replace
-`src-tauri/icons/source.png` and follow the waystone roller's guide
-([Working on the app](../waystone-roller/README.md#working-on-the-app), "Changing
-the icon") with this app's paths.
+**Changing the icon**: `src-tauri/icons/source.png` (the owner's own image) is the
+one source. Regenerate the icon files with
+`npm --prefix apps/expedition-helper exec tauri icon apps/expedition-helper/src-tauri/icons/source.png -- --output apps/expedition-helper/src-tauri/icons`,
+delete what it writes beyond the files `src-tauri/tauri.conf.json`'s `bundle.icon`
+names (plus `64x64.png` and `icon.png`), then run
+`cargo clean --manifest-path apps/expedition-helper/Cargo.toml --release -p expedition-helper`
+before a release build: an incremental build can keep the old `icon.ico` in the exe
+(seen for the waystone roller).
 
 **Releases**: there is no release tool, workflow, signature or in-app update for
 this app yet.
