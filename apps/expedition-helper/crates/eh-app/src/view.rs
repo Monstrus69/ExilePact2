@@ -124,8 +124,6 @@ pub struct ListRunes {
     /// Below the table: why, of each rune named above that has a verdict, in
     /// the order in which they come up.
     pub reasons: Vec<String>,
-    /// Whose advice the verdicts are, and from when; `null` without a verdict.
-    pub advice: Option<String>,
 }
 
 /// One row of the last list.
@@ -698,43 +696,53 @@ const EVERY_ROW_PASSES_ON: &str = "Every row passes on";
 /// How many ways a rune label has to say the same ([`RuneAnswer::label_forms`]).
 pub(crate) const RUNE_FORMS: usize = 3;
 
-/// What the guides say of a rune.
-struct Advice {
+/// The app's verdict on a rune, in words.
+struct VerdictWords {
     full: String,
-    short: &'static str,
+    short: String,
     tone: Tone,
 }
 
-/// `None` for a rune without a verdict to repeat.
-fn advice(rune: &Rune) -> Option<Advice> {
-    let same = |words: &'static str, tone| (words.to_string(), words, tone);
-    let (full, short, tone) = match rune.verdict {
-        Verdict::Take => same("take it", Tone::Note),
-        Verdict::Good => ("good to pass on".to_string(), "good", Tone::Aside),
-        Verdict::Disputed => ("guides disagree".to_string(), "disputed", Tone::Aside),
-        Verdict::AvoidIf => {
-            // The table has one with every such verdict (`Runes::parse`).
-            let who = rune.condition.as_deref().unwrap_or_default();
-            (format!("avoid if {who}"), "some avoid", Tone::Note)
-        }
-        Verdict::Risky => ("called risky".to_string(), "risky", Tone::Aside),
-        Verdict::NoVerdict => return None,
+/// `None` for a rune without a verdict.
+fn verdict_words(rune: &Rune) -> Option<VerdictWords> {
+    let of = |full: &str, short: &str, tone| VerdictWords {
+        full: full.to_string(),
+        short: short.to_string(),
+        tone,
     };
-    Some(Advice { full, short, tone })
+    Some(match rune.verdict {
+        Verdict::Take => of("take it", "take it", Tone::Note),
+        Verdict::Good => of("good to pass on", "good", Tone::Aside),
+        Verdict::AvoidIf => {
+            // The table has both with every such verdict (`Runes::parse`).
+            let who = rune.condition.as_deref().unwrap_or_default();
+            let short = rune.short_condition.as_deref().unwrap_or_default();
+            of(
+                &format!("avoid if {who}"),
+                &format!("not if {short}"),
+                Tone::Note,
+            )
+        }
+        Verdict::Risky => of("risky", "risky", Tone::Aside),
+        Verdict::NoVerdict => return None,
+    })
 }
 
 /// `Power: take it`, on one line of a label.
 fn short_line(rune: &Rune) -> LabelLine {
-    match advice(rune) {
-        Some(a) => line(&[(&format!("{}: ", rune.name), Tone::Note), (a.short, a.tone)]),
+    match verdict_words(rune) {
+        Some(v) => line(&[
+            (&format!("{}: ", rune.name), Tone::Note),
+            (&v.short, v.tone),
+        ]),
         None => line(&[(&rune.name, Tone::Note)]),
     }
 }
 
 /// `Protective: avoid if ranged`, on one line of the last list.
 fn full_words(rune: &Rune) -> String {
-    match advice(rune) {
-        Some(a) => format!("{}: {}", rune.name, a.full),
+    match verdict_words(rune) {
+        Some(v) => format!("{}: {}", rune.name, v.full),
         None => rune.name.clone(),
     }
 }
@@ -775,7 +783,7 @@ impl RuneAnswer<'_> {
             [] => [(); RUNE_FORMS].map(|()| one(self.no_name().unwrap_or_default(), Tone::Aside)),
             [rune] => {
                 let mut full = one(&rune.name, Tone::Note);
-                full.extend(advice(rune).map(|a| line(&[(&a.full, a.tone)])));
+                full.extend(verdict_words(rune).map(|v| line(&[(&v.full, v.tone)])));
                 [full, short(), short()]
             }
             [_, _] => [short(), short(), look_there()],
@@ -794,8 +802,8 @@ impl RuneAnswer<'_> {
 
 impl ListRunes {
     /// `every_row`: the runes that every row passes on; `rows`: what each says
-    /// besides, none when no row says anything; `guides_read` as `2026-12-30`.
-    pub(crate) fn of(every_row: &[&Rune], rows: &[RuneAnswer<'_>], guides_read: &str) -> ListRunes {
+    /// besides, none when no row says anything.
+    pub(crate) fn of(every_row: &[&Rune], rows: &[RuneAnswer<'_>]) -> ListRunes {
         let of_rows = rows.iter().flat_map(|row| match row {
             RuneAnswer::Runes(runes) => runes.as_slice(),
             _ => &[],
@@ -808,18 +816,15 @@ impl ListRunes {
         }
         let reason = |rune: &&Rune| {
             let why = rune.reason.as_deref().unwrap_or_default();
-            advice(rune).map(|a| format!("{}, {}. {why}", rune.name, a.full))
+            verdict_words(rune).map(|v| format!("{}, {}. {why}", rune.name, v.full))
         };
-        let reasons: Vec<String> = named.iter().filter_map(reason).collect();
         let sentences: Vec<String> = every_row
             .iter()
             .map(|rune| format!("{EVERY_ROW_PASSES_ON} {}.", full_words(rune)))
             .collect();
         ListRunes {
             every_row: (!sentences.is_empty()).then(|| sentences.join(" ")),
-            advice: (!reasons.is_empty())
-                .then(|| format!("Rune advice: player guides, read {guides_read}.")),
-            reasons,
+            reasons: named.iter().filter_map(reason).collect(),
         }
     }
 }
@@ -1254,15 +1259,9 @@ mod tests {
         for (name, full, short) in [
             ("Power", "take it", "take it"),
             ("Death", "good to pass on", "good"),
-            ("Bond", "guides disagree", "disputed"),
-            ("Protective", "avoid if ranged", "some avoid"),
-            ("Stone", "avoid if physical", "some avoid"),
-            ("Bloodletting", "avoid if leeching", "some avoid"),
-            ("Prismatic", "avoid if elemental", "some avoid"),
-            ("Adaptive", "avoid if one element", "some avoid"),
-            ("Vision", "avoid if cursing", "some avoid"),
-            ("Ward", "avoid if culling", "some avoid"),
-            ("Toxic", "called risky", "risky"),
+            ("Protective", "avoid if ranged", "not if ranged"),
+            ("Bloodletting", "avoid if leeching", "not if leech"),
+            ("Toxic", "risky", "risky"),
         ] {
             let answer = RuneAnswer::Runes(vec![rune(name)]);
             let [first, second, third] = answer.label_forms();
@@ -1273,7 +1272,7 @@ mod tests {
         }
         let named = |names: &[&str]| RuneAnswer::Runes(names.iter().map(|n| rune(n)).collect());
         for form in named(&["Tidal"]).label_forms() {
-            assert_eq!(texts(&form), ["Tidal"], "no verdict to repeat");
+            assert_eq!(texts(&form), ["Tidal"], "no verdict");
         }
         assert_eq!(named(&["Tidal"]).list_lines(), ["Tidal"]);
 
@@ -1289,7 +1288,7 @@ mod tests {
         }
         assert_eq!(
             three.list_lines(),
-            ["Power: take it", "Tidal", "Moon: called risky"]
+            ["Power: take it", "Tidal", "Moon: risky"]
         );
 
         for (answer, words) in [
@@ -1304,18 +1303,108 @@ mod tests {
         }
     }
 
+    /// Where there is little room, too, a label says who should avoid the rune.
+    #[test]
+    fn the_short_words_carry_the_condition() {
+        for (name, full, short) in [
+            ("Bloodletting", "leeching", "leech"),
+            ("Protective", "ranged", "ranged"),
+            ("Adaptive", "one element", "one ele"),
+            ("Stone", "physical", "physical"),
+            ("Vision", "cursing", "cursing"),
+            ("Prismatic", "elemental", "ele"),
+            ("Ward", "culling", "culling"),
+        ] {
+            let answer = RuneAnswer::Runes(vec![rune(name)]);
+            let [first, second, third] = answer.label_forms();
+            assert_eq!(
+                texts(&first),
+                [name.to_string(), format!("avoid if {full}")]
+            );
+            assert_eq!(texts(&second), [format!("{name}: not if {short}")]);
+            assert_eq!(third, second);
+            assert_eq!(second[0].parts[1].tone, Tone::Note);
+            assert_eq!(answer.list_lines(), [format!("{name}: avoid if {full}")]);
+        }
+        let conditional = all_runes()
+            .into_iter()
+            .filter(|r| r.verdict == Verdict::AvoidIf);
+        assert_eq!(conditional.count(), 7, "all of them");
+    }
+
+    /// Bond, Life and Rebirth say what Tidal does, but for the name.
+    #[test]
+    fn a_rune_the_app_is_not_sure_of_is_its_name_alone() {
+        let everything = |name: &str| {
+            let runes = [rune(name)];
+            let answer = RuneAnswer::Runes(runes.to_vec());
+            let mut boxes = answer.label_forms().to_vec();
+            boxes.push(every_row_lines(&runes));
+            let said = ListRunes::of(&runes, std::slice::from_ref(&answer));
+            assert_eq!(said.reasons, Vec::<String>::new(), "{name}");
+            let every_row = said.every_row.expect("a sentence");
+            (boxes, answer.list_lines(), every_row)
+        };
+        let (boxes, listed, every_row) = everything("Tidal");
+        assert_eq!(boxes[0], [line(&[("Tidal", Tone::Note)])]);
+        assert_eq!(listed, ["Tidal"]);
+        assert_eq!(every_row, "Every row passes on Tidal.");
+        for name in ["Bond", "Life", "Rebirth"] {
+            let named = |text: &str| text.replace("Tidal", name);
+            let mut boxes = boxes.clone();
+            let lines = boxes.iter_mut().flatten();
+            for part in lines.flat_map(|l| &mut l.parts) {
+                part.text = named(&part.text);
+            }
+            let want = (boxes, vec![named(&listed[0])], named(&every_row));
+            assert_eq!(everything(name), want, "{name}");
+        }
+    }
+
+    /// Of every rune, in every form: the verdict is the app's own.
+    #[test]
+    fn no_text_a_player_sees_names_a_guide() {
+        let names_one = |text: &str| text.to_lowercase().contains("guide");
+        let runes = all_runes();
+        let mut said = Vec::new();
+        for two in runes.windows(2) {
+            let answers = [
+                RuneAnswer::Runes(vec![two[0]]),
+                RuneAnswer::Runes(vec![two[1]]),
+                RuneAnswer::Runes(two.to_vec()),
+            ];
+            for answer in &answers {
+                said.extend(answer.label_forms().iter().flat_map(|form| texts(form)));
+                said.extend(answer.list_lines());
+            }
+            said.extend(texts(&every_row_lines(two)));
+            let list = ListRunes::of(two, &answers);
+            said.extend(list.every_row);
+            said.extend(list.reasons);
+        }
+        for rune in &runes {
+            assert!(said.iter().any(|s| s == &full_words(rune)), "{}", rune.name);
+        }
+        let named: Vec<_> = said.iter().filter(|text| names_one(text)).collect();
+        assert!(named.is_empty(), "{named:?}");
+        assert!(names_one("Bond: Guides disagree"), "the control");
+    }
+
+    fn all_runes() -> Vec<&'static Rune> {
+        let names = "Adaptive Arcane Bait Bloodletting Bond Celestial Cold \
+            Cyclonic Death Earth Electrocuting Fire Life Lightning Momentum Moon Oath Opulent \
+            Power Prismatic Protective Rage Rebirth Sky Soul Stone Tempest Tidal Time Toxic \
+            Vision Volcanic Ward Wisdom";
+        let runes: Vec<_> = names.split(' ').map(rune).collect();
+        assert_eq!(runes.len(), 34);
+        runes
+    }
+
     /// Of every rune there is and every other answer: the words, the weight and
     /// the colours of a price are a price's alone.
     #[test]
     fn no_rune_label_reads_as_a_price() {
-        let names: Vec<&str> = "Adaptive Arcane Bait Bloodletting Bond Celestial Cold \
-            Cyclonic Death Earth Electrocuting Fire Life Lightning Momentum Moon Oath Opulent \
-            Power Prismatic Protective Rage Rebirth Sky Soul Stone Tempest Tidal Time Toxic \
-            Vision Volcanic Ward Wisdom"
-            .split(' ')
-            .collect();
-        assert_eq!(names.len(), 34);
-        let runes: Vec<&Rune> = names.iter().map(|name| rune(name)).collect();
+        let runes = all_runes();
         let mut answers = vec![RuneAnswer::None, RuneAnswer::NoOther, RuneAnswer::Unread];
         answers.extend(runes.iter().map(|r| RuneAnswer::Runes(vec![r])));
         answers.extend(runes.windows(2).map(|two| RuneAnswer::Runes(two.to_vec())));
@@ -1356,7 +1445,6 @@ mod tests {
             ("Power", Tone::Note),
             ("Protective", Tone::Note),
             ("Death", Tone::Aside),
-            ("Bond", Tone::Aside),
             ("Toxic", Tone::Aside),
         ] {
             assert_eq!(tones(name), tone, "{name}");
@@ -1364,11 +1452,11 @@ mod tests {
     }
 
     #[test]
-    fn the_last_list_says_why_and_whose_advice_it_is() {
+    fn the_last_list_says_why() {
         let of = |every_row: &[&str], rows: &[&[&str]]| {
             let all = |names: &[&str]| names.iter().map(|n| rune(n)).collect::<Vec<_>>();
             let rows: Vec<_> = rows.iter().map(|r| RuneAnswer::Runes(all(r))).collect();
-            ListRunes::of(&all(every_row), &rows, "2026-12-30")
+            ListRunes::of(&all(every_row), &rows)
         };
         let said = of(
             &["Power"],
@@ -1380,26 +1468,24 @@ mod tests {
         );
         // In the order they come up, each once, and none for `Tidal`.
         assert_eq!(said.reasons.len(), 3, "{:?}", said.reasons);
-        assert!(said.reasons[0].starts_with("Power, take it. All five guides"));
+        assert!(said.reasons[0].starts_with("Power, take it. Second only to Opulent"));
         assert_eq!(
             said.reasons[1],
-            "Protective, avoid if ranged. Guides say its monsters raise shields that a ranged \
+            "Protective, avoid if ranged. Its monsters may raise shields that a ranged \
              character has to step inside of."
         );
-        assert!(said.reasons[2].starts_with("Moon, called risky. Two guides"));
         assert_eq!(
-            said.advice.as_deref(),
-            Some("Rune advice: player guides, read 2026-12-30.")
+            said.reasons[2],
+            "Moon, risky. Moon beams may strike in the arena."
         );
 
-        // Nobody's advice stands in a list without a verdict.
+        // A list without a verdict gives no reason.
         let said = of(&["Cyclonic"], &[&["Tidal"]]);
         assert_eq!(
             said,
             ListRunes {
                 every_row: Some("Every row passes on Cyclonic.".to_string()),
-                reasons: vec![],
-                advice: None
+                reasons: vec![]
             }
         );
         assert_eq!(of(&[], &[&["Tidal"]]).every_row, None);

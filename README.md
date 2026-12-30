@@ -192,8 +192,10 @@ label beside each row gives the reward's value, the price of one times the
 quantity, and the most valuable row is marked: `Best` when every row has a price
 and the whole list was seen, `Highest known` when something is missing. A row
 that has no price says why. A second label says which rune the row passes on to
-later monsters, and whether player guides say to take it, to be careful with it, or
-disagree; that is their opinion, and a rune the app is not sure of gets no name.
+later monsters, and the app's own verdict: take it, good, risky, or avoid it for one
+kind of build. The verdicts are this project's judgement, based on player guides and not
+measured in the game. A rune whose verdict is unsure shows its name alone, and one that
+did not read for sure gets no name.
 It reads the list from the game's window with Windows' own OCR: two looks a second
 at one small spot while no list is open, none while the game is not in front. Its
 window holds the switches, the league and the last list in words. Two switches,

@@ -4,7 +4,7 @@ A small app for Path of Exile 2 that says what each Runeshape combination is
 worth while you choose one at an Expedition Remnant. When the game's list opens,
 a label appears beside each row with the reward's value, and the most valuable
 row is marked. A second label says which rune the row passes on to later monsters,
-and whether player guides say to take it or to be careful with it.
+and the app's own verdict on it: take it, good, risky, or avoid it for one kind of build.
 
 **Turn on *Get prices* to see values.** They come from Grinding Gear Games' public
 Currency Exchange data, and the app asks for it only with that switch on. It is
@@ -34,8 +34,8 @@ came after both sessions: they were tried on screenshots of the game, and not ye
   [`expedition-helper-research.md`](expedition-helper-research.md); the facts any
   mod can use: [`RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md)
   § "Runeshape combinations panel (on screen)"
-- The rewards and their exchange ids, the runes of each combination, and what the
-  guides say of each rune, with the sources: [`rewards-data.md`](rewards-data.md)
+- The rewards and their exchange ids, the runes of each combination, and the verdict on
+  each rune, with the player guides it is based on: [`rewards-data.md`](rewards-data.md)
 - Why the prices come from this feed:
   [ADR 0008](../adr/0008-expedition-helper-prices.md); why the app asks only when
   it is switched on:
@@ -52,7 +52,7 @@ came after both sessions: they were tried on screenshots of the game, and not ye
   focus. They appear once the list was read, and go when it closes, scrolls or
   changes, or when another window comes to the front.
 - **Rune labels, in a second column** right of the values. Each says which rune its row
-  passes on, the one in the gold frame, and what player guides say of it
+  passes on, the one in the gold frame, and the app's verdict on it
   ([What a rune label says](#what-a-rune-label-says)). They need no prices, so they show
   with *Get prices* off too, and they never move or change a value or `Best`.
 - **They step aside for the mouse.** While the pointer is on the list or its
@@ -117,12 +117,11 @@ differ), so the app says "passes on" and no more.
 
 | Rune label | Short, where two lines have no room | Meaning |
 |---|---|---|
-| `Power` / `take it` | `Power: take it` | The guides put this rune at the top |
-| `Death` / `good to pass on` | `Death: good` | The guides that rate it like it |
-| `Bond` / `guides disagree` | `Bond: disputed` | Some like it, some warn of it |
-| `Protective` / `avoid if ranged` | `Protective: some avoid` | Bad for one kind of build: ranged, physical, leeching, elemental, one element, cursing or culling |
-| `Toxic` / `called risky` | `Toxic: risky` | Called a danger |
-| `Tidal` | the same | The app has no verdict to repeat. That does not mean harmless |
+| `Power` / `take it` | `Power: take it` | One of the two best to pass on |
+| `Death` / `good to pass on` | `Death: good` | Worth it, with care for most of them |
+| `Protective` / `avoid if ranged` | `Protective: not if ranged` | Bad for one kind of build: ranged, physical, leeching (short `leech`), elemental (`ele`), one element (`one ele`), cursing or culling |
+| `Toxic` / `risky` | `Toxic: risky` | A danger |
+| `Tidal` | the same | No verdict: the app is not sure, or knows nothing of the rune. That does not mean harmless |
 | `Passes on none` | the same | No rune of the row has the gold frame |
 | `No other rune` | the same | Only the one that every row passes on |
 | `Rune not read` | the same | The app is not sure, and names nothing |
@@ -145,13 +144,15 @@ reads otherwise delays no value label and takes none away; the one case that is 
 [Known limitations](#known-limitations).
 
 The main window's last list has all of it in full, with one reason for each rune that has
-a verdict and the line `Rune advice: player guides, read 2026-12-30.`
+a verdict.
 
-**The verdicts are players' opinion**, not facts of the game and not this app's finding.
-They come from five guides, none of them by Grinding Gear Games, read on 2026-12-30: raidrelay.com,
+**The verdicts are this project's own judgement**, based on player guides and not measured in
+the game. That is why a reason says what a rune *may* do. The app names no guide. The five it
+is based on, none of them by Grinding Gear Games, were read on 2026-12-30: raidrelay.com,
 epoe.io, worstguidesever.com, aoeah.com, and conquestcapped.com, of which only a search
-engine's excerpts could be read. The addresses, each verdict and what stays uncertain:
-[`rewards-data.md`](rewards-data.md) § "The rune ratings". The advice does not know your
+engine's excerpts could be read. Where they do not settle it, as for Bond, Life and Rebirth,
+the app gives the name alone. The addresses, each verdict and what stays uncertain:
+[`rewards-data.md`](rewards-data.md) § "The rune ratings". The verdicts do not know your
 build, and **it does not know what you already carry**: the app sees one list at a time,
 not which row you chose before nor when a new expedition starts. Two of the guides say that
 a rune you already have adds nothing a second time, or not to count on it.
@@ -361,7 +362,8 @@ itself: when the hour holds no trades for it, the prices line says so.
    list, reads every row that ever read, names runes and contradicts nothing; a row that was
    refused by itself gets its name back only if that look names it. The other is the list
    being forgotten ([A list that scrolls](#a-list-that-scrolls)).
-5. **The verdict** is `rune-ratings.json`'s, a file written by hand from the guides.
+5. **The verdict** is `rune-ratings.json`'s, a file written by hand: the project's own
+   judgement, based on player guides.
 
 Both tables are built into the app and dated; it asks no server for them. What was measured,
 and how often a wrong name is caught:
@@ -502,7 +504,7 @@ were measured again on 2026-12-30, with the runes and without:
 | `apps/expedition-helper/theme/` | The family's theme: byte copies of the quest tracker's tokens, Exile palette, fonts, frame and masonry. |
 | `apps/expedition-helper/data/rewards.json` | The reward table ([`rewards-data.md`](rewards-data.md)). |
 | `apps/expedition-helper/data/combinations.json` | The runes of all 324 combinations, from poe2db, with the source, the date and its licence ([`rewards-data.md`](rewards-data.md) § "The combinations"). |
-| `apps/expedition-helper/data/rune-ratings.json` | What the guides say of each of the 34 runes, with the sources and dates; written by hand ([`rewards-data.md`](rewards-data.md) § "The rune ratings"). |
+| `apps/expedition-helper/data/rune-ratings.json` | The verdict on each of the 34 runes, with its reason, the player guides it is based on and the dates; written by hand ([`rewards-data.md`](rewards-data.md) § "The rune ratings"). |
 | `apps/expedition-helper/fixtures/views/` | One whole view per state of both windows, shared by the pages' tests and `eh-app`'s. |
 | `apps/expedition-helper/fixtures/app-settings/` | What the section *Updates* shows, one file per state; its `README.md` says how to write them again. |
 | `apps/quest-tracker/crates/qt-screen/`, `qt-capture/` | The quest tracker's screen crates, taken by path and unchanged: the image and the name match, the copies and Windows' OCR. |
@@ -639,8 +641,9 @@ already exists, only its assets are replaced.
   that. The next looks put it right, unless you scroll before the rune labels came: then
   `Rune not read` can stay until you open the list again.
 - **The rune names are poe2db's.** Whether the game uses the same ones is not established.
-- **The rune advice is opinion, and it ages.** Two of the guides are older than the game's
-  version 1.0, and some verdicts rest on one guide alone. The app does not know your build
+- **The rune verdicts are a judgement, and they age.** They were not measured in the game. Two of
+  the guides they are based on are older than the game's version 1.0, and some verdicts rest on
+  one guide alone. The app shows neither that nor a date. It does not know your build
   or what you already carry, and has no setting for either.
 - **A mark that reads unsteadily keeps the rune labels away**, all of them and not only its
   own. If it never reads alike in two looks in a row there are none for 5 seconds, and then
@@ -655,7 +658,7 @@ already exists, only its assets are replaced.
   were too faded to be sure of; at 900 none was. With another UI brightness or HDR the marks
   may not read either.
 - **At 1920 × 1080 the rune labels are short**, because two lines have no room beside values
-  in the larger type. `some avoid` does not say who: the last list does.
+  in the larger type. `ele` and `leech` are cut short there: the last list has the full words.
 - **The rune labels can lie over a part of the game's words `GAME PAUSED`**, beside the first
   row: at 1920 × 1080 whatever the width of the value labels, and at 2560 × 1440 while they
   are the wide ones. That is computed from where the words stand in the screenshots. Clicks
@@ -774,7 +777,7 @@ already exists, only its assets are replaced.
   since not every change shows one ([Known limitations](#known-limitations)).
 - **A patch that changes what runes do, or guides that change their mind**: read the guides
   again and edit `rune-ratings.json`, with the new dates ([`rewards-data.md`](rewards-data.md)
-  § "The rune ratings"). The date in the last list follows.
+  § "The rune ratings"). The app shows no date, so nothing on the screen says that they are old.
 - **A patch that redraws the runes' tiles, the gold frame or the blue corners**: the numbers in
   `eh-watch`'s `marks.rs`, over new screenshots. The sign is `an unsure gold frame`, `unsure
   blue corners in the list` or `a row without exactly one fixed tile in the list` in the log.
@@ -799,13 +802,13 @@ already exists, only its assets are replaced.
 ### 1.1.0
 
 - New: a second label beside each row says which rune the combination passes on to later
-  monsters, the one in the gold frame, and what player guides say of it: `take it`, `good to
-  pass on`, `guides disagree`, `avoid if` and for whom, or `called risky`.
+  monsters, the one in the gold frame, and the app's verdict on it: `take it`, `good to
+  pass on`, `risky`, or `avoid if` and for whom. A rune the app has no verdict on is its name
+  alone.
 - A rune that every row passes on is said once, above the others.
-- The last list in the main window names the runes too, with a reason for each verdict and
-  the day the guides were read.
-- The verdicts are players' opinion, read on 2026-12-30, and not facts of the game. The app
-  does not know your build or what you already carry.
+- The last list in the main window names the runes too, with a reason for each verdict.
+- The verdicts are this project's own judgement, based on player guides read on 2026-12-30 and
+  not measured in the game. The app does not know your build or what you already carry.
 - A rune the app is not sure of says `Rune not read`. It never gets a guessed name. After a game
   patch that changes combinations a name can still be wrong until the app has a new table.
 - The rune labels need no prices and send nothing: the lists they use are built into the app.

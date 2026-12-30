@@ -5,7 +5,7 @@ Runeshape combination while the list of an Expedition Remnant is open, and one
 ordinary **main window** with the switches, the league, where the prices are
 from, the last list in words and the updates. The labels answer *"which of these is
 worth the most, and how sure is that?"*, and in a second, quieter column *"which rune
-does it pass on, and what do player guides say of that?"*; the main window
+does it pass on, and is that worth it?"*; the main window
 answers *"is it working, with which prices, and what did the last list hold?"*,
 and holds the two switches that allow the app its requests.
 
@@ -41,9 +41,12 @@ rows measured in the screenshots.
 - **Every row gets an answer.** A row with no price says why: an empty place
   would look like a bug, or like "worth nothing". The same goes for a row that
   passes on no rune, or whose rune did not read.
-- **Advice is somebody's.** What a rune is good for is the word of player guides,
-  not a fact of the game and not the app's own finding. The main window says whose
-  word it is, and from when.
+- **The app is the final voice.** Whether a rune is worth passing on is the project's
+  own judgement, based on player guides and not measured in the game
+  ([`rewards-data.md`](rewards-data.md) § "The rune ratings"). The app says it in its own
+  words and names no guide; what a rune does, it says only as `may`. Where it is not
+  sure, the rune's name stands alone, the same as where it has no opinion. The
+  documents give the sources.
 - **Nothing is sent without permission.** Two switches, both off until the player
   turns them on, allow the app's requests: prices from GGG, the update check from
   GitHub. Beside each stands who is asked and when. Apart from them the app sends
@@ -335,7 +338,7 @@ that tells whether one is open. The small one shows the same art for every list
 ### Rune labels
 
 What a combination **passes on** to later monsters: the runes whose tile has the gold
-frame. A **rune label** says which, and what player guides say of it, one beside
+frame. A **rune label** says which, and the app's own verdict on it, one beside
 the value label of each whole row. The app says "passes on" and never how far: whether
 it is the next Remnant or all later ones is not established. It is read before a
 choice, second to the value: first which row is worth the most, then what comes with
@@ -349,17 +352,28 @@ what follows from it ([research](expedition-helper-research.md) § "The marks on
 words* take a line for the name and one for the verdict, the *short words* one line for
 both:
 
-| The guides | Full words | Short words | The verdict's colour |
+| The app's verdict | Full words | Short words | The verdict's colour |
 |---|---|---|---|
-| put it on top | `Power` / `take it` | `Power: take it` | primary |
-| like it | `Death` / `good to pass on` | `Death: good` | secondary |
-| disagree | `Bond` / `guides disagree` | `Bond: disputed` | secondary |
-| warn one kind of build | `Protective` / `avoid if ranged` | `Protective: some avoid` | primary |
-| call it a danger | `Toxic` / `called risky` | `Toxic: risky` | secondary |
-| give no verdict that the app repeats | `Tidal` | `Tidal` | |
+| the best to pass on | `Power` / `take it` | `Power: take it` | primary |
+| worth it | `Death` / `good to pass on` | `Death: good` | secondary |
+| bad for one kind of build | `Protective` / `avoid if ranged` | `Protective: not if ranged` | primary |
+| a danger | `Toxic` / `risky` | `Toxic: risky` | secondary |
+| none: not sure (`Bond`, `Life`, `Rebirth`), or nothing known | `Tidal` | `Tidal` | |
 
-The other builds: `avoid if physical`, `avoid if leeching`, `avoid if elemental`, `avoid
-if one element`, `avoid if cursing`, `avoid if culling`. And what else a row can say:
+The seven that are bad for one kind of build name it in both, cut short where the width
+asks for it (widths of the short words, under "Place and size"):
+
+| Rune | Full words | Short words | At 14 px type | At 12 px |
+|---|---|---|---|---|
+| Bloodletting | `avoid if leeching` | `Bloodletting: not if leech` | 133.6 px | 114.5 px |
+| Protective | `avoid if ranged` | `Protective: not if ranged` | 129.4 px | 110.9 px |
+| Adaptive | `avoid if one element` | `Adaptive: not if one ele` | 124.1 px | 106.4 px |
+| Stone | `avoid if physical` | `Stone: not if physical` | 111.5 px | 95.6 px |
+| Vision | `avoid if cursing` | `Vision: not if cursing` | 109.7 px | 94.0 px |
+| Prismatic | `avoid if elemental` | `Prismatic: not if ele` | 103.8 px | 89.0 px |
+| Ward | `avoid if culling` | `Ward: not if culling` | 103.0 px | 88.3 px |
+
+And what else a row can say:
 
 | The row | Words | Colour |
 |---|---|---|
@@ -427,7 +441,7 @@ what they pass on besides it. If no row passes on anything else, the box stands 
   still the first thing seen. The rune label hangs on to its row by its place: level
   with the value label, and closer to it than to the rune label of the next row.
 - **400 weight throughout**, where a value has 500. Names in `--color-text-primary`.
-  Of the verdicts, `take it`, `avoid if …` and `some avoid` are in primary too, the
+  Of the verdicts, `take it`, `avoid if …` and `not if …` are in primary too, the
   others in `--color-text-secondary`: the two that ask for something are easier to
   find, and it is the word that says which of them it is.
 - `Rune not read` is quiet, without the warning colour of `Can't read this one`. A
@@ -447,10 +461,10 @@ what they pass on besides it. If no row passes on anything else, the box stands 
 | From the box `Every row passes on` to the nearest rune label | 8 px |
 
 - **156 px is the longest words' width.** Measured in the theme's font on 2026-12-30,
-  the same in both themes: `Bloodletting: some avoid` needs 135.2 px at 14 px type and
-  115.9 at 12, in a room of 138 and 119.2 (the built page, by `corner-safety`). After
-  it come `Protective: some avoid` (121.5), `avoid if one element` (110.2), `3 runes:
-  see the app` (106.5) and `Every row passes on` (106.3). Words that outgrow the box
+  the same in both themes: `Bloodletting: not if leech` needs 133.6 px at 14 px type and
+  114.5 at 12, in a room of 138 and 119.2 (the built page, by `corner-safety`). After
+  it come the other short words of the table above, `avoid if one element` (110.2),
+  `3 runes: see the app` (106.5) and `Every row passes on` (106.3). Words that outgrow the box
   all the same are drawn at the size that fits, one factor for the rune column, which
   never touches the value labels' own.
 - **The type is the value labels' type**, 14 px or 12, never a size of its own.
@@ -513,8 +527,9 @@ They are kept as they are. The guide has the others
   picture that changes in more pixels than the light under the mouse does, such as a gold
   frame drawn or gone in full, takes them away for the length of one read, because the app
   cannot know before it reads that only a rune changed. Neither was seen in the game.
-- **`some avoid` does not say who.** Where only the short words have room, the build is
-  named in the last list alone.
+- **Three builds are cut short.** Where only the short words have room, `leech` stands for
+  leeching and `ele` for elemental or, in `one ele`, element. The last list has the full
+  words. `avoid if` or the full build in the short words would need 140 to 164 px.
 
 ### Label states
 
@@ -541,8 +556,8 @@ are what they would be without runes:
 
 | State | What it shows |
 |---|---|
-| `labels-runes` | full words beside values of both shapes: `take it`, `good to pass on`, `guides disagree`, `avoid if ranged`, `called risky`, a name alone, and one row that says `Passes on none`; `Best` on a row whose rune is not the one to take |
-| `labels-runes-two` | rows that pass on two runes, a line each, one of them `Bloodletting: some avoid`; a row with one |
+| `labels-runes` | full words beside values of both shapes: `take it`, `good to pass on`, `avoid if physical`, `risky`, the names `Rebirth` and `Fire` alone, and one row that says `Passes on none`; `Best` on a row whose rune is not the one to take |
+| `labels-runes-two` | rows that pass on two runes, a line each, one of them `Bloodletting: not if leech`; a row with one |
 | `labels-runes-fixed` | a list seen whole, every rune read: the box `Every row passes on` / `Cyclonic`; under it rows with another rune, and one with `No other rune` |
 | `labels-runes-unread` | `Rune not read` beside a value and beside `Can't read this one`, between rows that all pass on one rune: each names it, and there is no box |
 | `labels-runes-tight` | rows 47 px apart, values in 14 px type: the short words |
@@ -764,11 +779,10 @@ them.
   not mentioned: it helps no choice.
 - **Why, below the table:** one sentence or two for each rune named above that has a
   verdict, in the order in which they first come up, each once: the name, the verdict's
-  full words, then the reason as the app's data gives it, which names the guides as
-  whose word it is. `Protective, avoid if ranged. Guides say its monsters raise shields
-  that a ranged character has to step inside of.` A rune without a verdict gets none.
-- **Whose advice, and from when:** the last line, in secondary, whenever a verdict stands
-  in the list: `Rune advice: player guides, read 2026-12-30.` The date is the data's.
+  full words, then the reason as the app's data gives it, in the app's own voice.
+  `Protective, avoid if ranged. Its monsters may raise shields that a ranged character has
+  to step inside of.` A rune without a verdict gets none. Nothing stands under the reasons:
+  no source and no date.
 - **Four rows show whole at 480 × 720, not seven.** The line under the reward makes a
   priced row 49 px high in Exile instead of 29, and 45 in Claude instead of 27. Measured
   on the built page (headless Edge, 100 % scale, one rune a row, rewards that need one line),
@@ -805,7 +819,7 @@ them.
 | Result, none priced | `No row has a price.` |
 | Result, none priced because prices are off: a row has an exchange id | `No row has a price: prices are off.` |
 | A rune that every row passes on, once the whole list was seen and every rune read | `Every row passes on Cyclonic.` |
-| What a row passes on; why; whose advice | § "Last list", "With runes" |
+| What a row passes on; why | § "Last list", "With runes" |
 | Nothing read yet | `None read yet. The next list you open is written here, with every value the labels show.` |
 | Nothing read yet, prices off | `None read yet. The next list you open is written here, without values while prices are off.` |
 | Update lines | § "Updates" |
@@ -900,7 +914,7 @@ For the runes, one more:
 
 | State | What it shows |
 |---|---|
-| `window-runes` | a list seen whole, seven priced rows that read, each with one line under the reward: runes with every kind of verdict, one without, and a row that says `No other rune`; the line for a rune that every row passes on; the reasons and the advice's date. Its fourth row shows whole at 480 × 720 |
+| `window-runes` | a list seen whole, seven priced rows that read, each with one line under the reward: runes with every kind of verdict, two without, and a row that says `No other rune`; the line for a rune that every row passes on; the reasons. Its fourth row shows whole at 480 × 720 |
 
 And for the updates section one per state, `window-updates-<state>`, each drawn
 over the view of `window-prices-off`, its own part in

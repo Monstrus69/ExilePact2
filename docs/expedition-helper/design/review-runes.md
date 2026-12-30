@@ -38,6 +38,19 @@ labels in both themes and for the main window in Exile. On the window in Claude 
 apps, which stay, as in [`review-release.md`](review-release.md). The run's snapshot was
 not saved under `.impeccable/`, which is outside this change's files.
 
+**Superseded in part: the owner's decision of 2026-12-30.** He tried the built labels in
+the game the same day, read `Life / guides disagree`, and decided that the app is the
+final voice on whether a rune is worth it; where it is not sure, it shows the rune's name
+alone, as where it has no opinion. The verdicts are now the project's own judgement, based
+on player guides and not measured in the game. That replaces what this review says of
+guides, on the labels and in the last list: guides that are said to disagree ("What
+works"), "Whose word is it?" (issue 9) with its last line and date, and what Riley finds in
+the main window ("Personas"). The words `guides disagree`, `disputed` and `called risky`
+are gone, and `some avoid` became `not if` with the build, `Protective: not if ranged`, so
+the longest words of issue 3 are now `Bloodletting: not if leech`, and the 156 px stay.
+The words in force: [`ui-design.md`](../ui-design.md) § "Rune labels". The rest of this
+review stays as it was written.
+
 Mode: **Operate**. A glance before a choice, with the game waiting.
 
 ## Critique

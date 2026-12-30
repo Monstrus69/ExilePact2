@@ -84,18 +84,17 @@
         "value": "16 Exalted",
         "detail": null,
         "runes": [
-          "Moon: called risky"
+          "Moon: risky"
         ]
       }
     ],
     "runes": {
       "every_row": "Every row passes on Cyclonic.",
       "reasons": [
-        "Death, good to pass on. Three guides rate it high, and two of them ask for care: slain monsters may merge into stronger ones.",
-        "Protective, avoid if ranged. Guides say its monsters raise shields that a ranged character has to step inside of.",
-        "Moon, called risky. Two guides call it a danger: moon beams strike in the arena."
-      ],
-      "advice": "Rune advice: player guides, read 2026-12-30."
+        "Death, good to pass on. Worth it with care: slain monsters may merge into stronger ones.",
+        "Protective, avoid if ranged. Its monsters may raise shields that a ranged character has to step inside of.",
+        "Moon, risky. Moon beams may strike in the arena."
+      ]
     }
   },
   "labels": {
@@ -339,7 +338,7 @@
           {
             "parts": [
               {
-                "text": "called risky",
+                "text": "risky",
                 "tone": "aside"
               }
             ]

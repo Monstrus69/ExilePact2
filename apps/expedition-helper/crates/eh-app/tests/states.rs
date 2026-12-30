@@ -539,9 +539,9 @@ fn the_states_with_runes_show_what_the_design_says() {
         [
             "Power / take it",
             "Oath / good to pass on",
-            "Rebirth / guides disagree",
+            "Rebirth",
             "Stone / avoid if physical",
-            "Toxic / called risky",
+            "Toxic / risky",
             "Fire",
             "Passes on none"
         ]
@@ -552,7 +552,7 @@ fn the_states_with_runes_show_what_the_design_says() {
     assert_eq!(sent.items[3].tag, Some(Tag::Best.view()));
 
     let (runes, _) = said(1);
-    assert_eq!(runes[0], "Tidal / Bloodletting: some avoid");
+    assert_eq!(runes[0], "Tidal / Bloodletting: not if leech");
     assert_eq!(runes[4], "Protective / avoid if ranged");
 
     let (runes, _) = said(2);
@@ -572,7 +572,7 @@ fn the_states_with_runes_show_what_the_design_says() {
 
     let tight = view(&states[4]).labels.unwrap();
     assert_eq!(tight.type_size, TypeSize::Full);
-    assert_eq!(said(4).0[2], "Stone: some avoid");
+    assert_eq!(said(4).0[2], "Stone: not if physical");
 
     let (runes, values) = said(5);
     assert_eq!(values[1..], ["No price"; 4]);
@@ -587,8 +587,29 @@ fn the_states_with_runes_show_what_the_design_says() {
         said.every_row.as_deref(),
         Some("Every row passes on Adaptive: avoid if one element.")
     );
-    assert_eq!(said.reasons.len(), 6);
-    assert!(said.advice.is_some());
+    let why = said.reasons.iter().map(|r| r.split(',').next().unwrap());
+    let with_a_verdict = ["Adaptive", "Power", "Oath", "Stone", "Toxic"];
+    assert_eq!(why.collect::<Vec<_>>(), with_a_verdict);
+}
+
+/// In every view of the states, on either page. `view.rs` has the same of every
+/// rune and every form of its words.
+#[test]
+fn no_text_a_player_sees_names_a_guide() {
+    let names_one = |view: &View| {
+        let sent = serde_json::to_string(view).unwrap();
+        sent.to_lowercase().contains("guide")
+    };
+    let mut all = states();
+    all.extend(states_with_runes());
+    all.push(prices_off("prices-off", vec![]));
+    for state in &all {
+        assert!(!names_one(&view(state)), "{}", state.name);
+    }
+    let mut planted = view(&states_with_runes()[0]);
+    let runes = planted.last.runes.as_mut().expect("runes");
+    runes.reasons.push("One Guide likes it.".to_string());
+    assert!(names_one(&planted), "the control");
 }
 
 /// The main window's states with prices off: a first start, and a list that

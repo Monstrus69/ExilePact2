@@ -57,7 +57,7 @@
         "value": "4 Exalted",
         "detail": null,
         "runes": [
-          "Rebirth: guides disagree"
+          "Rebirth"
         ]
       },
       {
@@ -84,7 +84,7 @@
         "value": "45 Exalted",
         "detail": null,
         "runes": [
-          "Toxic: called risky"
+          "Toxic: risky"
         ]
       },
       {
@@ -115,13 +115,11 @@
     "runes": {
       "every_row": null,
       "reasons": [
-        "Power, take it. All five guides put it at the top. Two of them say that it strengthens the Remnant's other runes.",
-        "Oath, good to pass on. Four guides like it, and one of them also calls it a hazard: a monster that summons allies may appear.",
-        "Rebirth, guides disagree. One guide calls it good, and so does a search excerpt of another; two warn of extra time or danger, as slain monsters may revive.",
-        "Stone, avoid if physical. One guide tells physical builds to avoid it, because it cuts their damage.",
-        "Toxic, called risky. Two guides call it a danger: its monsters poison, and burst into something toxic when they die."
-      ],
-      "advice": "Rune advice: player guides, read 2026-12-30."
+        "Power, take it. Second only to Opulent: it may strengthen the Remnant's other runes, and with them the danger.",
+        "Oath, good to pass on. Worth it if you can handle more: a monster that summons allies may appear.",
+        "Stone, avoid if physical. Monsters may take less physical damage.",
+        "Toxic, risky. Its monsters may poison, and burst into something toxic when they die."
+      ]
     }
   },
   "labels": {
@@ -336,23 +334,15 @@
       },
       {
         "left": 106,
-        "top": 126,
+        "top": 135,
         "width": 156,
-        "height": 46,
+        "height": 28,
         "lines": [
           {
             "parts": [
               {
                 "text": "Rebirth",
                 "tone": "note"
-              }
-            ]
-          },
-          {
-            "parts": [
-              {
-                "text": "guides disagree",
-                "tone": "aside"
               }
             ]
           }
@@ -399,7 +389,7 @@
           {
             "parts": [
               {
-                "text": "called risky",
+                "text": "risky",
                 "tone": "aside"
               }
             ]

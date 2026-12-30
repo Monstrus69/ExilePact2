@@ -1,5 +1,5 @@
-//! Which rune each row of an open list passes on, and what player guides say
-//! about passing it on: from the marks on the row's tiles, `data/combinations.json`
+//! Which rune each row of an open list passes on, and the app's own verdict on
+//! passing it on: from the marks on the row's tiles, `data/combinations.json`
 //! and `data/rune-ratings.json` (both described in
 //! `docs/expedition-helper/rewards-data.md`).
 //!
@@ -26,8 +26,8 @@
 //! **What that does not catch**: a changed combination of the same length and
 //! with the same fixed rune, whose new carried rune no other row shows.
 //!
-//! The verdicts are the guides', not facts of the game, and how far a rune is
-//! passed on is not established.
+//! The verdicts are the project's own judgement, based on player guides and not
+//! measured in the game, and how far a rune is passed on is not established.
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -43,18 +43,16 @@ const RATINGS: &str = include_str!("../../../data/rune-ratings.json");
 /// The format of both that this crate reads.
 const SCHEMA: u64 = 1;
 
-/// What the guides, taken together, say about passing a rune on.
+/// The app's own judgement of passing a rune on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Verdict {
     Take,
     Good,
-    /// They disagree.
-    Disputed,
     /// Bad for one kind of character: [`Rune::condition`].
     AvoidIf,
     Risky,
-    /// They say nothing, or nothing with a reason.
+    /// The app is not sure, or knows nothing of it.
     #[serde(rename = "none")]
     NoVerdict,
 }
@@ -66,6 +64,9 @@ pub struct Rune {
     pub verdict: Verdict,
     /// Who should avoid it, for [`Verdict::AvoidIf`] alone: `ranged`.
     pub condition: Option<String>,
+    /// The same where there is little room, `leech` for `leeching`; there
+    /// whenever `condition` is.
+    pub short_condition: Option<String>,
     /// Why, in our words; `None` for [`Verdict::NoVerdict`] alone.
     pub reason: Option<String>,
 }
@@ -203,7 +204,6 @@ pub struct PassedOn<'t> {
 pub struct Runes {
     runes: Vec<Rune>,
     combinations: Vec<Combination>,
-    guides_read: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -240,14 +240,8 @@ struct RatingRow {
     rune: String,
     verdict: Verdict,
     condition: Option<String>,
+    short_condition: Option<String>,
     reason: Option<String>,
-    sources: Vec<Source>,
-}
-
-#[derive(Deserialize)]
-struct Source {
-    /// As `2026-12-30`.
-    read: String,
 }
 
 impl Runes {
@@ -274,15 +268,14 @@ impl Runes {
                 return Err(format!("schema {schema} is not {SCHEMA}"));
             }
         }
-        let sources = rated.runes.iter().flat_map(|r| &r.sources);
-        let guides_read = sources.map(|s| s.read.clone()).max().unwrap_or_default();
         let mut runes: Vec<Rune> = Vec::new();
         for r in rated.runes {
             if runes.iter().any(|other| other.name == r.rune) {
                 return Err(format!("{} is rated twice", r.rune));
             }
-            if r.condition.is_some() != (r.verdict == Verdict::AvoidIf) {
-                return Err(format!("{}: a condition is for avoid_if alone", r.rune));
+            let conditional = r.verdict == Verdict::AvoidIf;
+            if [&r.condition, &r.short_condition].map(Option::is_some) != [conditional; 2] {
+                return Err(format!("{}: both conditions or none, for avoid_if", r.rune));
             }
             if r.reason.is_some() != (r.verdict != Verdict::NoVerdict) {
                 return Err(format!("{}: every verdict has a reason", r.rune));
@@ -291,6 +284,7 @@ impl Runes {
                 name: r.rune,
                 verdict: r.verdict,
                 condition: r.condition,
+                short_condition: r.short_condition,
                 reason: r.reason,
             });
         }
@@ -324,18 +318,12 @@ impl Runes {
         Ok(Runes {
             runes,
             combinations: known,
-            guides_read,
         })
     }
 
     /// The rune of exactly this name.
     pub fn rune(&self, name: &str) -> Option<&Rune> {
         self.runes.iter().find(|r| r.name == name)
-    }
-
-    /// The day the guides were last read, as `2026-12-30`.
-    pub fn guides_read(&self) -> &str {
-        &self.guides_read
     }
 
     /// The runes of what a row gives, in the order of its tiles. A row without
@@ -901,24 +889,87 @@ mod tests {
     fn a_rune_without_a_verdict_says_so() {
         let table = Runes::shipped();
         let rune = |name| table.rune(name).expect("a rune");
-        for name in ["Tidal", "Cyclonic", "Bait", "Arcane", "Earth"] {
+        for name in [
+            "Tidal", "Cyclonic", "Bait", "Arcane", "Earth", "Bond", "Life", "Rebirth",
+        ] {
             let r = rune(name);
-            let none = (Verdict::NoVerdict, &None, &None);
-            assert_eq!((r.verdict, &r.condition, &r.reason), none, "{name}");
+            let none = (Verdict::NoVerdict, &None, &None, &None);
+            let of_r = (r.verdict, &r.condition, &r.short_condition, &r.reason);
+            assert_eq!(of_r, none, "{name}");
         }
         for (name, verdict, condition) in [
             ("Power", Verdict::Take, None),
             ("Death", Verdict::Good, None),
-            ("Bond", Verdict::Disputed, None),
             ("Protective", Verdict::AvoidIf, Some("ranged")),
             ("Toxic", Verdict::Risky, None),
         ] {
             let r = rune(name);
             assert_eq!((r.verdict, r.condition.as_deref()), (verdict, condition));
+            assert_eq!(r.short_condition.is_some(), condition.is_some(), "{name}");
             assert!(r.reason.is_some(), "{name}");
         }
         assert!(table.rune("tidal").is_none(), "names match as written");
-        assert_eq!(table.guides_read(), "2026-12-30");
+    }
+
+    /// The owner's decision of 2026-12-30: the app speaks for itself, and claims
+    /// no more than is known, so what a rune does it only `may` do.
+    #[test]
+    fn a_reason_is_the_apps_own() {
+        let agreed = [
+            (
+                "Adaptive",
+                "Monsters may adapt to the element that hits them hardest.",
+            ),
+            (
+                "Bloodletting",
+                "Its monsters may leech life, and you may not be able to leech from them.",
+            ),
+            (
+                "Death",
+                "Worth it with care: slain monsters may merge into stronger ones.",
+            ),
+            ("Moon", "Moon beams may strike in the arena."),
+            (
+                "Oath",
+                "Worth it if you can handle more: a monster that summons allies may appear.",
+            ),
+            (
+                "Opulent",
+                "The best one to pass on: it may make monsters rarer.",
+            ),
+            (
+                "Power",
+                "Second only to Opulent: it may strengthen the Remnant's other runes, and with \
+                 them the danger.",
+            ),
+            ("Prismatic", "Monsters may resist the elements more."),
+            (
+                "Protective",
+                "Its monsters may raise shields that a ranged character has to step inside of.",
+            ),
+            (
+                "Soul",
+                "Worth it with care: each kill may strengthen the rest of the pack.",
+            ),
+            ("Stone", "Monsters may take less physical damage."),
+            ("Time", "Worth it: slain monsters may come back rarer."),
+            (
+                "Toxic",
+                "Its monsters may poison, and burst into something toxic when they die.",
+            ),
+            ("Vision", "Monsters may reflect curses."),
+            ("Ward", "It may stop culling."),
+        ];
+        let table = Runes::shipped();
+        let with_one = table.runes.iter().filter_map(|r| {
+            let reason = r.reason.as_deref()?;
+            Some((r.name.as_str(), reason))
+        });
+        assert_eq!(with_one.collect::<Vec<_>>(), agreed);
+        for (name, reason) in agreed {
+            assert!(reason.contains(" may "), "{name}");
+            assert!(!reason.to_lowercase().contains("guide"), "{name}");
+        }
     }
 
     #[test]
@@ -926,10 +977,14 @@ mod tests {
         let combination = |reward: &str, quantity: &str, runes: &str| {
             format!(r#"{{"reward":"{reward}","quantity":{quantity},"runes":[{runes}]}}"#)
         };
-        let rating = |rune: &str, verdict: &str, condition: &str, reason: &str| {
+        let rating_with = |rune: &str, verdict: &str, conditions: [&str; 2], reason: &str| {
+            let [condition, short] = conditions;
             format!(
-                r#"{{"rune":"{rune}","verdict":"{verdict}","condition":{condition},"reason":{reason},"sources":[]}}"#
+                r#"{{"rune":"{rune}","verdict":"{verdict}","condition":{condition},"short_condition":{short},"reason":{reason},"sources":[]}}"#
             )
+        };
+        let rating = |rune: &str, verdict: &str, condition: &str, reason: &str| {
+            rating_with(rune, verdict, [condition; 2], reason)
         };
         let parse = |schema: u64, combinations: &[String], ratings: &[String]| {
             let combinations = combinations.join(",");
@@ -945,6 +1000,12 @@ mod tests {
         let rated = std::slice::from_ref(&moon);
         let two = combination("Regal Orb", "2", r#""Moon""#);
         assert!(parse(1, &[one.clone(), two], rated).is_ok(), "the control");
+        let fire = rating("Fire", "avoid_if", r#""ranged""#, r#""why""#);
+        let both = [moon.clone(), fire];
+        assert!(
+            parse(1, std::slice::from_ref(&one), &both).is_ok(),
+            "the control"
+        );
         assert!(parse(2, std::slice::from_ref(&one), rated).is_err());
         assert!(
             parse(1, &[one.clone(), one.clone()], rated).is_err(),
@@ -963,6 +1024,10 @@ mod tests {
         for wrong in [
             moon.clone(),
             rating("Fire", "best", "null", r#""why""#),
+            rating("Fire", "disputed", "null", r#""why""#),
+            rating_with("Fire", "avoid_if", [r#""ranged""#, "null"], r#""why""#),
+            rating_with("Fire", "avoid_if", ["null", r#""ranged""#], r#""why""#),
+            rating_with("Fire", "take", ["null", r#""ranged""#], r#""why""#),
             rating("Fire", "avoid_if", "null", r#""why""#),
             rating("Fire", "take", r#""ranged""#, r#""why""#),
             rating("Fire", "take", "null", "null"),

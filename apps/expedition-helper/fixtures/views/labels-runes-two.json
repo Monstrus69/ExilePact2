@@ -59,7 +59,7 @@
         "value": "3 Exalted",
         "detail": null,
         "runes": [
-          "Moon: called risky",
+          "Moon: risky",
           "Soul: good to pass on"
         ]
       },
@@ -75,7 +75,7 @@
         "value": "90 Exalted",
         "detail": null,
         "runes": [
-          "Rebirth: guides disagree",
+          "Rebirth",
           "Time: good to pass on"
         ]
       },
@@ -95,16 +95,14 @@
     "runes": {
       "every_row": null,
       "reasons": [
-        "Bloodletting, avoid if leeching. One guide rates it low and two call it a danger: its monsters leech life, and you cannot leech from them.",
-        "Oath, good to pass on. Four guides like it, and one of them also calls it a hazard: a monster that summons allies may appear.",
-        "Death, good to pass on. Three guides rate it high, and two of them ask for care: slain monsters may merge into stronger ones.",
-        "Moon, called risky. Two guides call it a danger: moon beams strike in the arena.",
-        "Soul, good to pass on. Four guides rate it from fine to strong, and two of them ask for care: one says each kill strengthens the rest of the pack.",
-        "Rebirth, guides disagree. One guide calls it good, and so does a search excerpt of another; two warn of extra time or danger, as slain monsters may revive.",
-        "Time, good to pass on. Three guides rate it well, two of them together with Oath: slain monsters may come back rarer.",
-        "Protective, avoid if ranged. Guides say its monsters raise shields that a ranged character has to step inside of."
-      ],
-      "advice": "Rune advice: player guides, read 2026-12-30."
+        "Bloodletting, avoid if leeching. Its monsters may leech life, and you may not be able to leech from them.",
+        "Oath, good to pass on. Worth it if you can handle more: a monster that summons allies may appear.",
+        "Death, good to pass on. Worth it with care: slain monsters may merge into stronger ones.",
+        "Moon, risky. Moon beams may strike in the arena.",
+        "Soul, good to pass on. Worth it with care: each kill may strengthen the rest of the pack.",
+        "Time, good to pass on. Worth it: slain monsters may come back rarer.",
+        "Protective, avoid if ranged. Its monsters may raise shields that a ranged character has to step inside of."
+      ]
     }
   },
   "labels": {
@@ -248,7 +246,7 @@
                 "tone": "note"
               },
               {
-                "text": "some avoid",
+                "text": "not if leech",
                 "tone": "note"
               }
             ]
@@ -328,12 +326,8 @@
           {
             "parts": [
               {
-                "text": "Rebirth: ",
+                "text": "Rebirth",
                 "tone": "note"
-              },
-              {
-                "text": "disputed",
-                "tone": "aside"
               }
             ]
           },

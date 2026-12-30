@@ -95,10 +95,8 @@ export interface LastList {
 export interface ListRunes {
   /** `Every row passes on Cyclonic.` */
   every_row: string | null;
-  /** `Protective, avoid if ranged. ...`: a line for each rune guides say something of. */
+  /** `Protective, avoid if ranged. ...`: a line for each rune with a verdict. */
   reasons: string[];
-  /** Whose advice it is, and of which day; null without any. */
-  advice: string | null;
 }
 
 export interface ListRow {
@@ -246,7 +244,7 @@ const view = record<View>({
     result: line,
     because: nullable(str),
     rows: list(record<ListRow>({ tag, reward: line, value: nullable(str), detail: nullable(str), runes: list(str) })),
-    runes: nullable(record<ListRunes>({ every_row: nullable(str), reasons: list(str), advice: nullable(str) })),
+    runes: nullable(record<ListRunes>({ every_row: nullable(str), reasons: list(str) })),
   }),
   labels: nullable(
     record<Labels>({

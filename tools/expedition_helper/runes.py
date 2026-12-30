@@ -1,4 +1,4 @@
-"""The runes of every Runeshape combination, and what player guides say of each rune: extract, check, compare.
+"""The runes of every Runeshape combination, and the project's verdict on each rune: extract, check, compare.
 
 Developer-only, and offline: no command here sends a request. The expedition
 helper names the rune a combination passes on from two data files:
@@ -20,12 +20,13 @@ rune that is not in `RUNES`, a combination without runes, and two combinations
 of one reward and quantity.
 
 `check` holds that file to the same rules, and `rune-ratings.json` to its own.
-The ratings are written by hand: one row for each of the 34 runes, with a
-verdict, a condition for `avoid_if` alone, and for every verdict but `none` a
-reason and the guides it rests on, each with its address, what it says in a
-few words of ours and the day it was read. A guide of which only a search
-excerpt was read is marked, and a reason that rests on such guides alone says
-so.
+The ratings are written by hand and are the project's own judgement: one row
+for each of the 34 runes, with a verdict, for `avoid_if` alone a condition and
+its short form, and for every verdict but `none` a reason. The sources are the
+player guides it is based on, each with its address, what it says in a few
+words of ours and the day it was read. A guide of which only a search excerpt
+was read is marked, and no verdict rests on such guides alone. A reason is the
+app's own word, so it never names a guide.
 
 `compare` extracts in memory and says how many combinations of the shipped
 file are what the cached page says.
@@ -72,13 +73,12 @@ RUNES = (
 )
 
 RATINGS_KEYS = ["schema", "note", "runes"]
-RATING_KEYS = ["rune", "verdict", "condition", "reason", "sources"]
+RATING_KEYS = ["rune", "verdict", "condition", "short_condition", "reason", "sources"]
 RATING_SOURCE_KEYS = ["url", "says", "read", "excerpt_only"]
-VERDICTS = ("take", "good", "disputed", "avoid_if", "risky", "none")
+VERDICTS = ("take", "good", "avoid_if", "risky", "none")
 # Guides that refused the fetch, so that only a search engine's excerpt of them was read. Take a host out
 # once its page has been read.
 EXCERPT_HOSTS = frozenset({"conquestcapped.com"})
-EXCERPT_WORDS = "search excerpt"
 
 # A tile's title is the rune, after the levels it is offered at when the page gives them.
 _TITLE_RE = re.compile(r"^(?:Level \d+ - \d+ )?(\S.*) Rune$")
@@ -210,15 +210,16 @@ def _guide_problems(guide) -> list[str]:
 
 
 def _rating_problems(row: dict) -> list[str]:
-    _, verdict, condition, reason, sources = (row[key] for key in RATING_KEYS)
+    verdict, reason, sources = row["verdict"], row["reason"], row["sources"]
     if verdict not in VERDICTS:
         return ["the verdict %r is not one of %s" % (verdict, ", ".join(VERDICTS))]
     problems = []
-    if verdict == "avoid_if":
-        if not _is_line(condition) or condition != condition.lower():
-            problems.append("avoid_if needs a condition, a few words in lower case")
-    elif condition is not None:
-        problems.append("the verdict %s takes no condition" % verdict)
+    for key in ("condition", "short_condition"):
+        if verdict == "avoid_if":
+            if not _is_line(row[key]) or row[key] != row[key].lower():
+                problems.append("avoid_if needs a %s, a few words in lower case" % key)
+        elif row[key] is not None:
+            problems.append("the verdict %s takes no %s" % (verdict, key))
     if not isinstance(sources, list):
         return problems + ["sources is not a list"]
     for guide in sources:
@@ -229,10 +230,12 @@ def _rating_problems(row: dict) -> list[str]:
         return problems
     if not _is_line(reason) or not reason.endswith("."):
         problems.append("the verdict %s needs a reason, one line that ends in a full stop" % verdict)
+    elif "guide" in reason.lower():
+        problems.append("its reason names a guide, and the verdict is the app's own")
     if not sources:
         problems.append("the verdict %s needs a source" % verdict)
-    elif not problems and all(guide["excerpt_only"] for guide in sources) and EXCERPT_WORDS not in reason:
-        problems.append("only a search excerpt was read for it, and its reason does not say %r" % EXCERPT_WORDS)
+    elif not problems and all(guide["excerpt_only"] for guide in sources):
+        problems.append("the verdict %s needs a source that was read itself, not only as a search excerpt" % verdict)
     return problems
 
 

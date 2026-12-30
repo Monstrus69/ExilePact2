@@ -14,7 +14,7 @@
 //! name a rune before a label does.
 
 use eh_core::memory::Entry;
-use eh_core::{Carried, End, Mark, Memory, Ranking, Rune, Runes, WhyUnnamed, WhyUnread, Worth};
+use eh_core::{Carried, End, Mark, Memory, Ranking, Rune, WhyUnnamed, WhyUnread, Worth};
 use eh_watch::Unseen;
 use ep_prices::PriceTable;
 
@@ -258,9 +258,7 @@ impl<'a> Judged<'a> {
             result: result.line(),
             because: self.ranking.mark.and_then(|_| self.missing().because()),
             rows: (0..self.rows.len()).map(row).collect(),
-            runes: said.map(|said| {
-                ListRunes::of(&said.every_row, &said.rows, Runes::shipped().guides_read())
-            }),
+            runes: said.map(|said| ListRunes::of(&said.every_row, &said.rows)),
         }
     }
 

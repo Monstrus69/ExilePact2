@@ -571,14 +571,14 @@ mod tests {
         let apart = |px: i32| rows(&[250, 250 + px, 250 + 2 * px]);
         let single = ["Protective", "Power", "Tidal"];
         let full = ["Protective / avoid if ranged", "Power / take it", "Tidal"];
-        let short = ["Protective: some avoid", "Power: take it", "Tidal"];
+        let short = ["Protective: not if ranged", "Power: take it", "Tidal"];
         assert_eq!(with(&apart(50), one(), &single).1, full);
         assert_eq!(with(&apart(49), one(), &single).1, short);
         // One row of two runes: where two lines have no room it says so, and
         // the others keep their words.
         let two = ["Protective", "Power Moon", "Tidal"];
         let lines = [
-            "Protective: some avoid",
+            "Protective: not if ranged",
             "Power: take it / Moon: risky",
             "Tidal",
         ];

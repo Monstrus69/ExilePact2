@@ -1,4 +1,4 @@
-# 0010: Expedition Helper names a rune from a table that the picture has to agree with, and repeats what player guides say of it
+# 0010: Expedition Helper names a rune from a table that the picture has to agree with, and gives its own verdict on it
 
 ## Status
 
@@ -41,11 +41,13 @@ For the name:
 For a rune whose name is in doubt: **name it with a question mark**, or **say that it was not
 read**.
 
-For the advice: **a judgement of our own**, **the guides' word**, or **the name alone**.
+For the advice: **a judgement of our own**, **the guides' word**, shown as theirs, or **the
+name alone**.
 
 ## Decision
 
-The table, checked against the picture; no name in doubt; and the guides' word, as theirs.
+The table, checked against the picture; no name in doubt; and a judgement of our own, or the name
+alone where we are not sure.
 
 - **The names come from `combinations.json`**, all 324 combinations of poe2db's page, with its
   address, its date and its licence note. It has names and numbers, no picture and no text of
@@ -57,9 +59,17 @@ The table, checked against the picture; no name in doubt; and the guides' word, 
   with each other, within one copy of the screen, and never with a stored picture.
 - **Where a check fails, or a mark is unsure, the label says `Rune not read`.** No question mark
   and no likely name.
-- **The advice is `rune-ratings.json`**, written by hand in our own words from five player guides,
-  each with its address and the day it was read. The app shows it as the guides' opinion, with that
-  date; says so where they disagree; and says nothing for a rune they do not rate.
+- **The verdict is the project's own judgement**, `rune-ratings.json`, written by hand. It is based
+  on five player guides, each there with its address and the day it was read, and was not measured in
+  the game. The app gives it as its own word, with a reason, and names no guide. The documents and
+  the file name the sources.
+- **Where we are not sure, the name stands alone**, the same as for a rune nobody rates. That holds
+  for Bond, Life and Rebirth, on which the guides contradict each other.
+- **The first form was the guides' word**, built and tried in the game on 2026-12-30: `guides
+  disagree` and `called risky` on the labels, reasons that counted guides, and a last line with the
+  day they were read. The owner overruled it the same day, on reading `Life / guides disagree` in the
+  game: the app should be the final voice on whether a rune is worth it, and one it is not sure of
+  should look like one it has no opinion on.
 - **A name that the picture contradicted stays away.** The app remembers a list that scrolls. A look
   that contradicts the table takes the name away, also one given before, and later looks do not bring
   it back until the list is forgotten, or until one whose runes were seen twice alike shows every
@@ -80,9 +90,10 @@ The table, checked against the picture; no name in doubt; and the guides' word, 
   screenshots with every wrong name in turn, 85 % were refused, and in one list of three rows 30 %.
   The guide says so under its known limitations, and the log gives the reason for each refusal.
 - The names are poe2db's. If the game calls a rune otherwise, the table has to change.
-- The advice ages with the game and with the guides, and somebody has to read them again. The date
-  on the screen shows how old it is.
-- The advice does not know the player's build or what he already carries. The app sees one list at a
+- A wrong verdict is the project's own mistake. A player sees in the app neither what a verdict rests
+  on nor how old it is; the guide says both.
+- The verdicts age with the game and with the guides, and somebody has to read those again.
+- The verdicts do not know the player's build or what he already carries. The app sees one list at a
   time, so it could only guess both.
 - One mark that never holds still keeps every rune label of the view away: there is none for 5 seconds,
   then every row says `Rune not read`. The values stand meanwhile. Only a picture that changes in more

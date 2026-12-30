@@ -43,7 +43,7 @@
         "value": "No price",
         "detail": null,
         "runes": [
-          "Life: guides disagree"
+          "Life"
         ]
       },
       {
@@ -55,7 +55,7 @@
         "value": "No price",
         "detail": null,
         "runes": [
-          "Moon: called risky"
+          "Moon: risky"
         ]
       },
       {
@@ -74,11 +74,9 @@
     "runes": {
       "every_row": null,
       "reasons": [
-        "Protective, avoid if ranged. Guides say its monsters raise shields that a ranged character has to step inside of.",
-        "Life, guides disagree. One guide calls it fine, two mention reports of poor loot, and a search excerpt of another calls it bad against a single target.",
-        "Moon, called risky. Two guides call it a danger: moon beams strike in the arena."
-      ],
-      "advice": "Rune advice: player guides, read 2026-12-30."
+        "Protective, avoid if ranged. Its monsters may raise shields that a ranged character has to step inside of.",
+        "Moon, risky. Moon beams may strike in the arena."
+      ]
     }
   },
   "labels": {
@@ -229,23 +227,15 @@
       },
       {
         "left": 190,
-        "top": 108,
+        "top": 117,
         "width": 156,
-        "height": 46,
+        "height": 28,
         "lines": [
           {
             "parts": [
               {
                 "text": "Life",
                 "tone": "note"
-              }
-            ]
-          },
-          {
-            "parts": [
-              {
-                "text": "guides disagree",
-                "tone": "aside"
               }
             ]
           }
@@ -268,7 +258,7 @@
           {
             "parts": [
               {
-                "text": "called risky",
+                "text": "risky",
                 "tone": "aside"
               }
             ]

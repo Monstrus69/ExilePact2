@@ -55,7 +55,8 @@ describe('the main window', () => {
       const { runes } = view.last;
       expect(words(root.querySelector('.every-row')), name).toBe(runes?.every_row ?? '');
       expect([...root.querySelectorAll('.reasons li')].map(words), name).toEqual(runes?.reasons ?? []);
-      expect(words(root.querySelector('.advice')), name).toBe(runes?.advice ?? '');
+      // The app speaks for itself: no word on the page names a guide.
+      expect(words(root), name).not.toMatch(/guide/i);
 
       expect(get<HTMLInputElement>(root, '#enabled').checked, name).toBe(view.enabled);
       expect(get<HTMLInputElement>(root, '#get-prices').checked, name).toBe(view.prices_on);
@@ -71,20 +72,20 @@ describe('the main window', () => {
     // The baseline: a list of which nothing is said of the runes.
     const before = open('best');
     expect(headsOf(before.root)).toEqual(['Reward', 'Value']);
-    expect(before.root.querySelector('.runes, .every-row, .reasons, .advice')).toBeNull();
+    expect(before.root.querySelector('.runes, .every-row, .reasons')).toBeNull();
     close?.();
 
     const { root, bridge } = open('runes');
     expect(headsOf(root)).toEqual(['Reward, and what it passes on', 'Value']);
-    // The rune of every row above the table; why, and whose advice, under it.
-    const order = [...get(root, '[aria-labelledby="last"]').querySelectorAll('.result, .every-row, table, .reasons, .advice')];
-    expect(order.map((el) => (el.localName === 'table' ? 'table' : el.classList[0]))).toEqual(['result', 'every-row', 'table', 'reasons', 'advice']);
+    // The rune of every row above the table; why, under it, and nothing after that.
+    const order = [...get(root, '[aria-labelledby="last"]').querySelectorAll(':scope > :is(p, ul, table), .result')];
+    expect(order.map((el) => (el.localName === 'table' ? 'table' : el.classList[0]))).toEqual(['result', 'every-row', 'table', 'reasons']);
     // None of it is announced.
-    expect(root.querySelectorAll('[role="status"] :is(.every-row, .runes, .reasons, .advice)')).toHaveLength(0);
+    expect(root.querySelectorAll('[role="status"] :is(.every-row, .runes, .reasons)')).toHaveLength(0);
 
     // Each rune has a line of its own.
     const view = fixtureView('window-runes');
-    view.last.rows[1].runes = ['Oath: good to pass on', 'Tidal', 'Moon: called risky'];
+    view.last.rows[1].runes = ['Oath: good to pass on', 'Tidal', 'Moon: risky'];
     bridge.push(view);
     expect([...root.querySelectorAll('tbody tr')[1].querySelectorAll('.runes')].map(words)).toEqual(view.last.rows[1].runes);
 

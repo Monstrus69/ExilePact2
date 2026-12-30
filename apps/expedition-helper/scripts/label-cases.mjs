@@ -133,11 +133,11 @@ export const LONGEST = {
  * @type {Array<Array<Array<[string, Tone]>>>}
  */
 export const LONGEST_RUNES = [
-  [[['Every row passes on', 'aside']], [['Bloodletting: ', 'note'], ['some avoid', 'note']]],
+  [[['Every row passes on', 'aside']], [['Bloodletting: ', 'note'], ['not if leech', 'note']]],
   [[['Adaptive', 'note']], [['avoid if one element', 'note']]],
   [[['Death', 'note']], [['good to pass on', 'aside']]],
-  [[['Protective: ', 'note'], ['some avoid', 'note']], [['Bloodletting: ', 'note'], ['some avoid', 'note']]],
-  [[['Rebirth: ', 'note'], ['disputed', 'aside']]],
+  [[['Protective: ', 'note'], ['not if ranged', 'note']], [['Bloodletting: ', 'note'], ['not if leech', 'note']]],
+  [[['Toxic: ', 'note'], ['risky', 'aside']]],
   [[['3 runes: see the app', 'note']]],
   [[['Passes on none', 'aside']]],
 ];

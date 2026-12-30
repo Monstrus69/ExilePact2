@@ -43,9 +43,9 @@ come from Grinding Gear Games' public Currency Exchange data for the league the
 player picked, once the player has turned them on. A row that cannot be priced says
 why.
 
-Beside it, second to the value, say which rune the combination passes on, and what
-player guides think of that: take it, be careful, or that they disagree. A rune the app
-is not sure of gets no name.
+Beside it, second to the value, say which rune the combination passes on, and the app's
+own verdict on it: take it, good, risky, or avoid it for one kind of build. Without a sure
+verdict the rune's name stands alone, and a rune that did not read for sure gets no name.
 
 ## Operating Context
 
@@ -73,7 +73,9 @@ is not sure of gets no name.
   from a table of all combinations built into the app, and only when the picture agrees
   with it ([ADR 0010](../../docs/adr/0010-expedition-helper-names-runes-from-a-table.md)). The
   app says "passes on" and never how far, which is not established.
-- **Rune advice is opinion.** Player guides', from a dated file, shown as theirs. It never
+- **Rune advice is the project's own judgement**, based on player guides and not measured in
+  the game. The app is the final voice: it names no guide, and where it is not sure it gives
+  no verdict (the owner, 2026-12-30). The documents name the sources. The advice never
   changes a value or `Best`, and it does not know the player's build or what he already
   carries.
 - **Reads the screen only.** While the game is in front, one small spot is
@@ -127,7 +129,7 @@ is not sure of gets no name.
 - [`docs/expedition-helper/design/review-runes.md`](../../docs/expedition-helper/design/review-runes.md),
   the critique of the rune labels, before they were built.
 - [`docs/expedition-helper/rewards-data.md`](../../docs/expedition-helper/rewards-data.md),
-  the runes of each combination and the guides behind the rune advice.
+  the runes of each combination and the sources of the rune advice.
 - [`docs/expedition-helper/README.md`](../../docs/expedition-helper/README.md), the
   guide: privacy, what a look costs, known limitations.
 - Crafting Helper's

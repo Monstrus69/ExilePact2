@@ -139,7 +139,6 @@
               {#each runes.reasons as reason, i (i)}<li>{reason}</li>{/each}
             </ul>
           {/if}
-          {#if runes !== null && runes.advice !== null}<p class="advice">{runes.advice}</p>{/if}
         </section>
 
         {#if appSettings}<UpdatesSection settings={appSettings} {updates} {bridge} />{/if}
@@ -248,7 +247,6 @@
   .because,
   .every-row,
   .reasons,
-  .advice,
   table {
     font-size: var(--size-step);
     line-height: var(--line-step);
@@ -258,7 +256,6 @@
   .because,
   .detail,
   .runes,
-  .advice,
   footer {
     color: var(--color-text-secondary);
   }
@@ -314,8 +311,7 @@
     list-style: none;
   }
 
-  .reasons li + li,
-  .advice {
+  .reasons li + li {
     margin-top: var(--space-unit);
   }
 

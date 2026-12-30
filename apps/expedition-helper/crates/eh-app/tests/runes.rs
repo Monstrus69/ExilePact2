@@ -79,7 +79,7 @@ fn logged(game: &Game) -> Vec<String> {
 }
 
 #[test]
-fn each_row_says_the_rune_it_passes_on_and_what_guides_say_of_it() {
+fn each_row_says_the_rune_it_passes_on_and_the_verdict_on_it() {
     let mut game = Game::new();
     game.settle_on_runes(&ONE_EACH, WHOLE);
     assert_eq!(game.rune_labels(), ONE_EACH_SAID);
@@ -89,10 +89,13 @@ fn each_row_says_the_rune_it_passes_on_and_what_guides_say_of_it() {
     );
     let runes = game.view().last.runes.unwrap();
     assert_eq!(runes.every_row, None);
-    assert_eq!(runes.reasons.len(), 1);
-    assert!(runes.reasons[0].starts_with("Oath, good to pass on. "));
-    let advice = "Rune advice: player guides, read 2026-12-30.";
-    assert_eq!(runes.advice.as_deref(), Some(advice));
+    assert_eq!(
+        runes.reasons,
+        [
+            "Oath, good to pass on. Worth it if you can handle more: a monster that summons \
+             allies may appear."
+        ]
+    );
 
     // It stays when the panel closes, as the rest of the last list does.
     let last = game.view().last;
@@ -168,7 +171,7 @@ fn a_rune_that_did_not_read_says_so() {
     game.settle_on_runes(&rows, WHOLE);
     assert_eq!(game.rune_labels(), [unread; 3]);
     let runes = game.view().last.runes.unwrap();
-    assert_eq!((runes.every_row, runes.advice), (None, None));
+    assert_eq!((runes.every_row, runes.reasons), (None, vec![]));
 }
 
 #[test]
@@ -1049,7 +1052,7 @@ fn runes_that_do_not_settle_say_so_after_five_seconds() {
         assert!(said[9..].iter().all(|s| *s == [UNREAD; 3]), "{said:?}");
         assert_eq!(listed(&game), [[UNREAD]; 3]);
         let runes = game.view().last.runes.unwrap();
-        assert_eq!((runes.every_row, runes.advice), (None, None));
+        assert_eq!((runes.every_row, runes.reasons), (None, vec![]));
         assert_eq!(waits_logged(&game), 1);
 
         // The last look had the name; one more like it.

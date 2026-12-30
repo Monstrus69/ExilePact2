@@ -1,12 +1,13 @@
 {
   "schema": 1,
-  "note": "What player guides say about passing a rune on to later monsters, in our own words; none of them is Grinding Gear Games'. A guide marked excerpt_only refused the fetch, so only a search engine's excerpt of it was read.",
+  "note": "The project's own judgement of passing a rune on to later monsters, not measured in the game. The sources are the player guides it is based on, with what each says in our own words; none of them is Grinding Gear Games'. A source marked excerpt_only refused the fetch, so only a search engine's excerpt of it was read.",
   "runes": [
     {
       "rune": "Adaptive",
       "verdict": "avoid_if",
       "condition": "one element",
-      "reason": "One guide rates it low: monsters adapt to the element that hits them hardest.",
+      "short_condition": "one ele",
+      "reason": "Monsters may adapt to the element that hits them hardest.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -20,6 +21,7 @@
       "rune": "Arcane",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": [
         {
@@ -34,6 +36,7 @@
       "rune": "Bait",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
@@ -41,7 +44,8 @@
       "rune": "Bloodletting",
       "verdict": "avoid_if",
       "condition": "leeching",
-      "reason": "One guide rates it low and two call it a danger: its monsters leech life, and you cannot leech from them.",
+      "short_condition": "leech",
+      "reason": "Its monsters may leech life, and you may not be able to leech from them.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -65,9 +69,10 @@
     },
     {
       "rune": "Bond",
-      "verdict": "disputed",
+      "verdict": "none",
       "condition": null,
-      "reason": "One guide rates it great for its extra rare monsters; two leave it out because problems were reported.",
+      "short_condition": null,
+      "reason": null,
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -93,6 +98,7 @@
       "rune": "Celestial",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": [
         {
@@ -107,6 +113,7 @@
       "rune": "Cold",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
@@ -114,6 +121,7 @@
       "rune": "Cyclonic",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
@@ -121,7 +129,8 @@
       "rune": "Death",
       "verdict": "good",
       "condition": null,
-      "reason": "Three guides rate it high, and two of them ask for care: slain monsters may merge into stronger ones.",
+      "short_condition": null,
+      "reason": "Worth it with care: slain monsters may merge into stronger ones.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -147,6 +156,7 @@
       "rune": "Earth",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": [
         {
@@ -161,6 +171,7 @@
       "rune": "Electrocuting",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
@@ -168,14 +179,16 @@
       "rune": "Fire",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
     {
       "rune": "Life",
-      "verdict": "disputed",
+      "verdict": "none",
       "condition": null,
-      "reason": "One guide calls it fine, two mention reports of poor loot, and a search excerpt of another calls it bad against a single target.",
+      "short_condition": null,
+      "reason": null,
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -207,6 +220,7 @@
       "rune": "Lightning",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
@@ -214,6 +228,7 @@
       "rune": "Momentum",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
@@ -221,7 +236,8 @@
       "rune": "Moon",
       "verdict": "risky",
       "condition": null,
-      "reason": "Two guides call it a danger: moon beams strike in the arena.",
+      "short_condition": null,
+      "reason": "Moon beams may strike in the arena.",
       "sources": [
         {
           "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
@@ -241,7 +257,8 @@
       "rune": "Oath",
       "verdict": "good",
       "condition": null,
-      "reason": "Four guides like it, and one of them also calls it a hazard: a monster that summons allies may appear.",
+      "short_condition": null,
+      "reason": "Worth it if you can handle more: a monster that summons allies may appear.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -273,7 +290,8 @@
       "rune": "Opulent",
       "verdict": "take",
       "condition": null,
-      "reason": "All five guides put it at the top; they say it makes monsters rarer.",
+      "short_condition": null,
+      "reason": "The best one to pass on: it may make monsters rarer.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -311,7 +329,8 @@
       "rune": "Power",
       "verdict": "take",
       "condition": null,
-      "reason": "All five guides put it at the top. Two of them say that it strengthens the Remnant's other runes.",
+      "short_condition": null,
+      "reason": "Second only to Opulent: it may strengthen the Remnant's other runes, and with them the danger.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -349,7 +368,8 @@
       "rune": "Prismatic",
       "verdict": "avoid_if",
       "condition": "elemental",
-      "reason": "One guide tells elemental builds to avoid it, because monsters resist the elements more.",
+      "short_condition": "ele",
+      "reason": "Monsters may resist the elements more.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -363,7 +383,8 @@
       "rune": "Protective",
       "verdict": "avoid_if",
       "condition": "ranged",
-      "reason": "Guides say its monsters raise shields that a ranged character has to step inside of.",
+      "short_condition": "ranged",
+      "reason": "Its monsters may raise shields that a ranged character has to step inside of.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -389,14 +410,16 @@
       "rune": "Rage",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
     {
       "rune": "Rebirth",
-      "verdict": "disputed",
+      "verdict": "none",
       "condition": null,
-      "reason": "One guide calls it good, and so does a search excerpt of another; two warn of extra time or danger, as slain monsters may revive.",
+      "short_condition": null,
+      "reason": null,
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -428,6 +451,7 @@
       "rune": "Sky",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
@@ -435,7 +459,8 @@
       "rune": "Soul",
       "verdict": "good",
       "condition": null,
-      "reason": "Four guides rate it from fine to strong, and two of them ask for care: one says each kill strengthens the rest of the pack.",
+      "short_condition": null,
+      "reason": "Worth it with care: each kill may strengthen the rest of the pack.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -467,7 +492,8 @@
       "rune": "Stone",
       "verdict": "avoid_if",
       "condition": "physical",
-      "reason": "One guide tells physical builds to avoid it, because it cuts their damage.",
+      "short_condition": "physical",
+      "reason": "Monsters may take less physical damage.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -481,6 +507,7 @@
       "rune": "Tempest",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
@@ -488,6 +515,7 @@
       "rune": "Tidal",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
@@ -495,7 +523,8 @@
       "rune": "Time",
       "verdict": "good",
       "condition": null,
-      "reason": "Three guides rate it well, two of them together with Oath: slain monsters may come back rarer.",
+      "short_condition": null,
+      "reason": "Worth it: slain monsters may come back rarer.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -521,7 +550,8 @@
       "rune": "Toxic",
       "verdict": "risky",
       "condition": null,
-      "reason": "Two guides call it a danger: its monsters poison, and burst into something toxic when they die.",
+      "short_condition": null,
+      "reason": "Its monsters may poison, and burst into something toxic when they die.",
       "sources": [
         {
           "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
@@ -541,7 +571,8 @@
       "rune": "Vision",
       "verdict": "avoid_if",
       "condition": "cursing",
-      "reason": "One guide tells builds that curse to avoid it, because monsters reflect curses.",
+      "short_condition": "cursing",
+      "reason": "Monsters may reflect curses.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -555,6 +586,7 @@
       "rune": "Volcanic",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": []
     },
@@ -562,7 +594,8 @@
       "rune": "Ward",
       "verdict": "avoid_if",
       "condition": "culling",
-      "reason": "One guide says it stops culling; two more only ask for care.",
+      "short_condition": "culling",
+      "reason": "It may stop culling.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -588,6 +621,7 @@
       "rune": "Wisdom",
       "verdict": "none",
       "condition": null,
+      "short_condition": null,
       "reason": null,
       "sources": [
         {

@@ -8,8 +8,8 @@ the app only reads it. How the app gets from a row to a value:
 [the guide](README.md) § "How a value is made".
 
 Two more files stand beside it: `combinations.json`, the runes of every
-combination ([below](#the-combinations)), and `rune-ratings.json`, what player
-guides say of each rune ([below](#the-rune-ratings)). The developer tool
+combination ([below](#the-combinations)), and `rune-ratings.json`, the project's
+verdict on each rune ([below](#the-rune-ratings)). The developer tool
 `tools/expedition_helper/runes.py` writes the first and checks both.
 
 Labels used below: **measured** (counted or read by the tool named beside it),
@@ -187,18 +187,27 @@ Not established:
 ## The rune ratings
 
 `apps/expedition-helper/data/rune-ratings.json` says, for each of the 34 runes,
-what player guides think of passing it on to later monsters. It is written by
-hand, in our own words. **It is the guides' opinion, not a fact of the game**,
-and none of the guides is Grinding Gear Games'.
+whether it is worth passing on to later monsters. It is written by hand. **It is
+the project's own judgement**, based on player guides and **not measured in the
+game**; none of the guides is Grinding Gear Games'. The app shows the verdict and
+its reason as its own word and names no guide. The sources are here and in the file.
 
 | Verdict | Meaning | Runes |
 |---|---|---|
-| `take` | every guide puts it at the top | Opulent, Power |
-| `good` | the guides that rate it like it | Death, Oath, Soul, Time |
-| `disputed` | the guides disagree | Bond, Life, Rebirth |
+| `take` | the best to pass on; every guide puts it at the top | Opulent, Power |
+| `good` | worth it; every guide that rates it likes it, some with care | Death, Oath, Soul, Time |
 | `avoid_if` | bad for the build in `condition` | Protective (ranged), Stone (physical), Bloodletting (leeching), Prismatic (elemental), Adaptive (one element), Vision (cursing), Ward (culling) |
-| `risky` | called a danger | Toxic, Moon |
-| `none` | no advice to give | the other 16 |
+| `risky` | a danger; two guides warn of it, none likes it | Toxic, Moon |
+| `none` | no verdict: not sure, or nothing known | the other 19, Bond, Life and Rebirth among them |
+
+**Why Bond, Life and Rebirth have none.** The guides contradict each other on
+them, and nothing here settles it. Bond: one rates it great, two leave it out
+because problems were reported. Life: one calls it fine, two mention poor loot, and
+an excerpt of another calls it bad against a single target. Rebirth: one calls it
+good and an excerpt of another worth having, two warn of extra time or danger. A
+verdict the project is not sure of is not given (the owner's decision of
+2026-12-30), so the app shows the name alone, as for a rune nobody rates. The three
+rows keep their sources.
 
 The guides. Four were read on 2026-12-30, and of the fifth excerpts only:
 
@@ -211,18 +220,22 @@ The guides. Four were read on 2026-12-30, and of the fifth excerpts only:
 | <https://conquestcapped.com/guides/path-of-exile-2/expedition-remnants-runes/> | not read |
 
 conquestcapped.com refused the fetch (HTTP 403), so only a search engine's
-excerpts of it were read. Its sources are marked `excerpt_only`, and a rating
-that rested on it alone would have to say so in its reason; none does. The
+excerpts of it were read. Its sources are marked `excerpt_only`, and no verdict
+may rest on such sources alone: at least one has to have been read itself. The
 excerpts may be from that page or from its tier list
 (<https://conquestcapped.com/guides/path-of-exile-2/expedition-tier-list/>).
 
-**To change a rating**, edit the rune's row: the verdict, the condition
-(`avoid_if` alone, a few words in lower case that follow "avoid if"), the reason
-(one line, naming it as the guides' word) and the sources, each with its
+**To change a rating**, edit the rune's row: the verdict, for `avoid_if` alone the
+`condition` (a few words in lower case that follow "avoid if") and the
+`short_condition` (the same after "not if", where a label has little room), the
+reason (one line in the app's own words that names no guide, with "may" for what
+was not measured) and the sources, each with its
 address, what it says in a few words of ours and the day it was read. Never copy
 a sentence of a guide. `py -3 -m tools.expedition_helper.runes check` holds the
 file to these rules, and `tests/test_expedition_helper_runes.py` lists the
-verdicts agreed, so change them there too. After a patch, read the guides again
+verdicts agreed, so change them there too; the reasons are listed in the tests of
+`eh-core`'s `runes.rs`. A longer short condition has to fit the rune column:
+[`ui-design.md`](ui-design.md) § "Rune labels" has the widths. After a patch, read the guides again
 and set the new dates.
 
 Not established:

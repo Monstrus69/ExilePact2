@@ -283,26 +283,27 @@ def guide(address="https://example.com/runes", says="likes it", read="2026-12-30
 EXCERPT = guide("https://www.conquestcapped.com/runes", excerpt_only=True)
 
 
-def rating(name, verdict="none", condition=None, reason=None, sources=()):
-    return {"rune": name, "verdict": verdict, "condition": condition, "reason": reason, "sources": list(sources)}
+def rating(name, verdict="none", condition=None, reason=None, sources=(), short=None):
+    return {"rune": name, "verdict": verdict, "condition": condition, "short_condition": short, "reason": reason,
+            "sources": list(sources)}
 
 
 class CheckRatings(unittest.TestCase):
     def problems(self, *rows, change=None):
         """The rules on a file whose rows are `none`, but for `rows`."""
         mine = {row["rune"]: row for row in rows}
-        data = {"schema": 1, "note": "Guides.", "runes": [mine.get(name, rating(name)) for name in runes.RUNES]}
+        data = {"schema": 1, "note": "Ours.", "runes": [mine.get(name, rating(name)) for name in runes.RUNES]}
         if change:
             change(data["runes"])
         return "; ".join(runes.check_ratings(data))
 
     def test_every_verdict_can_be_written(self):
         self.assertEqual(self.problems(
-            rating("Power", "take", None, "Guides like it.", [guide(), EXCERPT]),
-            rating("Death", "good", None, "Guides like it.", [guide()]),
-            rating("Bond", "disputed", None, "Guides disagree.", [guide()]),
-            rating("Protective", "avoid_if", "ranged", "Guides warn.", [guide()]),
-            rating("Toxic", "risky", None, "Guides warn.", [guide()]),
+            rating("Power", "take", None, "The best.", [guide(), EXCERPT]),
+            rating("Death", "good", None, "Worth it.", [guide()]),
+            rating("Bloodletting", "avoid_if", "leeching", "It may leech.", [guide()], "leech"),
+            rating("Protective", "avoid_if", "ranged", "It may shield.", [guide()], "ranged"),
+            rating("Toxic", "risky", None, "It may poison.", [guide()]),
             rating("Earth", sources=[guide()])), "")
 
     def test_one_row_for_each_rune(self):
@@ -315,9 +316,14 @@ class CheckRatings(unittest.TestCase):
     def test_each_rule_of_a_row(self):
         for word, row in {
             "is not one of": rating("Power", "great", None, "Good.", [guide()]),
-            "needs a condition": rating("Power", "avoid_if", None, "Bad.", [guide()]),
-            "in lower case": rating("Power", "avoid_if", "Ranged", "Bad.", [guide()]),
+            "'disputed' is not one of": rating("Power", "disputed", None, "Mixed.", [guide()]),
+            "needs a condition": rating("Power", "avoid_if", None, "Bad.", [guide()], "ranged"),
+            "a condition, a few words in lower case": rating("Power", "avoid_if", "Ranged", "Bad.", [guide()], "ranged"),
+            "needs a short_condition": rating("Power", "avoid_if", "ranged", "Bad.", [guide()]),
+            "a short_condition, a few words in lower case":
+                rating("Power", "avoid_if", "ranged", "Bad.", [guide()], "Ranged"),
             "takes no condition": rating("Power", "take", "ranged", "Good.", [guide()]),
+            "takes no short_condition": rating("Power", "take", None, "Good.", [guide()], "ranged"),
             "needs a reason": rating("Power", "take", None, None, [guide()]),
             "needs a source": rating("Power", "take", None, "Good.", []),
             "takes no reason": rating("Power", "none", None, "Good.", [guide()]),
@@ -335,9 +341,17 @@ class CheckRatings(unittest.TestCase):
         # Control: a guide that was read is not.
         self.assertIn("excerpt_only", self.problems(rating("Power", "take", None, "Good.", [guide(excerpt_only=True)])))
 
-    def test_a_reason_on_excerpts_alone_says_so(self):
-        self.assertIn("does not say", self.problems(rating("Power", "take", None, "Good.", [EXCERPT])))
-        self.assertEqual(self.problems(rating("Power", "take", None, "Good, by a search excerpt.", [EXCERPT])), "")
+    def test_a_verdict_needs_a_guide_that_was_read(self):
+        for reason in ("Good.", "Good, by a search excerpt."):
+            self.assertIn("a source that was read itself", self.problems(rating("Power", "take", None, reason, [EXCERPT])))
+        # Controls: one that was read beside it, and a rune without a verdict.
+        self.assertEqual(self.problems(rating("Power", "take", None, "Good.", [EXCERPT, guide()])), "")
+        self.assertEqual(self.problems(rating("Power", sources=[EXCERPT])), "")
+
+    def test_a_reason_never_names_a_guide(self):
+        for reason in ("One guide likes it.", "Guides like it."):
+            self.assertIn("names a guide", self.problems(rating("Power", "take", None, reason, [guide()])))
+        self.assertEqual(self.problems(rating("Power", "take", None, "The best.", [guide()])), "", "the control")
 
 
 class Shipped(unittest.TestCase):
@@ -381,17 +395,21 @@ class Shipped(unittest.TestCase):
             by_verdict.setdefault(row["verdict"], set()).add(name)
         self.assertEqual(by_verdict["take"], {"Opulent", "Power"})
         self.assertEqual(by_verdict["good"], {"Death", "Oath", "Soul", "Time"})
-        self.assertEqual(by_verdict["disputed"], {"Bond", "Life", "Rebirth"})
         self.assertEqual(by_verdict["risky"], {"Toxic", "Moon"})
-        self.assertEqual({name: self.ratings[name]["condition"] for name in by_verdict["avoid_if"]}, {
-            "Protective": "ranged", "Stone": "physical", "Bloodletting": "leeching", "Prismatic": "elemental",
-            "Adaptive": "one element", "Vision": "cursing", "Ward": "culling"})
+        self.assertEqual(set(by_verdict), {"take", "good", "avoid_if", "risky", "none"})
+        conditions = {name: (self.ratings[name]["condition"], self.ratings[name]["short_condition"])
+                      for name in by_verdict["avoid_if"]}
+        self.assertEqual(conditions, {
+            "Protective": ("ranged", "ranged"), "Stone": ("physical", "physical"),
+            "Bloodletting": ("leeching", "leech"), "Prismatic": ("elemental", "ele"),
+            "Adaptive": ("one element", "one ele"), "Vision": ("cursing", "cursing"),
+            "Ward": ("culling", "culling")})
 
-    def test_a_reason_is_given_as_the_guides_word(self):
-        for name, row in self.ratings.items():
-            if row["verdict"] != "none":
-                with self.subTest(rune=name):
-                    self.assertIn("guide", row["reason"].lower())
+    def test_a_rune_the_guides_differ_on_has_no_verdict_and_keeps_its_sources(self):
+        for name in ("Bond", "Life", "Rebirth"):
+            with self.subTest(rune=name):
+                self.assertEqual(self.ratings[name]["verdict"], "none")
+                self.assertGreaterEqual(len(self.ratings[name]["sources"]), 3)
 
 
 if __name__ == "__main__":
