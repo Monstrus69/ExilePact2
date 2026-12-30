@@ -2028,11 +2028,12 @@ Measured 2026-12-30, 11:48-12:12Z (times UTC), with the workorder's Live
 procedure 1 (capture
 `.claude/workorders/crafting-helper-idle-desecration-tiers-live-1.md`; neither
 it nor its screenshots are in the repository). The build was the release exe of
-version 1.0.9 (SHA-256 `35137044…40c505`), built after the last change to the
-app, commit `2debddf`, with a store folder of its own. The app sent the game
-nothing: the owner grabbed, revealed, chose and confirmed by hand. The switch
-was turned in the app's own window by the agent that ran the session, who also
-read the labels' words off the owner's two screenshots.
+version 1.0.9 (SHA-256 `35137044…40c505`), built from commit `2debddf`, with a
+store folder of its own; the one later change to the app, `2110cbb`, is to
+comments alone. The app sent the game nothing: the owner grabbed, revealed,
+chose and confirmed by hand. The switch was turned in the app's own window by
+the agent that ran the session, who also read the labels' words off the owner's
+two screenshots.
 
 Two items, a pair of gloves and a helmet, each with a hidden desecrated prefix,
 with the game at 2560 x 1440. No craft was started. The gloves were grabbed
