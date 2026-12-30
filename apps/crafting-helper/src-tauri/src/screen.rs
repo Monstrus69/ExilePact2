@@ -11,8 +11,11 @@
 //!   and visibility from the handle the backend is built with, and the
 //!   OCR). Copies, crops and lines stay in memory, inside the read.
 //! - The game's reveal window (the Well of Souls), when `ch-app` asks for it,
-//!   which is at a guided craft's reveal step alone: `ch-watch`'s look over
-//!   the same calls, one copy for it and, when it is not there, the tooltips.
+//!   which is at a guided craft's reveal step and, with *Show tiers without a
+//!   craft* on, while no craft is guided: `ch-watch`'s look over
+//!   the same calls, one copy for it and, when it is not there, the tooltips,
+//!   which are looked for only when `ch-app` wants them (without a craft it
+//!   does not).
 //!
 //! **The reveal labels' own window** is in the copies too, over the game, and
 //! a second backend built with its handle says where it is and whether it is
@@ -154,6 +157,7 @@ mod win {
             RevealRead::NoWindow { gave_up, tooltips } => {
                 RevealLook::NoWindow(clear_of(tooltips, labels), Some(gave_up))
             }
+            RevealRead::NotThere { gave_up } => RevealLook::NotThere(Some(gave_up)),
             RevealRead::Black => RevealLook::NoWindow(TooltipRead::Black, None),
             RevealRead::There => RevealLook::There,
             RevealRead::Covered => RevealLook::Covered,
@@ -271,8 +275,9 @@ mod win {
             let mut ours: Vec<PixelRect> = ask.badges.iter().map(pixels).collect();
             let astray = astray(labels, &ours);
             ours.extend(astray);
+            let game = WindowHandle(handle);
             self.reader
-                .look(&mut self.capture, WindowHandle(handle), area, &ours, ask.text)
+                .look(&mut self.capture, game, area, &ours, ask.text, ask.tooltips)
                 .map(|read| answer(read, labels, astray))
                 .map_err(|e| failure("the reveal window's read", e))
         }

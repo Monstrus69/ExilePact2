@@ -2,14 +2,15 @@
 //! their lines, over calls it is given. [`Reader::look`] looks in the same
 //! copy for the reveal window first (`reveal_window.rs`), and for the
 //! tooltips only when it is not there: that window shows the item in a frame
-//! of its own.
+//! of its own. A caller with no item to hold a tooltip against asks for none,
+//! and then a look without the window ends with the search for its frame.
 //!
 //! A tooltip the overlay's window overlaps is reported as covered and never
 //! read in part, since a missing line would read as a lost modifier. A crop
 //! identical to one the last read OCR'd is not OCR'd again: its lines are
 //! reused. Copies, crops and lines stay in memory; the last read's crops and
 //! lines are kept for that comparison alone, and dropped by a read that
-//! finds no tooltip.
+//! finds no tooltip or was asked for none.
 //!
 //! The lines OCR reads in a crop are laid out as the tooltip draws them
 //! (measured on the owner's screenshots, 2026-10-29): every line of a
@@ -127,10 +128,13 @@ impl Reader {
     }
 
     /// Copy the client area `client` (screen pixels) of `window` and look
-    /// for the reveal window in it; when it is not there, read the tooltips
-    /// of the same copy. With `text`, OCR reads the window's words and its
-    /// options; without it only whether the window is there is asked, and no
-    /// OCR runs for it.
+    /// for the reveal window in it. With `text`, OCR reads the window's words
+    /// and its options; without it only whether the window is there is asked,
+    /// and no OCR runs for it.
+    ///
+    /// When it is not there, the tooltips of the same copy are read, with
+    /// `tooltips`; without it none is looked for, none counted and no OCR runs
+    /// for one, and the answer is [`RevealRead::NotThere`].
     ///
     /// `badges` are the app's own, in client pixels, as they stand in the
     /// copy: their pixels are ignored. A line of text that one of them cuts
@@ -142,6 +146,7 @@ impl Reader {
         client: PixelRect,
         badges: &[PixelRect],
         text: bool,
+        tooltips: bool,
     ) -> Result<RevealRead, BackendError> {
         let image = calls.capture(window, client)?;
         self.counts.copies += 1;
@@ -198,6 +203,10 @@ impl Reader {
             }
         };
         self.last_panel = None;
+        if !tooltips {
+            self.last.clear();
+            return Ok(RevealRead::NotThere { gave_up });
+        }
         Ok(RevealRead::NoWindow {
             gave_up,
             tooltips: self.tooltips(calls, client, &image)?,

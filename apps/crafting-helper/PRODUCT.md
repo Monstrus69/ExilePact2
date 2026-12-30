@@ -62,14 +62,18 @@ grabbed, keeps the planned targets.
   never takes focus and shows the current step only while a craft is
   guided and the game's window is in front. Since 1.0.8 the reveal labels,
   a second click-through window that never takes focus: a small label on or
-  beside each modifier the game's reveal window offers, only while a guided
-  craft is on its reveal step.
+  beside each modifier the game's reveal window offers, while a guided craft
+  is on its reveal step and, since 1.0.9 with *Show tiers without a craft* on
+  (off by default), while no craft is guided.
 - **Beside the game.** The game runs in a window or borderless; the player
   reads the app between attempts, not mid-action. While guiding, the
   screen watch can read the hovered item from the game's window (Windows'
   English OCR) and advance the guide; a grab stays the fallback in every
   state. At a guided reveal step it also reads the options in the Well of
-  Souls' reveal window, for the labels' tiers and the best pick.
+  Souls' reveal window, for the labels' tiers and the best pick. With *Show
+  tiers without a craft* on it reads those options with no craft guided, too,
+  and nothing else of the game: the labels then give the tiers alone, all of
+  them where the options' text leaves several, and no pick.
 - **Browser preview.** Outside Tauri (`npm run dev`, port 1422) each page
   renders a view fixture chosen by the query's `state`, and
   `theme=exile|claude` picks the theme; commands are logged, not acted on.

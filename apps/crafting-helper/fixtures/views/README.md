@@ -382,7 +382,7 @@ screenshots):
   English OCR): …` (warning).
 
 The labels on the game's reveal window (`reveal`, absent in every other
-view): a guided craft on its reveal step, one of `ch-engine`'s constructed
+view): in all but the last a guided craft on its reveal step, one of `ch-engine`'s constructed
 belts (`crates/ch-engine/tests/items/last-desecration/`) on the
 `rare-clean-then-slam` route, and the fake backend's reveal window read
 twice alike, 400 ms apart, its options' texts constructed too (where the
@@ -408,6 +408,13 @@ the watch line says the result:
   best on any badge, the target on offer still told, the line a warning.
   The overlay at `top-right` takes the window's right, so the badges stand
   on its left (`panel-left`).
+- `reveal-no-craft`: nothing grabbed and no craft guided, *Show tiers
+  without a craft* on: each badge has its option's tier by the options' own
+  text and nothing else, no tag and no fact, and there is no watch line. The
+  first option has one tier (`T1 of 1`); the second's roll is another tier on
+  another of the items that can have the first (`T2 or T3`, without a count,
+  since the two tiers have different ones); the third cannot be read.
+  `panel-right`, and no overlay in the view.
 
 Every view carries the trade panel's part (`trade`), closed in all of them
 but the `trade-*` ones (a closed part carries the selection and the league

@@ -15,7 +15,8 @@ window (the screen watch, `screen_watch`) and advance the guide by itself,
 and a click-through overlay over the game shows the current step. At a
 guided reveal step the watch also reads the options in the Well of Souls'
 reveal window, and the reveal labels show each one's tier and mark the best
-(§ "Reveal badges"). A button
+(§ "Reveal badges"); since 1.0.9 the player can have the tiers alone shown
+without a craft, too (off by default). A button
 in every state opens Craft of Exile in the default browser, and another
 opens the *Find a base on trade* panel, which builds a trade site search
 for a base to start or finish a craft from (magic, rare with a fractured
@@ -407,7 +408,9 @@ second announcement from a window the player cannot focus would repeat it.
 `reveal.html`, window label `reveal`: while a guided craft is on its reveal
 step and the game's reveal window ("The Well of Souls") is open, one small
 badge per offered modifier, beside its row, or on it where there is no room
-beside the options' panel. Its one question is
+beside the options' panel. Since 1.0.9 the same window can show the tiers with
+no craft guided (§ "Without a craft" below); everything before that part is
+written for a craft. Its one question is
 *"which one do I take, and how good is each?"*. Why the pick is the pick is
 one sentence in the watch line (§ "The screen watch's line"), on the
 overlay and in the craft window. To the player these are "labels" (the
@@ -459,8 +462,9 @@ nothing to say:
   28 px for one line, 46 for two, 64 for three (10 px and 18 a line). Width:
   one width for every badge of a set, 92 px, or 136 px when any badge of
   the set holds `Best if no reroll`, `Equal if no reroll`, a floor fact,
-  `Can't read this one`, `Doesn't fit your item` or a span with a
-  two-digit tier. Measured in the theme's font, the widest words of each
+  `Can't read this one`, `Doesn't fit your item`, a span with a
+  two-digit tier or count, or a `T1 of 1` spelled out after another tier.
+  Measured in the theme's font, the widest words of each
   group need 88 and 134 px with their padding. Rust scales the box by the
   display's scale.
 - The words are never cut and never leave the box. Where a larger text
@@ -537,7 +541,8 @@ it when the window stands at the client's edge and the overlay is level with
 the options on the other side; how often that happens in play is not
 established.
 
-**When they show.** All of these hold: a craft is guided and active, its
+**When they show at a craft.** All of these hold: a craft is guided and
+active, its
 current step is the reveal, *Read the item from the screen* and *Label the
 reveal options* are on, the game is in front, the reveal window's options
 were read twice alike, the app could rank them, and a place holds every
@@ -584,10 +589,63 @@ text, as the overlay's. The pick and its reason, or why there is none, are
 also in the main window, in the watch line; the tiers of the options not
 picked are on the badges only.
 
-**Not in this version:** a badge outside a guided craft's reveal step, the
+**Not in this version:** a badge at any other step of a guided craft, the
 odds or the cost on a badge (the watch line gives the number that decided),
 the option's number on its badge (beside `T2 of 8` it would be a third
 figure to tell apart), and motion of any kind.
+
+#### Without a craft
+
+Since 1.0.9, with *Show tiers without a craft* on (§ "Settings window"; off by
+default), the badges also stand on the reveal window while no craft is guided.
+They answer the second half of the question alone, *"how good is each?"*.
+Which one to take depends on what the player wants, and only a craft says
+that.
+
+**When they show.** All of these hold: no craft is guided; that switch, *Label
+the reveal options* and *Read the item from the screen* are on; the game is in
+front; the reveal window's options were read twice alike, or settled after six
+reads, as above; at least one was read, and one item could offer all that
+were; and a place holds every badge. With nothing grabbed, with a craft only
+planned and with the trade panel open they show alike. A guided craft wins in
+every guide status: done, stuck and replan count until the player ends it, and
+until then the badges are that craft's, at its reveal step alone. When a craft
+starts or ends while badges are up, they go at once and the window is read
+afresh, so no badge of the one case ever stands in the other. While the reveal
+window is not there the app looks for it once a second, so the badges follow
+its opening by a second or two.
+
+**What a badge says**: the tier line and nothing else, so each is one line
+high. Its ground, edge, notch, sizes and places are the ones above, except
+that there is no guide overlay to keep clear of. The game's window shows the
+item's picture but names no class or base, so the tier comes from the options'
+own text; where that leaves several, all are named (§ "Principles", "Refuse,
+never guess"), and the app never shows the likelier one alone.
+
+| State | The badges |
+|---|---|
+| The options are on screen, not yet known | none |
+| One tier is left | `T2 of 8` |
+| Several tiers with one count | `T2 or T3 of 9`; three or more `T2 to T4 of 9` |
+| Several with different counts | the tiers alone, `T2 or T3`, since no count belongs to them all; the same tier with different counts, `T3` |
+| One of several is a modifier's only tier | that one spelled out, last: `T3 of 5 or T1 of 1`. A bare `T1` would read as a lucky roll |
+| An option it cannot read | that badge says only `Can't read this one`; the others keep their tiers |
+| No option could be read, or those read fit no one item | none |
+| The set may be incomplete | the options that were read, beside the panel only |
+| No room | none |
+| Another offer, or options that show no text any more | the old badges go; new ones come when a set is read twice alike |
+| The reveal window closed, the game not in front, a switch off | none |
+
+**What never shows without a craft**: a tag (`Best` and its three siblings), a
+filled plate or a pick's edge, a fact (`target`, a floor), `Doesn't fit your
+item` (there is no item it could not fit), odds, a cost and any word on the
+reroll. *Show average cost* changes nothing of it.
+
+**Nothing else in the app speaks of them.** The watch line is a craft's, and
+the overlay is hidden without one, so when there are no badges no window says
+why: `diag.log` alone does. The one exception is a screen the app cannot read,
+which would leave a switch that is on and does nothing: the Settings window
+says so under the switch (§ "Settings window").
 
 #### Rust-produced copy
 
@@ -606,6 +664,7 @@ amount as *Show average cost* writes it.
 | Badge, tag | `Best`; `Equal best`; with the reroll advice `Best if no reroll`, `Equal if no reroll` |
 | Badge, unread | `Can't read this one`, alone |
 | Badge, no fit | `Doesn't fit your item`, alone |
+| Badge, without a craft (since 1.0.9) | the tier, never with a tag or a fact: one answer or several with one count as the two tier rows above, the count being the one in the class and base variant it was found in; several with different counts `T<n> or T<m>`, three or more `T<n> to T<m>`, or `T<n>` when only the counts differ; a modifier's only tier among others last, `… or T1 of 1`; `Can't read this one` as above |
 | Line, reading | `Reading the options: keep the window open.` |
 | Line, the only target, or the first by targets alone | `Take option <k>: <name> (<tier>), a target.` |
 | Line, the best of several targets | `Take option <k>: <name> (<tier>), the target with the cheapest finish (<amount> per finished item).` ranked by cost; `…, the target likeliest to finish (<p>).` ranked by chance |
@@ -1853,7 +1912,9 @@ what to do:
 A pick is a result, so it keeps the secondary colour; the warning colour is
 for the states where the app marks no best and the player has to look for
 themselves. With no reveal window open, with the switch off, or at any other
-step, the line is exactly what the first table gives. A state that stops the
+step, the line is exactly what the first table gives. Without a craft there is
+no such line, also while the tiers show (§ "Reveal badges" › "Without a
+craft"). A state that stops the
 reading (paused, black copies, no English OCR, a failed call) speaks first,
 in its own words above.
 
@@ -2455,7 +2516,7 @@ From the top:
   status of the last change (`hotkey_status`, polite live region; an error
   starts with `!`). The field is cleared on Set; the hotkey shown is always
   the view's.
-- **Overlay**: three controls, each saving itself (one save model, as the
+- **Overlay**: four controls, each saving itself (one save model, as the
   rest of the window):
   - **Position**, a native select labelled "Position" with the six places
     in reading order, "Top left", "Top center", "Top right", "Bottom
@@ -2469,21 +2530,44 @@ From the top:
     Copies of the screen stay in memory; nothing is saved or sent. Off:
     grab the item after each step."
   - **Label the reveal options**, the same switch, sending
-    `update_settings { reveal_overlay }`; on by default, because it reads
-    nothing outside a guided craft's reveal step. Help line: "On a craft's
+    `update_settings { reveal_overlay }`; on by default, because by itself it
+    reads nothing outside a guided craft's reveal step. Help line: "On a
+    craft's
     reveal step, each option at the Well of Souls gets its tier, and the
     best one for your craft is marked. Works only with Read the item from
-    the screen on. Off: the options are not read." It comes last because it
-    depends on the switch above it, and it stays enabled when that one is
+    the screen on. Off: the options are not read." It comes after the switch it
+    depends on, and it stays enabled when that one is
     off, so the player's choice is kept for when it is on again; the help
     line says why nothing shows meanwhile. Off, the app is the app without
     this feature: the reveal window is never looked for. What the labels
     show is § "Reveal badges".
+  - **Show tiers without a craft** (since 1.0.9), the same switch, sending
+    `update_settings { reveal_without_craft }`; **off by default**, because
+    with it on the app copies the game's window while no craft runs, which it
+    otherwise never does. Help line: "With no craft started, each option at
+    the Well of Souls still gets its tier, but none is marked best. The tier
+    comes from the options alone; when two fit, the label names both. The app
+    then also reads the game's window while no craft runs. Works only with the
+    two switches above on." It comes last because it depends on both switches
+    above it, and stays enabled whatever they say, for the same reason as the
+    one before it. What it shows is § "Reveal badges" › "Without a craft".
+  - Under it **the note** (`reveal_without_craft_note`), drawn as the Trade
+    section's note line: a polite live region, part of the switch's
+    description, with its line's height kept while it is empty. It is empty
+    but while the app should be looking without a craft and cannot, and then
+    an error in Rust's words, starting with `!`: "Can't read the screen (no
+    English OCR), so no tiers are shown.", "Can't read the screen (the watch
+    did not start), so no tiers are shown.", "Can't read the screen (<call>
+    failed), so no tiers are shown." or, after ten black copies in a row,
+    "Can't copy the game's window, so no tiers are shown." It goes when the
+    app can read again, when a switch is turned off and while a craft is
+    guided, whose watch line says it then.
   The select offers only the six names the app takes, so the page cannot
   send a position the app refuses; should the shell refuse a change all the
   same, the saved value stays, the next view shows it and the bridge logs
   Rust's reason, as it does for the blocked list (the view carries no
-  status line for this section; the audit's finding 3). The section sits
+  status line for a refused change here; the audit's finding 3; the note above
+  is for the last switch alone). The section sits
   after Grab because both shape
   the craft loop; the page grows past the window's 720 px with it, and
   scrolls as a whole (as it already does in `install-downloading`), so
@@ -2644,6 +2728,8 @@ pickers read is `fixtures/catalogue.json`, written by the same test.
 | `craft-last-resort-offer`, `craft-last-resort-step`, `craft-forge-awaited` (since 1.0.5) | The prefixes full with a target missing, and the last-resort offer (cost off); the offer taken, the mark step current with its chance, miss and final warning; the Forgemark on the item, named, and the forge its target waits for, whose miss ends the craft |
 | `craft-bloodforged-target` (since 1.0.5) | An amulet with a Bloodforged modifier chosen: the picker's last group with its note, every other row disabled with its reason, `odds unknown` for it in the picker, the chosen list, the route's target list and its mark and forge steps |
 | `craft-two-sided` (since 1.0.8) | The owner's Vaal Mitts, one prefix and one suffix slot free, guided with the cost on at prices under which the two-sided slam is the cheaper plan: the slam as the current step, naming both sides' targets, its odds, its Chances line with the inference, its average tries and cost; on the overlay, the odds row's `any` and `both`. The one `craft-*` view with prices: with none both plans finish for certain, a tie, and the slam is not taken |
+| `reveal-best`, `reveal-tie`, `reveal-reroll`, `reveal-unread` (since 1.0.8) | A guided belt on its reveal step with the badges up: one best, a tie, a pick under the reroll advice, an option it cannot read; the watch line says the result. The badges themselves are drawn by `reveal.html` (§ "Browser preview") |
+| `reveal-no-craft` (since 1.0.9) | Nothing grabbed and *Show tiers without a craft* on: three badges with a tier line alone, `T1 of 1`, `T2 or T3` (two tiers with different counts) and `Can't read this one`; the main window as with nothing grabbed, no watch line, no overlay |
 | `craft-imaginary` (`crafting-helper-imaginary-base`) | A white Sapphire Ring at item level 82 planned without an item, no target yet: "Planned base" and the note under its facts, the picker folded under it, *Find a base on trade* the main button, Start crafting disabled with Rust's reason |
 | `craft-imaginary-targets` (`crafting-helper-imaginary-base`) | The same with the three resistances as targets: the route, chance and tries a white ring has; Start crafting still disabled |
 | `grab-unknown-mark` (since 1.0.5) | A mark in a wording the helper does not know: the item refused, the line quoted and where to report it |
@@ -2673,7 +2759,8 @@ pickers read is `fixtures/catalogue.json`, written by the same test.
 | `install-unsigned`, `install-downloading`, `install-verifying`, `install-restarting`, `install-failed` | Each state of the install |
 | `hotkey-refused` | `Ctrl+Alt+C` asked for: `!` the refusal, the old hotkey kept |
 | `blocked-currencies` | Three catalogue items blocked, checked by name in the picker |
-| `overlay-settings` | The Overlay section with a position other than `top-center` and the screen watch off |
+| `overlay-settings` | The Overlay section with a position other than `top-center`, the screen watch and the reveal labels off, and *Show tiers without a craft* on, which does nothing with those two off and has no note |
+| `reveal-without-craft-refused` (since 1.0.9) | *Show tiers without a craft* on with the two switches above it, on a Windows without English OCR: the note under it, `!` "Can't read the screen (no English OCR), so no tiers are shown." |
 | `trade-league` | The Trade section with a league other than the default selected, the shipped list offered, no note |
 | `trade-league-refreshing` | A refresh running: the refresh button disabled and busy, "Refreshing the league list…" |
 | `trade-league-refreshed` (`crafting-helper-1-0-cost`) | A refresh that added two leagues after the shipped four: Rust's note says how many and how many added |
@@ -2683,7 +2770,8 @@ pickers read is `fixtures/catalogue.json`, written by the same test.
 
 Every view fixture carries the overlay part, the watch line and the trade
 part (closed in every fixture but the `trade-*` ones), and every settings
-fixture `overlay_position`, `screen_watch`, `trade_league` and the offered
+fixture `overlay_position`, `screen_watch`, `reveal_overlay`,
+`reveal_without_craft` with its note, `trade_league` and the offered
 leagues, so the page tests render the new fields in every state. The overlay page renders any view
 fixture: `overlay-active` for an active guide, `craft-replan` and
 `craft-done` for those statuses.
@@ -2702,7 +2790,8 @@ the panel, in the preview only, so its legibility over both can be
 checked; the preview draws the page at the window's 480 × 168 inside a
 dashed outline, so the panel's height and anchoring show),
 `http://127.0.0.1:1422/reveal.html?state=reveal-best` (the default; the
-others are `reveal-tie`, `reveal-reroll` and `reveal-unread`, and a view
+others are `reveal-tie`, `reveal-reroll`, `reveal-unread` and, without a
+craft, `reveal-no-craft`, and a view
 with no badges, any other fixture's, shows an empty page; below), and
 `http://127.0.0.1:1422/settings.html?state=install-downloading&scale=2`
 (default `idle`; `scale` zooms the page as the webview's scale would). The
@@ -2715,7 +2804,9 @@ names (a pick logs `set_trade_search`, the Search button logs
 logs `open_trade_base`, all opening nothing), and the Settings window's
 `?state=trade-league` and the other `trade-league-*` names show the Trade
 section, whose refresh button logs `refresh_trade_leagues` and requests
-nothing. The average cost's states are `?state=cost-priced` and the other
+nothing; `?state=reveal-without-craft-refused` shows the note under *Show
+tiers without a craft*. The average cost's states are `?state=cost-priced` and
+the other
 `cost-*` names (the Base price field logs `set_base_price`), and the
 Settings window's `?state=cost-on` and `?state=cost-turned-on` show the
 Cost section. Since 1.0.2 the fracture offer shows in `?state=craft-reroll-choice`
@@ -2827,9 +2918,11 @@ still the pick when another row is green?
   entry's source is a word, not a mark.
 - The overlay cannot take focus and is not a live region; everything it
   shows is also in the main window, where the status line announces it.
-- The Settings window's Position and League selects and screen-reading
-  switch are native controls with visible labels; the switch's state is its checked
-  state, as Updates' switch.
+- The Settings window's Position and League selects and the Overlay section's
+  three switches are native controls with visible labels; a switch's state is
+  its checked state, as Updates' switch. *Show tiers without a craft* is
+  described by its help line and its note, a polite live region whose error is
+  told by `!` and its words.
 - Text contrast from the tracker's tokens; on the overlay over a white
   scene, 12:1 for primary text and 4.7:1 for muted text (computed from
   the tokens at the panel's 0.92 opacity).

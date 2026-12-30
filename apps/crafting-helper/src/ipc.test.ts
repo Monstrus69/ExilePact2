@@ -97,6 +97,7 @@ describe('the TypeScript IPC types', () => {
       'reveal-tie': ['paste', true, 'info', true, 'guiding', false],
       'reveal-reroll': ['paste', true, 'info', true, 'guiding', false],
       'reveal-unread': ['paste', true, 'info', true, 'guiding', false],
+      'reveal-no-craft': [null, null, null, false, 'none', false],
     });
     // The prices are there only in their own three states, the two-sided
     // slam's and the cost's, each its own.

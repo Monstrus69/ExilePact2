@@ -1,13 +1,15 @@
 //! The reveal window's labels: while a guided craft is on its reveal step,
 //! the modifiers the game's reveal window (the Well of Souls) offers are
 //! read, each gets a badge with its tier, and the one that is best for the
-//! craft is marked and named in the watch line.
+//! craft is marked and named in the watch line. With *Show tiers without a
+//! craft* on and no craft guided, each gets its tier and nothing else.
 //!
 //! This module holds what has no state of `App`'s in it:
 //!
 //! - what the screen backend is asked and answers ([`RevealAsk`],
 //!   [`RevealLook`], [`RevealOptions`]): one copy of the game's client serves
-//!   the look for the reveal window and, when it is not there, the tooltips;
+//!   the look for the reveal window and, when it is not there and a craft is
+//!   guided, the tooltips;
 //! - what several reads come to ([`Tracker`]): a set counts once two reads
 //!   at least [`CONFIRM_AFTER`] apart gave the same options in the same
 //!   order, or once [`SETTLE_READS`] in a row differ in nothing but rows
@@ -15,9 +17,9 @@
 //!   whether every option was found; from then on the text is read at most
 //!   every [`REVEAL_TEXT_EVERY`], and the reads between only ask whether the
 //!   window is still there;
-//! - the words ([`RevealWords`]): each badge's, the watch line's and the
-//!   `diag.log` lines', as `docs/crafting-helper/ui-design.md` § "Reveal
-//!   badges" gives them;
+//! - the words ([`RevealWords`], and [`TiersOnly`] without a craft): each
+//!   badge's, the watch line's and the `diag.log` lines', as
+//!   `docs/crafting-helper/ui-design.md` § "Reveal badges" gives them;
 //! - where the badges go ([`place_badges`], pure).
 //!
 //! **The same offer or another.** Two reads of one row agree unless both
@@ -31,6 +33,13 @@
 //! window closed, the game left the front or its client changed size, the
 //! next set is a first one again: whether reopening the window shows the
 //! same offer is not established, and the advice then stays conditional.
+//!
+//! **Without a craft** no item is known, so an option is read by its own text
+//! alone ([`LooseRead`]) and says only what it may be on any item. The reads are
+//! compared as they are, each row for itself; only a set that counts is brought
+//! down to the tiers the options have on the items that could offer them all
+//! ([`tiers_only`]), and those are the answers by the data, all of them named.
+//! No engine ranks it, and nothing is recommended.
 //!
 //! **Options without text.** A look that asked for the text and got only the
 //! window ([`RevealLook::There`]) says that what was read no longer stands
@@ -57,7 +66,9 @@ use ch_engine::chain::TOLERANCE;
 use ch_engine::{
     NoPick, OfferStanding, OfferWorth, OptionWorth, RevealAnswer, RevealPick, RevealRank,
 };
-use ch_watch::{Offer, OptionRead, OptionSet, TooltipRead};
+use ch_watch::{
+    tiers_without_item, LooseRead, Offer, OptionRead, OptionSet, SetTiers, TierOf, TooltipRead,
+};
 
 use crate::craft::word_list;
 use crate::screen::CONFIRM_AFTER;
@@ -185,7 +196,7 @@ impl RevealLayout {
     /// and this one had, while the options stand where they stood. A row that
     /// could not be read may have lost some of its text, which is on the
     /// screen all the same: it stands wherever either of the two saw it.
-    fn keep(&self, mut new: RevealLayout, reads: &[OptionRead]) -> RevealLayout {
+    fn keep<R: RowRead>(&self, mut new: RevealLayout, reads: &[R]) -> RevealLayout {
         let mut both = new.options.iter().zip(&self.options);
         if both.any(|(now, before)| now.rect.moved_from(&before.rect)) {
             return new;
@@ -193,7 +204,7 @@ impl RevealLayout {
         let before = self.options.iter().zip(reads);
         for (now, (before, read)) in new.options.iter_mut().zip(before) {
             now.row = now.row.or(before.row);
-            if *read == OptionRead::Unread {
+            if read.is_unread() {
                 now.text = now.text.union(&before.text);
             }
         }
@@ -238,13 +249,18 @@ pub struct RevealAsk {
     /// Read the options' text. Without it only whether the window is there
     /// is asked, and no OCR runs for it.
     pub text: bool,
+    /// Read the item tooltips of the same copy when the window is not there.
+    /// Without it no tooltip is looked for or read: the answer is then
+    /// [`RevealLook::NotThere`].
+    pub tooltips: bool,
 }
 
 /// What one look saw, in one copy of the game's client.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RevealLook {
     /// The backend has no reader for the window, so nothing was looked for:
-    /// the copy's item tooltips, which go on as at any step.
+    /// the copy's item tooltips, which go on as at any step; no tooltip when
+    /// none were asked for.
     NoReader(TooltipRead),
     /// No reveal window: the item tooltips of the same copy instead, as
     /// [`crate::ScreenBackend::read_tooltips`] gives them (a black copy
@@ -252,6 +268,10 @@ pub enum RevealLook {
     /// minute line: one of its own fixed words, never text it read. `None`
     /// for a black copy, or when it does not say.
     NoWindow(TooltipRead, Option<&'static str>),
+    /// No reveal window, for a look that asked for no tooltips
+    /// ([`RevealAsk::tooltips`]): whether there are any is not said. How far
+    /// the reader got, as in [`RevealLook::NoWindow`]; a black copy is that one.
+    NotThere(Option<&'static str>),
     /// The window is there and nothing of its options: their text was not asked
     /// for, or it was ([`RevealAsk::text`]) and none of them showed any.
     There,
@@ -331,7 +351,9 @@ impl LookCounts {
         let missed = match look {
             RevealLook::NoReader(_) => return,
             RevealLook::NoWindow(TooltipRead::Black, _) => Some(BLACK_COPY),
-            RevealLook::NoWindow(_, why) => Some(why.unwrap_or(NO_REASON)),
+            RevealLook::NoWindow(_, why) | RevealLook::NotThere(why) => {
+                Some(why.unwrap_or(NO_REASON))
+            }
             RevealLook::There | RevealLook::Covered | RevealLook::Options(_) => None,
         };
         self.looks += 1;
@@ -367,10 +389,84 @@ impl LookCounts {
 // ---------------------------------------------------------------------------
 // From reads to a confirmed set.
 
+/// What one read makes of an option, as the [`Tracker`] compares reads: on the
+/// item that waits for the reveal ([`OptionRead`]), or on any
+/// ([`LooseRead`]).
+pub(crate) trait RowRead: Clone + PartialEq {
+    /// The option could not be read.
+    const UNREAD: Self;
+
+    fn is_unread(&self) -> bool {
+        *self == Self::UNREAD
+    }
+
+    /// Whether the two, neither unread, may be the same offer.
+    fn agrees(&self, other: &Self) -> bool;
+
+    /// Whether the two are settled and name different offers.
+    fn is_another(&self, other: &Self) -> bool;
+
+    /// Whether it says more of the offer both are than `other` does.
+    fn says_more(&self, other: &Self) -> bool;
+}
+
+/// Whether `new` of `old` answers are left, fewer and not none.
+fn fewer(new: usize, old: usize) -> bool {
+    new > 0 && new < old
+}
+
+impl RowRead for OptionRead {
+    const UNREAD: OptionRead = OptionRead::Unread;
+
+    /// They name an offer in common, or are both no offer of the item's.
+    fn agrees(&self, other: &OptionRead) -> bool {
+        match (self, other) {
+            (OptionRead::NoFit, OptionRead::NoFit) => true,
+            _ => self.offers().iter().any(|o| other.offers().contains(o)),
+        }
+    }
+
+    fn is_another(&self, other: &OptionRead) -> bool {
+        matches!((self, other), (OptionRead::Settled(a), OptionRead::Settled(b)) if a != b)
+    }
+
+    fn says_more(&self, other: &OptionRead) -> bool {
+        fewer(self.offers().len(), other.offers().len())
+    }
+}
+
+impl RowRead for LooseRead {
+    const UNREAD: LooseRead = LooseRead::Unread;
+
+    /// They show the same values, and one modifier of one item may be both.
+    fn agrees(&self, other: &LooseRead) -> bool {
+        match (self, other) {
+            (
+                LooseRead::Fits { values: a, fits },
+                LooseRead::Fits {
+                    values: b,
+                    fits: others,
+                },
+            ) => a == b && fits.iter().any(|f| others.contains(f)),
+            _ => false,
+        }
+    }
+
+    /// Nothing is made of it without a craft: a second set only spends a
+    /// reroll, and none is advised.
+    fn is_another(&self, other: &LooseRead) -> bool {
+        !self.is_unread() && !other.is_unread() && !self.agrees(other)
+    }
+
+    fn says_more(&self, other: &LooseRead) -> bool {
+        fewer(self.fits().len(), other.fits().len())
+    }
+}
+
 /// A set that counts: read twice alike, or settled by [`SETTLE_READS`] reads.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Confirmed {
-    pub(crate) reads: Vec<OptionRead>,
+pub(crate) struct Confirmed<R = OptionRead> {
+    pub(crate) reads: Vec<R>,
     /// The window shows that every option was found.
     pub(crate) complete: bool,
     /// A different set was confirmed before it while the window stayed open.
@@ -380,7 +476,7 @@ pub(crate) struct Confirmed {
 
 /// What a look changes for the player.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Tracked {
+pub(crate) enum Tracked<R = OptionRead> {
     /// The options are not known, or no longer: they are being read.
     Reading,
     /// The options show no text.
@@ -388,7 +484,7 @@ pub(crate) enum Tracked {
     /// An option lies under the guide overlay.
     Covered,
     /// A set was confirmed.
-    Set(Box<Confirmed>),
+    Set(Box<Confirmed<R>>),
     /// The confirmed set stands elsewhere.
     Moved(RevealLayout),
     /// The window is not there.
@@ -409,7 +505,7 @@ pub(crate) enum Unsettled {
 impl Unsettled {
     /// What `recent` differ in; `None` when they are alike, and so only too
     /// close together to count.
-    fn of(recent: &VecDeque<TextRead>) -> Option<Unsettled> {
+    fn of<R: RowRead>(recent: &VecDeque<TextRead<R>>) -> Option<Unsettled> {
         let first = recent.front()?;
         let rows = first.reads.len();
         if recent.iter().any(|r| r.reads.len() != rows) {
@@ -436,46 +532,60 @@ impl Unsettled {
 }
 
 /// One read of the text.
-struct TextRead {
-    reads: Vec<OptionRead>,
+struct TextRead<R> {
+    reads: Vec<R>,
     complete: bool,
     layout: RevealLayout,
 }
 
-struct Pending {
-    reads: Vec<OptionRead>,
+struct Pending<R> {
+    reads: Vec<R>,
     complete: bool,
     /// When it was first read (clock ms).
     at: u64,
 }
 
-struct Shown {
-    reads: Vec<OptionRead>,
+struct Shown<R> {
+    reads: Vec<R>,
     complete: bool,
     layout: RevealLayout,
 }
 
 /// What the reads of the reveal window come to, on the watch thread.
-#[derive(Default)]
-pub(crate) struct Tracker {
+pub(crate) struct Tracker<R = OptionRead> {
     /// Something other than "gone" was said last.
     told: bool,
-    pending: Option<Pending>,
+    pending: Option<Pending<R>>,
     /// The last reads in a row that gave no set, oldest first: at most
     /// [`SETTLE_READS`].
-    recent: VecDeque<TextRead>,
+    recent: VecDeque<TextRead<R>>,
     /// What those differ in, when the last read made them that many.
     unsettled: Option<Unsettled>,
     /// The confirmed set the badges stand on.
-    shown: Option<Shown>,
+    shown: Option<Shown<R>>,
     /// The last complete set confirmed while the window stayed open.
-    known: Option<Vec<OptionRead>>,
+    known: Option<Vec<R>>,
     earlier_set: bool,
     /// The last read of the text (clock ms).
     last_text: Option<u64>,
 }
 
-impl Tracker {
+impl<R> Default for Tracker<R> {
+    fn default() -> Tracker<R> {
+        Tracker {
+            told: false,
+            pending: None,
+            recent: VecDeque::new(),
+            unsettled: None,
+            shown: None,
+            known: None,
+            earlier_set: false,
+            last_text: None,
+        }
+    }
+}
+
+impl<R: RowRead> Tracker<R> {
     /// Everything read is forgotten, as after a closed window. With
     /// `still_told` the next look without a window still says that it is
     /// gone.
@@ -496,21 +606,21 @@ impl Tracker {
     }
 
     /// The window is not there.
-    pub(crate) fn gone(&mut self) -> Option<Tracked> {
+    pub(crate) fn gone(&mut self) -> Option<Tracked<R>> {
         let told = self.told;
         self.start_over(false);
         told.then_some(Tracked::Gone)
     }
 
     /// The window is there with an option under the guide overlay.
-    pub(crate) fn covered(&mut self) -> Tracked {
+    pub(crate) fn covered(&mut self) -> Tracked<R> {
         self.nothing_shown();
         Tracked::Covered
     }
 
     /// The window is there, and its options, whose text was asked for, show
     /// none.
-    pub(crate) fn blank(&mut self) -> Tracked {
+    pub(crate) fn blank(&mut self) -> Tracked<R> {
         self.nothing_shown();
         Tracked::Blank
     }
@@ -528,11 +638,11 @@ impl Tracker {
     pub(crate) fn text(
         &mut self,
         now: u64,
-        reads: Vec<OptionRead>,
+        reads: Vec<R>,
         complete: bool,
         layout: RevealLayout,
         badges: &[RevealRect],
-    ) -> Option<Tracked> {
+    ) -> Option<Tracked<R>> {
         self.told = true;
         self.last_text = Some(now);
         if let Some(shown) = self.shown.take() {
@@ -568,12 +678,12 @@ impl Tracker {
     fn same(
         &mut self,
         now: u64,
-        shown: Shown,
-        reads: Vec<OptionRead>,
+        shown: Shown<R>,
+        reads: Vec<R>,
         complete: bool,
         layout: RevealLayout,
         badges: &[RevealRect],
-    ) -> Option<Tracked> {
+    ) -> Option<Tracked<R>> {
         // Text runs under a badge, whose pixels this read ignored: read
         // again without the badges, and placed again.
         let mut texts = layout.options.iter().zip(&shown.layout.options);
@@ -604,7 +714,7 @@ impl Tracker {
 
     /// Whether this read is the second one alike, long enough after the
     /// first.
-    fn confirms(&mut self, now: u64, reads: &[OptionRead], complete: bool) -> bool {
+    fn confirms(&mut self, now: u64, reads: &[R], complete: bool) -> bool {
         match &self.pending {
             Some(p) if p.reads == reads && p.complete == complete => {
                 let twice = now.saturating_sub(p.at) >= ms(CONFIRM_AFTER);
@@ -630,7 +740,7 @@ impl Tracker {
     /// of them could not read is unread in it, and it is complete only if
     /// they all were. The oldest goes as a new one comes, so an offer that
     /// changed in between holds this up no longer than its last read does.
-    fn settles(&mut self, read: TextRead) -> Option<TextRead> {
+    fn settles(&mut self, read: TextRead<R>) -> Option<TextRead<R>> {
         if self.recent.len() == SETTLE_READS {
             self.recent.pop_front();
         }
@@ -644,17 +754,17 @@ impl Tracker {
         }
         let row = |k: usize| {
             let reads = self.recent.iter().map(|r| &r.reads[k]);
-            let (unread, known): (Vec<_>, Vec<_>) = reads.partition(|r| **r == OptionRead::Unread);
+            let (unread, known): (Vec<_>, Vec<_>) = reads.partition(|r| r.is_unread());
             if known.windows(2).any(|two| two[0] != two[1]) {
                 return None;
             }
             Some(match known.first() {
                 Some(read) if unread.is_empty() => (*read).clone(),
-                _ => OptionRead::Unread,
+                _ => R::UNREAD,
             })
         };
         let rows = self.recent[0].reads.len();
-        let reads: Option<Vec<OptionRead>> = (0..rows).map(row).collect();
+        let reads: Option<Vec<R>> = (0..rows).map(row).collect();
         let layout = self.recent[0].layout.clone();
         Some(TextRead {
             reads: reads?,
@@ -664,12 +774,7 @@ impl Tracker {
         })
     }
 
-    fn confirmed(
-        &mut self,
-        reads: Vec<OptionRead>,
-        complete: bool,
-        layout: RevealLayout,
-    ) -> Tracked {
+    fn confirmed(&mut self, reads: Vec<R>, complete: bool, layout: RevealLayout) -> Tracked<R> {
         self.pending = None;
         self.recent.clear();
         // Only sets that miss no option can be compared row by row.
@@ -714,47 +819,40 @@ fn runs_under(badge: &RevealRect, text: &RevealRect, was: &RevealRect) -> bool {
 
 /// Whether two reads of one row may be the same offer: one of them could not
 /// read it, or they name an offer in common.
-fn agree(a: &OptionRead, b: &OptionRead) -> bool {
-    match (a, b) {
-        (OptionRead::Unread, _) | (_, OptionRead::Unread) => true,
-        (OptionRead::NoFit, OptionRead::NoFit) => true,
-        _ => a.offers().iter().any(|o| b.offers().contains(o)),
-    }
+fn agree<R: RowRead>(a: &R, b: &R) -> bool {
+    a.is_unread() || b.is_unread() || a.agrees(b)
 }
 
 /// As many rows, and no two of them at odds.
-fn rows_agree(old: &[OptionRead], new: &[OptionRead]) -> bool {
+fn rows_agree<R: RowRead>(old: &[R], new: &[R]) -> bool {
     old.len() == new.len() && old.iter().zip(new).all(|(a, b)| agree(a, b))
 }
 
 /// Whether `new` may be the offer `old` was: its rows agree, and at least one
 /// of the rows known before was read again, so an offer that cannot be read
 /// at all does not keep the labels of the one before it.
-fn same_offer(old: &[OptionRead], new: &[OptionRead]) -> bool {
-    let known = |r: &OptionRead| *r != OptionRead::Unread;
+fn same_offer<R: RowRead>(old: &[R], new: &[R]) -> bool {
+    let known = |r: &R| !r.is_unread();
     rows_agree(old, new)
         && (!old.iter().any(known) || old.iter().zip(new).any(|(a, b)| known(a) && known(b)))
 }
 
 /// Whether some row, settled in both, names another modifier or value.
-fn another_offer(old: &[OptionRead], new: &[OptionRead]) -> bool {
-    old.len() == new.len()
-        && old.iter().zip(new).any(
-            |(a, b)| matches!((a, b), (OptionRead::Settled(a), OptionRead::Settled(b)) if a != b),
-        )
+fn another_offer<R: RowRead>(old: &[R], new: &[R]) -> bool {
+    old.len() == new.len() && old.iter().zip(new).any(|(a, b)| a.is_another(b))
 }
 
 /// What two reads of one offer know together: per row, the one that says
 /// more.
-fn merged(old: &[OptionRead], new: &[OptionRead]) -> Vec<OptionRead> {
-    old.iter()
-        .zip(new)
-        .map(|(a, b)| match (a, b) {
-            (OptionRead::Unread, b) => b.clone(),
-            (a, b) if !b.offers().is_empty() && b.offers().len() < a.offers().len() => b.clone(),
-            (a, _) => a.clone(),
-        })
-        .collect()
+fn merged<R: RowRead>(old: &[R], new: &[R]) -> Vec<R> {
+    let better = |(a, b): (&R, &R)| {
+        if a.is_unread() || b.says_more(a) {
+            b.clone()
+        } else {
+            a.clone()
+        }
+    };
+    old.iter().zip(new).map(better).collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -808,6 +906,131 @@ pub(crate) struct RevealWords {
     pub(crate) warning: bool,
     /// Its `diag.log` line, which names no modifier.
     pub(crate) diag: String,
+}
+
+/// What is said of a set confirmed while no craft is guided.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct TiersOnly {
+    /// What was read and whether it misses no option, to tell another set.
+    pub(crate) read: (Vec<LooseRead>, bool),
+    /// Its `diag.log` lines: the options, then what came of them.
+    pub(crate) lines: [String; 2],
+    /// `None` when no option has a tier to show.
+    pub(crate) labels: Option<TierLabels>,
+}
+
+/// The labels of such a set: each option's tier alone, and where they stand.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct TierLabels {
+    /// One for each option.
+    pub(crate) badges: Vec<BadgeWords>,
+    pub(crate) layout: RevealLayout,
+    pub(crate) complete: bool,
+}
+
+/// The tiers of a set read while no craft is guided, by the options' own text
+/// and nothing else ([`tiers_without_item`]), in words. An option that may be
+/// several tiers names them all. No label is a pick, a target or a warning
+/// about an item, and there are none when no option was read or no one item
+/// could offer those that were. `under_labels` is [`options_diag`]'s.
+pub(crate) fn tiers_only(set: Confirmed<LooseRead>, under_labels: &[usize]) -> TiersOnly {
+    let tiers = tiers_without_item(&set.reads);
+    let (came, answers) = match &tiers {
+        SetTiers::Tiers(answers) => ("tiers only (no craft)", Some(answers)),
+        SetTiers::NoneRead => ("no tiers (no option read)", None),
+        SetTiers::NoCommonItem => ("no tiers (no one item fits)", None),
+    };
+    let each = set.reads.iter().enumerate().map(|(k, read)| {
+        if read.is_unread() {
+            return unread_diag(k, under_labels);
+        }
+        // Where no one item fits them all, what each is by itself.
+        let of_the_set = answers.map(|a| a[k].clone());
+        let answers = of_the_set.unwrap_or_else(|| tiers_alone(read));
+        let words = answers.iter().map(|a| format!("T{}/{}", a.tier, a.of));
+        words.collect::<Vec<_>>().join(" or ")
+    });
+    let lines = [
+        list_diag(each.collect(), set.complete),
+        format!("reveal: {came}"),
+    ];
+    let badges = answers.map(|answers| answers.iter().map(|a| tier_badge(a)).collect());
+    TiersOnly {
+        lines,
+        labels: badges.map(|badges| TierLabels {
+            badges,
+            layout: set.layout,
+            complete: set.complete,
+        }),
+        read: (set.reads, set.complete),
+    }
+}
+
+/// The tiers of one option with no regard to the others.
+fn tiers_alone(read: &LooseRead) -> Vec<TierOf> {
+    match tiers_without_item(std::slice::from_ref(read)) {
+        SetTiers::Tiers(mut answers) => answers.pop().unwrap_or_default(),
+        SetTiers::NoneRead | SetTiers::NoCommonItem => Vec::new(),
+    }
+}
+
+/// The badge of an option that may be `answers`, best first; none of them: it
+/// could not be read.
+fn tier_badge(answers: &[TierOf]) -> BadgeWords {
+    if answers.is_empty() {
+        return alone_on_a_badge(RevealBadgeKind::Unread, UNREAD_BADGE);
+    }
+    let (tier, wide) = answer_words(answers);
+    BadgeWords {
+        kind: RevealBadgeKind::Plain,
+        tag: None,
+        tier,
+        fact: None,
+        target: false,
+        wide,
+    }
+}
+
+const ONE_OF_ONE: TierOf = TierOf { tier: 1, of: 1 };
+
+/// `T2 of 8`; `T2 or T3 of 9` for several tiers with one count; `T2 or T3`, or
+/// `T3`, for several counts, since none belongs to them all. The one tier of a
+/// modifier that has no other is spelled out last, `T3 of 5 or T1 of 1`: a bare
+/// `T1` would read as a lucky roll. With it whether they need the wide box, by
+/// the rule of a guided craft's span ([`Say::badge`]).
+fn answer_words(answers: &[TierOf]) -> (String, bool) {
+    let others: Vec<&TierOf> = answers.iter().filter(|a| **a != ONE_OF_ONE).collect();
+    let mut numbers: Vec<u32> = others.iter().map(|a| a.tier).collect();
+    numbers.sort_unstable();
+    numbers.dedup();
+    let mut words = Vec::new();
+    let mut wide = false;
+    if let Some(first) = others.first() {
+        let one_count = others.iter().all(|a| a.of == first.of);
+        wide = others.len() > 1 && (numbers.iter().any(|n| *n > 9) || (one_count && first.of > 9));
+        words.push(if one_count {
+            format!("{} of {}", tiers(&numbers), first.of)
+        } else {
+            tiers(&numbers)
+        });
+    }
+    if others.len() < answers.len() {
+        wide |= !others.is_empty();
+        words.push("T1 of 1".to_string());
+    }
+    (words.join(" or "), wide)
+}
+
+/// A badge that says one thing of its option in place of a tier.
+fn alone_on_a_badge(kind: RevealBadgeKind, words: &str) -> BadgeWords {
+    BadgeWords {
+        kind,
+        tag: None,
+        tier: words.to_string(),
+        fact: None,
+        target: false,
+        wide: true,
+    }
 }
 
 /// The words of `pick`, the engine's answer to the options `reads`. `name`
@@ -871,19 +1094,13 @@ impl Say<'_> {
     }
 
     fn badge(&self, k: usize) -> BadgeWords {
-        let alone = |kind, words: &str| BadgeWords {
-            kind,
-            tag: None,
-            tier: words.to_string(),
-            fact: None,
-            target: false,
-            wide: true,
-        };
         let offers = self.reads[k].offers();
         match self.pick.options.get(k) {
             Some(OptionWorth::Offers { .. }) if !offers.is_empty() => {}
-            Some(OptionWorth::NoFit) => return alone(RevealBadgeKind::NoFit, NO_FIT_BADGE),
-            _ => return alone(RevealBadgeKind::Unread, UNREAD_BADGE),
+            Some(OptionWorth::NoFit) => {
+                return alone_on_a_badge(RevealBadgeKind::NoFit, NO_FIT_BADGE)
+            }
+            _ => return alone_on_a_badge(RevealBadgeKind::Unread, UNREAD_BADGE),
         }
         let (kind, tag) = match &self.pick.answer {
             RevealAnswer::Best { option, .. } if *option == k => (
@@ -1330,8 +1547,7 @@ pub(crate) fn options_diag(set: &Confirmed, under_labels: &[usize]) -> String {
         .iter()
         .enumerate()
         .map(|(k, r)| match r {
-            OptionRead::Unread if under_labels.contains(&k) => UNDER_LABELS.to_string(),
-            OptionRead::Unread => "unread".to_string(),
+            OptionRead::Unread => unread_diag(k, under_labels),
             OptionRead::NoFit => "no fit".to_string(),
             read => {
                 let of_one = |(of, t): &(u32, Vec<u32>)| match t.as_slice() {
@@ -1344,11 +1560,21 @@ pub(crate) fn options_diag(set: &Confirmed, under_labels: &[usize]) -> String {
             }
         })
         .collect();
-    let end = if set.complete {
-        ""
+    list_diag(each, set.complete)
+}
+
+/// An unread option in that line.
+fn unread_diag(option: usize, under_labels: &[usize]) -> String {
+    let words = if under_labels.contains(&option) {
+        UNDER_LABELS
     } else {
-        " (may be incomplete)"
+        "unread"
     };
+    words.to_string()
+}
+
+fn list_diag(each: Vec<String>, complete: bool) -> String {
+    let end = if complete { "" } else { " (may be incomplete)" };
     let list = if each.is_empty() {
         "none".to_string()
     } else {
@@ -1383,7 +1609,7 @@ pub struct BadgeAsk<'a> {
     /// The set misses no option for certain: only such a set is labelled in
     /// its rows.
     pub complete: bool,
-    /// The guide overlay's window.
+    /// The guide overlay's window; `None` while no craft is guided.
     pub overlay: Option<RevealRect>,
     /// How many lines each option's badge has (1 to 3), in the layout's
     /// order.
@@ -1543,29 +1769,29 @@ pub(crate) struct PlacedBadges {
     pub(crate) covers: Vec<RevealRect>,
 }
 
-/// Places `words`' badges on the options at `layout`; `None`: no room.
+/// Places the badges with `words` on the options at `layout`; `None`: no
+/// room.
 pub(crate) fn placed_badges(
-    words: &RevealWords,
+    words: &[BadgeWords],
     layout: &RevealLayout,
     complete: bool,
     client: (u32, u32),
     overlay: Option<RevealRect>,
     scale_percent: u32,
 ) -> Option<PlacedBadges> {
-    let lines: Vec<u32> = words.badges.iter().map(BadgeWords::lines).collect();
+    let lines: Vec<u32> = words.iter().map(BadgeWords::lines).collect();
     let places = place_badges(&BadgeAsk {
         client,
         layout,
         complete,
         overlay,
         lines: &lines,
-        wide: words.badges.iter().any(|b| b.wide),
+        wide: words.iter().any(|b| b.wide),
         scale_percent,
     })?;
     let window = places.window()?;
     let size = |x: i32| u32::try_from(x).unwrap_or(0);
     let badges = words
-        .badges
         .iter()
         .zip(&places.boxes)
         .map(|(w, b)| RevealBadgeView {
@@ -1735,7 +1961,7 @@ mod tests {
         assert_eq!(t.gone(), None, "said once");
         assert!(!confirm(&mut t, 6000, &a).earlier_set);
         // A window seen without text only is one that can be gone.
-        let mut t = Tracker::default();
+        let mut t: Tracker = Tracker::default();
         t.blank();
         assert_eq!(t.gone(), Some(Tracked::Gone));
 
@@ -2329,6 +2555,80 @@ mod tests {
             two.diag,
             "reveal: no target, options 1, 3 unless rerolled (easier to remove)"
         );
+    }
+
+    /// A label without a craft: every tier the option may be, as few words as
+    /// say them, and the wide box for the ones the narrow has no room for.
+    #[test]
+    fn a_label_without_a_craft_names_every_tier() {
+        for (answers, words, wide) in [
+            (&[(2, 8)][..], "T2 of 8", false),
+            (&[(1, 1)], "T1 of 1", false),
+            (&[(10, 13)], "T10 of 13", false),
+            // One count belongs to all of them.
+            (&[(2, 9), (3, 9)], "T2 or T3 of 9", false),
+            (&[(2, 9), (3, 9), (4, 9)], "T2 to T4 of 9", false),
+            (&[(2, 11), (3, 11)], "T2 or T3 of 11", true),
+            // Several do not.
+            (&[(2, 8), (3, 9)], "T2 or T3", false),
+            (&[(2, 10), (3, 10), (3, 11)], "T2 or T3", false),
+            (&[(2, 7), (3, 8), (5, 10)], "T2 to T5", false),
+            (&[(9, 11), (10, 12)], "T9 or T10", true),
+            (&[(3, 5), (3, 9)], "T3", false),
+            // The one tier of its modifier, wherever it stands in the order.
+            (&[(1, 1), (3, 5)], "T3 of 5 or T1 of 1", true),
+            (&[(1, 1), (1, 8), (2, 9)], "T1 or T2 or T1 of 1", true),
+        ] {
+            let answers: Vec<TierOf> =
+                (answers.iter().map(|&(tier, of)| TierOf { tier, of })).collect();
+            let badge = tier_badge(&answers);
+            assert_eq!((badge.tier.as_str(), badge.wide), (words, wide));
+            assert_eq!(badge.kind, RevealBadgeKind::Plain);
+            assert_eq!(
+                (&badge.tag, &badge.fact, badge.target),
+                (&None, &None, false)
+            );
+        }
+        let unread = tier_badge(&[]);
+        assert_eq!(unread.kind, RevealBadgeKind::Unread);
+        assert_eq!((unread.tier.as_str(), unread.wide), (UNREAD_BADGE, true));
+    }
+
+    /// The reads without a craft follow the craft's rules, each row by its own
+    /// text: the same roll of the same modifier is the same offer, and another
+    /// roll another.
+    #[test]
+    fn loose_reads_are_followed_as_a_crafts_are() {
+        use ch_watch::{read_without_item, OptionBox};
+        let loose = |line: &str| read_without_item(&OptionBox::from_text(&[line]));
+        let (armour, higher) = (loose("+240 to Armour"), loose("+290 to Armour"));
+        let unread = loose("l2lo qv");
+        assert!(unread.is_unread() && !armour.is_unread());
+        assert!(armour.agrees(&loose("+240 to Armour")) && !armour.agrees(&higher));
+        assert!(!armour.agrees(&unread) && !unread.agrees(&unread));
+        assert!(armour.is_another(&higher) && !armour.is_another(&unread));
+
+        let mut t: Tracker<LooseRead> = Tracker::default();
+        let mut read = |now: u64, reads: &[&LooseRead]| {
+            let reads: Vec<LooseRead> = reads.iter().map(|r| (*r).clone()).collect();
+            let places = layout(reads.len());
+            t.text(now, reads, true, places, &[])
+        };
+        let set = |tracked: Option<Tracked<LooseRead>>| match tracked {
+            Some(Tracked::Set(set)) => set.reads,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(read(0, &[&armour, &unread]), Some(Tracked::Reading));
+        let soon = read(200, &[&armour, &unread]);
+        assert_eq!(soon, Some(Tracked::Reading), "too soon");
+        assert_eq!(
+            set(read(400, &[&armour, &unread])),
+            [armour.clone(), unread.clone()]
+        );
+        // Another roll in the first row: the set goes, and the new one counts
+        // when it was read twice.
+        assert_eq!(read(4000, &[&higher, &unread]), Some(Tracked::Reading));
+        assert_eq!(set(read(4400, &[&higher, &unread])), [higher, unread]);
     }
 
     /// The key's words claim nothing of the chance to finish where there is

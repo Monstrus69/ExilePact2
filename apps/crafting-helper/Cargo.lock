@@ -456,7 +456,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "ch-app"
-version = "1.0.8"
+version = "1.0.9"
 dependencies = [
  "ch-engine",
  "ch-watch",
@@ -469,7 +469,7 @@ dependencies = [
 
 [[package]]
 name = "ch-blueprint"
-version = "1.0.8"
+version = "1.0.9"
 dependencies = [
  "serde",
  "toml 1.1.8+spec-1.1.0",
@@ -477,7 +477,7 @@ dependencies = [
 
 [[package]]
 name = "ch-data"
-version = "1.0.8"
+version = "1.0.9"
 dependencies = [
  "ch-item",
  "serde",
@@ -486,7 +486,7 @@ dependencies = [
 
 [[package]]
 name = "ch-engine"
-version = "1.0.8"
+version = "1.0.9"
 dependencies = [
  "ch-blueprint",
  "ch-data",
@@ -497,11 +497,11 @@ dependencies = [
 
 [[package]]
 name = "ch-item"
-version = "1.0.8"
+version = "1.0.9"
 
 [[package]]
 name = "ch-watch"
-version = "1.0.8"
+version = "1.0.9"
 dependencies = [
  "ch-engine",
  "qt-capture",
@@ -600,7 +600,7 @@ dependencies = [
 
 [[package]]
 name = "crafting-helper"
-version = "1.0.8"
+version = "1.0.9"
 dependencies = [
  "ch-app",
  "ep-net",

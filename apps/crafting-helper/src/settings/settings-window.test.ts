@@ -220,10 +220,14 @@ describe('the Settings window', () => {
       // The version line.
       expect(text(root.querySelector('.version'))).toBe(`Version ${view.version}`);
 
-      // The Overlay section shows the saved position, the screen watch and the reveal labels.
+      // The Overlay section shows the saved position, the screen watch and the reveal labels, with and without a craft.
       const overlay = overlaySection(root);
       expect(overlay.querySelector<HTMLSelectElement>('select')!.value, name).toBe(view.overlay_position);
-      expect([...overlay.querySelectorAll<HTMLInputElement>('input[role="switch"]')].map((s) => s.checked), name).toEqual([view.screen_watch, view.reveal_overlay]);
+      expect([...overlay.querySelectorAll<HTMLInputElement>('input[role="switch"]')].map((s) => s.checked), name).toEqual([
+        view.screen_watch,
+        view.reveal_overlay,
+        view.reveal_without_craft,
+      ]);
 
       // The Trade section offers the view's leagues, the saved one selected,
       // the refresh icon disabled exactly while a refresh runs.
@@ -612,6 +616,16 @@ describe('the Settings window', () => {
     expect(settingsProblems(badLabels)).toEqual(['app_settings.reveal_overlay: expected a boolean']);
     delete badLabels.reveal_overlay;
     expect(settingsProblems(badLabels)).toEqual(['app_settings.reveal_overlay: missing']);
+    const badTiers = fixture('reveal-without-craft-refused') as unknown as Record<string, unknown>;
+    badTiers.reveal_without_craft = 'on';
+    (badTiers.reveal_without_craft_note as Record<string, unknown>).kind = 'warn';
+    expect(settingsProblems(badTiers)).toEqual([
+      'app_settings.reveal_without_craft: expected a boolean',
+      'app_settings.reveal_without_craft_note.kind: "warn" is not one of info|error',
+    ]);
+    delete badTiers.reveal_without_craft;
+    delete badTiers.reveal_without_craft_note;
+    expect(settingsProblems(badTiers)).toEqual(['app_settings.reveal_without_craft: missing', 'app_settings.reveal_without_craft_note: missing']);
 
     // The trade league, the offered list, the refresh mark and the note.
     const badTrade = fixture('trade-league-refresh-refused') as unknown as Record<string, unknown>;
@@ -763,10 +777,14 @@ describe('the Settings window', () => {
     const root = await render(bridge);
     const region = overlaySection(root);
 
-    // The section's last control, after the switch it depends on: named by
-    // its label, described by its help, off as saved.
+    // After the switch it depends on and before the one that depends on it:
+    // named by its label, described by its help, off as saved.
     const switches = [...region.querySelectorAll<HTMLInputElement>('input[role="switch"]')];
-    expect(switches.map((s) => text(s.closest('label')))).toEqual(['Read the item from the screen', 'Label the reveal options']);
+    expect(switches.map((s) => text(s.closest('label')))).toEqual([
+      'Read the item from the screen',
+      'Label the reveal options',
+      'Show tiers without a craft',
+    ]);
     const labels = switches[1];
     expect(labels.checked).toBe(false);
     expect(text(document.getElementById(labels.getAttribute('aria-describedby')!))).toBe(
@@ -791,6 +809,60 @@ describe('the Settings window', () => {
     flushSync();
     expect(bridge.calls[1]).toEqual({ name: 'update_settings', args: { patch: { reveal_overlay: false } } });
     expect(bridge.calls).toHaveLength(2);
+  });
+
+  it('settings_overlay_section_sends_the_tiers_without_a_craft', async () => {
+    // Off in every view but the two that turn it on.
+    const on = ['overlay-settings', 'reveal-without-craft-refused'];
+    for (const name of PREVIEW_STATES) {
+      expect(fixture(name).reveal_without_craft, name).toBe(on.includes(name));
+      expect(fixture(name).reveal_without_craft_note !== null, name).toBe(name === 'reveal-without-craft-refused');
+    }
+    const saved = fixture('overlay-settings');
+    const bridge = fakeBridge(saved);
+    const root = await render(bridge);
+    const region = overlaySection(root);
+
+    // The section's last switch, on as saved, its help and its note tied to it.
+    const switches = [...region.querySelectorAll<HTMLInputElement>('input[role="switch"]')];
+    const tiers = switches[2];
+    expect(text(tiers.closest('label'))).toBe('Show tiers without a craft');
+    expect(tiers.checked).toBe(true);
+    const [help, note] = tiers.getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)!);
+    expect(text(help)).toBe(
+      "With no craft started, each option at the Well of Souls still gets its tier, but none is marked best. The tier comes from the options alone; when two fit, the label names both. The app then also reads the game's window while no craft runs. Works only with the two switches above on.",
+    );
+
+    // It stays enabled with both switches above it off, and sends its one key.
+    expect([switches[0].checked, switches[1].checked]).toEqual([false, false]);
+    expect(tiers.disabled).toBe(false);
+    tiers.click();
+    flushSync();
+    expect(bridge.calls).toEqual([{ name: 'update_settings', args: { patch: { reveal_without_craft: false } } }]);
+
+    // It follows the next view, not its own click, and leaves the two above alone.
+    bridge.push({ ...saved, reveal_without_craft: false });
+    expect(switches.map((s) => s.checked)).toEqual([false, false, false]);
+    bridge.push(saved);
+    expect(switches.map((s) => s.checked)).toEqual([false, false, true]);
+    bridge.push({ ...saved, reveal_without_craft: false });
+    tiers.click();
+    flushSync();
+    expect(bridge.calls[1]).toEqual({ name: 'update_settings', args: { patch: { reveal_without_craft: true } } });
+    expect(bridge.calls).toHaveLength(2);
+
+    // The note, Rust's words: a polite status that is empty with nothing to
+    // say, an error's with the "!" and not told by its colour alone.
+    expect([note.getAttribute('role'), note.getAttribute('aria-live')]).toEqual(['status', 'polite']);
+    expect([text(note), note.dataset.kind]).toEqual(['', 'none']);
+    const refused = fixture('reveal-without-craft-refused');
+    bridge.push(refused);
+    expect(refused.reveal_without_craft_note!.text).toBe("Can't read the screen (no English OCR), so no tiers are shown.");
+    expect(note.dataset.kind).toBe('error');
+    expect(text(note.querySelector('.mark'))).toBe('!');
+    expect(text(note)).toBe(`!${refused.reveal_without_craft_note!.text}`);
+    bridge.push(fixture('idle'));
+    expect([text(note), note.dataset.kind]).toEqual(['', 'none']);
   });
 
   it('blocked_currencies_picker_offers_only_catalogue_names', async () => {
@@ -1126,10 +1198,11 @@ describe('the Settings window', () => {
     expect(bridge.calls).toHaveLength(2);
 
     // Chance has no row: the window's switches are the screen watch, the
-    // reveal labels, the cost and the update check.
+    // reveal labels with and without a craft, the cost and the update check.
     expect([...root.querySelectorAll('input[role="switch"]')].map((s) => text(s.closest('label')))).toEqual([
       'Read the item from the screen',
       'Label the reveal options',
+      'Show tiers without a craft',
       'Show average cost',
       'Automatically check for updates',
     ]);

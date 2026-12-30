@@ -778,7 +778,7 @@ mod tests {
             let image = client_image(w[1], &numbers(&w[3..7]));
             let area = PixelRect::new(0, 0, image.width as i32, image.height as i32);
             let mut calls = Calls(image.clone(), WindowsBackend::new(None));
-            let read = Reader::new().look(&mut calls, WindowHandle(0), area, &[], true);
+            let read = Reader::new().look(&mut calls, WindowHandle(0), area, &[], true, true);
             let Ok(RevealRead::Options(window)) = read else {
                 panic!("{}: no options", w[1]);
             };

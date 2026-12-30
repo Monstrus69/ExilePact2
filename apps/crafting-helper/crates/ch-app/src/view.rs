@@ -294,7 +294,9 @@ pub struct RevealBadgeView {
 /// The reveal window's badges, one for each option it offers, top to bottom,
 /// as the `reveal` window draws them (`crate::reveal`,
 /// `docs/crafting-helper/ui-design.md` § "Reveal badges"). Rust sized and
-/// placed that window; the page only draws.
+/// placed that window; the page only draws. Shown at a guided craft's reveal
+/// step or while no craft is guided; without one each badge is its option's
+/// tier alone, or that it could not be read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RevealView {
@@ -1489,7 +1491,8 @@ pub struct ProposalAlternativeView {
 
 /// Everything the Settings window shows: `ep-update`'s view of the update
 /// check and install, then the theme, the hotkey, the blocked currencies,
-/// the overlay's position, the screen watch, the reveal labels and the trade
+/// the overlay's position, the screen watch, the reveal labels with and
+/// without a craft, and the trade
 /// search's league with the list offered for it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SettingsView {
@@ -1509,6 +1512,12 @@ pub struct SettingsView {
     /// *Label the reveal options*: whether it also reads the reveal window's
     /// options at a guided craft's reveal step and labels them.
     pub reveal_overlay: bool,
+    /// *Show tiers without a craft*: whether it also labels that window's
+    /// options, with their tiers alone, while no craft is guided.
+    pub reveal_without_craft: bool,
+    /// Why no tiers can be shown then, while they are asked for (an error);
+    /// `None` otherwise.
+    pub reveal_without_craft_note: Option<StatusLine>,
     /// The league the trade search opens in.
     pub trade_league: String,
     /// The leagues the League select offers, in order: the shipped list

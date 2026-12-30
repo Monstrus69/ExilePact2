@@ -56,7 +56,8 @@
 //! game's client area, again when that area, the setting or the overlay's
 //! size changes, then shows or hides it ([`Shell::set_overlay_visible`]).
 //! Without a backend it never shows. The watch thread looks at the game's
-//! window only while the craft is guiding; `App` sends it each change of
+//! window only while the craft is guiding, and for the reveal labels without
+//! a craft (below); `App` sends it each change of
 //! that, and of whether to read, without waiting, and never waits on it
 //! with its lock held.
 //!
@@ -108,8 +109,24 @@
 //! the labels`), `reveal: pick option <k> (<why>)` and the like, `reveal: badges
 //! shown` and `reveal: badges hidden (<why>)`, each when it changes: numbers
 //! and kinds, never a modifier. While the window is not looked for, the
-//! watch line says that no labels will come. Outside a reveal step, or with
-//! the switch off, nothing of it runs.
+//! watch line says that no labels will come. While a craft is guided, nothing
+//! of it runs outside a reveal step or with the switch off.
+//!
+//! The labels without a craft: with no craft guided and `reveal_without_craft`,
+//! `reveal_overlay` and `screen_watch` on, the thread looks for that window and
+//! for nothing else ([`Watching::RevealAlone`]). A set that counts comes from it
+//! as the tiers its options may be, in words ([`crate::reveal::tiers_only`]),
+//! and becomes the same badges, with the same rules for their place and no
+//! overlay to keep clear of; the engine ranks nothing, and no view has a watch
+//! line. A guided craft, whatever its guide says, ends it, and its end brings it
+//! back: each is a new demand, so a report of the other case is dropped and its
+//! badges go. A grab, a plan or another command that leaves the case as it is
+//! sends no demand, and the badges stay. `diag.log` gets `reveal without a
+//! craft: on` and `… off` for the switch, `watch: reveal window only (no
+//! craft)` in place of `watch: idle (not guiding)`, the lines above, and after
+//! `reveal: options <tiers>` what came of them: `reveal: tiers only (no
+//! craft)` or `reveal: no tiers (<why>)`. When it should look and cannot, the
+//! Settings window says why ([`SettingsView::reveal_without_craft_note`]).
 //!
 //! The trade panel ([`crate::trade`]): `set_trade_search` takes the panel's
 //! whole selection (never an address) and returns the [`View`];
@@ -157,8 +174,8 @@
 //! <reason>`; an answer after shutdown began is dropped.
 //!
 //! The hotkey, `check_updates`, the blocked currencies, `overlay_position`,
-//! `screen_watch`, `reveal_overlay`, `trade_league`, `theme` and `show_cost`
-//! are saved to `settings.json` by a saver thread, [`SAVE_DELAY`] after the last change
+//! `screen_watch`, `reveal_overlay`, `reveal_without_craft`, `trade_league`,
+//! `theme` and `show_cost` are saved to `settings.json` by a saver thread, [`SAVE_DELAY`] after the last change
 //! (debounced), and at once on [`App::flush`] and [`App::shutdown`].
 //!
 //! The update check and install (`ep-update`'s [`Updater`], behind a lock of
@@ -187,7 +204,7 @@ use serde_json::{json, Value};
 
 use ch_engine::ch_item::Item;
 use ch_engine::{Engine, GuideError, RevealSet, Target};
-use ch_watch::{ItemKey, OptionRead, StepChange};
+use ch_watch::{ItemKey, LooseRead, OptionRead, StepChange};
 
 use crate::craft::{
     carried_words, chance_percent, dropped_words, mod_text_of, outcome_title, per_item_cost,
@@ -199,12 +216,12 @@ use crate::league::{self, load_league, ENDED_LEAGUE_NOTE, TRADE_LEAGUE_KEY};
 use crate::overlay::{overlay_guide, overlay_origin};
 use crate::reveal::{
     options_diag, placed_badges, reveal_words, under_labels_diag, Confirmed, LookCounts,
-    PlacedBadges, RevealRect, RevealWords, REVEAL_COVERED_LINE, REVEAL_NOT_RANKED_LINE,
-    REVEAL_NO_ROOM, REVEAL_READING_LINE,
+    PlacedBadges, RevealRect, RevealWords, TierLabels, TiersOnly, REVEAL_COVERED_LINE,
+    REVEAL_NOT_RANKED_LINE, REVEAL_NO_ROOM, REVEAL_READING_LINE,
 };
 use crate::screen::{
     self, item_unreadable_line, unreadable_line, ClientRect, Demand, GameWindow, Looks,
-    OcrReadiness, Report, RevealReport, ScreenSetup, Seen, Watch, WatchFailure, WatchMsg,
+    OcrReadiness, Report, RevealReport, ScreenSetup, Seen, Watch, WatchFailure, WatchMsg, Watching,
     ANOTHER_ITEM_LINE, BLACK_LINE, BONE_LINE, CHECKING_LINE, COVERED_LINE, MARK_LINE,
     MINIMIZED_LINE, NOT_IN_FRONT_LINE, NO_BACKEND_LINE, NO_LABELS_LINE, NO_OCR_LINE, STUCK_LINE,
     UNCHANGED_LINE, UNEXPECTED_LINE, WATCHING_LINE, WATCH_OFF_LINE, WATCH_STOP_DEADLINE,
@@ -212,9 +229,9 @@ use crate::screen::{
 use crate::prices::{hour_to_ask, read_prices, PriceState, CLOCK_REASON};
 use crate::settings::{
     blocked_list, catalogue_groups, load_blocked, load_overlay_position, load_reveal_overlay,
-    load_screen_watch, load_show_cost, load_theme, read_patch, CatalogueGroup,
-    BLOCKED_CURRENCIES_KEY, CHECK_UPDATES_KEY, OVERLAY_POSITION_KEY, REVEAL_OVERLAY_KEY,
-    SCREEN_WATCH_KEY, SHOW_COST_KEY, THEME_KEY,
+    load_reveal_without_craft, load_screen_watch, load_show_cost, load_theme, read_patch,
+    CatalogueGroup, BLOCKED_CURRENCIES_KEY, CHECK_UPDATES_KEY, OVERLAY_POSITION_KEY,
+    REVEAL_OVERLAY_KEY, REVEAL_WITHOUT_CRAFT_KEY, SCREEN_WATCH_KEY, SHOW_COST_KEY, THEME_KEY,
 };
 use crate::store::{Store, StoreError, SETTINGS_SCHEMA};
 use crate::trade::{CraftTargets, Trade, TradeLink, TradeRefusal, TradeSelection};
@@ -384,10 +401,10 @@ pub struct AppConfig {
     pub screen: Option<ScreenSetup>,
 }
 
-/// The game's window, as the watch thread last reported it while guiding.
+/// The game's window, as the watch thread last reported it while it watches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Game {
-    /// Not looked at since guiding began (or no backend).
+    /// Not looked at since the thread watches what it does (or no backend).
     Unknown,
     NotInFront,
     Minimized,
@@ -413,13 +430,15 @@ struct ScreenState {
     window_failed: Option<String>,
     /// The overlay's size was unknown, and that was logged.
     size_failed: bool,
-    /// The last demand sent to the thread (whether guiding, whether to
+    /// The last demand sent to the thread (what it watches, whether to
     /// read, whether to look for the reveal window), and its number; a report
     /// of another number is dropped.
-    demand: Option<(bool, bool, bool)>,
+    demand: Option<(Watching, bool, bool)>,
     generation: u64,
     /// A screen backend was given.
     has_screen: bool,
+    /// The watch thread could not be started: nothing looks at the screen.
+    no_thread: bool,
     /// The OCR reads English (`Some(true)`) or not, once the thread asked.
     ocr: Option<bool>,
     /// What the last read of this generation saw.
@@ -430,6 +449,11 @@ struct ScreenState {
     /// The read or OCR call that failed and was logged, by name; a success
     /// clears it.
     read_failed: Option<String>,
+    /// The looks without a craft only get black copies of the game's window.
+    black: bool,
+    /// The note on those looks as the Settings window last heard it
+    /// ([`alone_note`]).
+    note: Option<StatusLine>,
     /// The last `watch: idle (guide not active|screen watch off)` line
     /// written while guiding, and the last `watch: tooltip …` (or black)
     /// line; both forgotten when guiding ends.
@@ -454,6 +478,10 @@ enum RevealSeen {
     /// Its options, which the engine would not rank: the set is kept, for a
     /// change of the costs to rank it again.
     NotRanked,
+    /// Its options while no craft is guided: their tiers, in words.
+    Tiers(TierLabels),
+    /// Its options while no craft is guided, none of which has a tier to show.
+    NoTiers,
 }
 
 /// The reveal window and the badges as the app last told the shell and the
@@ -486,13 +514,17 @@ struct RevealNow {
     /// rank the set, each reason as it was written once; all forgotten when
     /// the window closes.
     said: Option<(Vec<OptionRead>, bool)>,
+    /// The same of a set read while no craft is guided.
+    said_alone: Option<(Vec<LooseRead>, bool)>,
     pick_line: Option<String>,
     refusals: Vec<&'static str>,
     /// What a test has the engine answer with in place of a ranking
     /// ([`App::set_reveal_refusal`]).
     refusal: Option<GuideError>,
-    /// The badges shown now, and their window on the screen.
+    /// The badges shown now, whether they were shown while no craft was
+    /// guided, and their window on the screen.
     badges: Option<Box<PlacedBadges>>,
+    badges_alone: bool,
     placed: Option<(i32, i32, u32, u32)>,
     /// The last line that said why a set that was read has no badges.
     hidden_line: Option<String>,
@@ -515,10 +547,12 @@ impl Default for RevealNow {
             blank: false,
             under_labels: Vec::new(),
             said: None,
+            said_alone: None,
             pick_line: None,
             refusals: Vec::new(),
             refusal: None,
             badges: None,
+            badges_alone: false,
             placed: None,
             hidden_line: None,
             no_room: false,
@@ -538,6 +572,7 @@ impl RevealNow {
         self.set = None;
         self.ticket += 1;
         self.said = None;
+        self.said_alone = None;
         self.pick_line = None;
         self.refusals.clear();
         self.found = false;
@@ -560,6 +595,7 @@ impl RevealNow {
 const WINDOW_GONE: &str = "window gone";
 const NOT_READ: &str = "not read";
 const NOT_RANKED: &str = "not ranked";
+const NO_TIERS: &str = "no tiers";
 const READING_AGAIN: &str = "reading again";
 const COVERED: &str = "covered";
 const NO_ROOM: &str = "no room";
@@ -597,10 +633,13 @@ impl Default for ScreenState {
             demand: None,
             generation: 0,
             has_screen: false,
+            no_thread: false,
             ocr: None,
             seen: None,
             unexpected: None,
             read_failed: None,
+            black: false,
+            note: None,
             read_line: None,
             tooltip_line: None,
             reveal: RevealNow::default(),
@@ -610,6 +649,9 @@ impl Default for ScreenState {
 
 const NOT_GUIDING: &str = "not guiding";
 const NOT_IN_FRONT: &str = "game not in front";
+/// In place of [`idle_line`]`(`[`NOT_GUIDING`]`)` while the reveal window is
+/// looked for without a craft.
+const REVEAL_ALONE: &str = "watch: reveal window only (no craft)";
 
 fn idle_line(reason: &str) -> String {
     format!("watch: idle ({reason})")
@@ -641,6 +683,9 @@ struct State {
     /// *Label the reveal options*: look for the reveal window at a guided
     /// craft's reveal step; on unless the saved settings say `false`.
     reveal_overlay: bool,
+    /// *Show tiers without a craft*: look for the reveal window while no craft
+    /// is guided, too; off unless the saved settings say `true`.
+    reveal_without_craft: bool,
     /// The look every window draws; Exile unless saved `claude`.
     theme: Theme,
     /// The craft window's state, in memory only.
@@ -681,9 +726,53 @@ impl State {
         self.craft.mode() == CraftMode::Guiding
     }
 
-    /// The overlay should show: guiding, with the game's window in front.
+    /// The overlay should show: guiding, with the game's window in front, as
+    /// the watch of this craft found it.
     fn overlay_wanted(&self) -> bool {
-        self.guiding() && matches!(self.screen.game, Game::InFront(_))
+        self.guiding()
+            && self.watched() == Some(Watching::Craft)
+            && matches!(self.screen.game, Game::InFront(_))
+    }
+
+    /// The reveal window's options should get their tiers with no craft
+    /// guided: *Show tiers without a craft* and the two switches it needs are
+    /// on, and there is a screen backend. A guided craft wins whatever its
+    /// guide says.
+    fn alone_wanted(&self) -> bool {
+        self.screen.has_screen
+            && !self.guiding()
+            && self.reveal_without_craft
+            && self.reveal_overlay
+            && self.screen_watch
+    }
+
+    /// The watch should look for the reveal window with no craft guided: that
+    /// is wanted, English OCR not refused, and there is a thread to look.
+    fn looks_alone(&self) -> bool {
+        self.alone_wanted() && self.screen.ocr != Some(false) && !self.screen.no_thread
+    }
+
+    /// What the thread should watch now.
+    fn watching(&self) -> Watching {
+        if self.guiding() {
+            Watching::Craft
+        } else if self.looks_alone() {
+            Watching::RevealAlone
+        } else {
+            Watching::Nothing
+        }
+    }
+
+    /// What the thread was last told to watch.
+    fn watched(&self) -> Option<Watching> {
+        self.screen.demand.map(|(watching, ..)| watching)
+    }
+
+    /// A report for demand `generation` still says something: that demand is
+    /// the last one, and what it watches is what should be watched now. A craft
+    /// starts and ends before its demand is sent.
+    fn takes(&self, generation: u64) -> bool {
+        self.screen.generation == generation && self.watched() == Some(self.watching())
     }
 
     /// The watch should read the tooltips (while the game is in front): a
@@ -703,10 +792,15 @@ impl State {
         self.reveal_overlay && self.reads() && self.craft.at_reveal()
     }
 
-    /// The game's client, with a ranked set to label over it.
+    /// The game's client, with a set to label over it.
     fn reveal_client(&self) -> Option<ClientRect> {
-        match (&self.screen.reveal.seen, self.screen.game) {
-            (RevealSeen::Ranked(_), Game::InFront(client)) if self.reveal_wanted() => Some(client),
+        let labels = match self.screen.reveal.seen {
+            RevealSeen::Ranked(_) => self.reveal_wanted(),
+            RevealSeen::Tiers(_) => self.looks_alone(),
+            _ => false,
+        };
+        match self.screen.game {
+            Game::InFront(client) if labels => Some(client),
             _ => None,
         }
     }
@@ -716,39 +810,64 @@ impl State {
     /// this sync).
     fn badges(&self, overlay: OverlayAt, scale: Option<Option<u32>>) -> Badges {
         let reveal = &self.screen.reveal;
-        if !self.craft.at_reveal() || self.craft.guide_status() != Some(GuideStatusView::Active) {
-            return Badges::Hide(STEP_DONE);
+        let alone = self.looks_alone();
+        if !alone {
+            if !self.craft.at_reveal() || self.craft.guide_status() != Some(GuideStatusView::Active)
+            {
+                // Badges of no craft's go because a switch, or a craft, ended
+                // them: no step was done.
+                return Badges::Hide(if reveal.badges_alone {
+                    SWITCHED_OFF
+                } else {
+                    STEP_DONE
+                });
+            }
+            if !self.reveal_wanted() {
+                return Badges::Hide(SWITCHED_OFF);
+            }
         }
-        if !self.reveal_wanted() {
-            return Badges::Hide(SWITCHED_OFF);
-        }
-        let Game::InFront(client) = self.screen.game else {
-            return Badges::Hide(NOT_IN_FRONT);
+        let client = match self.screen.game {
+            Game::InFront(client) => client,
+            // Not looked at since a craft, or the looks without one, began.
+            Game::Unknown => return Badges::Hide(READING_AGAIN),
+            _ => return Badges::Hide(NOT_IN_FRONT),
         };
-        let words = match &reveal.seen {
+        // A set of the one case is no answer in the other, whose own demand is
+        // about to be sent.
+        let (badges, layout, complete) = match &reveal.seen {
             RevealSeen::Nothing => return Badges::Hide(reveal.gone),
             RevealSeen::Reading => return Badges::Hide(READING_AGAIN),
             RevealSeen::Covered => return Badges::Hide(COVERED),
             RevealSeen::NotRanked => return Badges::Hide(NOT_RANKED),
-            RevealSeen::Ranked(words) => words,
+            RevealSeen::NoTiers => return Badges::Hide(NO_TIERS),
+            RevealSeen::Tiers(labels) if alone => (&labels.badges, &labels.layout, labels.complete),
+            RevealSeen::Ranked(words) if !alone => {
+                let Some(set) = &reveal.set else {
+                    return Badges::AsTheyAre;
+                };
+                (&words.badges, &set.0.layout, set.0.complete)
+            }
+            RevealSeen::Tiers(_) | RevealSeen::Ranked(_) => return Badges::Hide(READING_AGAIN),
         };
+        // Without a craft there is no overlay to stay clear of.
         let overlay = match overlay {
-            OverlayAt::Here(rect) => rect,
+            _ if alone => None,
+            OverlayAt::Here(rect) => Some(rect),
             OverlayAt::Unknown => return Badges::Hide(NOT_PLACED),
             OverlayAt::Undecided => return Badges::AsTheyAre,
         };
-        let (Some(scale), Some(set)) = (scale, &reveal.set) else {
+        let Some(scale) = scale else {
             return Badges::AsTheyAre;
         };
-        let (Some(scale), false) = (scale, words.badges.is_empty()) else {
+        let (Some(scale), false) = (scale, badges.is_empty()) else {
             return Badges::Hide(NOT_PLACED);
         };
         let placed = placed_badges(
-            words,
-            &set.0.layout,
-            set.0.complete,
+            badges,
+            layout,
+            complete,
             (client.width(), client.height()),
-            Some(overlay),
+            overlay,
             scale,
         );
         match placed {
@@ -874,6 +993,7 @@ impl App {
         let mut overlay_position = OverlayPosition::default();
         let mut screen_watch = true;
         let mut reveal_overlay = true;
+        let mut reveal_without_craft = false;
         let mut theme = Theme::default();
         let mut trade_league = load_league(None);
         let mut show_cost = false;
@@ -914,6 +1034,8 @@ impl App {
                     overlay_position = load_overlay_position(saved.get(OVERLAY_POSITION_KEY));
                     screen_watch = load_screen_watch(saved.get(SCREEN_WATCH_KEY));
                     reveal_overlay = load_reveal_overlay(saved.get(REVEAL_OVERLAY_KEY));
+                    reveal_without_craft =
+                        load_reveal_without_craft(saved.get(REVEAL_WITHOUT_CRAFT_KEY));
                     theme = load_theme(saved.get(THEME_KEY));
                     trade_league = load_league(saved.get(TRADE_LEAGUE_KEY));
                     show_cost = load_show_cost(saved.get(SHOW_COST_KEY));
@@ -971,6 +1093,7 @@ impl App {
                 overlay_position,
                 screen_watch,
                 reveal_overlay,
+                reveal_without_craft,
                 theme,
                 craft: Craft::default(),
                 screen: ScreenState {
@@ -1009,7 +1132,8 @@ impl App {
     }
 
     /// Writes the start line, registers the hotkey, starts the watch thread
-    /// (with a screen backend, after its `watch: idle (not guiding)`), with
+    /// (with a screen backend, after its `watch: idle (not guiding)`, or with
+    /// `watch: reveal window only (no craft)` when it looks without a craft), with
     /// `show_cost` on sends this open's one price request, sends the first
     /// view, starts the update ticker and, with `check_updates` on, the first
     /// automatic check. Reads no clipboard.
@@ -1040,7 +1164,7 @@ impl App {
         }
         // The watch's first state, said once before any craft (the state
         // starts on it, so the end of a craft says it again, not a tick).
-        if self.has_screen {
+        if self.has_screen && !self.lock().looks_alone() {
             self.diag(&idle_line(NOT_GUIDING));
         }
         self.start_watch();
@@ -1144,7 +1268,7 @@ impl App {
         }
         match report {
             Report::Window(window) => self.window_report(generation, window),
-            Report::Ocr(ready) => self.ocr_report(ready),
+            Report::Ocr(ready) => self.ocr_report(generation, ready),
             Report::Read {
                 seen,
                 detail,
@@ -1156,14 +1280,16 @@ impl App {
                 self.read_report(generation, line, seen, confirmed);
             }
             Report::Reveal(report) => self.reveal_report(generation, report),
-            Report::ReadFailed(failure) => self.read_failure(failure),
+            Report::Copied(copied) => self.copied_report(generation, copied),
+            Report::ReadFailed(failure) => self.read_failure(generation, failure),
             Report::Minute {
                 counts,
                 busy_ms,
                 left_out,
                 looks,
             } => {
-                // The looks of a craft that ended since are said all the same.
+                // The looks of a craft that ended since are said all the same;
+                // without a craft a minute with none is not.
                 let looked = looks.as_ref().is_some_and(LookCounts::any);
                 if looked || self.lock().guiding() {
                     let looks = looks.map_or_else(String::new, |l| l.diag_part());
@@ -1187,11 +1313,15 @@ impl App {
 
     /// A read or OCR call failed: logged once until a call succeeds, and
     /// the watch line says the screen cannot be read and to grab the item,
-    /// so a watch that never reads does not say it is watching.
-    fn read_failure(&self, failure: WatchFailure) {
+    /// so a watch that never reads does not say it is watching. A craft's that
+    /// ended since says nothing of the looks without one.
+    fn read_failure(&self, generation: u64, failure: WatchFailure) {
         let before = self.watch_now();
         let first = {
             let mut st = self.lock();
+            if st.looks_alone() && !st.takes(generation) {
+                return;
+            }
             let first = st.screen.read_failed.is_none();
             st.screen.read_failed = Some(failure.call.clone());
             // What the reveal window shows now is not known.
@@ -1211,7 +1341,7 @@ impl App {
 
     /// Whether the OCR reads English: said once, and a refusal stops the
     /// reads (the next demand says not to read).
-    fn ocr_report(&self, ready: Result<OcrReadiness, WatchFailure>) {
+    fn ocr_report(&self, generation: u64, ready: Result<OcrReadiness, WatchFailure>) {
         let (line, changed) = {
             let mut st = self.lock();
             let was = st.screen.ocr;
@@ -1228,7 +1358,7 @@ impl App {
                 }
                 Err(f) => {
                     drop(st);
-                    self.read_failure(f);
+                    self.read_failure(generation, f);
                     return;
                 }
             };
@@ -1338,10 +1468,47 @@ impl App {
         }
     }
 
+    /// A look without a craft, for demand `generation`: it copied the game's
+    /// window, whether or not the copies are all black, or its call failed.
+    /// Each failure, and the first of the black copies, is logged once until a
+    /// look works, and the Settings window's note follows. Dropped for another
+    /// generation or once a craft is guided.
+    fn copied_report(&self, generation: u64, copied: Result<bool, WatchFailure>) {
+        let line = {
+            let mut guard = self.lock();
+            let st = &mut *guard;
+            if !st.takes(generation) || !st.looks_alone() {
+                return;
+            }
+            match copied {
+                Ok(black) => {
+                    st.screen.read_failed = None;
+                    let new = !std::mem::replace(&mut st.screen.black, black) && black;
+                    new.then(|| Seen::Black.diag_line(None))
+                }
+                Err(failure) => {
+                    let WatchFailure { call, error } = failure;
+                    let line = format!("error: watch: {call} failed: {error}");
+                    // What the reveal window shows now is not known.
+                    st.screen.reveal.lose(NOT_READ);
+                    let new = st.screen.read_failed.replace(call).is_none();
+                    new.then_some(line)
+                }
+            }
+        };
+        if let Some(line) = line {
+            self.diag(&line);
+        }
+        if self.sync_screen() {
+            self.emit();
+        }
+    }
+
     /// What a look for the reveal window changed, for demand `generation`;
-    /// dropped for another generation or once the step is no reveal. A new
-    /// set is ranked before anything is said of it; then the badges follow,
-    /// with no lock held.
+    /// dropped for another generation or once the step is no reveal, or, for a
+    /// look without a craft, once one is guided. A new set is ranked before
+    /// anything is said of it, and one read without a craft never; then the
+    /// badges follow, with no lock held.
     fn reveal_report(&self, generation: u64, report: RevealReport) {
         let before = self.watch_now();
         let mut lines = Vec::new();
@@ -1349,7 +1516,8 @@ impl App {
         {
             let mut guard = self.lock();
             let st = &mut *guard;
-            if st.screen.generation != generation || !st.reveal_wanted() {
+            let alone = st.looks_alone();
+            if !st.takes(generation) || !(alone || st.reveal_wanted()) {
                 return;
             }
             let reveal = &mut st.screen.reveal;
@@ -1364,6 +1532,7 @@ impl App {
                     | RevealReport::Covered
                     | RevealReport::UnderLabels(_)
                     | RevealReport::Set(..)
+                    | RevealReport::Tiers(_)
             );
             if there && !std::mem::replace(&mut reveal.found, true) {
                 lines.push("reveal: window found".to_string());
@@ -1416,11 +1585,23 @@ impl App {
                     reveal.set = Some(Box::new((*set, offered)));
                     rank = true;
                 }
-                RevealReport::Moved(layout) => {
-                    if let Some(set) = &mut reveal.set {
-                        set.0.layout = layout;
+                RevealReport::Tiers(tiers) => {
+                    let TiersOnly {
+                        read,
+                        lines: said,
+                        labels,
+                    } = *tiers;
+                    if reveal.said_alone.as_ref() != Some(&read) {
+                        lines.extend(said);
+                        reveal.said_alone = Some(read);
                     }
+                    reveal.seen = labels.map_or(RevealSeen::NoTiers, RevealSeen::Tiers);
                 }
+                RevealReport::Moved(layout) => match (&mut reveal.seen, &mut reveal.set) {
+                    (RevealSeen::Tiers(labels), _) => labels.layout = layout,
+                    (_, Some(set)) => set.0.layout = layout,
+                    _ => {}
+                },
                 RevealReport::Gone => {
                     if reveal.found {
                         lines.push("reveal: window gone".to_string());
@@ -1540,13 +1721,14 @@ impl App {
     }
 
     /// The watch thread's look at the game's window, for demand
-    /// `generation`: applied while that is the current demand and the craft
-    /// is guiding; then the overlay follows, with no lock held.
+    /// `generation`: applied while that is the current demand and what it
+    /// watches still is to be watched; then the overlay and the badges follow,
+    /// with no lock held.
     fn window_report(&self, generation: u64, window: Result<GameWindow, WatchFailure>) {
         let before = self.watch_now();
         let failure = {
             let mut st = self.lock();
-            if st.screen.generation != generation || !st.guiding() {
+            if !st.takes(generation) {
                 return;
             }
             let (game, failure) = match window {
@@ -1591,15 +1773,24 @@ impl App {
         let Some(setup) = setup else {
             return;
         };
-        match screen::spawn(self.me.clone(), setup) {
+        self.watch_started(screen::spawn(self.me.clone(), setup));
+    }
+
+    /// Keeps the watch thread, or that there is none ([`alone_note`] says so),
+    /// and sends the first demand.
+    fn watch_started(&self, spawned: std::io::Result<Watch>) {
+        match spawned {
             Ok(watch) => *self.watch.lock().unwrap_or_else(|p| p.into_inner()) = Some(watch),
-            Err(e) => self.diag(&format!("error: the watch thread did not start: {e}")),
+            Err(e) => {
+                self.lock().screen.no_thread = true;
+                self.diag(&format!("error: the watch thread did not start: {e}"));
+            }
         }
         self.send_demand(false);
     }
 
     /// After a change that may move the craft in or out of guiding, change
-    /// whether to read, or move the overlay: tells the watch thread and
+    /// what to watch or whether to read, or move the overlay: tells the watch thread and
     /// brings the overlay in line. The caller sends the view after.
     fn screen_changed(&self) {
         self.send_demand(false);
@@ -1608,7 +1799,8 @@ impl App {
 
     /// After a grab or a craft command: as [`App::screen_changed`], with a
     /// new generation whatever changed, so a read in flight is dropped and
-    /// the thread matches against the item the step is shown on now.
+    /// the thread matches against the item the step is shown on now. The looks
+    /// without a craft depend on none of it and go on.
     fn screen_moved(&self) {
         self.send_demand(true);
         self.sync_screen();
@@ -1618,57 +1810,78 @@ impl App {
     /// never waiting; a new demand has a new generation, and with `force`
     /// the watch's last read and an unexpected change turned down are
     /// forgotten. What the reveal window showed is forgotten with either, and
-    /// read again when it is still looked for. A craft that stops guiding
-    /// forgets the game's window, the
-    /// reads and a failed call, so the next one starts from a fresh look
+    /// read again when it is still looked for. Without a craft, `force` alone
+    /// sends nothing while the reveal window is looked for: no item and no step
+    /// is matched against. A craft that starts or stops guiding, and the looks
+    /// without one, forget the game's window, the
+    /// reads and a failed call, so what comes next starts from a fresh look
     /// (and a call that still fails is said and logged again).
     fn send_demand(&self, force: bool) {
-        let demand = {
+        let (demand, line) = {
             let mut st = self.lock();
-            let guiding = st.guiding();
-            if !guiding {
+            let watching = st.watching();
+            let turned = st.watched() != Some(watching);
+            if turned || !watching.any() {
                 st.screen.game = Game::Unknown;
                 st.screen.window_failed = None;
                 st.screen.read_failed = None;
+                st.screen.black = false;
                 st.screen.seen = None;
                 st.screen.unexpected = None;
                 st.screen.read_line = None;
                 st.screen.tooltip_line = None;
             }
-            let read = st.reads();
-            let reveal = st.reveal_wanted();
-            if !force && st.screen.demand == Some((guiding, read, reveal)) {
+            if turned && watching == Watching::Craft {
+                // As after no watch at all: a craft's log names the game's
+                // window itself.
+                st.screen.watch_line = idle_line(NOT_GUIDING);
+            }
+            let alone = watching == Watching::RevealAlone;
+            let read = alone || st.reads();
+            let reveal = alone || st.reveal_wanted();
+            if (!force || alone) && st.screen.demand == Some((watching, read, reveal)) {
                 return;
             }
-            st.screen.demand = Some((guiding, read, reveal));
+            st.screen.demand = Some((watching, read, reveal));
             st.screen.generation += 1;
-            if reveal {
+            if reveal && !turned {
                 st.screen.reveal.read_again();
             } else {
-                st.screen.reveal.lose(WINDOW_GONE);
+                // What the one case saw is not said in the other.
+                let why = if reveal { READING_AGAIN } else { WINDOW_GONE };
+                st.screen.reveal.lose(why);
                 st.screen.reveal.looks = None;
             }
             if force {
                 st.screen.seen = None;
                 st.screen.unexpected = None;
             }
-            Demand {
+            // Written before the thread can say what it saw.
+            let line = (alone && turned).then(|| {
+                st.screen.watch_line = REVEAL_ALONE.to_string();
+                REVEAL_ALONE
+            });
+            let demand = Demand {
                 generation: st.screen.generation,
-                guiding,
+                watching,
                 read,
                 reveal,
-                item: if read {
+                item: if read && !alone {
                     st.craft.step_item().cloned().map(Box::new)
                 } else {
                     None
                 },
-                step: if read {
+                step: if read && !alone {
                     st.craft.step_change(self.engine.as_ref())
                 } else {
                     StepChange::default()
                 },
-            }
+            };
+            (demand, line)
         };
+        if let Some(line) = line {
+            self.diag(line);
+        }
         let watch = self.watch.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(w) = watch.as_ref() {
             let _ = w.tx.send(WatchMsg::Demand(demand));
@@ -1680,7 +1893,8 @@ impl App {
     /// the client area or the overlay's size changed, then the show or hide.
     /// Decided under the state's lock and carried out after it, in order
     /// (under `overlay_order`). The reveal badges follow in the same way, after
-    /// the overlay they keep clear of. True when the overlay's visibility or
+    /// the overlay they keep clear of, and the Settings window hears of a new
+    /// note on the looks without a craft. True when the overlay's visibility or
     /// the badges changed (the views carry both). Nothing without a screen
     /// backend.
     fn sync_screen(&self) -> bool {
@@ -1698,9 +1912,9 @@ impl App {
                 reveal.map(|client| self.shell.reveal_scale(client).and_then(scale_percent)),
             )
         };
-        let _order = self.overlay_order.lock().unwrap_or_else(|p| p.into_inner());
+        let order = self.overlay_order.lock().unwrap_or_else(|p| p.into_inner());
         let mut lines: Vec<String> = Vec::new();
-        let (place, show, reveal) = {
+        let (place, show, reveal, noted) = {
             let mut guard = self.lock();
             let st = &mut *guard;
             if let Some(line) = watch_line(st) {
@@ -1758,7 +1972,10 @@ impl App {
                 });
             }
             let reveal = sync_reveal(st, &size, scale, &mut lines);
-            (place, show, reveal)
+            let note = alone_note(st);
+            let noted = st.screen.note != note;
+            st.screen.note = note;
+            (place, show, reveal, noted)
         };
         for line in &lines {
             self.diag(line);
@@ -1777,6 +1994,11 @@ impl App {
         }
         if reveal.show == Some(true) {
             self.shell.set_reveal_visible(true);
+        }
+        drop(order);
+        if noted {
+            self.settings_seq.fetch_add(1, Ordering::AcqRel);
+            self.emit_app_settings();
         }
         show.is_some() || reveal.changed
     }
@@ -1835,7 +2057,7 @@ impl App {
             hotkey_status,
             blocked_currencies,
             overlay_position,
-            (screen_watch, reveal_overlay),
+            (screen_watch, reveal_overlay, reveal_without_craft, reveal_without_craft_note),
             trade,
             cost,
         ) = {
@@ -1847,7 +2069,12 @@ impl App {
                 st.hotkey_status.clone(),
                 st.blocked_currencies.clone(),
                 st.overlay_position,
-                (st.screen_watch, st.reveal_overlay),
+                (
+                    st.screen_watch,
+                    st.reveal_overlay,
+                    st.reveal_without_craft,
+                    alone_note(&st),
+                ),
                 (
                     st.trade_league.clone(),
                     league::offered(st.trade_leagues.as_deref(), &st.trade_league),
@@ -1873,6 +2100,8 @@ impl App {
             overlay_position,
             screen_watch,
             reveal_overlay,
+            reveal_without_craft,
+            reveal_without_craft_note,
             trade_league,
             trade_leagues,
             trade_leagues_refreshing,
@@ -1891,8 +2120,8 @@ impl App {
     }
 
     /// `update_settings`: `check_updates`, `blocked_currencies`,
-    /// `overlay_position`, `screen_watch`, `reveal_overlay`, `trade_league`,
-    /// `theme` and `show_cost`, any of them (see [`crate::settings`]). Turning
+    /// `overlay_position`, `screen_watch`, `reveal_overlay`,
+    /// `reveal_without_craft`, `trade_league`, `theme` and `show_cost`, any of them (see [`crate::settings`]). Turning
     /// `show_cost` on sends nothing: the next open asks for prices. Anything else, a value of the wrong
     /// shape, a theme other than `exile` or `claude`, a
     /// blocked id outside the catalogue, an unknown position or a league
@@ -1916,7 +2145,7 @@ impl App {
                 return Err(reason);
             }
         };
-        let (turned, blocked, moved, watch, reveal, league, themed, cost) = {
+        let (turned, blocked, moved, watch, reveal, alone, league, themed, cost) = {
             let mut st = self.lock();
             let themed = patch.theme.filter(|t| *t != st.theme);
             if let Some(t) = themed {
@@ -1944,6 +2173,12 @@ impl App {
             if let Some(on) = reveal {
                 st.reveal_overlay = on;
             }
+            let alone = patch
+                .reveal_without_craft
+                .filter(|on| *on != st.reveal_without_craft);
+            if let Some(on) = alone {
+                st.reveal_without_craft = on;
+            }
             let cost = patch.show_cost.filter(|on| *on != st.show_cost);
             if let Some(on) = cost {
                 st.show_cost = on;
@@ -1968,6 +2203,7 @@ impl App {
                 || moved.is_some()
                 || watch.is_some()
                 || reveal.is_some()
+                || alone.is_some()
                 || league.is_some()
                 || themed.is_some()
                 || cost.is_some()
@@ -1980,6 +2216,7 @@ impl App {
                 moved,
                 watch,
                 reveal,
+                alone,
                 league.is_some(),
                 themed,
                 cost,
@@ -2016,7 +2253,14 @@ impl App {
                 "reveal overlay: off"
             });
         }
-        if moved.is_some() || watch.is_some() || reveal.is_some() {
+        if let Some(on) = alone {
+            self.diag(if on {
+                "reveal without a craft: on"
+            } else {
+                "reveal without a craft: off"
+            });
+        }
+        if moved.is_some() || watch.is_some() || reveal.is_some() || alone.is_some() {
             self.screen_changed();
         }
         if let Some(n) = blocked {
@@ -2834,6 +3078,7 @@ impl App {
             "overlay_position": st.overlay_position.name(),
             "screen_watch": st.screen_watch,
             "reveal_overlay": st.reveal_overlay,
+            "reveal_without_craft": st.reveal_without_craft,
             "trade_league": st.trade_league,
             "theme": st.theme.name(),
             "show_cost": st.show_cost,
@@ -2958,10 +3203,36 @@ fn settings_league_note(st: &State) -> Option<StatusLine> {
     })
 }
 
+/// Why the reveal window's options get no tiers while no craft is guided,
+/// though the switches ask for them: the line under *Show tiers without a
+/// craft* in the Settings window. `None` while they are not asked for, and
+/// while nothing is known to be wrong.
+fn alone_note(st: &State) -> Option<StatusLine> {
+    if !st.alone_wanted() {
+        return None;
+    }
+    let screen = &st.screen;
+    let failed = screen.window_failed.as_ref();
+    let cannot = if screen.no_thread {
+        "read the screen (the watch did not start)".to_string()
+    } else if screen.ocr == Some(false) {
+        "read the screen (no English OCR)".to_string()
+    } else if let Some(call) = failed.or(screen.read_failed.as_ref()) {
+        format!("read the screen ({call} failed)")
+    } else if screen.black {
+        "copy the game's window".to_string()
+    } else {
+        return None;
+    };
+    Some(StatusLine::error(format!(
+        "Can't {cannot}, so no tiers are shown."
+    )))
+}
+
 /// The watch's state line for `st`, or `None` when it has nothing new to
-/// say (guiding, with no look at the game's window yet, or a failed one).
+/// say (watching, with no look at the game's window yet, or a failed one).
 fn watch_line(st: &State) -> Option<String> {
-    if !st.guiding() {
+    if !st.watching().any() {
         return Some(idle_line(NOT_GUIDING));
     }
     match st.screen.game {
@@ -3012,6 +3283,7 @@ fn sync_reveal(
         st.screen.reveal.scale_failed = false;
     }
     let decided = st.badges(overlay, scale.map(Result::ok));
+    let alone = st.looks_alone();
     let reveal = &mut st.screen.reveal;
     match decided {
         Badges::AsTheyAre => {}
@@ -3033,17 +3305,19 @@ fn sync_reveal(
             }
             out.changed = reveal.badges.as_ref().map(|b| &b.view) != Some(&badges.view);
             reveal.badges = Some(badges);
+            reveal.badges_alone = alone;
             reveal.no_room = false;
             reveal.hidden_line = None;
         }
         Badges::Hide(why) => {
             let shown = reveal.badges.take().is_some();
+            reveal.badges_alone = false;
             if shown {
                 out.show = Some(false);
                 out.changed = true;
             }
             // These are said of a set that never had its badges, too.
-            let of_the_set = matches!(why, COVERED | NO_ROOM | NOT_RANKED);
+            let of_the_set = matches!(why, COVERED | NO_ROOM | NOT_RANKED | NO_TIERS);
             let line = format!("reveal: badges hidden ({why})");
             if shown || (of_the_set && reveal.hidden_line.as_ref() != Some(&line)) {
                 lines.push(line.clone());
@@ -3119,6 +3393,8 @@ fn watch_line_view(st: &State) -> Option<WatchLineView> {
             RevealSeen::Reading => return line(REVEAL_READING_LINE, false),
             RevealSeen::Covered => return line(REVEAL_COVERED_LINE, true),
             RevealSeen::NotRanked => return line(REVEAL_NOT_RANKED_LINE, true),
+            // Of no craft's, so of none that has a watch line.
+            RevealSeen::Tiers(_) | RevealSeen::NoTiers => {}
             RevealSeen::Ranked(words) if reveal.no_room => {
                 return line(&format!("{}{REVEAL_NO_ROOM}", words.line), words.warning)
             }
@@ -3252,4 +3528,84 @@ fn start_saver(store: Arc<Store>) -> Saver {
         })
         .expect("ch-app: the saver thread could not start");
     Saver { tx, thread }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::screen::ScreenBackend;
+    use ch_watch::{ReadCounts, TooltipRead};
+
+    struct NoShell;
+
+    impl Shell for NoShell {
+        fn register_hotkey(&self, _hotkey: &str) -> Result<(), HotkeyError> {
+            Ok(())
+        }
+        fn read_clipboard(&self) -> Result<Option<String>, String> {
+            Ok(None)
+        }
+        fn beep(&self) -> Vec<BeepAttempt> {
+            Vec::new()
+        }
+        fn emit_view(&self, _view: &View) {}
+        fn set_overlay_visible(&self, _visible: bool) {}
+    }
+
+    /// A backend no thread ever asks.
+    struct NeverAsked;
+
+    impl ScreenBackend for NeverAsked {
+        fn game_window(&mut self) -> Result<GameWindow, WatchFailure> {
+            unreachable!()
+        }
+        fn ocr_readiness(&mut self) -> Result<OcrReadiness, WatchFailure> {
+            unreachable!()
+        }
+        fn read_tooltips(
+            &mut self,
+            _handle: isize,
+            _client: ClientRect,
+        ) -> Result<TooltipRead, WatchFailure> {
+            unreachable!()
+        }
+        fn take_counts(&mut self) -> ReadCounts {
+            unreachable!()
+        }
+    }
+
+    /// A test cannot make Windows refuse a thread, so the refusal is handed to
+    /// [`App::watch_started`] directly.
+    #[test]
+    fn without_a_thread_the_settings_window_says_so_and_no_watch_is_logged() {
+        let tmp = tempfile::tempdir().unwrap();
+        let app = App::new(AppConfig {
+            store: Store::open(tmp.path()),
+            shell: Box::new(NoShell),
+            screen: Some(ScreenSetup::manual(Box::new(NeverAsked))),
+        });
+        let turn = |on: bool| {
+            app.update_settings(&json!({ REVEAL_WITHOUT_CRAFT_KEY: on }))
+                .unwrap()
+                .reveal_without_craft_note
+        };
+        // The control: with nothing known to be wrong the switch says nothing.
+        assert_eq!(turn(true), None);
+        assert_eq!(app.lock().watching(), Watching::RevealAlone);
+        app.lock().screen.demand = None;
+        let before = std::fs::read_to_string(tmp.path().join("diag.log")).unwrap();
+        assert_eq!(before.matches(REVEAL_ALONE).count(), 1);
+
+        app.watch_started(Err(std::io::Error::other("no thread left")));
+        let note = Some(StatusLine::error(
+            "Can't read the screen (the watch did not start), so no tiers are shown.",
+        ));
+        assert_eq!(app.get_app_settings().reveal_without_craft_note, note);
+        assert_eq!(turn(false), None);
+        assert_eq!(turn(true), note);
+        assert_eq!(app.lock().watching(), Watching::Nothing);
+        let log = std::fs::read_to_string(tmp.path().join("diag.log")).unwrap();
+        assert!(log.contains("error: the watch thread did not start: no thread left"));
+        assert_eq!(log.matches(REVEAL_ALONE).count(), 1, "{log}");
+    }
 }

@@ -1,16 +1,20 @@
 //! The reveal window's options, from plain text: each option matched to the
 //! modifier and tier it offers on the item that waits for its reveal, and
-//! the item revealing it would leave. No image and no transcribed game text:
-//! the option texts are built from the data's own templates and ranges.
+//! the item revealing it would leave; and, with no item known, the tiers the
+//! options' own text allows. No image and no transcribed game text: the
+//! option texts are built from the data's own templates and ranges.
 
 mod common;
 
 use std::collections::BTreeSet;
+use std::slice::from_ref;
 
 use ch_engine::ch_data::{self, ClassData, DataMod, JoinResult, Kind, Section, Tier};
 use ch_engine::ch_item::{Item, ItemClass, ModKind};
 use ch_watch::{
-    Offer, OptionBox, OptionRead, OptionSet, RevealPool, RevealRead, RevealWindow, UnreadOption,
+    read_without_item, tiers_without_item, why_unread_without_item, Fit, Home, LooseRead, Offer,
+    OptionBox, OptionRead, OptionSet, RevealPool, RevealRead, RevealWindow, SetTiers, TierOf,
+    UnreadOption,
 };
 use common::{as_read, parse, ring, ring_text};
 use qt_screen::PixelRect;
@@ -728,4 +732,640 @@ fn every_built_item_equals_its_grab() {
         }
     }
     assert!(built > 1000, "{built}");
+}
+
+// ---------------------------------------------------------------------------
+// The tiers an option's own text allows, with no item known.
+
+fn home(data: &'static ClassData, variant: &str, side: Kind) -> Home {
+    let base = data.bases.iter().find(|b| b.variant == variant);
+    Home {
+        class: &data.class,
+        variant: &base.expect("a base of the variant").variant,
+        side,
+    }
+}
+
+/// Every home with its pool of an item: the item's own, for comparison.
+fn homes() -> Vec<(&'static ClassData, Home, RevealPool)> {
+    bases()
+        .into_iter()
+        .flat_map(|(data, class, variant, base)| {
+            [Kind::Prefix, Kind::Suffix].map(|side| {
+                let pool = pool(&waiting(class.as_str(), &base, 82, side));
+                (data, home(data, &variant, side), pool)
+            })
+        })
+        .collect()
+}
+
+fn shown<S: AsRef<str>>(lines: &[S]) -> OptionBox {
+    OptionBox::from_text(lines)
+}
+
+/// The option that shows `m` with `values`.
+fn showing(m: &DataMod, values: &[f64]) -> OptionBox {
+    shown(&lines_with(m, values, None))
+}
+
+/// What the read says the option may be in one home: modifier, tier and how
+/// many tiers.
+fn at_home<'a>(read: &'a LooseRead, home: &Home) -> Vec<(&'a str, u32, u32)> {
+    let mut at: Vec<_> = read
+        .fits()
+        .iter()
+        .filter(|f| f.home == *home)
+        .map(|f| (f.mod_id, f.tier, f.of))
+        .collect();
+    at.sort_unstable();
+    at
+}
+
+/// The same of a read on an item.
+fn on_item(read: &OptionRead) -> Vec<(&str, u32, u32)> {
+    let mut on = tiers(read);
+    on.sort_unstable();
+    on
+}
+
+fn tier_of((tier, of): (u32, u32)) -> TierOf {
+    TierOf { tier, of }
+}
+
+/// Random numbers from a fixed seed, the same ones at every run.
+struct Dice(u64);
+
+impl Dice {
+    fn below(&mut self, n: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % n as u64) as usize
+    }
+
+    /// One of `weights`, as often as it weighs.
+    fn weighted(&mut self, weights: &[u32]) -> usize {
+        let all: u32 = weights.iter().sum();
+        let mut at = self.below(all as usize) as u32;
+        weights
+            .iter()
+            .position(|w| {
+                let here = at < *w;
+                at = at.saturating_sub(*w);
+                here
+            })
+            .expect("a weight above 0")
+    }
+
+    /// A roll of the tier, each value on a step as fine as its range's ends.
+    fn roll(&mut self, t: &Tier) -> Vec<f64> {
+        let whole = |v: f64| (v - v.round()).abs() < 1e-6;
+        t.values
+            .iter()
+            .map(|range| {
+                let (low, high) = ch_data::low_high(*range);
+                let scale = [1.0, 10.0]
+                    .into_iter()
+                    .find(|s| whole(low * s) && whole(high * s))
+                    .unwrap_or(100.0);
+                let steps = ((high - low) * scale).round() as usize;
+                ((low * scale).round() + self.below(steps + 1) as f64) / scale
+            })
+            .collect()
+    }
+}
+
+/// Every modifier the data lets a reveal offer, in every home, at both ends of
+/// every tier and in both line orders: the read holds that modifier at that tier in
+/// that home, and there nothing but what the item's own pool says.
+#[test]
+fn every_offer_of_every_pool_is_among_its_texts_tiers() {
+    let mut texts = 0;
+    let mut elsewhere = 0;
+    let homes = homes();
+    assert_eq!(homes.len(), 112);
+    for (data, home, pool) in &homes {
+        for m in offered(data, home.variant, home.side) {
+            let all = m.tiers_on(home.variant);
+            for t in all {
+                for values in ends(t) {
+                    let mut lines = lines_with(m, &values, None);
+                    let read = read_without_item(&shown(&lines));
+                    lines.reverse();
+                    let reversed = shown(&lines);
+                    for (read, option) in [
+                        (&read, showing(m, &values)),
+                        (&read_without_item(&reversed), reversed),
+                    ] {
+                        let own = Fit {
+                            home: *home,
+                            mod_id: &m.id,
+                            tier: t.tier,
+                            of: all.len() as u32,
+                        };
+                        assert!(read.fits().contains(&own), "{own:?}: {read:?}");
+                        let on = pool.read(&option);
+                        assert_eq!(at_home(read, home), on_item(&on), "{own:?}");
+                    }
+                    // Alone it says no less: its own tier is among the answers.
+                    let SetTiers::Tiers(alone) = tiers_without_item(from_ref(&read)) else {
+                        panic!("{} {home:?}: no tier", m.id);
+                    };
+                    assert!(alone[0].contains(&tier_of((t.tier, all.len() as u32))));
+                    texts += 1;
+                    elsewhere += usize::from(read.fits().iter().any(|f| f.home != *home));
+                }
+            }
+        }
+    }
+    // The sweep did look at something, and an item would have told more.
+    assert!(texts > 5000, "{texts}");
+    assert!(elsewhere > 1000, "{elsewhere} of {texts}");
+}
+
+/// Sets of three drawn from one home: the item's own home fits all of them,
+/// whatever else does, so the tier each has is among its answers.
+#[test]
+fn the_items_own_tiers_are_always_among_the_answers() {
+    let mut dice = Dice(20_261_229);
+    let mut sets = 0;
+    for (data, home, _) in homes() {
+        let mods: Vec<&DataMod> = offered(data, home.variant, home.side).collect();
+        assert!(mods.len() >= 3, "{home:?}");
+        for _ in 0..40 {
+            let mut left = mods.clone();
+            let mut own = Vec::new();
+            let mut reads = Vec::new();
+            for _ in 0..3 {
+                let m = left.swap_remove(dice.below(left.len()));
+                let all = m.tiers_on(home.variant);
+                let t = &all[dice.below(all.len())];
+                own.push(tier_of((t.tier, all.len() as u32)));
+                reads.push(read_without_item(&showing(m, &dice.roll(t))));
+            }
+            let SetTiers::Tiers(answers) = tiers_without_item(&reads) else {
+                panic!("{home:?}: no tiers for {reads:?}");
+            };
+            assert_eq!(answers.len(), 3);
+            for (own, answers) in own.iter().zip(&answers) {
+                assert!(
+                    answers.contains(own),
+                    "{home:?}: {own:?} not in {answers:?}"
+                );
+                assert!(answers.windows(2).all(|two| two[0] < two[1]), "{answers:?}");
+            }
+            sets += 1;
+        }
+    }
+    assert_eq!(sets, 112 * 40);
+}
+
+/// The reveals recorded on the owner's screenshots and in the live sessions,
+/// by the data's ids and texts: every option has its one tier, but for the
+/// belt, where boots could offer the same three.
+#[test]
+fn the_recorded_reveals_give_their_tiers() {
+    type Set = [(&'static str, u32, &'static [(u32, u32)]); 3];
+    let sets: [(ItemClass, &str, Set); 5] = [
+        (
+            ItemClass::Gloves,
+            "str",
+            [
+                (
+                    "desecrated-suffix-to-strength-and-intelligence",
+                    1,
+                    &[(1, 1)],
+                ),
+                ("suffix-to-dexterity", 3, &[(3, 9)]),
+                ("suffix-increased-attack-speed", 3, &[(3, 4)]),
+            ],
+        ),
+        (
+            ItemClass::Gloves,
+            "str_dex",
+            [
+                ("prefix-increased-armour-and-evasion-2", 6, &[(6, 6)]),
+                ("prefix-to-maximum-mana", 6, &[(6, 9)]),
+                ("prefix-adds-to-lightning-damage-to-attacks", 3, &[(3, 9)]),
+            ],
+        ),
+        (
+            ItemClass::Helmets,
+            "str_dex",
+            [
+                ("prefix-increased-armour-and-evasion-3", 4, &[(4, 6)]),
+                ("prefix-increased-armour-and-evasion-2", 3, &[(3, 6)]),
+                ("prefix-increased-armour-and-evasion", 3, &[(3, 7)]),
+            ],
+        ),
+        (
+            ItemClass::Belts,
+            "all",
+            [
+                (
+                    "desecrated-suffix-reduced-ignite-duration-on-you",
+                    1,
+                    &[(1, 1)],
+                ),
+                ("suffix-life-regeneration-per-second", 3, &[(2, 8), (3, 9)]),
+                ("suffix-to-strength", 8, &[(7, 8), (8, 9)]),
+            ],
+        ),
+        (
+            ItemClass::BodyArmours,
+            "dex",
+            [
+                ("prefix-to-physical-thorns-damage", 7, &[(7, 7)]),
+                ("prefix-increased-evasion-rating", 8, &[(8, 8)]),
+                ("prefix-increased-evasion-rating-2", 2, &[(2, 6)]),
+            ],
+        ),
+    ];
+    let mut dice = Dice(7);
+    for (class, variant, options) in sets {
+        let data = ch_data::class_data(&class).unwrap();
+        for _ in 0..20 {
+            let mut reads = Vec::new();
+            for (id, tier, _) in &options {
+                let m = data.find_mod(id).unwrap_or_else(|| panic!("no {id}"));
+                let all = m.tiers_on(variant);
+                let t = all.iter().find(|t| t.tier == *tier).expect("the tier");
+                reads.push(read_without_item(&showing(m, &dice.roll(t))));
+            }
+            let want: Vec<Vec<TierOf>> = options
+                .iter()
+                .map(|(_, _, answers)| answers.iter().copied().map(tier_of).collect())
+                .collect();
+            assert_eq!(
+                tiers_without_item(&reads),
+                SetTiers::Tiers(want),
+                "{class:?} {variant}"
+            );
+        }
+    }
+}
+
+/// `words` with a wrong letter in the middle of the word at `at`; `None` for
+/// a word too short to know again, or a number.
+fn misread(words: &[&str], at: usize) -> Option<String> {
+    let mut letters: Vec<char> = words[at].chars().collect();
+    if letters.len() < 4 || letters.iter().any(char::is_ascii_digit) {
+        return None;
+    }
+    let middle = letters.len() / 2;
+    letters[middle] = 'x';
+    let wrong: String = letters.into_iter().collect();
+    let mut near = words.to_vec();
+    near[at] = &wrong;
+    Some(near.join(" "))
+}
+
+/// Whether two modifiers show the same text, in either line order.
+fn same_text(a: &DataMod, b: &DataMod) -> bool {
+    let reversed: Vec<String> = b.lines.iter().rev().cloned().collect();
+    ch_data::same_lines(&a.lines, &b.lines) || ch_data::same_lines(&a.lines, &reversed)
+}
+
+/// A word lost or misread never gives an option another text's tier, over
+/// several classes: it is unread, or still the text it was, unless the words
+/// left are exactly another modifier's, which only the option's picture shows
+/// (`tests/reveal_window.rs`). In the item's own home the read then says what
+/// the item's own pool does.
+#[test]
+fn a_lost_word_never_gives_another_texts_tier() {
+    let texts: BTreeSet<String> = ItemClass::ALL
+        .iter()
+        .flat_map(|class| &ch_data::class_data(class).unwrap().mods)
+        .map(|m| m.lines.join(" "))
+        .collect();
+    let (mut lost, mut wrong, mut unread) = (0, 0, 0);
+    for (class, variant, side) in [
+        (ItemClass::Rings, "all", Kind::Suffix),
+        (ItemClass::Belts, "all", Kind::Suffix),
+        (ItemClass::Gloves, "str_dex", Kind::Prefix),
+        (ItemClass::BodyArmours, "dex", Kind::Prefix),
+        (ItemClass::TwoHandMaces, "all", Kind::Suffix),
+        (ItemClass::Wands, "all", Kind::Prefix),
+    ] {
+        let data = ch_data::class_data(&class).unwrap();
+        let base = data.bases.iter().find(|b| b.variant == variant).unwrap();
+        let pool = pool(&waiting(class.as_str(), &base.name, 82, side));
+        let home = home(data, variant, side);
+        for m in offered(data, variant, side) {
+            let values = ends(&m.tiers_on(variant)[0])[0].clone();
+            let text = lines_with(m, &values, None).join(" ");
+            let words: Vec<&str> = text.split(' ').collect();
+            let template = m.lines.join(" ");
+            // Whether it is unread.
+            let check = |garbled: &str, another: bool| -> bool {
+                let option = shown(&[garbled]);
+                let read = read_without_item(&option);
+                for f in read.fits() {
+                    let class = ch_data::class_data_by_name(f.home.class).unwrap();
+                    let named = class.find_mod(f.mod_id).unwrap();
+                    assert!(another || same_text(named, m), "{garbled:?}: {f:?}");
+                }
+                if read == LooseRead::Unread {
+                    return true;
+                }
+                let on = pool.read(&option);
+                assert_eq!(at_home(&read, &home), on_item(&on), "{garbled:?}");
+                false
+            };
+            for at in 0..words.len() {
+                let without = |text: &str| -> String {
+                    let mut rest: Vec<&str> = text.split(' ').collect();
+                    rest.remove(at);
+                    rest.join(" ")
+                };
+                check(&without(&text), texts.contains(&without(&template)));
+                lost += 1;
+                if let Some(near) = misread(&words, at) {
+                    unread += usize::from(check(&near, false));
+                    wrong += 1;
+                }
+            }
+        }
+    }
+    assert!(lost > 500 && wrong > 300, "{lost} {wrong}");
+    // A wrong letter seldom costs the read.
+    println!("{unread} of {wrong} options with a wrong letter are unread");
+    assert!(unread * 10 <= wrong, "{unread} of {wrong}");
+    // By name: the item's own pool's example, and one that lost `Attack` and
+    // is then a letter or two from another class's text.
+    for lost in [
+        "+13% to Fire and Resistances",
+        "Leech 9% of Physical Damage as Life",
+    ] {
+        let option = shown(&[lost]);
+        assert_eq!(
+            why_unread_without_item(&option),
+            Some(UnreadOption::NotWordForWord),
+            "{lost}"
+        );
+    }
+}
+
+/// Whatever item waits for the reveal: an option its own pool cannot read is
+/// unread without the item too, and one that is read is, in every home, what
+/// that home's pool says.
+#[test]
+fn a_read_is_never_less_strict_than_an_items_own_pool() {
+    let homes = homes();
+    // Between two texts, the nearer of them at a roll the other never has:
+    // armour and evasion with mana, on helmets alone, and with life, on gloves
+    // too. The gloves' pool cannot tell, so neither may this.
+    let helmets = ch_data::class_data(&ItemClass::Helmets).unwrap();
+    let mana = helmets
+        .find_mod("prefix-increased-armour-and-evasion-3")
+        .unwrap();
+    let exact = lines_with(mana, &ends(&mana.tiers_on("str_dex")[0])[0], None).join(" ");
+    let near = shown(&[exact.replace("Armour", "Armxur")]);
+    assert_ne!(near, shown(&[&exact]));
+    let cannot_tell = |home: &Home| {
+        let (_, _, pool) = homes.iter().find(|(_, h, _)| h == home).unwrap();
+        pool.read(&near) == OptionRead::Unread
+    };
+    let gloves = ch_data::class_data(&ItemClass::Gloves).unwrap();
+    assert!(cannot_tell(&home(gloves, "str_dex", Kind::Prefix)));
+    assert!(!cannot_tell(&home(helmets, "str_dex", Kind::Prefix)));
+    assert_eq!(
+        why_unread_without_item(&near),
+        Some(UnreadOption::TwoModifiers)
+    );
+    // Control: without the wrong letter it is read.
+    assert_eq!(why_unread_without_item(&shown(&[&exact])), None);
+
+    // One wrong letter in a text of every so many homes.
+    let (mut read_ones, mut named) = (0, 0);
+    for (data, from, _) in homes.iter().step_by(19) {
+        let m = offered(data, from.variant, from.side).next().unwrap();
+        let text = lines_with(m, &ends(&m.tiers_on(from.variant)[0])[0], None).join(" ");
+        let words: Vec<&str> = text.split(' ').collect();
+        let near = (0..words.len()).find_map(|at| misread(&words, at));
+        let option = shown(&[near.expect("a word of four letters")]);
+        let read = read_without_item(&option);
+        if read == LooseRead::Unread {
+            continue;
+        }
+        read_ones += 1;
+        for (_, home, pool) in &homes {
+            let on = pool.read(&option);
+            assert_ne!(on, OptionRead::Unread, "{} in {home:?}", m.id);
+            assert_eq!(at_home(&read, home), on_item(&on), "{} in {home:?}", m.id);
+            named += usize::from(!on.offers().is_empty());
+        }
+    }
+    assert!(read_ones >= 4 && named > read_ones, "{read_ones} {named}");
+}
+
+/// One option's read is its own text's alone: equal for an equal text in
+/// either letter case and however it wraps, and its values tell two offers of
+/// one tier apart.
+#[test]
+fn an_equal_text_gives_an_equal_read() {
+    let text = "+14% to Lightning and Chaos Resistances";
+    let read = read_without_item(&shown(&[text]));
+    assert_eq!(read, read_without_item(&shown(&[text])));
+    assert_eq!(read, read_without_item(&shown(&[&text.to_uppercase()])));
+    let (head, tail) = text.split_at(text.find(" Chaos").unwrap());
+    assert_eq!(read, read_without_item(&shown(&[head, tail.trim_start()])));
+    assert!(matches!(&read, LooseRead::Fits { values, .. } if values == &[14.0]));
+
+    let [one, other] = [33, 34].map(|n| {
+        let read = read_without_item(&shown(&[format!("+{n}% to Lightning Resistance")]));
+        assert!(!read.fits().is_empty());
+        read
+    });
+    assert_eq!(one.fits(), other.fits());
+    assert_ne!(one, other);
+}
+
+#[test]
+fn an_option_no_reveal_offers_is_unread() {
+    let none: &[&str] = &[];
+    for (lines, reason) in [
+        (none, UnreadOption::NoText),
+        (&["~ ;: --"], UnreadOption::NoText),
+        (&["x7 Qv zzr lkm"], UnreadOption::Garbled),
+        (
+            &["+33% to Strength while Life Regeneration"],
+            UnreadOption::NotInData,
+        ),
+        (
+            &["+13% to Fire and Resistances"],
+            UnreadOption::NotWordForWord,
+        ),
+        // A roll of no tier anywhere, and one number too many.
+        (
+            &["+933% to Lightning Resistance"],
+            UnreadOption::RollNotInData,
+        ),
+        (
+            &["+33 33% to Lightning Resistance"],
+            UnreadOption::RollNotInData,
+        ),
+    ] {
+        let option = shown(lines);
+        assert_eq!(why_unread_without_item(&option), Some(reason), "{lines:?}");
+        assert_eq!(read_without_item(&option), LooseRead::Unread, "{lines:?}");
+    }
+    // Clear on the ring too, but not its reveal's: read here, with no item to
+    // hold it against.
+    let mana = shown(&["+95 to maximum Mana"]);
+    assert_eq!(pool(&ring("04-desecrated")).read(&mana), OptionRead::NoFit);
+    assert_eq!(why_unread_without_item(&mana), None);
+
+    // What only an essence adds, unless a reveal offers the same text at the
+    // same roll somewhere.
+    let mut alone = 0;
+    for data in ItemClass::ALL.iter().filter_map(ch_data::class_data) {
+        for m in data.mods.iter().filter(|m| m.section == Section::Essence) {
+            for t in m.tiers.values().flatten() {
+                let option = showing(m, &ends(t)[0]);
+                let read = read_without_item(&option);
+                for f in read.fits() {
+                    let class = ch_data::class_data_by_name(f.home.class).unwrap();
+                    let named = class.find_mod(f.mod_id).unwrap();
+                    assert_ne!(named.section, Section::Essence, "{f:?}");
+                    assert!(same_text(named, m), "{f:?}");
+                }
+                if read == LooseRead::Unread {
+                    let why = why_unread_without_item(&option);
+                    assert_eq!(why, Some(UnreadOption::EssenceOnly), "{}", m.id);
+                    alone += 1;
+                }
+            }
+        }
+    }
+    assert!(alone > 10, "{alone}");
+}
+
+/// The belt of the recorded reveals, whose texts boots share.
+fn belt_reads() -> [LooseRead; 3] {
+    let belts = ch_data::class_data(&ItemClass::Belts).unwrap();
+    [
+        ("desecrated-suffix-reduced-ignite-duration-on-you", 1),
+        ("suffix-life-regeneration-per-second", 3),
+        ("suffix-to-strength", 8),
+    ]
+    .map(|(id, tier)| {
+        let m = belts.find_mod(id).unwrap();
+        let t = m.tiers_on("all").iter().find(|t| t.tier == tier).unwrap();
+        read_without_item(&showing(m, &ends(t)[1]))
+    })
+}
+
+#[test]
+fn options_of_no_common_item_have_no_tier() {
+    let [life, dexterity] =
+        ["+107 to maximum Life", "+30 to Dexterity"].map(|t| read_without_item(&shown(&[t])));
+    let given = |reads: &[LooseRead]| match tiers_without_item(reads) {
+        SetTiers::Tiers(tiers) => tiers.iter().map(Vec::len).collect::<Vec<_>>(),
+        other => panic!("no tiers: {other:?}"),
+    };
+    // Each is offered in many homes, one as a prefix and the other as a
+    // suffix.
+    assert!(given(from_ref(&life))[0] > 0 && given(from_ref(&dexterity))[0] > 0);
+    let both = [life.clone(), dexterity];
+    assert_eq!(tiers_without_item(&both), SetTiers::NoCommonItem);
+    // Nor with an unread one beside them, or two that go together.
+    let beside = [&both[..], &[LooseRead::Unread]].concat();
+    assert_eq!(tiers_without_item(&beside), SetTiers::NoCommonItem);
+    let belt = belt_reads();
+    assert_eq!(given(&belt), [1, 2, 2]);
+    let one_wrong = [belt[1].clone(), belt[2].clone(), life];
+    assert_eq!(tiers_without_item(&one_wrong), SetTiers::NoCommonItem);
+
+    // No option read is another case.
+    for reads in [&[][..], &[LooseRead::Unread, LooseRead::Unread]] {
+        assert_eq!(tiers_without_item(reads), SetTiers::NoneRead);
+    }
+}
+
+#[test]
+fn an_unread_option_narrows_nothing() {
+    let reads = belt_reads();
+    let tiers = |reads: &[LooseRead]| match tiers_without_item(reads) {
+        SetTiers::Tiers(tiers) => tiers,
+        other => panic!("no tiers: {other:?}"),
+    };
+    for k in 0..reads.len() {
+        let mut with = reads.to_vec();
+        with[k] = LooseRead::Unread;
+        let mut without = reads.to_vec();
+        without.remove(k);
+        let mut want = tiers(&without);
+        want.insert(k, Vec::new());
+        assert_eq!(tiers(&with), want, "{k}");
+    }
+    let alone = [LooseRead::Unread, LooseRead::Unread, reads[2].clone()];
+    assert_eq!(tiers(&alone)[2], tiers(&reads[2..])[0]);
+    // Control: the options read do narrow each other. Alone the second could be
+    // any of more tiers.
+    assert!(tiers(&reads[1..2])[0].len() > tiers(&reads)[1].len());
+}
+
+/// How often the options alone leave one tier: over sets of three different
+/// modifiers of every home, each drawn by its weight and its tier by the
+/// tier's, 40 sets a home, once with ordinary ones alone and once with one
+/// desecrated modifier among them. A tier with no weight in the data counts 1,
+/// so a page without weights is drawn evenly. That a reveal draws its options
+/// so is an assumption: the shares say how the texts overlap, not how often a
+/// player will see two tiers.
+#[test]
+fn most_options_of_a_set_have_one_tier() {
+    let mut dice = Dice(20_261_229);
+    let weigh = |t: &Tier| t.weight.unwrap_or(1).max(1);
+    let homes = homes();
+    for (desecrated, floor) in [(0, 0.70), (1, 0.80)] {
+        // How many options have one answer, two, and more.
+        let mut answers = [0_usize; 3];
+        let mut without = 0;
+        for (data, home, _) in &homes {
+            let of = |section: Section| -> Vec<&DataMod> {
+                offered(data, home.variant, home.side)
+                    .filter(|m| m.section == section)
+                    .collect()
+            };
+            let (ordinary, exclusive) = (of(Section::Normal), of(Section::Desecrated));
+            if exclusive.len() < desecrated || ordinary.len() < 3 - desecrated {
+                without += 1;
+                continue;
+            }
+            for _ in 0..40 {
+                let mut left = [ordinary.clone(), exclusive.clone()];
+                let mut reads = Vec::new();
+                for k in 0..3 {
+                    let from = &mut left[usize::from(k < desecrated)];
+                    let weights: Vec<u32> = from
+                        .iter()
+                        .map(|m| m.tiers_on(home.variant).iter().map(weigh).sum())
+                        .collect();
+                    let m = from.swap_remove(dice.weighted(&weights));
+                    let all = m.tiers_on(home.variant);
+                    let weights: Vec<u32> = all.iter().map(weigh).collect();
+                    let t = &all[dice.weighted(&weights)];
+                    reads.push(read_without_item(&showing(m, &dice.roll(t))));
+                }
+                let SetTiers::Tiers(set) = tiers_without_item(&reads) else {
+                    panic!("{home:?}: no tiers for {reads:?}");
+                };
+                for tiers in set {
+                    answers[tiers.len().min(3) - 1] += 1;
+                }
+            }
+        }
+        let all: usize = answers.iter().sum();
+        let share = |n: usize| n as f64 / all as f64;
+        println!(
+            "{desecrated} desecrated of 3: one tier {:.1}%, two {:.1}%, more {:.1}% \
+             of {all} options, {without} homes without such a set",
+            100.0 * share(answers[0]),
+            100.0 * share(answers[1]),
+            100.0 * share(answers[2]),
+        );
+        assert!(all > 5000, "{all}");
+        assert!(share(answers[0]) >= floor, "{answers:?}");
+    }
 }

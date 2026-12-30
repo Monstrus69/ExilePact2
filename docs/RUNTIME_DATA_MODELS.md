@@ -1147,13 +1147,14 @@ desecrated modifier can become. "Measured" is read off the pixels of the
 owner's screenshots of the installed game (2026-12-26: three reveals, at 2560 x
 1440 and in a 1920 x 1080 window) or off the item's copied text. "Measured,
 Live 2" is the same for the crafting helper's session of 2026-12-27: two more
-reveals, at 2560 x 1440 and in a wide window of 3440 x 1417. "Older exe" is
+reveals, at 2560 x 1440 and in a wide window of 3440 x 1417. "Measured, Live
+5" is its session of 2026-12-30: two more, at 2560 x 1440. "Older exe" is
 a static reading of a `PathOfExile.exe` dated 2026-10-19, from before 1.0;
 "installed exe" is a static reading of names alone in the one dated 2026-12-24.
 How each was read, with the controls:
 [`crafting-helper/crafting-helper-research.md`](crafting-helper/crafting-helper-research.md)
 § "Reveal window (Well of Souls)" and its "Live 2: the reveal labels in the
-game".
+game" and "Live 5: tiers without a craft".
 
 - **Names**: the window is `UnveilingWindow`, with the parts
   `mod_selection_frame`, `mod_selection_layout`, `unveiling_description` and
@@ -1165,7 +1166,10 @@ game".
   open (the frame's left edge at 931 or 487 at 1440). At 3440 x 1417, with the
   inventory open, the frame is 687 x 335 with its corner at 940, 637, the
   title's plate 273 x 46 at 1147, 269 and the Confirm button 224 x 52 at 1172,
-  974 (measured, Live 2, `27-reveal-wide-options.png`).
+  974 (measured, Live 2, `27-reveal-wide-options.png`). No text in the window
+  names the item's class, base type, item level or the hidden modifier's side;
+  it shows the item's picture (measured, the shots of both sizes and of Live
+  2). What pointing at that picture shows is not established.
 - **Scale**: on the clients measured, 16:9 and one wider, the height sets it.
   The lengths at 1080 are three quarters of those at 1440 (measured; both sizes
   are 16:9), and at 3440 x 1417 the frame is 1417/1440 of its size at 1440,
@@ -1178,9 +1182,9 @@ game".
   81 at 1080 and 673 x 106 or 107 at 3440 x 1417 (Live 2), that fill the panel
   with nothing between them; three in each of
   five reveals, two of them in Live 2, and in the one each of Live 3 and Live 4
-  (2026-12-27 and 2026-12-28, 3440 x 1417). The older exe makes one for each entry
-  of a list, with no number written in (static reading), and three are
-  documented
+  (2026-12-27 and 2026-12-28, 3440 x 1417), and in the two of Live 5.
+  The older exe makes one for each entry of a list, with no number written in
+  (static reading), and three are documented
   ([`models/crafting-slots-spec.md`](models/crafting-slots-spec.md),
   `desecrate-adds-unrevealed`); that it is always three is not established.
 - **An option's text** (measured): the modifier's stat lines with their
@@ -1226,7 +1230,8 @@ game".
 - **The item's copy** (measured): a hidden prefix is `"Veiled"`, a hidden
   suffix `"of the Veil"`. After the Confirm the option has a `Desecrated`
   header with its tier, which was the tier the data gives for the value the
-  window showed (one item; two more, measured, Live 2).
+  window showed (one item; two more, measured, Live 2; two more,
+  measured, Live 5).
 - **Reroll**: a part of its own with a button and a count (static reading,
   older exe); none was visible without the Omen of Abyssal Echoes. How it
   looks is not established: Live 2 had no such omen either.

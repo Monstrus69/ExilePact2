@@ -13,6 +13,8 @@
 
 #![allow(dead_code)]
 
+pub mod reveal;
+
 use std::collections::VecDeque;
 use std::fs;
 use std::io::Write;
@@ -1002,7 +1004,19 @@ impl ScreenBackend for FakeBackend {
             return Err(failure.clone());
         }
         if r.no_reader {
-            return r.tooltip.clone().map(RevealLook::NoReader);
+            let read = match ask.tooltips {
+                true => r.tooltip.clone(),
+                false => Ok(TooltipRead::NoTooltip),
+            };
+            return read.map(RevealLook::NoReader);
+        }
+        if !ask.tooltips && r.reveal.is_none() {
+            // As the real reader: a copy that fails or is black says so all the
+            // same, and of the tooltips nobody asked for nothing is said.
+            return Ok(match r.tooltip.clone()? {
+                TooltipRead::Black => RevealLook::NoWindow(TooltipRead::Black, None),
+                _ => RevealLook::NotThere(r.reveal_miss),
+            });
         }
         let Some(window) = &r.reveal else {
             let miss = r.reveal_miss;
@@ -1502,6 +1516,8 @@ pub struct Setup {
     pub shell: Option<FakeShell>,
     /// The running exe's file name; [`EXE_NAME`] when `None`.
     pub exe_name: Option<&'static str>,
+    /// The game's window and the screen reads; none when `None`.
+    pub screen: Option<ScreenSetup>,
 }
 
 pub fn auto_on() -> Setup {
@@ -1543,7 +1559,7 @@ pub fn harness(setup: Setup) -> Harness {
         AppConfig {
             store: Store::open(&store),
             shell: Box::new(shell.clone()),
-            screen: None,
+            screen: setup.screen,
         },
         UpdateSetup {
             config: UpdateConfig {

@@ -69,8 +69,8 @@ impl OptionRead {
     }
 }
 
-/// Why an option is [`OptionRead::Unread`]: a fixed phrase each, never any of
-/// the text.
+/// Why an option is [`OptionRead::Unread`], or [`crate::LooseRead::Unread`]: a
+/// fixed phrase each, never any of the text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnreadOption {
     /// No text, or not all of it, was read.
@@ -87,6 +87,10 @@ pub enum UnreadOption {
     NotInData,
     /// A modifier's words, at a roll none of its tiers has.
     RollNotInData,
+    /// A modifier that only an essence adds, which no reveal offers. Said only
+    /// where no item is known ([`crate::read_without_item`]); on an item it is
+    /// [`OptionRead::NoFit`].
+    EssenceOnly,
 }
 
 impl UnreadOption {
@@ -98,6 +102,7 @@ impl UnreadOption {
             UnreadOption::TwoModifiers => "two modifiers fit",
             UnreadOption::NotInData => "not in the data",
             UnreadOption::RollNotInData => "roll not in the data",
+            UnreadOption::EssenceOnly => "only an essence adds it",
         }
     }
 }
@@ -175,12 +180,7 @@ impl RevealPool {
     }
 
     fn judge(&self, option: &OptionBox) -> Result<OptionRead, UnreadOption> {
-        let text: Vec<&str> = option.lines.iter().map(|l| l.text.as_str()).collect();
-        let read = prepare(&text.join(" "));
-        if read.masked.is_empty() {
-            return Err(UnreadOption::NoText);
-        }
-        self.read_text(&read)
+        self.read_text(&prepared(option)?)
     }
 
     fn read_text(&self, read: &Prepared) -> Result<OptionRead, UnreadOption> {
@@ -296,11 +296,21 @@ impl RevealPool {
     }
 }
 
+/// All of the option's text as one, ready to compare.
+pub(crate) fn prepared(option: &OptionBox) -> Result<Prepared, UnreadOption> {
+    let text: Vec<&str> = option.lines.iter().map(|l| l.text.as_str()).collect();
+    let read = prepare(&text.join(" "));
+    if read.masked.is_empty() {
+        return Err(UnreadOption::NoText);
+    }
+    Ok(read)
+}
+
 /// A modifier's whole text with its lines in one order, masked as
 /// [`prepare`] masks the text read.
 #[derive(Clone, Debug)]
-struct Wording {
-    masked: String,
+pub(crate) struct Wording {
+    pub(crate) masked: String,
     /// For each of the data's values, its place among this text's.
     places: Vec<usize>,
 }
@@ -308,7 +318,7 @@ struct Wording {
 impl Wording {
     /// The values read off this text in the data's order; `None` when it
     /// takes another number of them.
-    fn data_order(&self, read: &[f64]) -> Option<Vec<f64>> {
+    pub(crate) fn data_order(&self, read: &[f64]) -> Option<Vec<f64>> {
         (read.len() == self.places.len()).then(|| self.places.iter().map(|&p| read[p]).collect())
     }
 
@@ -324,7 +334,7 @@ impl Wording {
 
 /// The modifier's text with its lines first to last, and last to first when
 /// it has several.
-fn wordings(lines: &[String]) -> Vec<Wording> {
+pub(crate) fn wordings(lines: &[String]) -> Vec<Wording> {
     let first_to_last: Vec<usize> = (0..lines.len()).collect();
     let last_to_first: Vec<usize> = (0..lines.len()).rev().collect();
     let mut orders = vec![first_to_last];
@@ -352,22 +362,31 @@ fn wordings(lines: &[String]) -> Vec<Wording> {
         .collect()
 }
 
-/// [`similarity`], or 0 where the letters alone keep it under `least`: with
-/// `shared` letters in common, a match ratio against the longer text is at
-/// most `2 * shared / (longer + shared)`, whatever part of the shorter text
-/// is taken. That spares most texts the comparison, which tries every part.
-fn alike(a: &str, b: &str, least: f64) -> f64 {
-    let (a_letters, b_letters) = (letters(a), letters(b));
-    let shared: usize = a_letters
-        .iter()
-        .zip(&b_letters)
-        .map(|(x, y)| x.min(y))
-        .sum();
-    let longer = a_letters.iter().sum::<usize>().max(b_letters.iter().sum());
+/// [`similarity`], or 0 where the letters alone keep it under `least`
+/// ([`most_alike`]). That spares most texts the comparison, which tries every
+/// part.
+pub(crate) fn alike(a: &str, b: &str, least: f64) -> f64 {
+    let (shared, longer) = shared_letters(a, b);
     if ((2 * shared) as f64) < least * (longer + shared) as f64 {
         return 0.0;
     }
     similarity(a, b)
+}
+
+/// The most [`similarity`] can be by the letters alone: with `shared` letters
+/// in common, a match ratio against the longer text is at most
+/// `2 * shared / (longer + shared)`, whatever part of the shorter text is
+/// taken.
+pub(crate) fn most_alike(a: &str, b: &str) -> f64 {
+    let (shared, longer) = shared_letters(a, b);
+    (2 * shared) as f64 / (longer + shared).max(1) as f64
+}
+
+/// How many letters two texts have in common, and how many the longer has.
+fn shared_letters(a: &str, b: &str) -> (usize, usize) {
+    let (a, b) = (letters(a), letters(b));
+    let shared = a.iter().zip(&b).map(|(x, y)| x.min(y)).sum();
+    (shared, a.iter().sum::<usize>().max(b.iter().sum()))
 }
 
 /// Two words are the same one misread at this. Pinned by the tests: one wrong
@@ -383,7 +402,7 @@ const WORD_THRESHOLD: f64 = 0.6;
 /// counts (`reveal_window.rs`). So the same letters with the spaces elsewhere
 /// are not enough either: with one word lost and another taken apart there
 /// are as many words as in the picture.
-fn same_words(read: &str, text: &str) -> bool {
+pub(crate) fn same_words(read: &str, text: &str) -> bool {
     let short = |w: &str| w.chars().count() <= 2;
     let (a, b): (Vec<&str>, Vec<&str>) = (read.split(' ').collect(), text.split(' ').collect());
     a.len() == b.len()
@@ -409,13 +428,13 @@ fn letters(text: &str) -> [usize; 38] {
 }
 
 /// The roll ranges of every tier that has one text, each in the text's order.
-type Rolls = Vec<Vec<[f64; 2]>>;
+pub(crate) type Rolls = Vec<Vec<[f64; 2]>>;
 
 /// Every modifier's text in the data, of any class, side, section and
 /// variant, with its lines in either order. Built when an option is first not
-/// an exact text of its pool at a roll of its pool: it takes every class's
-/// data.
-fn every_text() -> &'static BTreeMap<String, Rolls> {
+/// an exact text of its pool at a roll of its pool, or is first read without
+/// an item: it takes every class's data.
+pub(crate) fn every_text() -> &'static BTreeMap<String, Rolls> {
     static TEXTS: OnceLock<BTreeMap<String, Rolls>> = OnceLock::new();
     TEXTS.get_or_init(|| {
         let mut texts: BTreeMap<String, Rolls> = BTreeMap::new();
@@ -456,13 +475,13 @@ fn more_alike(masked: &str, best: f64) -> Option<(f64, &'static str, &'static Ro
 }
 
 /// Whether every word of `masked` is one the data's texts use.
-fn known_words(masked: &str) -> bool {
+pub(crate) fn known_words(masked: &str) -> bool {
     static WORDS: OnceLock<BTreeSet<&'static str>> = OnceLock::new();
     let words = WORDS.get_or_init(|| every_text().keys().flat_map(|t| t.split(' ')).collect());
     masked.split(' ').all(|w| words.contains(w))
 }
 
-fn any_holds(rolls: &Rolls, values: &[f64]) -> bool {
+pub(crate) fn any_holds(rolls: &Rolls, values: &[f64]) -> bool {
     rolls.iter().any(|ranges| ranges_hold(ranges, values))
 }
 

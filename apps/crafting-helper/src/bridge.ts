@@ -125,6 +125,8 @@ export interface SettingsPatch {
   screen_watch?: boolean;
   /** *Label the reveal options*; off, the app never looks for the reveal window. */
   reveal_overlay?: boolean;
+  /** *Show tiers without a craft*; it does nothing with `screen_watch` or `reveal_overlay` off. */
+  reveal_without_craft?: boolean;
   /** The league the trade search opens in; the app trims it and refuses an empty, overlong or control-character name. */
   trade_league?: string;
   /** The look every window draws; the app refuses anything but `exile` or `claude`. */
