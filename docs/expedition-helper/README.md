@@ -3,7 +3,8 @@
 A small app for Path of Exile 2 that says what each Runeshape combination is
 worth while you choose one at an Expedition Remnant. When the game's list opens,
 a label appears beside each row with the reward's value, and the most valuable
-row is marked.
+row is marked. A second label says which rune the row passes on to later monsters,
+and the app's own verdict on it: take it, good, risky, or avoid it for one kind of build.
 
 **Turn on *Get prices* to see values.** They come from Grinding Gear Games' public
 Currency Exchange data, and the app asks for it only with that switch on. It is
@@ -18,25 +19,29 @@ downloads as `Expedition.Helper.exe`. There is no installer: run the file. A new
 version installs from the app ([Overview](#overview)). To build it yourself, see
 [Working on the app](#working-on-the-app).
 
-The app was tried in the game in two sessions, both on 2026-12-29: an hour with the
-labels, and a few minutes with *Get prices* and *Check now*
-([what they showed](expedition-helper-research.md) § "Live 2" and § "Live 3"). What
-they did not show is under [Known limitations](#known-limitations).
+The app was tried in the game in four sessions: on 2026-12-29 an hour with the labels,
+and a few minutes with *Get prices* and *Check now*; on 2026-12-30 seven minutes with the
+rune labels and then 82 minutes of play, both in builds from before the last change to 1.0.1
+([what they showed](expedition-helper-research.md) § "Live 2" to § "Live 5").
+What they did not show is under [Known limitations](#known-limitations).
 
 - UI design, with every word on a label or a line: [`ui-design.md`](ui-design.md);
   its reviews: [before the pages](design/review-direction.md),
   [of the built pages](design/review-pages.md),
-  [of the two switches and the updates section](design/review-release.md), before
-  they were built
+  [of the two switches and the updates section](design/review-release.md) and
+  [of the rune labels](design/review-runes.md), both before they were built
 - What was measured of the game's list, and how:
   [`expedition-helper-research.md`](expedition-helper-research.md); the facts any
   mod can use: [`RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md)
   § "Runeshape combinations panel (on screen)"
-- The rewards and their exchange ids: [`rewards-data.md`](rewards-data.md)
+- The rewards and their exchange ids, the runes of each combination, and the verdict on
+  each rune, with the player guides it is based on: [`rewards-data.md`](rewards-data.md)
 - Why the prices come from this feed:
   [ADR 0008](../adr/0008-expedition-helper-prices.md); why the app asks only when
   it is switched on:
-  [ADR 0009](../adr/0009-expedition-helper-asks-only-when-switched-on.md)
+  [ADR 0009](../adr/0009-expedition-helper-asks-only-when-switched-on.md); why the
+  runes are named from a table:
+  [ADR 0010](../adr/0010-expedition-helper-names-runes-from-a-table.md)
 - How an update is checked and installed, the same in the four apps:
   [`app-updates.md`](../app-updates.md)
 
@@ -46,6 +51,10 @@ they did not show is under [Known limitations](#known-limitations).
   whole row, level with it. They let every click through and never take the
   focus. They appear once the list was read, and go when it closes, scrolls or
   changes, or when another window comes to the front.
+- **Rune labels, in a second column** right of the values. Each says which rune its row
+  passes on, the one in the gold frame, and the app's verdict on it
+  ([What a rune label says](#what-a-rune-label-says)). They need no prices, so they show
+  with *Get prices* off too, and they never move or change a value or `Best`.
 - **They step aside for the mouse.** While the pointer is on the list or its
   scrollbar, no label shows, because the game opens the row's tooltip in the same
   place. Take the mouse off the list to see them again.
@@ -77,7 +86,7 @@ they did not show is under [Known limitations](#known-limitations).
 - **Only the list of a Remnant** gets labels. The hideout's Runeshape Tome shows
   the same rows, and the app leaves it alone.
 
-What a label says:
+What a value label says:
 
 | Label | Meaning |
 |---|---|
@@ -98,13 +107,77 @@ labels when something is missing:
 how many rows have no price or did not read, that the list has more rows, or
 where the most valuable row is when it is scrolled out of view.
 
-**A list that scrolls** is remembered while it stays open, so rows scrolled past
-still count: scroll through it once and `Best` can stand alone. The app forgets
+### What a rune label says
+
+In the game's list a rune in a **gold frame** goes on to monsters you unearth later, and
+one with **blue corners** is the Remnant's fixed one, the same in every row. That is the
+owner's and the guides' word; what the app sees is the frame and the corners. How far a
+rune goes, the game says itself, in its text for the lit rune in slot 2 of a Remnant's own bar:
+the modifier in this slot is added to all monsters unearthed after this Remnant. In that
+Remnant's list, slot 2 of every row had both marks. That the two are the same slot follows from
+the number and the glyph. The text was read on one screenshot, it does not say which of the two
+marks means it, and nobody watched the effect ([research](expedition-helper-research.md)
+§ "Live 4"). Three of the guides below agree, and
+aoeah.com says the next Remnant only. The app says "passes on" and no more.
+
+| Rune label | Short, where two lines have no room | Meaning |
+|---|---|---|
+| `Power` / `take it` | `Power: take it` | One of the two best to pass on |
+| `Death` / `good to pass on` | `Death: good` | Worth it, with care for most of them |
+| `Protective` / `avoid if ranged` | `Protective: not if ranged` | Bad for one kind of build: ranged, physical, leeching (short `leech`), elemental (`ele`), one element (`one ele`), cursing or culling |
+| `Toxic` / `risky` | `Toxic: risky` | A danger |
+| `Tidal` | the same | No verdict: the app is not sure, or knows nothing of the rune. That does not mean harmless |
+| `Passes on none` | the same | No rune of the row has the gold frame |
+| `No other rune` | the same | Only the one that every row passes on |
+| `Rune not read` | the same | The app is not sure, and names nothing |
+
+A row that passes on two runes has a line for each, or `2 runes: see the app` where there
+is no room. A row that passes on three or more, which was never seen, always says
+`3 runes: see the app`, with their number; the last list names them. Once the whole list
+was seen and every rune in it read, a rune that every row passes on is said once, in a box
+above the column: `Every row passes on` / `Cyclonic`; and if no row passes on any, there
+is no rune label at all. A list without any gold frame was never seen, though
+([Known limitations](#known-limitations)). If the column has no room, it goes and the value
+labels stay.
+
+**The runes settle on their own.** The value labels come once two looks in a row read the
+same rewards in the same places, whatever the runes. The rune labels come once two looks in
+a row agree on the runes as well, which is most often the same look. Until then there is no
+rune label and the last list has no runes. If no two looks agreed on them for 5 seconds,
+every row says `Rune not read` until two do. Rune labels that are up stay while a mark is
+not seen for a look. They lose a name as soon as a look contradicts it, and if a row names
+another rune than its label does, all of them go until two looks agree again. A rune that
+reads otherwise delays no value label and takes none away; the one case that is left is in
+[Known limitations](#known-limitations).
+
+The main window's last list has all of it in full, with one reason for each rune that has
+a verdict.
+
+**The verdicts are this project's own judgement**, based on player guides and not measured in
+the game. That is why a reason says what a rune *may* do. The app names no guide. The five it
+is based on, none of them by Grinding Gear Games, were read on 2026-12-30: raidrelay.com,
+epoe.io, worstguidesever.com, aoeah.com, and conquestcapped.com, of which only a search
+engine's excerpts could be read. Where they do not settle it, as for Bond, Life and Rebirth,
+the app gives the name alone. The addresses, each verdict and what stays uncertain:
+[`rewards-data.md`](rewards-data.md) § "The rune ratings". The verdicts do not know your
+build, and **the app does not know what you already carry**: it sees one list at a time,
+not which row you chose before nor when a new expedition starts. Two of the guides say that
+a rune you already have adds nothing a second time, or not to count on it.
+
+### A list that scrolls
+
+It is remembered while it stays open, so rows scrolled past still count, with the
+runes they pass on: scroll through it once and `Best` can stand alone. The app forgets
 them and starts over when the list closes, another window comes to the front, the
 game's window changes size, the switch moves, more than two seconds pass without a
-look that saw the list, or a jump leaves fewer than two known rows in view. The
-game can open a list where it was left, already scrolled down: the rows above then
-count as not seen until you scroll up.
+look that saw the list, or a jump leaves fewer than two known rows in view. The game
+can open a list where it was left, already scrolled down: the rows above then count as
+not seen until you scroll up.
+
+No rune starts the rows over, so none moves `Best`. When a row in view passes on
+other runes than the app remembers of it, only the runes start over: the rune labels go
+until two looks agree on them, and the names of the rows out of view until you scroll to
+them again.
 
 ## Platforms and prerequisites
 
@@ -154,13 +227,29 @@ Takes no arguments.
   - `status: ...` whenever the status line changes, with its words.
   - `watch: the game is in front, <width>x<height>`, with a remark when the app
     knows no place for the list in that size.
-  - `list: rows <a> to <b> of <n> read, ...`: whether that is all of the list, and
-    for each row on the screen its reward, quantity, price of one, value and the
-    words of its label. A list that did not change is written once. For a row that
-    did not read it says why: `no text`, `no quantity`, `no name near enough` (the
-    OCR misread the name, or the app's table lacks the reward), `two names too
-    close`, `a tier that does not fit`, `a number that does not fit` or `an extra
-    word`.
+  - `list: rows <a> to <b> of <n> read, ...`: whether that is all of the list, and for
+    each row on the screen its reward, quantity, price of one, value and the words of
+    its label, then the runes: `passes on Cyclonic (fixed) and Earth`, `passes on
+    none`, or `runes not named: ` and why. A list that did not change is written once.
+    Until two looks agree on the rewards, each read that says something new has a line.
+    After that there is one when the runes settle, when a look takes away a name that
+    a label shows, and for prices that came since the runes settled. No line is written a second time for the same rows in the same places.
+    A line has what the app remembers, so before the runes settle it can name a rune
+    that no label shows yet.
+    For a row that did not read it says why: `no text`, `no quantity` (the nearest
+    reward needs one: it has a price id, or the row is not exactly its name), `no name near
+    enough` (the OCR misread the name, or the app's table lacks the reward), `two
+    names too close`, `a tier that does not fit`, `a number that does not fit` or `an
+    extra word`. Why a row's runes have no name, by the checks of [How a rune gets its
+    name](#how-a-rune-gets-its-name): `no combination of this reward and quantity`,
+    `another number of tiles than the combination has`, `unsure blue corners in the
+    list`, `a row without exactly one fixed tile in the list`, `fixed tiles in
+    different slots`, `fixed runes that disagree`, `a glyph that contradicts the
+    name`, `an unsure gold frame`, `no gold frame where another row has one`, `no
+    tiles` or `the row did not read`.
+  - `watch: the runes of the open list did not read alike twice in 5 seconds; its rows
+    say Rune not read`, once each time they are waited for in vain
+    ([What a rune label says](#what-a-rune-label-says)).
   - `watch: a row of the list is <n> px high and clear of the view's edges; ...`: a
     row of a height the app does not know ([Known limitations](#known-limitations)),
     once per height for each open list that held still.
@@ -218,8 +307,10 @@ Run from `apps/expedition-helper/`, or with `npm --prefix apps/expedition-helper
 | `npm run corner-safety` | Draws every state of both windows in the installed Edge, headless, in both themes and at several scales, and fails when words are cut, a box is out of place, text is under 12 px or content lies over the Exile frame. `-- --only <text>` runs the cases whose name contains the text (`labels`, `window`, `prices-off`, `window-updates`). |
 | `npm run release` | `tauri build --no-bundle`: `target/release/Expedition Helper.exe`. |
 
-Two developer tools: `py -3 -m tools.expedition_helper.rewards` writes the reward
-table ([`rewards-data.md`](rewards-data.md) § "Refreshing it"), and `py -3 -m
+Three developer tools: `py -3 -m tools.expedition_helper.rewards` writes the reward
+table ([`rewards-data.md`](rewards-data.md) § "Refreshing it"), `py -3 -m
+tools.expedition_helper.runes` writes the combinations and checks them and the ratings
+([the same page](rewards-data.md#the-combinations) § "The combinations"), and `py -3 -m
 tools.expedition_helper.release` cuts a release
 ([Working on the app](#working-on-the-app), "Cutting a release").
 
@@ -233,7 +324,9 @@ tools.expedition_helper.release` cuts a release
    the name is matched against the 285 rewards of the app's data. A match has to be
    near and clearly nearer than any other name; `Lesser`, `Greater`, `Perfect` and
    every number have to be the same. A row that is not sure is `Can't read this
-   one`: another reward's price beside a row would be worse than none.
+   one`: another reward's price beside a row would be worse than none. An item without
+   its quantity is not read either, since it may be one or three. Only a reward without a
+   price id reads from its name alone, if that is exact: it has no value to get wrong.
 3. **The reward's exchange id gives its price** in Exalted Orbs, by the same rule
    as Crafting Helper's costs: what was traded for it against Exalted, Chaos and
    Divine Orbs in one hour, pooled
@@ -255,6 +348,38 @@ answer covers every league, so a change asks for nothing. Private leagues and th
 two named `Early Access` are not offered. The app never changes the league by
 itself: when the hour holds no trades for it, the prices line says so.
 
+## How a rune gets its name
+
+1. **The marks are found by colour.** On the tiles of each whole row the app looks for the
+   gold band just outside of a tile and for the blue edge inside it, on both sides. A mark
+   that is neither clearly there nor clearly missing is unsure, and counts as neither.
+2. **The name comes from a table**, `combinations.json`: the runes of all 324 combinations,
+   in order, as poe2db lists them. Reward and quantity name one combination (without a
+   quantity, the reward has to have just one), and the place
+   of the marked tile picks its rune. No tile is recognised by its glyph, and the app holds
+   no picture of one.
+3. **The picture has to agree with the table**, since a patch can change a combination.
+   The row has as many tiles as its combination has runes. Every row has one fixed tile, in
+   one place, with one rune there by the table. No tile of the list looks like the named
+   one under another name, or unlike it under the same name. And the row has a gold frame
+   wherever another row has one. If one of these fails, the row says `Rune not read`; if it
+   is the second, the whole list does.
+4. **A refused name goes, and stays away.** When a later look at the open list contradicts
+   the table, a name given before goes too, also when the list was only scrolled past that
+   place. From then on the row says `Rune not read`, wherever you scroll. If it is the list's
+   fixed runes that disagree, that holds for every row, seen or still to come. A row or a mark
+   that a look did not see takes no name away. Only two things bring names back. One is a
+   look whose runes were seen twice alike, that shows every row the app remembers of the
+   list, reads every row that ever read, names runes and contradicts nothing; a row that was
+   refused by itself gets its name back only if that look names it. The other is the list
+   being forgotten ([A list that scrolls](#a-list-that-scrolls)).
+5. **The verdict** is `rune-ratings.json`'s, a file written by hand: the project's own
+   judgement, based on player guides.
+
+Both tables are built into the app and dated; it asks no server for them. What was measured,
+and how often a wrong name is caught:
+[research](expedition-helper-research.md) § "How a rune gets its name".
+
 ## What a look costs
 
 The app does not compare the whole screen. While the game is not in front, or the
@@ -263,11 +388,17 @@ switch is off, it copies nothing. Otherwise it looks twice a second:
 - **No list open**: one copy of one small area of the panel's place, 0.8 % of the
   game's window at 2560 × 1440, and no OCR.
 - **A list open**: one copy of the list's area, 15 % of the window at that size.
-  The OCR runs only when the picture of the list changed, so a list that stays as
-  it is gets read once. While labels are up the app also asks Windows for the
-  mouse pointer's place ten times a second.
+  The OCR runs, as a rule, only when the rows changed, so a list that stays as it is gets
+  read once. Now and then it runs once more for the same rows: when a gold frame comes or
+  goes whole, or when a look at the marks alone gives nothing. A picture
+  that differs in the marks on its runes alone is looked at again without the OCR: by the
+  parts below that is one more comparison and one look at the tiles, 6 to 10 ms (computed)
+  for each such look. A list that shows other rows is compared that second time too, before
+  it is read. While labels are up the app also asks Windows for the mouse pointer's place
+  ten times a second.
 
-**Measured on the running app** (2026-12-29, on the owner's PC, the game 2560 × 1440;
+**Measured on the running app** (2026-12-29, before there were rune labels, on the owner's
+PC, the game 2560 × 1440;
 [research](expedition-helper-research.md) § "Live 2", and § "Live 3" for the row that
 names it):
 
@@ -283,24 +414,37 @@ names it):
 
 **Not in these figures**: the WebView2 processes that draw the two windows, and,
 where only the watch thread was read, what the OCR and the pages use on the app's
-other threads. The whole process was not timed with a list open.
+other threads. The whole process was not timed with a list open. **Nor are the runes**,
+which the app has looked at since. With no list open they cost nothing. By the parts below
+they add about 0.05 s a minute to a list left alone, 0.4 ms at each of its 118 looks, 2 to
+6 ms to each read, and about 2.5 ms more to one that follows the second comparison
+(computed). The running app was not timed again in the same way. Three single minutes of its
+log, with the runes, are in the [research](expedition-helper-research.md) § "Live 5": 1.2 s with
+a list open and 4 OCR calls, 1.0 s with lists opened and scrolled, and 0.23 s with no list open,
+which is more than the table has; why is not established.
 
 You can read the same of your own PC: `watch: minute:` in the log gives the looks,
-the copies and their pixels, the reads and the watch thread's CPU time. Windows
-counts that time in steps of 15.6 ms, so for such short work it is a rough figure:
-against known busy times it came out between a third too low and three quarters too
+the copies and their pixels, the reads and the watch thread's CPU time. A look at the
+marks alone counts as a read without an OCR call. Windows counts that time in steps of
+15.6 ms, so for such short work it is a rough figure: against known busy times it came out between a third too low and three quarters too
 high (measured 2026-12-29).
 
-**The parts**, measured on the same PC before the session, outside the running app:
+**The parts**, measured on the same PC outside the running app. The three of the reader
+were measured again on 2026-12-30, with the runes and without:
 
 | What | Cost | How |
 |---|---|---|
 | Copying 380 × 40 px | 0.44 ms of CPU time, 10 ms elapsed | 2026-12-28, a Python script making 600 of the same kind of copy, screen 2560 × 1440; the game was running, whether in front was not noted |
 | Copying 700 × 900 px | 2.8 ms of CPU time, 10 ms elapsed | the same |
-| Telling from a small copy whether the list is open | 13 µs | optimised test build ([research](expedition-helper-research.md) § "The margins of the reader's limits") |
-| Finding the rows in a copy of the list | 1.7 ms | the same |
-| Comparing two copies of the list | 2.6 ms | the same |
+| Telling from a small copy whether the list is open | 11 µs, as before the runes | optimised test build ([research](expedition-helper-research.md) § "The margins of the reader's limits") |
+| Finding the rows in a copy of the list, their runes' tiles and marks, and which tiles look alike | 3.7 to 7.5 ms, more with more tiles; 1.5 without the runes | the same |
+| Comparing two copies of the list, the marks too | 2.7 to 2.9 ms; 2.4 to 2.5 without the runes | the same |
 | OCR of a list of 7 rows | about 190 ms elapsed | 41 pictures through the quest tracker's `ocr.ps1` |
+
+The reader's figures with the runes are from four lists. The reader of today was timed later that
+day on six others: 4.0 to 8.2 ms to find the rows and 2.8 to 3.3 to compare two copies. The reader
+right before its last change took as long on those six, so that change shows no cost (the same
+section of the research).
 
 ## Privacy
 
@@ -363,7 +507,7 @@ high (measured 2026-12-29).
   after an install you asked for.
 - **What it writes**: `settings.json`, `diag.log` and `diag.log.1` in its folder
   ([Command reference](#command-reference)). The log names the rewards of the lists
-  it read, with their values. An install also writes beside the exe:
+  it read, with their values and the runes they pass on. An install also writes beside the exe:
   `<exe>.download` while it downloads, deleted when the install fails or is
   cancelled, and `<exe>.old`, the replaced exe, which the next start removes. Both
   take the running exe's own name, and an update keeps that name. WebView2 keeps its
@@ -373,18 +517,20 @@ high (measured 2026-12-29).
 
 | Path | What it holds |
 |---|---|
-| `apps/expedition-helper/crates/eh-core/` | The rules, with no screen, clock or network: a row's text to a quantity and a reward (`row.rs`), its value and which row is best (`worth.rs`), what is remembered of a list that scrolls (`memory.rs`), the reward table (`rewards.rs`). |
-| `apps/expedition-helper/crates/eh-watch/` | The reader: where the panel is in a window of a given size (`layout.rs`), whether it is open (`check.rs`), its rows and their text (`rows.rs`, `reader.rs`). The OCR is given to it. |
+| `apps/expedition-helper/crates/eh-core/` | The rules, with no screen, clock or network: a row's text to a quantity and a reward (`row.rs`), its value and which row is best (`worth.rs`), the runes it passes on, with the checks and the verdicts (`runes.rs`), what is remembered of a list that scrolls (`memory.rs`), the reward table (`rewards.rs`). |
+| `apps/expedition-helper/crates/eh-watch/` | The reader: where the panel is in a window of a given size (`layout.rs`), whether it is open (`check.rs`), its rows and their text (`rows.rs`, `reader.rs`), the runes' tiles, their marks and which look alike (`marks.rs`, `tiles.rs`). It names no rune. The OCR is given to it. |
 | `apps/expedition-helper/crates/eh-app/` | The app without Tauri: settings, league, when prices are asked for and their tables (`app.rs`, `prices.rs`), when an update is checked for and what installs one (`app/updates.rs`, over the shared `ep-update`), the watch loop (`watch.rs`), where the labels go (`place.rs`), the log, and every word both windows show but the update lines (`view.rs`). |
 | `apps/expedition-helper/src-tauri/` | The Tauri glue: the two windows, the screen copies and OCR (through the quest tracker's `qt-capture`), the display scales, the three requests through `ep-net` (`net.rs`), and the restart into an installed update (`restart.rs`). |
 | `apps/expedition-helper/src/` | The Svelte pages, the main window with its section *Updates* (`UpdatesSection.svelte`) and the labels, and `ipc.ts`, the types of what the app sends them. |
 | `apps/expedition-helper/theme/` | The family's theme: byte copies of the quest tracker's tokens, Exile palette, fonts, frame and masonry. |
 | `apps/expedition-helper/data/rewards.json` | The reward table ([`rewards-data.md`](rewards-data.md)). |
+| `apps/expedition-helper/data/combinations.json` | The runes of all 324 combinations, from poe2db, with the source, the date and its licence ([`rewards-data.md`](rewards-data.md) § "The combinations"). |
+| `apps/expedition-helper/data/rune-ratings.json` | The verdict on each of the 34 runes, with its reason, the player guides it is based on and the dates; written by hand ([`rewards-data.md`](rewards-data.md) § "The rune ratings"). |
 | `apps/expedition-helper/fixtures/views/` | One whole view per state of both windows, shared by the pages' tests and `eh-app`'s. |
 | `apps/expedition-helper/fixtures/app-settings/` | What the section *Updates* shows, one file per state; its `README.md` says how to write them again. |
 | `apps/quest-tracker/crates/qt-screen/`, `qt-capture/` | The quest tracker's screen crates, taken by path and unchanged: the image and the name match, the copies and Windows' OCR. |
 | `apps/shared/` | `ep-prices`, the price rule, `ep-net`, the network code, and `ep-update`, the check, the install and the signature check ([`app-updates.md`](../app-updates.md) § "The shared crates"). |
-| `tools/expedition_helper/` | Developer-only: the reward table's tool (`rewards.py`) and the release cutter (`release.py`). |
+| `tools/expedition_helper/` | Developer-only: the reward table's tool (`rewards.py`), the combinations' and ratings' (`runes.py`) and the release cutter (`release.py`). |
 | `.github/workflows/expedition-helper-release.yml` | The release build: from a pushed tag to a draft release. |
 
 Build and run:
@@ -407,6 +553,8 @@ npm --prefix apps/expedition-helper run corner-safety                           
 py -3 -m unittest tests.test_expedition_helper_guard                                  # what the app may do, read off its sources
 py -3 -m unittest tests.test_expedition_helper_rewards                                # the reward table's tool
 py -3 -m tools.expedition_helper.rewards check                                        # the shipped reward table
+py -3 -m unittest tests.test_expedition_helper_runes                                  # the combinations' tool, and the verdicts agreed
+py -3 -m tools.expedition_helper.runes check                                          # the shipped combinations and ratings
 py -3 -m unittest tests.test_expedition_helper_release                                # the release cutter and the workflow
 cargo test --manifest-path apps/shared/Cargo.toml --locked --workspace                # ep-prices, ep-net and ep-update, 127.0.0.1 only
 py -3 -m unittest tests.test_app_updates_guard                                        # the shared crates against the four apps' releases
@@ -461,7 +609,7 @@ secrets, the tag and publishing are the owner's:
 
    ```sh
    py -3 -m tools.expedition_helper.release check            # every version agrees; the notes exist
-   py -3 -m tools.expedition_helper.release notes 1.0.0      # the release body, as it will read
+   py -3 -m tools.expedition_helper.release notes 1.0.1      # the release body, as it will read
    py -3 -m tools.expedition_helper.release cut --push       # tag HEAD and push the tag
    ```
 
@@ -486,15 +634,79 @@ already exists, only its assets are replaced.
 
 ## Known limitations
 
-- **Tried in two sessions only**, of an hour and of six and a half minutes, on one
-  PC. A plain `Best`, and the value of more than one of an item, were up in the
-  second one but not photographed. Not tried: turning *Label the combinations* off
-  with a list open. The values were compared with the prices the app had loaded, not
-  with what the items sold for.
-- ***Get prices* and *Check now* were tried once**, with one list of two rows, in one
-  league and within one hour of prices. Not tried in the game: a price request in a
-  later hour or at a start, one that fails, and an automatic update check. Tests hold
-  them, with GGG and GitHub played by the tests.
+- **Tried in four sessions only**, of an hour, of six and a half minutes, of seven and of 82,
+  on one PC. Not tried: turning *Label the combinations* off with a list open. The values were
+  compared with the prices the app had loaded, not with what the items sold for.
+- **The rune labels were tried in two sessions**, both at 2560 × 1440
+  ([research](expedition-helper-research.md) § "Live 4" and § "Live 5"). In the first, a row of
+  `Uncut Skill Gem` said `Rune not read`, because the game writes it without a quantity. 1.0.1
+  reads such rows: in the second, `Verisium Pile` was seen with its rune. There `Skill Level 20:
+  Verisium Manifestations` did not read when its list was opened, all three times. That build was
+  from before the fix for such long rewards, and the fix has not been seen over the game. Which of
+  the verdicts' words were seen is in § "Live 5", under `verdict-words`. On no screenshot of the game:
+  the short words, `Passes on none`, `No other rune`, the box `Every row passes on`, and any
+  other window size. Asked for it, the owner saw no price and no rune name blink; nothing but his
+  eye measured that. What the app reads of the marks was measured on 14 screenshots of open
+  lists, at three window sizes.
+- **A gold frame that the app does not see counts as none.** It is not unsure then, so the row
+  says `Passes on none`, and once the whole list is known and no row has one, the rune labels and
+  the runes in the last list are gone without a word. Only the log's `passes on none` shows it. A
+  list without any gold frame was never seen in the game. So if yours has gold frames, you have
+  scrolled through all of it, and neither the labels nor the last list say anything of runes, look
+  at the log ([Maintenance triggers](#maintenance-triggers)).
+- **One look can go wrong.** Once in the 82 minutes two rows of a list that had read did not read
+  in one look, with `no text` in the log, and read again two seconds later. It was seen in the log
+  only, and the cause is not established.
+- **A changed combination can get a wrong name.** The names are poe2db's list of 2026-12-28.
+  When a patch changes a combination, the checks of
+  [How a rune gets its name](#how-a-rune-gets-its-name) refuse it, unless it has as many runes
+  as before, the same fixed one, and a new rune that no row seen in one look with it speaks
+  against. The checks compare the rows of one look: two rows that were never in view together
+  contradict nothing.
+  Tried on the 14 pictures, with each wrong name in turn: 85 % were refused in all, from
+  every one in one list down to 30 % in a list of three rows
+  ([research](expedition-helper-research.md) § "How a rune gets its name"). The way out is a
+  fresh table ([Maintenance triggers](#maintenance-triggers)).
+- **A refused name can come back** once the app has forgotten the list, for example when you
+  open it again. It then stays until a look shows the contradiction again.
+- **The last list can show a name that was refused at the very end.** It has the list as it
+  last held still. A contradiction seen while it was scrolled, right before it closed, is in
+  the log alone.
+- **A panel seen half drawn.** Whether a look can meet the list before all of it is drawn was
+  not measured. If one does, tiles or marks can be missing in it, and the app refuses names for
+  that. The next looks put it right, unless you scroll before the rune labels came: then
+  `Rune not read` can stay until you open the list again.
+- **The rune names are poe2db's.** The game was seen to use one of the 34, "Fire Rune" for the
+  glyph the app calls `Fire`. Whether it uses the others is not established.
+- **The rune verdicts are a judgement, and they age.** They were not measured in the game. Two of
+  the guides they are based on are older than the game's version 1.0, and some verdicts rest on
+  one guide alone. The app shows neither that nor a date. It does not know your build
+  or what you already carry, and has no setting for either.
+- **A mark that reads unsteadily keeps the rune labels away**, all of them and not only its
+  own. If it never reads alike in two looks in a row there are none for 5 seconds, and then
+  every row says `Rune not read`. The values, `Best` and the status line are untouched
+  ([What a rune label says](#what-a-rune-label-says)). One case is left: a picture that
+  changes in more pixels than the light under the mouse does, such as a gold frame that is
+  drawn or gone in full, takes the value labels away for the length of one read, because the
+  app cannot know before it reads that only a rune changed. In the 14 screenshots no mark was
+  unsure; neither case was seen in the game.
+- **Where `Rune not read` is to be expected.** On a row that says `Can't read this one`; while a
+  list has one it does not get the box `Every row passes on`. On screenshots scaled down to
+  a height of 720 some marks
+  were too faded to be sure of; at 900 none was. Another UI brightness and HDR were not tried:
+  a mark that is unsure there says `Rune not read`, but a gold frame too faint to count says
+  `Passes on none`.
+- **At 1920 × 1080 the rune labels are short**, because two lines have no room beside values
+  in the larger type. `ele` and `leech` are cut short there: the last list has the full words.
+- **The rune labels can lie over a part of the game's words `GAME PAUSED`**, beside the first
+  row: at 1920 × 1080 whatever the width of the value labels, and at 2560 × 1440 while they
+  are the wide ones. That is computed from where the words stand in the screenshots; at
+  2560 × 1440 it was seen so. Clicks go through.
+- ***Get prices* was tried in three sessions and *Check now* in one**, each time in one league
+  and within one hour of prices. One automatic update check ran, when its switch was turned
+  on, and found nothing newer. Not tried in the game: a price request in a later hour or at a
+  start, one that fails, and an automatic update check at a start. Tests hold them, with GGG
+  and GitHub played by the tests.
 - **If the label window is closed from outside, the labels are gone**, and the status
   line says `! Can't show the labels: get_webview_window failed.` It happened once, by
   a mistake in a test; the app did not bring the window back in the 31 seconds before
@@ -508,7 +720,8 @@ already exists, only its assets are replaced.
   2560 × 1440 from 150 % on (computed). At 1920 × 1080 and 100 % such a list gets
   the smaller labels.
 - **A Remnant's own rune bar.** The game can draw it right of the panel, where the
-  labels stand, so a label can cover a part of it. Clicks go through the label.
+  labels stand, so a label can cover a part of it, and with the rune labels more of
+  it. Clicks go through the label.
 - **A gamepad.** The labels step aside for the mouse pointer alone. Whether a row
   chosen with a gamepad opens its tooltip under the labels was not tried.
 - **Window sizes and shapes.** The panel was measured at 2560 × 1440, 1920 × 1080
@@ -529,24 +742,37 @@ already exists, only its assets are replaced.
   with one of its markets missing would get its price from the others, and nothing
   would show it.
 - **Rewards without a price.** Uniques, `Random Currency`, skill and support gems,
-  quest items, and uncut gems that name no level have none, so a list with one of
-  them never has a plain `Best`. They may be the best choice all the same.
-- **`Verisium Pile` is always `Can't read this one`.** The game shows it without a
-  quantity, and the app takes no item without one. It would have no price either
-  way. In the first session three rows of two other lists did not read either, at any
-  opening the log has. What they said was not noted, and whether the OCR misread
+  quest items, uncut gems that name no level, `Verisium Pile` and `Krillson's Bay Key`
+  have none, so a list with one of them never has a plain `Best`. They may be the best
+  choice all the same.
+- **Rows the game writes without a quantity.** An item or quest reward without a price id
+  reads from its name alone, says `No price` / `not in the app's data`, and gets its
+  rune's name. There are nine: the three uncut gems that name no level, `Verisium Pile`,
+  `Krillson's Bay Key` and the four Boons. Only `Uncut Skill Gem` and `Verisium Pile` were
+  seen without a quantity on a screenshot; the two other gems are in the app's log alone, and
+  the key and the Boons were not met. A reward with a price id still needs its quantity,
+  or it is `Can't read this one`. One error is left: if the OCR loses both the `1x` and
+  the `(Level 19)` of an uncut gem, the row reads as the gem without a level. It then says
+  `No price` where there is one, never a wrong price, and names a rune only if the tiles
+  fit that gem's combination.
+- **Three rows that did not read.** In the first session three rows of two lists did not
+  read, at any opening the log has. What they said was not noted, and whether the OCR misread
   them or the app's reward table or row rules turned them away is not established.
-  Since then the log gives a reason for each row that did not read.
+  Since then the log gives a reason for each row that did not read. Version 1.0.0 cut
+  the first letter off a long reward beside five runes, such as `Skill Level 20: Verisium
+  Manifestations`. That may be what kept these three from reading, but nothing shows it. The
+  fix was tried on screenshots only ([research](expedition-helper-research.md) § "OCR").
 - **Rows not seen yet**: a quantity of two digits, a quest reward, a list with one
-  row, and a row of five runes or fewer whose name is too long for the room beside
-  them. The app expects them as the game's own row templates word them; a row that
-  differs is `Can't read this one`.
+  row, and a row of fewer than five runes whose name has no room beside them. After five
+  runes the game was seen to write such a name in smaller letters, on the runes' line; with
+  the gold frame on the last of the five it was not seen. The app expects all of these as the
+  game's own row templates word them; a row that differs is `Can't read this one`.
 - **A row of another height.** Every row seen had one of two heights. From reading
   the code, not from the game: a row of a clearly different height counts as cut off, so it
   gets no label. Unless it is the topmost row in view, the rows below it get none
   either. The app also takes it that rows are still unseen, so `More rows: scroll
   the list` stays while that row is in view, and scrolling does not clear it. No
-  such row was seen; a long name beside five runes or fewer might make one. The log
+  such row was seen; a name longer than those seen so far might make one. The log
   names the height of one it meets in a list that held still, but a log without that
   line does not prove that there was none.
 - **`10 black copies in a row`** came up once in the first session and went by itself two
@@ -592,6 +818,25 @@ already exists, only its assets are replaced.
   with a list open.
 - **New or renamed rewards**: refresh the table ([`rewards-data.md`](rewards-data.md)
   § "Refreshing it"). The sign is `Can't read this one` on a row that reads well.
+- **A patch that changes combinations or adds a rune**: renew the cached page with
+  `py -3 -m tools.expedition_helper.rewards fetch --max-age 0`, since a page younger than 7
+  days is not asked for again without it. Then the rest of refreshing `rewards.json`
+  ([`rewards-data.md`](rewards-data.md) § "Refreshing it"), and
+  `py -3 -m tools.expedition_helper.runes extract`, `check` and `compare`
+  ([`rewards-data.md`](rewards-data.md) § "The combinations"). The sign is `Rune not read` on
+  rows that read well, with `fixed runes that disagree`, `a glyph that contradicts the name`,
+  `another number of tiles than the combination has` or `no combination of this reward and
+  quantity` in the log. Do it after every patch that touches Expedition even without a sign,
+  since not every change shows one ([Known limitations](#known-limitations)).
+- **A patch that changes what runes do, or guides that change their mind**: read the guides
+  again and edit `rune-ratings.json`, with the new dates ([`rewards-data.md`](rewards-data.md)
+  § "The rune ratings"). The app shows no date, so nothing on the screen says that they are old.
+- **A patch that redraws the runes' tiles, the gold frame or the blue corners**: the numbers in
+  `eh-watch`'s `marks.rs`, over new screenshots. The sign is `an unsure gold frame`, `unsure
+  blue corners in the list` or `a row without exactly one fixed tile in the list` in the log.
+  If a patch draws the gold frame in another colour, the log shows none of these. Each row says
+  `Passes on none`, and once the whole list is known the rune labels go. So the sign is a list
+  whose picture has gold frames and whose log has `passes on none` throughout.
 - **A new league**: the default in `eh-app`'s `league.rs`, with Crafting Helper's.
 - **GGG changing the feed**: Crafting Helper's guide lists what to change
   ([Maintenance triggers](../crafting-helper/README.md#maintenance-triggers)); the
@@ -609,6 +854,29 @@ already exists, only its assets are replaced.
   old key cannot install a release signed with the new one.
 
 ## Release notes
+
+### 1.0.1
+
+- New: a second label beside each row says which rune the combination passes on to later
+  monsters, the one in the gold frame, and the app's verdict on it: `take it`, `good to
+  pass on`, `risky`, or `avoid if` and for whom. A rune the app has no verdict on is its name
+  alone.
+- A rune that every row passes on is said once, above the others.
+- The last list in the main window names the runes too, with a reason for each verdict.
+- The verdicts are this project's own judgement, based on player guides read on 2026-12-30 and
+  not measured in the game. The app does not know your build or what you already carry.
+- A rune the app is not sure of says `Rune not read`. It never gets a guessed name. After a game
+  patch that changes combinations a name can still be wrong until the app has a new table.
+- The rune labels need no prices and send nothing: the lists they use are built into the app.
+- Some rewards that never have a price, such as `Uncut Skill Gem` and `Verisium Pile`, said
+  `Can't read this one`, because the game writes them without a quantity. They read now.
+- A long reward beside five runes, such as `Skill Level 20: Verisium Manifestations`, could
+  say `Can't read this one`, because its first letter was cut off. It reads now.
+- Values, `Best` and the other marks are as before.
+- The rune labels were tried in the game for seven minutes and then for 82 minutes of play, where
+  `Verisium Pile` read without a quantity and showed its rune. The change for long rewards beside
+  five runes came after that: it was tried on screenshots only and has not been seen over the
+  game. Not every verdict has been seen there either.
 
 ### 1.0.0
 

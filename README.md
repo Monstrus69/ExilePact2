@@ -191,21 +191,29 @@ choose one at an Expedition Remnant. When the game's list opens, a click-through
 label beside each row gives the reward's value, the price of one times the
 quantity, and the most valuable row is marked: `Best` when every row has a price
 and the whole list was seen, `Highest known` when something is missing. A row
-that has no price says why. It reads the list from the game's window with
-Windows' own OCR: two looks a second at one small spot while no list is open,
-none while the game is not in front. Its window holds the switches, the league and
-the last list in words. Two switches, both off by default, allow it to ask a
-server: *Get prices* asks GGG's public Currency Exchange data (`web.poecdn.com`)
-for one hour's prices when you turn it on and then once at each start, and until
-then the labels say `No price`; *Automatically check for updates* asks GitHub
-whether a newer version is out. That check also runs when you press *Check now*,
-and a signed newer version is installed when you press its button
+that has no price says why. A second label says which rune the row passes on to
+later monsters, and the app's own verdict: take it, good, risky, or avoid it for one
+kind of build. The verdicts are this project's judgement, based on player guides and not
+measured in the game. A rune whose verdict is unsure shows its name alone, and one that
+did not read for sure gets no name.
+It reads the list from the game's window with Windows' own OCR: two looks a second
+at one small spot while no list is open, none while the game is not in front. Its
+window holds the switches, the league and the last list in words. Two switches,
+both off by default, allow it to ask a server: *Get prices* asks GGG's public
+Currency Exchange data (`web.poecdn.com`) for one hour's prices when you turn it
+on and then once at each start, and until then the labels say `No price`;
+*Automatically check for updates* asks GitHub whether a newer version is out. That
+check also runs when you press *Check now*, and a signed newer version is
+installed when you press its button
 ([`docs/app-updates.md`](docs/app-updates.md)); otherwise the app makes no network
 request. (WebView2, Microsoft's runtime that draws its windows, connects on its
 own: see the guide's Known limitations.) It sends the game nothing and reads no
-game memory. It was tried in the game in two sessions, both on 2026-12-29: an hour
+game memory. It was tried in the game in four sessions: on 2026-12-29 an hour
 with the labels, before the two switches were built, and a few minutes with *Get
-prices* and *Check now*.
+prices* and *Check now*; on 2026-12-30 seven minutes with the rune labels, and then 82
+minutes of play. In the last one a reward that the game writes without a quantity read, which
+it had not before, and a long reward beside five runes did not. 1.0.1 reads that one now, on
+the screenshots tried; over the game that has not been seen, nor has every verdict.
 
 - Guide (what the labels mean, what a look costs, privacy, known limitations,
   release notes):
@@ -239,8 +247,8 @@ npm --prefix apps/expedition-helper run release
 | `tools/waystone_roller/` | Developer-only: the release cutter and the poe2db Waystones data tool. |
 | `apps/crafting-helper/` | The crafting helper: the app logic, the item text parser, the crafting engine and the screen watch as Rust crates (the screen watch takes the quest tracker's `qt-screen` and `qt-capture` by path), the Tauri glue, the Svelte UI, the blueprints and the modifier data. |
 | `tools/crafting_helper/` | Developer-only: the poe2db modifier data extractor (`poe2db.py`, which also prints what a refresh changed), the trade stat mapper (`trade_stats.py`, which writes `data/trade-stats.json`), the slot model (`slot_model.py`, a stdlib model of how crafting routes use an item's free slots, checked against the engine's case file), the price tools (`price_ids.py`, which writes `data/price-ids.json`, the item ids GGG's exchange data names; `price_feed.py`, a one-request probe of that data; `cost_model.py`, a stdlib model of a price and a route's cost, checked against the engine's case files), the weight comparison (`coe2_weights.py`, offline: poe2db's spawn weights beside a hand-saved snapshot of Craft of Exile 2's data, tier by tier, writing `docs/crafting-helper/weight-comparison.md` and checking the shipped weights against it), and the release cutter (`release.py`). |
-| `apps/expedition-helper/` | The expedition helper: the rules from a row's text to a value, the reader of the game's list and the app logic as Rust crates (the reader takes the quest tracker's `qt-screen` by path, the glue its `qt-capture`), the Tauri glue, the Svelte UI and the reward table. |
-| `tools/expedition_helper/` | Developer-only: the reward table's tool (`rewards.py`, which writes `data/rewards.json` from poe2db) and the release cutter (`release.py`). |
+| `apps/expedition-helper/` | The expedition helper: the rules from a row's text to a value, the reader of the game's list and the app logic as Rust crates (the reader takes the quest tracker's `qt-screen` by path, the glue its `qt-capture`), the Tauri glue, the Svelte UI, the reward table, the runes of each combination and the rune ratings. |
+| `tools/expedition_helper/` | Developer-only: the reward table's tool (`rewards.py`, which writes `data/rewards.json` from poe2db), the combinations' (`runes.py`, which writes `data/combinations.json` from the same cached page and checks the hand-written `data/rune-ratings.json`) and the release cutter (`release.py`). |
 | `apps/shared/` | The code the apps share, a Cargo workspace of its own: `ep-net`, the only network code; `ep-update`, the check, the install and the signature check, for all four; and `ep-prices`, the rule from one hour of GGG's exchange data to a price, for the crafting helper and the expedition helper ([`docs/app-updates.md`](docs/app-updates.md)). |
 | `.github/workflows/` | The four release builds (the quest tracker's, the waystone roller's, the crafting helper's and the expedition helper's), and the opt-in AI review. |
 | `docs/quest-tracker/` | The quest tracker's guide, research note and design. |

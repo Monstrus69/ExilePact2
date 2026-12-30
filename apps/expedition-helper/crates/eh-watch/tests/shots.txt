@@ -1,4 +1,5 @@
-# The owner's screenshots of 2026-12-28 (Live procedure 1), cut to the game's
+# The owner's screenshots of 2026-12-28 (Live procedure 1) and seven more of
+# 2026-12-29 and 2026-12-30 (runes-short to carried-two), cut to the game's
 # client, read by tests/shots.rs from the folder EH_SHOTS names. The images are
 # never committed; this file holds their names, places measured on the pixels
 # and the rows' transcribed text, so that a test without the images can use the
@@ -8,6 +9,10 @@
 #   panel   left top right bottom       the panel, its uneven right edge included
 #   list    left top right bottom       around the rows and the scrollbar
 #   hidden  above below                 whether the list has rows it does not show
+#   fixed   slot                        the runes with blue corners, in all rows
+#   gold    slot [slot]                 the runes in a gold frame, in each row
+#                                       long enough to have that slot
+#   runes   count for each whole row    top to bottom
 #   row     left top right bottom  whole|cut  text
 #   tooltip left top right bottom       of the row under the mouse
 #
@@ -27,11 +32,20 @@
 #         many-rows-top, windowed and ultrawide cut, for the 3 px of border it
 #         lacks. Its runes and its text are whole, and so it is whole here.
 # text:   as transcribed from the picture; `-` where no name shows.
+# slots:  counted from 1, the marks as seen in the picture. The Tome has none.
+# runes:  the length of the reward's combination in poe2db's list (read
+#         2026-12-28), and as many tiles stand in the picture.
+#
+# The app's own labels stand beside the panel in the seven later shots, outside
+# of what the reader copies.
 
 shot    few-rows.png  open  2560 1440
 panel   0 44 794 1039
 list    68 203 723 633
 hidden  no no
+fixed   2
+gold    3
+runes   4 4 3 3 3 3 3
 row     68 203 723 255  whole  1x Swift Alloy
 row     68 266 723 318  whole  1x Cyclonic Alloy
 row     68 329 723 381  whole  1x Orb of Alchemy
@@ -44,6 +58,9 @@ shot    many-rows-top.png  open  2560 1440
 panel   0 44 794 1039
 list    68 198 751 918
 hidden  no yes
+fixed   2
+gold    1
+runes   8 8 7 7 6 5 5 4
 row     68 203 723 300  whole  1x The Runefather's Alloy
 row     68 311 723 408  whole  1x The Runebinder's Alloy
 row     68 419 723 516  whole  1x Transcendent Alloy
@@ -57,6 +74,9 @@ shot    many-rows-middle.png  open  2560 1440
 panel   0 44 794 1039
 list    68 198 751 918
 hidden  yes yes
+fixed   2
+gold    1
+runes   7 7 6 5 5 4 4 3
 row     68 198 723 229  cut    1x The Runebinder's Alloy
 row     68 240 723 337  whole  1x Transcendent Alloy
 row     68 348 723 445  whole  1x Celestial Alloy
@@ -72,6 +92,9 @@ shot    many-rows-bottom.png  open  2560 1440
 panel   0 44 794 1039
 list    68 198 751 918
 hidden  yes no
+fixed   2
+gold    1
+runes   6 5 5 4 4 3 3 3 3 3
 row     68 198 723 237  cut    1x Celestial Alloy
 row     68 248 723 345  whole  1x Sovereign Alloy
 row     68 356 723 408  whole  1x Mystic Alloy
@@ -88,6 +111,9 @@ shot    hovered.png  open  2560 1440
 panel   0 44 794 1039
 list    68 198 751 918
 hidden  yes no
+fixed   2
+gold    1
+runes   6 5 5 4 4 3 3 3 3 3
 row     68 198 723 237  cut    1x Celestial Alloy
 row     68 248 723 345  whole  1x Sovereign Alloy
 row     68 356 723 408  whole  1x Mystic Alloy
@@ -105,6 +131,9 @@ shot    windowed.png  open  1920 1080
 panel   0 33 596 779
 list    51 149 563 689
 hidden  no yes
+fixed   2
+gold    1
+runes   8 8 7 7 6 5 5 4
 row     51 153 542 226  whole  1x The Runefather's Alloy
 row     51 234 542 307  whole  1x The Runebinder's Alloy
 row     51 315 542 388  whole  1x Transcendent Alloy
@@ -118,6 +147,9 @@ shot    ultrawide.png  open  3440 1417
 panel   20 43 801 1022
 list    87 195 759 903
 hidden  no yes
+fixed   2
+gold    1
+runes   8 8 7 7 6 5 5 4
 row     87 200 731 295  whole  1x The Runefather's Alloy
 row     87 306 731 401  whole  1x The Runebinder's Alloy
 row     87 412 731 508  whole  1x Transcendent Alloy
@@ -127,9 +159,120 @@ row     87 731 731 782  whole  1x Mystic Alloy
 row     87 793 731 844  whole  1x Prismatic Alloy
 row     87 855 731 903  whole  1x Swift Alloy
 
+shot    runes-short.png  open  2560 1440
+panel   0 44 794 1039
+list    68 203 723 633
+hidden  no no
+fixed   1
+gold    2
+runes   4 4 4 4 2 2 2
+row     68 203 723 255  whole  1x Ancient Rune of Witchcraft
+row     68 266 723 318  whole  1x Rune of Reach
+row     68 329 723 381  whole  1x Rune of Foundations
+row     68 392 723 444  whole  1x Rune of Renown
+row     68 455 723 507  whole  1x Lesser Ward Rune
+row     68 518 723 570  whole  1x Lesser Mind Rune
+row     68 581 723 633  whole  1x Artificer's Orb
+
+shot    gems-top.png  open  2560 1440
+panel   0 44 794 1039
+list    68 198 751 918
+hidden  no yes
+fixed   2
+gold    4
+runes   6 6 6 6 6 6 5
+row     68 203 723 300  whole  Skill Level 20: Rain of Blades
+row     68 311 723 408  whole  Skill Level 20: Wardbound Minions
+row     68 419 723 516  whole  Skill Level 20: Voltaic Barrier
+row     68 527 723 624  whole  Skill Level 20: Hollow Shell
+row     68 635 723 732  whole  Skill Level 20: Explosive Transmutation
+row     68 743 723 840  whole  Skill Level 20: Animus Splinters
+row     68 851 723 903  whole  1x Saqawal's Rune of Memory
+row     68 914 723 918  cut    -
+
+shot    gems-hovered.png  open  2560 1440
+panel   0 44 794 1039
+list    68 198 751 918
+hidden  no yes
+fixed   2
+gold    4
+runes   6 6 6 6 6 6 5
+row     68 203 723 300  whole  Skill Level 20: Rain of Blades
+row     68 311 723 408  whole  Skill Level 20: Wardbound Minions
+row     68 419 723 516  whole  Skill Level 20: Voltaic Barrier
+row     68 527 723 624  whole  Skill Level 20: Hollow Shell
+row     68 635 723 732  whole  Skill Level 20: Explosive Transmutation
+row     68 743 723 840  whole  Skill Level 20: Animus Splinters
+row     68 851 723 903  whole  1x Saqawal's Rune of Memory
+row     68 914 723 918  cut    -
+tooltip 775 709 1368 1045
+
+shot    gems-bottom.png  open  2560 1440
+panel   0 44 794 1039
+list    68 198 751 918
+hidden  yes no
+fixed   2
+gold    4
+runes   5 3 3 3 3 3 3 3 3 3 3
+row     68 198 723 220  cut    1x Saqawal's Rune of the Sky
+row     68 231 723 283  whole  1x Saqawal's Rune of Erosion
+row     68 294 723 346  whole  Verisium Pile
+row     68 357 723 409  whole  Skill: Rain of Blades
+row     68 420 723 472  whole  Support: Runic Infusion
+row     68 483 723 535  whole  Support: Runic Extraction
+row     68 546 723 598  whole  Support: Fist Of Kalguur
+row     68 609 723 661  whole  Skill: Wardbound Minions
+row     68 672 723 724  whole  Skill: Voltaic Barrier
+row     68 735 723 787  whole  Skill: Hollow Shell
+row     68 798 723 850  whole  Skill: Explosive Transmutation
+row     68 861 723 913  whole  Skill: Animus Splinters
+
+shot    carried-one.png  open  2560 1440
+panel   0 44 794 1039
+list    68 203 723 381
+hidden  no no
+fixed   3
+gold    4
+runes   5 5 5
+row     68 203 723 255  whole  1x Perfect Orb of Transmutation
+row     68 266 723 318  whole  1x Perfect Orb of Augmentation
+row     68 329 723 381  whole  1x Masterwork Rune
+
+shot    carried-fixed.png  open  2560 1440
+panel   0 44 794 1039
+list    68 203 723 381
+hidden  no no
+fixed   2
+gold    2
+runes   3 3 3
+row     68 203 723 255  whole  1x Lesser Jeweller's Orb
+row     68 266 723 318  whole  3x Regal Orb
+row     68 329 723 381  whole  2x Exalted Orb
+
+shot    carried-two.png  open  2560 1440
+panel   0 44 794 1039
+list    68 198 751 918
+hidden  no yes
+fixed   1
+gold    1 2
+runes   5 5 5 5 5 5 3 3 3 3 3
+row     68 203 723 255  whole  Skill Level 20: Conductive Runes
+row     68 266 723 318  whole  Skill Level 20: Repulsion
+row     68 329 723 381  whole  Skill Level 20: Frostflame Nova
+row     68 392 723 444  whole  Skill Level 20: Fragments Of The Past
+row     68 455 723 507  whole  Skill Level 20: Eternal March
+row     68 518 723 570  whole  Skill Level 20: Detonate Living
+row     68 581 723 633  whole  Verisium Pile
+row     68 644 723 696  whole  Support: Concussive Runes
+row     68 707 723 759  whole  Skill: Conductive Runes
+row     68 770 723 822  whole  Skill: Repulsion
+row     68 833 723 885  whole  Skill: Frostflame Nova
+row     68 896 723 918  cut    Skill: Fragments Of The Past
+
 shot    tome.png  tome  2560 1440
 list    68 198 751 918
 hidden  no yes
+runes   9 8 8 8 7 6
 row     68 203 723 300  whole  3x Perfect Exalted Orb
 row     68 311 723 408  whole  3x Perfect Regal Orb
 row     68 419 723 516  whole  3x Perfect Orb of Transmutation

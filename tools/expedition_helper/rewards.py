@@ -49,7 +49,9 @@ its trades against the three quote currencies, so a reward that traded only
 against something else is named: it has trades and no price.
 
 The file keeps names, identifiers, addresses and dates, and nothing else of a
-page: no runes, no pictures, no prices (AGENTS.md § "Legal").
+page: no pictures, no prices (AGENTS.md § "Legal"). The runes of each
+combination are a file of their own, which `runes.py` writes from the same
+page, by the names made here.
 """
 from __future__ import annotations
 
@@ -110,6 +112,13 @@ UNLINKED = {
     "Uncut Spirit Gem": (ITEM, WHY_NO_LEVEL),
     "Uncut Support Gem": (ITEM, WHY_NO_LEVEL),
 }
+# The rewards taken to be worded without a quantity: these kinds (a rule of the app too, `eh-core`'s `row.rs`,
+# seen in screenshots for gems and in one session's log for uniques), and one item, seen in screenshots.
+# For `Random Currency` it is the app's assumption: nobody has seen the row, and poe2db writes `5x`. If it is
+# wrong, a row that shows a number says `Rune not read`. `Uncut Skill Gem` was seen without one too (2026-12-30) and
+# is not here: it keeps its 1, and the app finds the one combination of a row without a quantity by itself.
+WORDED_WITHOUT = frozenset({GEM, UNIQUE, RANDOM})
+ALONE = frozenset({"Verisium Pile"})
 # Items poe2db writes a level beside although the item has none; the level is dropped.
 STRAY_LEVEL = frozenset({"Greater Exalted Orb"})
 
@@ -126,8 +135,9 @@ _LEVEL_RE = re.compile(r"\(Level (\d+)\)$")
 _LAST_NUMBER_RE = re.compile(r"(\d+)$")
 
 # One combination of the list page: its whole text, the kind tab it stands in, and, when it links an
-# item, the link's text, page and class and the text after the link.
-Combination = namedtuple("Combination", "text tab item slug css after")
+# item, the link's text, page and class and the text after the link. `tiles` are its runes in order, each
+# as the page its picture links and the picture's title; only `runes.py` reads them.
+Combination = namedtuple("Combination", "text tab item slug css after tiles")
 OwnItem = namedtuple("OwnItem", "id item_class")
 
 
@@ -140,22 +150,29 @@ def default_cache_dir() -> Path:
 # The combinations page
 
 def _entries(tab) -> list:
-    """The element that names the reward, for every combination of one tab."""
+    """(the element that names the reward, the combination's tiles), for every combination of one tab."""
     found = []
     for box in tab.find_all(cls="flex-grow-1"):
         head = box.find(cls="justify-content-between")
         span = head.find("span") if head is not None else None
         if span is None or not span.text():
             raise ExtractError("%s: a combination of tab %s names no reward" % (LIST_SLUG, tab.attrs.get("id")))
-        found.append(span)
+        named = {id(a) for a in head.find_all("a")}
+        tiles = []
+        for a in box.find_all("a"):
+            if id(a) not in named:
+                picture = a.find("img")
+                title = "" if picture is None else picture.attrs.get("data-bs-title", "")
+                tiles.append((a.attrs.get("href", ""), title.strip()))
+        found.append((span, tuple(tiles)))
     return found
 
 
-def _combination(span, tab: str) -> Combination:
+def _combination(span, tiles: tuple, tab: str) -> Combination:
     text = " ".join(span.text().split())
     links = [a for a in span.find_all("a") if a.text()]
     if not links:
-        return Combination(text, tab, None, None, None, None)
+        return Combination(text, tab, None, None, None, None, tiles)
     item = " ".join(links[0].text().split())
     if len(links) > 1 or not text.startswith(item):
         raise ExtractError("%s: %r does not start with its one item link" % (LIST_SLUG, text))
@@ -163,7 +180,8 @@ def _combination(span, tab: str) -> Combination:
     match = _SLUG_RE.match(href)
     if not match or match.group(1).strip(".") == "":
         raise ExtractError("%s: %r links %r, which is not one page of the site" % (LIST_SLUG, text, href))
-    return Combination(text, tab, item, match.group(1), links[0].attrs.get("class", ""), text[len(item):].strip())
+    return Combination(text, tab, item, match.group(1), links[0].attrs.get("class", ""), text[len(item):].strip(),
+                       tiles)
 
 
 def parse_list(html: str) -> list[Combination]:
@@ -173,8 +191,8 @@ def parse_list(html: str) -> list[Combination]:
     missing = [name for name in (ALL_TAB,) + KIND_TABS if name not in tabs]
     if missing:
         raise ExtractError("%s: no tab %s" % (LIST_SLUG, ", ".join(missing)))
-    found = [_combination(span, name) for name in KIND_TABS for span in _entries(tabs[name])]
-    every = sorted(" ".join(span.text().split()) for span in _entries(tabs[ALL_TAB]))
+    found = [_combination(span, tiles, name) for name in KIND_TABS for span, tiles in _entries(tabs[name])]
+    every = sorted(" ".join(span.text().split()) for span, _ in _entries(tabs[ALL_TAB]))
     if not found or every != sorted(c.text for c in found):
         raise ExtractError("%s: the tabs %s and the tab %s do not hold the same combinations"
                            % (LIST_SLUG, ", ".join(KIND_TABS), ALL_TAB))
@@ -350,20 +368,41 @@ def _linked_row(combination: Combination, cache: Path, pages: dict, known: dict,
     return _row(title, kind, None, url, record["fetched"], WHY_NOT_IN_HOUR % "a skill gem")
 
 
-def build(cache: Path, known: dict[str, tuple[str, str]]) -> tuple[dict, set[str]]:
-    """(rewards.json from the cached pages, the gems' and quest items' own ids it leaves out)."""
+def quantity(combination: Combination, row: dict) -> int | None:
+    """How many of the reward the combination gives; None for a reward the game words without a number."""
+    if row["kind"] in WORDED_WITHOUT or row["name"] in ALONE:
+        return None
+    if combination.slug is not None:
+        count = _AFTER_RE.match(combination.after).group(2)
+        return 1 if count is None else int(count)
+    counted = _QUANTITY_RE.search(combination.text)
+    return 1 if counted is None else int(re.search(r"\d+", counted.group()).group())
+
+
+def rewarded(cache: Path, known: dict[str, tuple[str, str]]) -> tuple[str, list[tuple[Combination, dict]], set[str]]:
+    """(the day the cached combinations page was fetched, every combination of it with the row of its reward,
+    the gems' and quest items' own ids the rows leave out)."""
     cache = Path(cache)
     pages = poe2db._load_index(cache)["pages"]
     record = pages.get(LIST_SLUG)
     if not _have(record, cache) or record["status"] != 200:
         raise ToolError("no cached page %s in %s; run `fetch`" % (LIST_SLUG, cache))
     unlisted: set[str] = set()
-    rows: dict[str, dict] = {}
+    pairs = []
     for combination in parse_list(poe2db._cached(cache, record)):
         if combination.slug is None:
             row = _unlinked_row(combination, record["fetched"])
         else:
             row = _linked_row(combination, cache, pages, known, unlisted)
+        pairs.append((combination, row))
+    return record["fetched"], pairs, unlisted
+
+
+def build(cache: Path, known: dict[str, tuple[str, str]]) -> tuple[dict, set[str]]:
+    """(rewards.json from the cached pages, the gems' and quest items' own ids it leaves out)."""
+    _, pairs, unlisted = rewarded(cache, known)
+    rows: dict[str, dict] = {}
+    for _, row in pairs:
         if rows.setdefault(row["name"], row) != row:
             raise ExtractError("%s: two different rewards are named %r" % (LIST_SLUG, row["name"]))
     ordered = sorted(rows.values(), key=_sort_key)
@@ -504,6 +543,15 @@ def _without_folder(item_id: str) -> str:
 # --------------------------------------------------------------------------
 # Extract, check, coverage
 
+def write_data(path: Path, data: dict) -> None:
+    """Write a data file whole or not at all."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(poe2db.dumps(data))
+    os.replace(tmp, path)
+
+
 def extract(cache: Path, market: Path, price_ids: Path | None = None, out_file: Path | None = None, out=None) -> dict:
     """Write rewards.json from the cache. Returns the data as written."""
     out = out or sys.stdout
@@ -518,11 +566,7 @@ def extract(cache: Path, market: Path, price_ids: Path | None = None, out_file: 
     problems = check_data(data)
     if problems:
         raise ExtractError("the table breaks the file rules, nothing written: " + "; ".join(problems[:8]))
-    out_file.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out_file.with_name(out_file.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(poe2db.dumps(data))
-    os.replace(tmp, out_file)
+    write_data(out_file, data)
     for row in data["rows"]:
         if row["base_item"] is None:
             print("no id for %s: %s" % (row["name"], row["why"]), file=out)

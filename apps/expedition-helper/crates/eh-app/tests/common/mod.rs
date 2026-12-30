@@ -17,7 +17,8 @@ use std::time::{Duration, Instant};
 use eh_app::eh_core::Rewards;
 use eh_app::eh_watch::scripted::{ScriptedReader, SAMPLE_AREAS};
 use eh_app::eh_watch::{
-    Image, List, ListRead, ListReader, PanelReader, PixelLine, PixelRect, Row, Unseen,
+    Image, List, ListRead, ListReader, Look, Looks, Mark, PanelReader, PixelLine, PixelRect, Row,
+    Tile, Unseen,
 };
 use eh_app::ep_update::{AppSettingsView, UpdateConfig, UpdateState};
 use eh_app::watch::LOOK_EVERY;
@@ -647,6 +648,26 @@ impl Game {
         up
     }
 
+    /// Opens this list, its rows with these runes ([`with_runes`]), and looks
+    /// until it settled.
+    pub fn settle_on_runes(&mut self, rows: &[(&str, &str)], ends: (Unseen, Unseen)) {
+        self.settle_on(runes_list(rows, ends));
+    }
+
+    /// The words of the rune labels and of the box above them, top to bottom.
+    pub fn rune_labels(&self) -> Vec<String> {
+        assert!(self.up());
+        let line = |l: &eh_app::view::LabelLine| -> String {
+            l.parts.iter().map(|p| p.text.as_str()).collect()
+        };
+        let labels = self.view().labels.unwrap();
+        let words = |r: &eh_app::view::RuneLabelView| {
+            let lines: Vec<String> = r.lines.iter().map(line).collect();
+            lines.join(" / ")
+        };
+        labels.runes.iter().map(words).collect()
+    }
+
     /// The tag and the words of each label and of the note, top to bottom.
     pub fn labels(&self) -> Vec<String> {
         assert!(self.up());
@@ -676,16 +697,61 @@ pub fn list(rows: &[&str], (above, below): (Unseen, Unseen)) -> ListRead {
             rect: PixelRect::new(LIST.left, top, LIST.right - 10, top + 40),
             whole: true,
             text: (!text.is_empty()).then(|| text.to_string()),
+            tiles: vec![],
         }
     };
     ListRead::List(List {
         panel: PANEL,
         list: LIST,
         rows: rows.iter().enumerate().map(row).collect(),
+        looks: Looks::default(),
         odd: vec![],
         above,
         below,
     })
+}
+
+/// A list as [`list`]'s, each row with its text and its runes.
+pub fn runes_list(rows: &[(&str, &str)], ends: (Unseen, Unseen)) -> ListRead {
+    let texts: Vec<&str> = rows.iter().map(|r| r.0).collect();
+    let runes: Vec<&str> = rows.iter().map(|r| r.1).collect();
+    with_runes(list(&texts, ends), &runes)
+}
+
+/// `read` with these runes in its rows, as the reader tells of a picture that
+/// shows them: `Adaptive Death Sky~ Oath* Celestial`. A rune is written as the
+/// glyph it is, whatever the app's table says; behind it `*` is the gold frame,
+/// `~` the blue corners, and `*?` and `~?` are marks the reader is unsure of.
+pub fn with_runes(read: ListRead, runes: &[&str]) -> ListRead {
+    let ListRead::List(mut list) = read else {
+        panic!("no list to put runes in");
+    };
+    assert_eq!(list.rows.len(), runes.len());
+    let glyphs = runes.iter().map(|r| r.split_whitespace().collect());
+    let glyphs: Vec<Vec<&str>> = glyphs.collect();
+    let mark = |glyph: &str, mark: char| match glyph.split_once(mark) {
+        None => Mark::No,
+        Some((_, rest)) if rest.starts_with('?') => Mark::Unsure,
+        Some(_) => Mark::Yes,
+    };
+    for (row, glyphs) in list.rows.iter_mut().zip(&glyphs) {
+        let tile = |glyph: &&str| Tile {
+            gold: mark(glyph, '*'),
+            blue: mark(glyph, '~'),
+        };
+        row.tiles = glyphs.iter().map(tile).collect();
+    }
+    let counts: Vec<usize> = glyphs.iter().map(Vec::len).collect();
+    list.looks = Looks::of(&counts, |a, b| {
+        let name = |at: eh_app::eh_watch::TileAt| {
+            glyphs[at.row][at.tile].trim_end_matches(['*', '~', '?'])
+        };
+        match name(a) == name(b) {
+            true => Look::Alike,
+            false => Look::Different,
+        }
+    });
+    ListRead::List(list)
 }
 
 /// 400 Exalted Orbs for a Divine Orb, 9 for a Swift Alloy, 22.5 for a Runic

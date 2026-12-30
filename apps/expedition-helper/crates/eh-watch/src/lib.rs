@@ -2,7 +2,7 @@
 //! list of Runeshape combinations in a copy of the game's window, and what it
 //! answers. Pure: no capture, no thread, no clock.
 //!
-//! Four questions ([`ListReader`]):
+//! Five questions ([`ListReader`]):
 //!
 //! 1. **Which area to copy**, from the client's size alone: a small one that
 //!    tells whether the list is open, and the list's own. None for a size the
@@ -12,10 +12,16 @@
 //!    is given: no list there ([`ListRead::NoList`], an answer of its own and
 //!    not a list without rows), or the panel's box, the list's box with its
 //!    scrollbar, the rows top to bottom and whether rows are hidden above and
-//!    below ([`List`]).
+//!    below ([`List`]). Of each whole row also the tiles of its runes: which have
+//!    the gold frame, which the blue corners, and which look alike ([`Tile`],
+//!    [`Looks`]). It names no rune.
 //! 4. **Is this the same picture of the list** as an earlier copy. The
 //!    reader's answer, not a comparison of every pixel: the row under the
-//!    mouse changes shade.
+//!    mouse changes shade. A mark on a rune that reads otherwise makes another
+//!    picture.
+//! 5. **Are these the same rows**, whatever their marks. Rewards that were read
+//!    in the one copy are then the other's too, and only the marks have to be
+//!    looked at.
 //!
 //! Every box in an answer is in the client's own pixels, 0,0 at its top left,
 //! wherever the copied area lies in it.
@@ -37,11 +43,15 @@ pub use qt_screen::{BackendError, Image, PixelLine, PixelRect};
 
 mod check;
 mod layout;
+mod marks;
 mod reader;
 mod rows;
 pub mod scripted;
+mod tiles;
 
+pub use marks::{measured, Measured, Shares};
 pub use reader::PanelReader;
+pub use tiles::{Look, Looks, Mark, Tile, TileAt};
 
 /// The size of the game's client area, in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -95,6 +105,10 @@ pub struct Row {
     /// [`PanelReader`] always `None` for a cut row, whose rest can read like
     /// another reward's name. Private: see the module's own notes.
     pub text: Option<String>,
+    /// The runes' tiles, left to right, with the marks on them. None in a cut
+    /// row, whose tiles may be cut too, and none in a whole one whose tiles the
+    /// reader did not find.
+    pub tiles: Vec<Tile>,
 }
 
 impl fmt::Debug for Row {
@@ -104,6 +118,7 @@ impl fmt::Debug for Row {
             .field("rect", &self.rect)
             .field("whole", &self.whole)
             .field("text", &text.map(|n| format!("<{n} chars>")))
+            .field("tiles", &self.tiles)
             .finish()
     }
 }
@@ -134,6 +149,8 @@ pub struct List {
     /// Top to bottom, whole and cut. May be empty: a panel that is there and
     /// in which no row was found.
     pub rows: Vec<Row>,
+    /// Which of the rows' tiles look alike, all of this one copy.
+    pub looks: Looks,
     /// Of the rows that are not whole, the ones that no edge cuts, top to
     /// bottom. They are among [`List::rows`] as cut ones all the same. A panel
     /// without one whole row is no list and says nothing of them.
@@ -174,10 +191,16 @@ pub trait ListReader: Send {
 
     /// Whether `now` shows the list as `before` did, both copies of
     /// [`Areas::list`]: the same rows in the same places, whatever the mouse
-    /// lights up, and the same scrollbar. One that came or moved makes it
-    /// another picture: the app reads a list again only when this says so, and
-    /// its scrollbar tells whether rows are hidden.
+    /// lights up, the same marks on their runes, and the same scrollbar. One
+    /// that came or moved makes it another picture: the app looks at a list
+    /// again only when this says so, the gold frame tells which rune a row
+    /// passes on, and the scrollbar whether rows are hidden.
     fn same_list(&mut self, client: ClientSize, before: &Image, now: &Image) -> bool;
+
+    /// The same question without the marks: the same rows in the same places
+    /// and the same scrollbar, so the same rewards. A yes to
+    /// [`ListReader::same_list`] is one here, too.
+    fn same_rows(&mut self, client: ClientSize, before: &Image, now: &Image) -> bool;
 }
 
 #[cfg(test)]
@@ -190,11 +213,13 @@ mod tests {
             rect: PixelRect::new(10, 20, 300, 60),
             whole: true,
             text: Some("2x Runic Alloy".to_string()),
+            tiles: vec![],
         };
         let list = ListRead::List(List {
             panel: PixelRect::new(0, 0, 320, 400),
             list: PixelRect::new(10, 20, 310, 380),
             rows: vec![row.clone(), Row { text: None, ..row }],
+            looks: Looks::default(),
             odd: vec![],
             above: Unseen::No,
             below: Unseen::Unknown,

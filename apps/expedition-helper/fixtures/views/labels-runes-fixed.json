@@ -1,0 +1,350 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "prices_on": true,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast",
+    "HC Conquerors of Wraeclast",
+    "Standard"
+  ],
+  "prices": {
+    "text": "Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.",
+    "warning": false
+  },
+  "status": {
+    "text": "5 labels beside the list; they step aside for the mouse.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "Best: 1x Greater Regal Orb, 16 Exalted.",
+      "warning": false
+    },
+    "because": null,
+    "rows": [
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Ancient Rune of Blades",
+          "warning": false
+        },
+        "value": "11 Exalted",
+        "detail": null,
+        "runes": [
+          "Rage"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Chilling Flux",
+          "warning": false
+        },
+        "value": "2.5 Exalted",
+        "detail": null,
+        "runes": [
+          "Death: good to pass on"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Rune of Foundations",
+          "warning": false
+        },
+        "value": "7 Exalted",
+        "detail": null,
+        "runes": [
+          "Protective: avoid if ranged"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Iron Rune",
+          "warning": false
+        },
+        "value": "0.4 Exalted",
+        "detail": null,
+        "runes": [
+          "No other rune"
+        ]
+      },
+      {
+        "tag": {
+          "text": "Best",
+          "plate": "filled"
+        },
+        "reward": {
+          "text": "1x Greater Regal Orb",
+          "warning": false
+        },
+        "value": "16 Exalted",
+        "detail": null,
+        "runes": [
+          "Moon: risky"
+        ]
+      }
+    ],
+    "runes": {
+      "every_row": "Every row passes on Cyclonic.",
+      "reasons": [
+        "Death, good to pass on. Worth it with care: slain monsters may merge into stronger ones.",
+        "Protective, avoid if ranged. Its monsters may raise shields that a ranged character has to step inside of.",
+        "Moon, risky. A danger in the arena that you may have to walk around."
+      ]
+    }
+  },
+  "labels": {
+    "scale_percent": 100,
+    "type_size": "full",
+    "window": {
+      "left": 796,
+      "top": 161,
+      "width": 262,
+      "height": 343
+    },
+    "items": [
+      {
+        "left": 6,
+        "top": 54,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "11 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 117,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "2.5 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 180,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "7 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 243,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "0.4 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 297,
+        "width": 96,
+        "height": 46,
+        "notch": {
+          "depth": 6,
+          "at": 23
+        },
+        "tag": {
+          "text": "Best",
+          "plate": "filled"
+        },
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "16 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "runes": [
+      {
+        "left": 106,
+        "top": 0,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Every row passes on",
+                "tone": "aside"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Cyclonic",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 54,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Rage",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 108,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Death",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "good to pass on",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 171,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Protective",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "avoid if ranged",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 243,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No other rune",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 297,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Moon",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "risky",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

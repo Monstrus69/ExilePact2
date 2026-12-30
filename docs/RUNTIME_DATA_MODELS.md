@@ -1242,9 +1242,11 @@ game" and "Live 5: tiers without a craft".
 
 The list that an Expedition Remnant opens, and the hideout's Runeshape Tome,
 which draws the same rows. "Measured" is read off the pixels of the owner's
-screenshots: 14 of 2026-12-28, at 2560 x 1440, 1920 x 1080 and 3440 x 1417, and
-seven of 2026-12-29, which add 3440 x 1440 and the rows of runes and gems. Lengths
-are pixels of a client 1440 high, from the left edge of the game's picture. How
+screenshots: 14 of 2026-12-28, at 2560 x 1440, 1920 x 1080 and 3440 x 1417,
+seven of 2026-12-29, which add 3440 x 1440 and the rows of runes and gems, and three of
+2026-12-30, which add marks on the runes. Three more of that day are named where they are used:
+two from § "Live 4" of the document below, and `gem-level-unread.png`, which is from its
+§ "Live 5" and described in its § "OCR". Lengths are pixels of a client 1440 high, from the left edge of the game's picture. How
 each was read, the margins and the tests:
 [`expedition-helper/expedition-helper-research.md`](expedition-helper/expedition-helper-research.md)
 § "The Runeshape Combinations panel".
@@ -1261,24 +1263,67 @@ each was read, the margins and the tests:
   The first row of a list at its start is at 203; the last one of a list at its
   end stops at 912. Two heights were seen:
   - *Low*, 52 high and the next row 63 on, the reward beside the runes: every row
-    seen with two to five runes, rewards 146 to 338 wide.
+    seen with two to five runes, rewards 146 to 374 wide.
   - *High*, 97 high and the next row 108 on, the reward on a line below the runes:
     every row seen with six to nine, rewards 183 to 435 wide. With six and seven
     runes it stood below even where it would have fitted beside them.
 
   The number of runes fits all 45 different rows seen. The width left beside them
   does not: a reward after five runes stayed on their line with 45 to spare, and one
-  in a high row stood below with 126 to spare. **Not established** is what a reward
-  does that does not fit beside five runes or fewer (five leave about 378): it was
-  not seen, and may stand below the runes or make a row of a third height. So do not
-  take five runes or fewer to mean a low row.
+  in a high row stood below with 126 to spare. After five runes, which leave about 378,
+  the game writes a long reward in smaller letters and keeps the row low (measured on three
+  rows of `gem-level-unread.png`, 2026-12-30, 2560 x 1440): 372 to 374 wide, from 3 to 6 right of
+  the last tile on, with letters 18 high where shorter rewards of the list have 19. So text
+  can stand right beside a tile, where a gold frame's band would be. **Not established** is
+  what a reward does that has no room beside fewer runes, or is longer still: it may stand
+  below the runes or make a row of a third height. So do not take five runes or fewer to
+  mean a low row.
 - **Runes** (measured): tiles 45 wide, the first at x 76, each next 54 on, 3 below
   the row's top.
+- **Marks on the runes** (measured on 14 screenshots of 7 different lists, 108 whole rows,
+  55 of them different): a *gold frame*, a band about 4 wide just outside of the tile with
+  three spikes above it, and *blue corners*, the tile's own 2 wide edge in blue instead of
+  red-brown with a small square in each corner. They lie on different pixels, so a tile can
+  have both. Gold differs from the paper beside it by red over blue by more than 50, green
+  over blue by more than 35 and red over 140; blue by blue over red by more than 10. In each
+  of the 7 lists all whole rows seen had their one blue tile in the same slot, and a gold
+  frame in the same slot or slots, as far as a row was long enough: a list can have rows
+  with none, one or two. A Remnant's list in which no row has one was never seen. That rests on 7 cases, not 14, and is not established as a rule of
+  the game. A glyph's own colour goes with neither. Read a mark by its left and right sides:
+  in a last row the view cuts the bottom of the gold frame, and the light under the mouse
+  touches a mark's top and bottom.
+- **What the marks mean** (the owner's and player guides' word, not measured): gold, the
+  rune is passed on to monsters unearthed later; blue, it is the Remnant's fixed rune.
+- **How far a rune is passed on** (the game's own text, read on one screenshot of 2026-12-30,
+  2560 x 1440; the effect was not watched): with the list closed and the mouse on the lit rune in
+  slot 2 of the Remnant's own bar, it said that the modifier in this slot is added to all monsters
+  unearthed after this Remnant. The same text, headed "Fire Rune", says that monsters gain extra
+  fire damage (the same screenshot; no number is recorded here). In that Remnant's list, slot 2 of
+  every row had the gold frame and the blue corners. That both are the same slot is an inference from its number and its glyph, and
+  the text does not say which of the two marks means that. Three player guides agree with it, and
+  one says the next Remnant only. How it was read:
+  [`expedition-helper/expedition-helper-research.md`](expedition-helper/expedition-helper-research.md)
+  § "Live 4".
+- **Which runes a combination has** (static reading of poe2db's page of 2026-12-28, not of
+  the game): 324 combinations of 2 to 10 runes out of 34, in the order of the tiles, and no
+  two with the same reward and quantity. The names are poe2db's. One of them is measured as
+  the game's own: it calls the glyph that is `Fire` by this list "Fire Rune" (2026-12-30, one
+  screenshot). The tiles' glyphs agree
+  with it (measured, on all 108 whole rows in those 14 screenshots, 55 of them
+  different): within each picture, one name had one glyph. That test compares no tile with
+  another picture's. A script that was not kept did, and found the same, but that part cannot
+  be run again, and it is not recorded whether it had the two `Verisium Pile` rows.
+  [`expedition-helper/rewards-data.md`](expedition-helper/rewards-data.md) § "The combinations".
 - **Reward text** (measured): dark, right-aligned, ending at about 715. Its
   templates in the client's strings are `{0}x {1}`, `Skill: {0}`, `Support: {0}`
   and `Skill Level {0}: {1}` (static reading, files dated 2026-12-13). All four were
   seen on screen (measured), with quantities of 1, 2 and 3 and the level 20.
-  `Verisium Pile` stands there as its name alone, with no quantity.
+  `Verisium Pile` stands there as its name alone, with no quantity. So does
+  `Uncut Skill Gem` (measured on 2026-12-30, one screenshot at 2560 x 1440), while
+  `1x Uncut Skill Gem (Level 19)` in the same list has one. `Uncut Spirit Gem` and
+  `Uncut Support Gem` without a level read without one too, by the expedition helper's log alone
+  (2026-12-30, § "Live 5" of the research doc; on no screenshot). So a row without a quantity is not
+  always one the OCR misread.
 - **OCR** (measured, Windows' OCR, en-US): names read right at all three sizes;
   `1x` reads as `lx`. The handwritten title does not read. That holds for the
   screenshots. In the first of the two live sessions of 2026-12-29 (§ "Live 2" of
@@ -1294,21 +1339,28 @@ each was read, the margins and the tests:
   and a paper lighter by 25 of 255 at most; nothing else in the list changes. Its
   tooltip starts at the panel's right edge, above the row; two were seen, about
   1092 and 594 wide.
-- **Beside the panel** (measured, in both sessions): the game goes on drawing its
+- **Beside the panel** (measured, Live 1 and Live 2): the game goes on drawing its
   world there, and in it parts of the Remnant itself. Its own bar of runes and the
   button at the bar's end can lie right of the panel, level with a row of the list,
-  so whatever a mod draws beside the panel can cover them.
+  so whatever a mod draws beside the panel can cover them. With the list closed and the
+  mouse on a lit rune of that bar, the game opens a text that names the rune (measured,
+  one screenshot of 2026-12-30).
 - **Runeshape Tome** (measured, one tab): the same panel, title `Currency`, with
   five tabs in the band above the parchment (about y 82 to 100, where a Remnant's
   list has plain art) and a search box below the list. Only high rows were seen in
-  that tab.
+  that tab. The Tome has neither mark on its runes (one tab, one shot).
 - **Choosing** a combination closes the list (the owner's word and one shot).
 - **Pause**: every shot of an open list shows `GAME PAUSED` (measured, both
-  sessions).
+  sessions). The words stand right of the panel, level with the top of a list's first row:
+  at 2560 x 1440 at x 1123 to 1437, y 189 to 222 (three shots, all alike), and at
+  1920 x 1080, in that client's own pixels, at x 841 to 1079, y 142 to 167 (one shot).
+  Measured by the colour of the letters; the wider clients were not measured.
 - **Panel name** (static reading, the same files): `Runeshape Combinations`. Its
   other captions are not used by the reader and are not copied here.
 - Not established: a client narrower than 16:9 or lower than 1080, another UI
   brightness or HDR, the Tome's other tabs, a quantity of two digits, what a unique
-  or quest row looks like, a reward too wide for the room beside five runes or
-  fewer, a row with one rune or with more than nine, a list that changes while it is
-  open, and other client languages.
+  or quest row looks like, a reward that has no room beside fewer than five runes, a row
+  with one rune or with more than nine, a list that changes while it is open, whether
+  the game itself uses poe2db's names for the 33 runes other than Fire, whether a rune passed
+  on does reach every later monster, the marks on a client lower than 1080, and other client
+  languages.

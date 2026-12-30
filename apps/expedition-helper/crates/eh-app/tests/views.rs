@@ -38,7 +38,7 @@ fn round_trip(value: &Value) -> Result<(), String> {
 #[test]
 fn every_view_fixture_reads_into_the_view_and_back() {
     let all = fixtures();
-    assert!(all.len() >= 33, "{} fixtures", all.len());
+    assert!(all.len() >= 40, "{} fixtures", all.len());
     for (name, value) in &all {
         assert_eq!(round_trip(value), Ok(()), "{name}.json");
     }
@@ -61,7 +61,7 @@ fn every_view_fixture_reads_into_the_view_and_back() {
 /// app at work has them.
 #[test]
 fn a_fixtures_labels_fill_their_window() {
-    let mut with_labels = 0;
+    let (mut with_labels, mut with_runes) = (0, 0);
     for (name, value) in fixtures() {
         let view: View = serde_json::from_value(value).unwrap();
         assert!(view.leagues.contains(&view.league), "{name}");
@@ -81,8 +81,20 @@ fn a_fixtures_labels_fill_their_window() {
             right = right.max(item.left + item.width);
             bottom = bottom.max(item.top + item.height);
         }
+        // The rune labels stand right of the others, one column of one width.
+        let values_end = right;
+        for rune in &labels.runes {
+            assert!(!rune.lines.is_empty(), "{name}");
+            assert_eq!(rune.width, labels.runes[0].width, "{name}: runes' width");
+            assert_eq!(rune.left, values_end + 4, "{name}: the runes' column");
+            right = right.max(rune.left + rune.width);
+            bottom = bottom.max(rune.top + rune.height);
+        }
+        with_runes += usize::from(!labels.runes.is_empty());
         assert_eq!(left, 0, "{name}");
-        assert_eq!(labels.items[0].top, 0, "{name}");
+        let tops = labels.items.iter().map(|i| i.top);
+        let tops = tops.chain(labels.runes.iter().map(|r| r.top));
+        assert_eq!(tops.min(), Some(0), "{name}");
         assert_eq!(
             (right, bottom),
             (labels.window.width, labels.window.height),
@@ -90,6 +102,7 @@ fn a_fixtures_labels_fill_their_window() {
         );
     }
     assert!(with_labels >= 12, "{with_labels}");
+    assert!(with_runes >= 7, "{with_runes}");
 }
 
 /// The lines of the main window's fixtures are what [`eh_app::view`] writes
@@ -148,6 +161,7 @@ fn the_fixtures_speak_the_apps_words() {
         ("window-list-unsettled", Status::Unsettled, usual.clone()),
         ("window-prices-off", Status::Ready, none(NoPrices::Off)),
         ("window-prices-off-list", labels(4), none(NoPrices::Off)),
+        ("window-runes", labels(7), usual.clone()),
     ] {
         let v = view(name);
         assert_eq!(v.prices_on, prices != none(NoPrices::Off), "{name}");

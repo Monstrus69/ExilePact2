@@ -1,0 +1,374 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "prices_on": true,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast",
+    "HC Conquerors of Wraeclast",
+    "Standard"
+  ],
+  "prices": {
+    "text": "Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.",
+    "warning": false
+  },
+  "status": {
+    "text": "5 labels beside the list; they step aside for the mouse.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "Best: 1x Mystic Alloy, 90 Exalted.",
+      "warning": false
+    },
+    "because": null,
+    "rows": [
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Chaos Orb",
+          "warning": false
+        },
+        "value": "2 Exalted",
+        "detail": null,
+        "runes": [
+          "Tidal",
+          "Bloodletting: avoid if leeching"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "3x Chaos Orb",
+          "warning": false
+        },
+        "value": "6 Exalted",
+        "detail": null,
+        "runes": [
+          "Oath: good to pass on",
+          "Death: good to pass on"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "3x Exalted Orb",
+          "warning": false
+        },
+        "value": "3 Exalted",
+        "detail": null,
+        "runes": [
+          "Moon: risky",
+          "Soul: good to pass on"
+        ]
+      },
+      {
+        "tag": {
+          "text": "Best",
+          "plate": "filled"
+        },
+        "reward": {
+          "text": "1x Mystic Alloy",
+          "warning": false
+        },
+        "value": "90 Exalted",
+        "detail": null,
+        "runes": [
+          "Rebirth",
+          "Time: good to pass on"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Exalted Orb",
+          "warning": false
+        },
+        "value": "1 Exalted",
+        "detail": null,
+        "runes": [
+          "Protective: avoid if ranged"
+        ]
+      }
+    ],
+    "runes": {
+      "every_row": null,
+      "reasons": [
+        "Bloodletting, avoid if leeching. Its monsters may leech life, and you may not be able to leech from them.",
+        "Oath, good to pass on. Worth it if you can handle more: a monster that summons allies may appear.",
+        "Death, good to pass on. Worth it with care: slain monsters may merge into stronger ones.",
+        "Moon, risky. A danger in the arena that you may have to walk around.",
+        "Soul, good to pass on. Worth it with care: each kill may strengthen the rest of the pack.",
+        "Time, good to pass on. Worth it: it may go well together with Oath.",
+        "Protective, avoid if ranged. Its monsters may raise shields that a ranged character has to step inside of."
+      ]
+    }
+  },
+  "labels": {
+    "scale_percent": 100,
+    "type_size": "full",
+    "window": {
+      "left": 796,
+      "top": 206,
+      "width": 262,
+      "height": 298
+    },
+    "items": [
+      {
+        "left": 6,
+        "top": 9,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "2 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 72,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "6 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 135,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "3 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 189,
+        "width": 96,
+        "height": 46,
+        "notch": {
+          "depth": 6,
+          "at": 23
+        },
+        "tag": {
+          "text": "Best",
+          "plate": "filled"
+        },
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "90 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 261,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "1 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "runes": [
+      {
+        "left": 106,
+        "top": 0,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Tidal",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Bloodletting: ",
+                "tone": "note"
+              },
+              {
+                "text": "not if leech",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 63,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Oath: ",
+                "tone": "note"
+              },
+              {
+                "text": "good",
+                "tone": "aside"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Death: ",
+                "tone": "note"
+              },
+              {
+                "text": "good",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 126,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Moon: ",
+                "tone": "note"
+              },
+              {
+                "text": "risky",
+                "tone": "aside"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Soul: ",
+                "tone": "note"
+              },
+              {
+                "text": "good",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 189,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Rebirth",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "Time: ",
+                "tone": "note"
+              },
+              {
+                "text": "good",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 252,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Protective",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "avoid if ranged",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -293,6 +293,7 @@ mod tests {
             ("Skill: Leylines", Worth::NotInTheData),
             ("1x Medved's Boon", Worth::NotInTheData),
             ("1x Uncut Skill Gem", Worth::NotInTheData),
+            ("Uncut Skill Gem", Worth::NotInTheData),
             // Traded against nothing with a rate, and not listed at all.
             ("2x Runic Alloy", Worth::NotInTheHour),
             ("1x Vision Rune", Worth::NotInTheHour),

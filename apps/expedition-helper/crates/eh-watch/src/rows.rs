@@ -12,8 +12,9 @@
 //! because half of a high row is as high as a low one, a low one there has to
 //! show what such a half lacks: at the upper edge its first rune, and at the
 //! lower one its reward, on the line of the runes. The number of runes does not
-//! settle it: it fits every row seen, but whether a reward too wide for the room
-//! beside few runes makes a high one is not established
+//! settle it, though it fits every row seen. Beside five runes a long reward stays
+//! in a low row, in smaller letters up to the last tile (measured, three rows);
+//! what one does that has no room beside fewer runes was not seen
 //! (`docs/expedition-helper/expedition-helper-research.md` § "Rows").
 
 use qt_screen::{Image, PixelRect};
@@ -131,7 +132,7 @@ impl<'a> Picture<'a> {
 
     /// The brightness of a line from `left` to `right`, all in the client's
     /// pixels and kept inside the area.
-    fn across(&self, y: i32, left: i32, right: i32) -> &[u8] {
+    pub(crate) fn across(&self, y: i32, left: i32, right: i32) -> &[u8] {
         let area = self.area;
         let y = y.clamp(area.top, area.bottom - 1) - area.top;
         let left = left.clamp(area.left, area.right);
@@ -141,7 +142,7 @@ impl<'a> Picture<'a> {
     }
 
     /// The view's first line, and the one past its last.
-    fn view(&self) -> (i32, i32) {
+    pub(crate) fn view(&self) -> (i32, i32) {
         (self.layout.y(VIEW.0), self.layout.y(VIEW.1))
     }
 
@@ -202,13 +203,14 @@ impl<'a> Picture<'a> {
     fn has_tile(&self, top: i32, slot: i32) -> bool {
         let (left, right) = (TILE.0 + slot * TILE_STEP, TILE.1 + slot * TILE_STEP);
         let lines = top + self.layout.len(8)..top + self.layout.len(44);
-        // The paper between two tiles, or right of the last one.
-        let paper = self.mean(PixelRect::new(
-            self.layout.x(right + 3),
-            lines.start,
-            self.layout.x(right + 7),
-            lines.end,
-        ));
+        // The paper between two tiles, or right of the last one. There a wide
+        // reward's first letter can stand in this strip, and it would darken the
+        // mean; the upper quartile is still paper.
+        let (from, to) = (self.layout.x(right + 3), self.layout.x(right + 7));
+        let strip = lines.clone().flat_map(|y| self.across(y, from, to));
+        let mut strip: Vec<u8> = strip.copied().collect();
+        strip.sort_unstable();
+        let paper = f64::from(strip.get(strip.len() * 3 / 4).copied().unwrap_or(0));
         let dark = |edge: i32| {
             let (from, to) = (self.layout.x(edge - 3), self.layout.x(edge + 3));
             let dark = lines.clone().filter(|y| {
@@ -383,18 +385,36 @@ impl<'a> Picture<'a> {
     /// the mouse is on. That row's border is wider and its paper lighter by
     /// less than [`SHADE`] (measured: 25); its runes and its text stay as they
     /// are, and so does every pixel of the others.
+    ///
+    /// The marks on the tiles have no say of their own. Part of the gold frame is
+    /// within [`SHADE`] of the paper it covers, as the blue edge is of the
+    /// red-brown one, so a mark can read otherwise in the same rows; but a frame
+    /// drawn or gone in full may change more pixels than [`STRAY`], and then
+    /// these are other rows.
+    pub(crate) fn same_rows(&self, now: &Picture<'_>) -> bool {
+        self.shows(now, &self.rows(), &now.rows())
+    }
+
+    /// Whether `now` shows the same rows ([`Picture::same_rows`]) and the same
+    /// marks on their tiles, compared as marks: the gold frame tells which rune
+    /// a row passes on.
     pub(crate) fn same(&self, now: &Picture<'_>) -> bool {
+        let (before, rows) = (self.rows(), now.rows());
+        self.shows(now, &before, &rows) && self.tiles(&before) == now.tiles(&rows)
+    }
+
+    /// [`Picture::same_rows`], with the rows of this picture and of `now`.
+    fn shows(&self, now: &Picture<'_>, before: &[Shown], rows: &[Shown]) -> bool {
         let near = |a: i32, b: i32, off: i32| (a - b).abs() <= off;
         let bar = match (self.thumb(), now.thumb()) {
             (Some(a), Some(b)) => near(a.0, b.0, 1) && near(a.1, b.1, 1),
             (a, b) => a.is_none() && b.is_none(),
         };
-        let (before, rows) = (self.rows(), now.rows());
         if !bar || before.len() != rows.len() {
             return false;
         }
         let border = self.layout.len(3).max(2);
-        let mut pairs = before.iter().zip(&rows);
+        let mut pairs = before.iter().zip(rows);
         let in_place = pairs.all(|(a, b)| {
             a.whole == b.whole
                 && near(a.rect.top, b.rect.top, border)

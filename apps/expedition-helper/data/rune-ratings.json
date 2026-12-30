@@ -1,0 +1,636 @@
+{
+  "schema": 1,
+  "note": "The project's own judgement of passing a rune on to later monsters, not measured in the game. The sources are the player guides it is based on, with what each says in our own words; none of them is Grinding Gear Games'. A source marked excerpt_only refused the fetch, so only a search engine's excerpt of it was read.",
+  "runes": [
+    {
+      "rune": "Adaptive",
+      "verdict": "avoid_if",
+      "condition": "one element",
+      "short_condition": "one ele",
+      "reason": "Monsters may adapt to the element that hits them hardest.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "low, monsters take less from your main element",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Arcane",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "low, no build named",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Bait",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Bloodletting",
+      "verdict": "avoid_if",
+      "condition": "leeching",
+      "short_condition": "leech",
+      "reason": "Its monsters may leech life, and you may not be able to leech from them.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "low, no leeching from its monsters",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "listed as a danger, no leeching from its monsters",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "on its list of hazards",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Bond",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "rates it with Power, more rare monsters",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "leave it out for now, problems were reported",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "farmers leave it out after reports of problems",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Celestial",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "low, no build named",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Cold",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Cyclonic",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Death",
+      "verdict": "good",
+      "condition": null,
+      "short_condition": null,
+      "reason": "Worth it with care: slain monsters may merge into stronger ones.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "rates it with Power",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "second rating, if you can control the merged monsters",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "second rating, also on its list of hazards",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Earth",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": [
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "not rated, keep room to move",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Electrocuting",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Fire",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Life",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "fine to pass on",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "reports of poor loot",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "reports of poor loot",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://conquestcapped.com/guides/path-of-exile-2/expedition-remnants-runes/",
+          "says": "bad for a build that hits one target",
+          "read": "2026-12-30",
+          "excerpt_only": true
+        }
+      ]
+    },
+    {
+      "rune": "Lightning",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Momentum",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Moon",
+      "verdict": "risky",
+      "condition": null,
+      "short_condition": null,
+      "reason": "A danger in the arena that you may have to walk around.",
+      "sources": [
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "listed as a danger to walk around",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "on its list of hazards",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Oath",
+      "verdict": "good",
+      "condition": null,
+      "short_condition": null,
+      "reason": "Worth it if you can handle more: a monster that summons allies may appear.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "good to pass on",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "top rating, for a build that copes with the summoner",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "top rating, also on its list of hazards",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://www.aoeah.com/news/4989--poe-2-10-expedition-farm-guide-island-rumors-tablets-biomes-maps--atlas",
+          "says": "a strong choice after Power and Opulent",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Opulent",
+      "verdict": "take",
+      "condition": null,
+      "short_condition": null,
+      "reason": "The best one to pass on: it may make monsters rarer.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "rates it above all others",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "top rating, wants it early in the route",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "top rating, passed on early",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://www.aoeah.com/news/4989--poe-2-10-expedition-farm-guide-island-rumors-tablets-biomes-maps--atlas",
+          "says": "among the most valuable, very strong once passed on",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://conquestcapped.com/guides/path-of-exile-2/expedition-remnants-runes/",
+          "says": "first choice to pass on",
+          "read": "2026-12-30",
+          "excerpt_only": true
+        }
+      ]
+    },
+    {
+      "rune": "Power",
+      "verdict": "take",
+      "condition": null,
+      "short_condition": null,
+      "reason": "Second only to Opulent: it may strengthen the Remnant's other runes, and with them the danger.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "second to Opulent, strengthens the other runes",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "top rating, strengthens the other runes and the danger",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "top rating, passed on early",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://www.aoeah.com/news/4989--poe-2-10-expedition-farm-guide-island-rumors-tablets-biomes-maps--atlas",
+          "says": "among the most valuable",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://conquestcapped.com/guides/path-of-exile-2/expedition-remnants-runes/",
+          "says": "second choice, after Opulent",
+          "read": "2026-12-30",
+          "excerpt_only": true
+        }
+      ]
+    },
+    {
+      "rune": "Prismatic",
+      "verdict": "avoid_if",
+      "condition": "elemental",
+      "short_condition": "ele",
+      "reason": "It may not suit a character that deals elemental damage.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "low, on the avoid list of elemental builds",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Protective",
+      "verdict": "avoid_if",
+      "condition": "ranged",
+      "short_condition": "ranged",
+      "reason": "Its monsters may raise shields that a ranged character has to step inside of.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "low, shields force ranged characters to move in",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "ranged builds may have to move",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "on its list of hazards",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Rage",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Rebirth",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "good to pass on",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "expect more time to clear",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "on its list of hazards",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://conquestcapped.com/guides/path-of-exile-2/expedition-remnants-runes/",
+          "says": "worth having for the extra kills",
+          "read": "2026-12-30",
+          "excerpt_only": true
+        }
+      ]
+    },
+    {
+      "rune": "Sky",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Soul",
+      "verdict": "good",
+      "condition": null,
+      "short_condition": null,
+      "reason": "Worth it with care: each kill may strengthen the rest of the pack.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "fine to pass on, each kill strengthens the pack",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "second rating, watch the survivors",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "second rating, also on its list of hazards",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://www.aoeah.com/news/4989--poe-2-10-expedition-farm-guide-island-rumors-tablets-biomes-maps--atlas",
+          "says": "a strong choice after Power and Opulent",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Stone",
+      "verdict": "avoid_if",
+      "condition": "physical",
+      "short_condition": "physical",
+      "reason": "It may not suit a character that deals physical damage.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "on the avoid list of physical builds",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Tempest",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Tidal",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Time",
+      "verdict": "good",
+      "condition": null,
+      "short_condition": null,
+      "reason": "Worth it: it may go well together with Oath.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "good to pass on",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "second rating, liked together with Oath",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "second rating, liked together with Oath",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Toxic",
+      "verdict": "risky",
+      "condition": null,
+      "short_condition": null,
+      "reason": "A danger: you may need good chaos defences.",
+      "sources": [
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "listed as a danger, check your chaos defences",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "on its list of hazards",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Vision",
+      "verdict": "avoid_if",
+      "condition": "cursing",
+      "short_condition": "cursing",
+      "reason": "It may not suit a character that curses.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "low, on the avoid list of builds that curse",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Volcanic",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": []
+    },
+    {
+      "rune": "Ward",
+      "verdict": "avoid_if",
+      "condition": "culling",
+      "short_condition": "culling",
+      "reason": "It may stop culling.",
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "low, stops culling",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
+          "says": "try whether your damage gets through the ward",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        },
+        {
+          "url": "https://worstguidesever.com/poe2-remnants-verisium-guide",
+          "says": "on its list of hazards",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    },
+    {
+      "rune": "Wisdom",
+      "verdict": "none",
+      "condition": null,
+      "short_condition": null,
+      "reason": null,
+      "sources": [
+        {
+          "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
+          "says": "named without a verdict",
+          "read": "2026-12-30",
+          "excerpt_only": false
+        }
+      ]
+    }
+  ]
+}

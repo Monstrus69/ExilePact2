@@ -10,7 +10,9 @@
 //! - *No list open*: one copy of the reader's small area. Only when that says
 //!   that a list is open is the list's area copied, too, and read.
 //! - *A list open*: one copy of the list's area and no other. The OCR runs only
-//!   when the reader says that it shows another list than the copy read last.
+//!   when the reader says that it shows other rows than the copy read last.
+//!   When only the marks on their runes differ, those alone are looked at
+//!   ([`Read::with_marks_of`]), and each row keeps the reward it read.
 //! - *Something like a list, and no row in it*: read once. The next look copies
 //!   the list's area once more, in case the first fell into the moment the
 //!   panel was drawn. After that it is copied only when the small area changed.
@@ -19,14 +21,33 @@
 //! **Two reads alike** settle a list, and only a settled one gets labels. A
 //! look that shows the picture just read counts as the second: the same picture
 //! would read the same, so a still list is read once. That leans on the
-//! reader's `same_list`: a scrollbar that came or moved has to make it another
-//! picture, or what the first read said of hidden rows is never asked again.
+//! reader's `same_list` and `same_rows`: a scrollbar that came or moved has to
+//! make other rows of it, or what the first read said of hidden rows is never
+//! asked again.
 //!
-//! **The labels** go on the first look that shows anything else, before that
-//! is read, and within [`POINTER_EVERY`] when the mouse pointer comes onto the
+//! **The rewards and the runes settle apart** ([`Watch::come_to`]), so that a
+//! rune that reads otherwise never delays a value label or takes one away. Only a
+//! picture that changed too much for the reader to call its rows the same takes
+//! them away while it is read, whatever changed in it.
+//!
+//! - *The rewards* settle by two looks that agree on the rows' rewards, the ends
+//!   and the places ([`Read::same_rewards`]), or by one that shows the same rows,
+//!   whatever their marks. The value labels, the note, the last list and the
+//!   status line go by them alone.
+//! - *The runes* settle by two looks in a row that agree on all of that and on
+//!   every row's runes ([`Read::same_runes`]), or by one that shows the same
+//!   picture, marks too. The rune labels and the last list's runes go by them
+//!   ([`ShownRunes`]). Once shown they stay while looks differ, and can lose a
+//!   name and not gain one; when a row names other runes than are shown for it,
+//!   all of them go, and the wait begins anew.
+//!
+//! Rewards that do not agree start both over.
+//!
+//! **The labels** go on the first look that shows other rows, before those are
+//! read, and within [`POINTER_EVERY`] when the mouse pointer comes onto the
 //! list or its scrollbar. They come back only by a look that shows the rows
 //! they stand beside, with the game still in front and the pointer elsewhere,
-//! both asked right before.
+//! both asked right before. A look at the marks alone takes none down.
 //!
 //! **The app's own labels** are never read as a part of the list. They stand
 //! outside of what is copied; but the game's window may move under them. So
@@ -35,9 +56,12 @@
 //! after they left the screen.
 //!
 //! **The memory** of a list that scrolls ([`eh_core::memory`]) takes in every
-//! read, settled or not, so that rows scrolled past count. What a read says of
-//! the list's ends holds until a later one says otherwise. It is lost with the
-//! list, and when [`NO_LOOK_FOR`] passed without a look that saw it: the list
+//! read, settled or not, so that rows scrolled past count, and with each row the
+//! runes it passes on ([`passed_on`]) or why they have no name, which can take
+//! away the names of earlier reads. A look at the marks alone is such a read, too.
+//! It is told, besides, in which look the runes settled ([`Watch::come_to`]), as
+//! only such a one can give them back. What a read says of the list's ends holds
+//! until a later one says otherwise. It is lost with the list, and when [`NO_LOOK_FOR`] passed without a look that saw it: the list
 //! may have been closed and another one opened meanwhile.
 //!
 //! **What a look costs** is counted ([`Minute`]) and logged every
@@ -50,14 +74,20 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use eh_core::{read_or_why, End, Memory, Rewards, Stretch, WhyUnread};
+use eh_core::memory::Entry;
+use eh_core::runes::{RowSeen, Seen, Tile, TileAt};
+use eh_core::{
+    read_or_why, End, Memory, PassedOn, Rewards, RowRead, Runes, Stretch, Unnamed, WhyUnnamed,
+    WhyUnread,
+};
 use eh_watch::{
-    Areas, BackendError, ClientSize, Image, List, ListRead, ListReader, OddRow, PixelRect, Unseen,
+    Areas, BackendError, ClientSize, Image, List, ListRead, ListReader, Look, Mark, OddRow,
+    PixelRect, Unseen,
 };
 
 use crate::app::{App, Looking};
 use crate::glue::{CallFailed, Client, Screen};
-use crate::list::Beside;
+use crate::list::{Beside, LastSettled, ShownRunes, Whys};
 use crate::place::Place;
 use crate::view::{Status, Task, BLACK_COPIES, UNSETTLED_SECONDS};
 
@@ -80,8 +110,8 @@ pub(crate) struct Watched {
     /// What the app is doing or cannot do, but for the labels' own part, which
     /// depends on the prices and on the label window.
     pub(crate) status: Status,
-    /// The last list that settled; it stays after it was closed.
-    pub(crate) list: Option<Memory<'static>>,
+    /// The last list whose rewards settled; it stays after it was closed.
+    pub(crate) list: Option<LastSettled>,
     /// The rows of [`Watched::list`] on the screen, while it is open.
     pub(crate) beside: Option<Beside>,
     /// The labels may stand: this look saw their rows, and the pointer is not
@@ -113,16 +143,25 @@ impl Call {
 }
 
 /// One read of a list, without the text it came from.
+#[derive(Clone)]
 struct Read {
     panel: PixelRect,
     list: PixelRect,
     /// The whole rows top to bottom.
     boxes: Vec<PixelRect>,
-    /// What they give, row for row.
+    /// Of all rows, the cut ones too, whether each is whole and what it gives:
+    /// a tile is known by its row's place among them.
+    all: Vec<(bool, Result<RowRead<'static>, WhyUnread>)>,
+    /// Which of those is the first whole one.
+    first_whole: usize,
+    /// What the whole rows give and pass on, row for row.
     rows: Stretch<'static>,
-    /// Why each of them did not read; `None` for one that did. For the log
-    /// alone: another reason makes no other read ([`Read::like`]).
-    unread: Vec<Option<WhyUnread>>,
+    /// Why each of them did not read, or its runes got no name. For the log and
+    /// the memory: another reason makes no other read.
+    whys: Vec<Whys>,
+    /// Why the list's fixed rune has no name, when it has none. For the memory
+    /// alone.
+    fixed_unnamed: Option<WhyUnnamed>,
     /// How many of them gave any text.
     with_text: usize,
     /// Rows that neither the view's edge cuts nor a known height fits. For the
@@ -144,28 +183,78 @@ impl Read {
             Unseen::Unknown => End::Unknown,
         };
         let text = |r: &&eh_watch::Row| r.text.as_deref().is_some_and(|t| !t.trim().is_empty());
-        let read = |r: &&eh_watch::Row| match r.text.as_deref() {
-            Some(text) => read_or_why(Rewards::shipped(), text),
-            None => Err(WhyUnread::NoText),
+        let read = |r: &eh_watch::Row| match r.text.as_deref() {
+            Some(text) if r.whole => read_or_why(Rewards::shipped(), text),
+            _ => Err(WhyUnread::NoText),
         };
-        let read: Vec<_> = whole.iter().map(read).collect();
-        Some(Read {
+        let all: Vec<_> = list.rows.iter().map(|r| (r.whole, read(r))).collect();
+        let reads = || all[first..].iter().take(whole.len()).map(|(_, read)| read);
+        let mut read = Read {
             panel: list.panel,
             list: list.list,
             boxes: whole.iter().map(|r| r.rect).collect(),
+            first_whole: first,
             with_text: whole.iter().copied().filter(text).count(),
-            odd: list.odd,
-            unread: read.iter().map(|r| r.err()).collect(),
+            odd: list.odd.clone(),
+            whys: reads()
+                .map(|read| Whys {
+                    unread: read.err(),
+                    unnamed: None,
+                })
+                .collect(),
+            fixed_unnamed: None,
             rows: Stretch {
-                rows: read.iter().map(|r| r.ok()).collect(),
+                rows: reads()
+                    .map(|read| Entry {
+                        read: read.ok(),
+                        runes: None,
+                    })
+                    .collect(),
                 above: end(first > 0, list.above),
                 below: end(first + whole.len() < list.rows.len(), list.below),
             },
-        })
+            all,
+        };
+        read.name_the_runes(&list);
+        Some(read)
     }
 
-    /// Whether the two show the same rows in the same places.
-    fn like(&self, other: &Read) -> bool {
+    /// Takes the runes, and why they have no names, from the marks in `list`,
+    /// whose rows are this read's.
+    fn name_the_runes(&mut self, list: &List) {
+        let reads: Vec<_> = self.all.iter().map(|(_, read)| *read).collect();
+        let runes = passed_on(list, &reads);
+        let rows = self.rows.rows.iter_mut().zip(&mut self.whys);
+        for ((row, whys), runes) in rows.zip(runes.rows.into_iter().skip(self.first_whole)) {
+            whys.unnamed = runes.as_ref().err().copied();
+            row.runes = runes.ok();
+        }
+        self.fixed_unnamed = runes.fixed.err();
+    }
+
+    /// This read with the marks of `list`, a look that read no text; `None` when
+    /// that has other whole rows.
+    fn with_marks_of(&self, list: &List) -> Option<Read> {
+        let whole = list.rows.iter().map(|row| row.whole);
+        if !whole.eq(self.all.iter().map(|(whole, _)| *whole)) {
+            return None;
+        }
+        let mut read = self.clone();
+        read.name_the_runes(list);
+        Some(read)
+    }
+
+    /// Why the memory gets no names from it, where it has none.
+    fn unnamed(&self) -> Unnamed {
+        Unnamed {
+            rows: self.whys.iter().map(|whys| whys.unnamed).collect(),
+            list: self.fixed_unnamed,
+        }
+    }
+
+    /// Whether the two show rows with the same rewards in the same places, and
+    /// the same ends.
+    fn same_rewards(&self, other: &Read) -> bool {
         let near = |a: i32, b: i32| a.abs_diff(b) <= STILL.unsigned_abs();
         let still = |a: &PixelRect, b: &PixelRect| {
             near(a.left, b.left)
@@ -173,7 +262,11 @@ impl Read {
                 && near(a.right, b.right)
                 && near(a.bottom, b.bottom)
         };
-        self.rows == other.rows
+        let rewards = |read: &Read| -> Vec<Option<RowRead<'static>>> {
+            read.rows.rows.iter().map(|row| row.read).collect()
+        };
+        rewards(self) == rewards(other)
+            && (self.rows.above, self.rows.below) == (other.rows.above, other.rows.below)
             && still(&self.panel, &other.panel)
             && self
                 .boxes
@@ -181,19 +274,120 @@ impl Read {
                 .zip(&other.boxes)
                 .all(|(a, b)| still(a, b))
     }
+
+    /// Whether the rows of two reads with the same rewards pass on the same
+    /// runes. Why one has no name is no part of it.
+    fn same_runes(&self, other: &Read) -> bool {
+        self.rows == other.rows
+    }
+}
+
+/// The runes each row of a list passes on, and its fixed one, or why they have no
+/// name: the reader's marks, given to the rules of [`eh_core::runes`]. `reads`:
+/// what each of its rows gives.
+fn passed_on(list: &List, reads: &[Result<RowRead<'static>, WhyUnread>]) -> PassedOn<'static> {
+    let seen = |mark: Mark| match mark {
+        Mark::Yes => Seen::Yes,
+        Mark::No => Seen::No,
+        Mark::Unsure => Seen::Unsure,
+    };
+    let tile = |tile: &eh_watch::Tile| Tile {
+        carried: seen(tile.gold),
+        fixed: seen(tile.blue),
+    };
+    let row = |(row, read): (&eh_watch::Row, &Result<RowRead<'static>, _>)| RowSeen {
+        read: read.ok(),
+        tiles: row.tiles.iter().map(tile).collect(),
+    };
+    let rows: Vec<RowSeen<'_>> = list.rows.iter().zip(reads).map(row).collect();
+    let at = |at: TileAt| eh_watch::TileAt {
+        row: at.row,
+        tile: at.tile,
+    };
+    let alike = |a: TileAt, b: TileAt| match list.looks.between(at(a), at(b)) {
+        Look::Alike => Some(true),
+        Look::Different => Some(false),
+        Look::Unsure => None,
+    };
+    Runes::shipped().passed_on(&rows, alike)
 }
 
 /// The list that is open.
 struct Open {
-    /// The copy read last, and what it held.
+    /// The copy whose text was read last. A picture with other marks has the same
+    /// rows only by this one, or small changes could add up.
     copy: Image,
+    /// The copy whose marks were looked at last, when its text was not read. A
+    /// still list is compared with it alone.
+    marks: Option<Image>,
+    /// The rewards of the one, and the runes of the other.
     read: Read,
     /// Which remembered row its first one is.
     first: usize,
     /// When a look last saw the list.
     seen: Duration,
-    /// Since when no two reads were alike; `None` once two were.
+    /// Since when no two reads had the same rewards; `None` once two had.
     unsettled: Option<Duration>,
+    /// What is to be shown of the runes, once the rewards settled.
+    runes: ShownRunes,
+    /// The look that the wait for the runes began with.
+    waiting: Duration,
+}
+
+impl Open {
+    /// The first look at a list, or at other rows of it.
+    fn new(copy: Image, read: Read, first: usize, now: Duration) -> Open {
+        Open {
+            copy,
+            marks: None,
+            read,
+            first,
+            seen: now,
+            unsettled: Some(now),
+            runes: ShownRunes::Waiting,
+            waiting: now,
+        }
+    }
+
+    /// Takes away what the last look does not leave standing of the runes shown,
+    /// and says whether there was any: the names of what is refused, or all of
+    /// them when a row names others. It adds none. `memory` has taken in that
+    /// look; `moved`: its rows have other places in it than before.
+    fn lose_runes(&mut self, memory: &Memory<'static>, moved: bool, now: Duration) -> bool {
+        let ShownRunes::Settled(shown) = &mut self.runes else {
+            return false;
+        };
+        let mut seen = self
+            .read
+            .rows
+            .rows
+            .iter()
+            .zip(shown.iter().skip(self.first));
+        let others = |(row, shown): (&Entry<'static>, &Option<_>)| matches!((&row.runes, shown), (Some(a), Some(b)) if a != b);
+        if moved || shown.len() != memory.rows().len() || seen.any(others) {
+            self.runes = ShownRunes::Waiting;
+            self.waiting = now;
+            return true;
+        }
+        let mut lost = false;
+        for (k, runes) in shown.iter_mut().enumerate() {
+            if memory.refused(k).is_some() {
+                lost |= runes.take().is_some();
+            }
+        }
+        lost
+    }
+}
+
+/// In what a look at the open list agrees with the look before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Agrees {
+    /// Not in the rewards.
+    InNothing,
+    /// Not in the runes. `lost`: it took runes away that were shown.
+    InTheRewards { lost: bool },
+    /// In every row's runes, too.
+    InAll,
 }
 
 /// Something the small area takes for a list, and no row in it.
@@ -258,11 +452,12 @@ pub struct Watch {
     memory: Memory<'static>,
     nothing: Option<Nothing>,
     /// As in [`Watched`].
-    list: Option<Memory<'static>>,
+    list: Option<LastSettled>,
     beside: Option<Beside>,
     up: bool,
-    /// The log's line about the open list, so that it is written once.
-    logged: String,
+    /// The log's lines about the rows in view in these places, so that each is
+    /// written once, however the runes alternate.
+    logged: Vec<String>,
     /// The heights the log named of the open list's odd rows, so that each is
     /// named once.
     odd_logged: Vec<i32>,
@@ -303,7 +498,7 @@ impl Watch {
             list: None,
             beside: None,
             up: false,
-            logged: String::new(),
+            logged: Vec::new(),
             odd_logged: Vec::new(),
             minute: None,
             said_idle: false,
@@ -499,14 +694,8 @@ impl Watch {
                     false => match self.read(app, size, copy) {
                         Held::Nothing(copy) => copy,
                         Held::Rows(copy, read) => {
-                            let first = self.memory.see(read.rows.clone());
-                            self.open = Some(Open {
-                                copy,
-                                read: *read,
-                                first,
-                                seen: now,
-                                unsettled: Some(now),
-                            });
+                            let first = self.memory.see(read.rows.clone(), &read.unnamed());
+                            self.open = Some(Open::new(copy, *read, first, now));
                             self.log_the_list(app);
                             return;
                         }
@@ -543,37 +732,31 @@ impl Watch {
             self.open = Some(open);
             return;
         };
-        if self.reader.same_list(size, &open.copy, &copy) {
+        let looked_at = open.marks.as_ref().unwrap_or(&open.copy);
+        if self.reader.same_list(size, looked_at, &copy) {
             open.seen = now;
-            self.settle(open);
-            self.log_the_list(app);
+            self.come_to(app, now, open, Agrees::InAll);
             self.stand(app, client, areas);
             return;
+        }
+        if self.reader.same_rows(size, &open.copy, &copy) {
+            if let Some(read) = self.look_at_the_marks(size, &copy, &open.read) {
+                open.marks = Some(copy);
+                let agrees = self.take_in(&mut open, read, now);
+                self.come_to(app, now, open, agrees);
+                self.stand(app, client, areas);
+                return;
+            }
         }
         // Gone before the read, which takes a while.
         self.up = false;
         self.tell(app);
         match self.read(app, size, copy) {
             Held::Rows(copy, read) => {
-                let alike = open.read.like(&read);
-                let since = open.unsettled.unwrap_or(now);
-                let open = Open {
-                    copy,
-                    first: self.memory.see(read.rows.clone()),
-                    read: *read,
-                    seen: now,
-                    unsettled: Some(since),
-                };
-                if alike {
-                    self.settle(open);
-                } else {
-                    if now.saturating_sub(since) >= Duration::from_secs(UNSETTLED_SECONDS) {
-                        self.misread = Some(Status::Unsettled);
-                    }
-                    self.open = Some(open);
-                }
-                self.log_the_list(app);
-                if alike {
+                (open.copy, open.marks) = (copy, None);
+                let agrees = self.take_in(&mut open, *read, now);
+                self.come_to(app, now, open, agrees);
+                if agrees != Agrees::InNothing {
                     self.stand(app, client, areas);
                 }
             }
@@ -588,35 +771,101 @@ impl Watch {
         }
     }
 
-    /// Two reads of `open` were alike, now or before.
-    fn settle(&mut self, mut open: Open) {
-        if open.unsettled.take().is_some() {
-            let rows = open.read.boxes.len();
-            self.misread = (open.read.with_text == 0).then_some(Status::NoTextRead { rows });
-            self.list = Some(self.memory.clone());
+    /// `before` with the marks of a copy that shows the same rows, looked at
+    /// without the OCR; `None` when that finds other rows than were read.
+    fn look_at_the_marks(&mut self, size: ClientSize, copy: &Image, before: &Read) -> Option<Read> {
+        let read = self.reader.read_list(size, copy, &mut |_| Ok(Vec::new()));
+        self.count(|m| m.reads += 1);
+        match read {
+            Ok(ListRead::List(list)) => before.with_marks_of(&list),
+            _ => None,
         }
-        self.open = Some(open);
     }
 
-    /// One line in the log for each read of the open list, settled or not, and
-    /// for prices that came since; the same line is not written twice.
+    /// Puts a new read in the place of `open`'s last one and into the memory, and
+    /// says how far the two agree.
+    fn take_in(&mut self, open: &mut Open, read: Read, now: Duration) -> Agrees {
+        let rewards = open.read.same_rewards(&read);
+        let runes = open.read.same_runes(&read);
+        let first = self.memory.see(read.rows.clone(), &read.unnamed());
+        let moved = open.first != first;
+        (open.read, open.first, open.seen) = (read, first, now);
+        match (rewards, runes) {
+            (false, _) => Agrees::InNothing,
+            (true, true) => Agrees::InAll,
+            (true, false) => Agrees::InTheRewards {
+                lost: open.lose_runes(&self.memory, moved, now),
+            },
+        }
+    }
+
+    /// What a look at the open list comes to. The one place where the rewards
+    /// settle, and the runes, each by a rule of its own (see the module).
+    fn come_to(&mut self, app: &App, now: Duration, mut open: Open, agrees: Agrees) {
+        let too_long =
+            |since: Duration| now.saturating_sub(since) >= Duration::from_secs(UNSETTLED_SECONDS);
+        if agrees == Agrees::InNothing {
+            let since = *open.unsettled.get_or_insert(now);
+            // These rows are looked at for the first time: the wait for their
+            // runes does not count a scroll that led to them.
+            (open.runes, open.waiting) = (ShownRunes::Waiting, now);
+            if too_long(since) {
+                self.misread = Some(Status::Unsettled);
+            }
+            self.other_rows_to_log();
+            self.open = Some(open);
+            self.log_the_list(app);
+            return;
+        }
+        let first_settled = open.unsettled.take().is_some();
+        let rows = open.read.boxes.len();
+        self.misread = (open.read.with_text == 0).then_some(Status::NoTextRead { rows });
+        if agrees == Agrees::InAll {
+            self.memory
+                .settled(open.first, &open.read.rows, &open.read.unnamed());
+            let runes = self.memory.rows().iter().map(|row| row.runes.clone());
+            open.runes = ShownRunes::Settled(runes.collect());
+        } else if open.runes == ShownRunes::Waiting && too_long(open.waiting) {
+            open.runes = ShownRunes::NotRead;
+            app.diag(&format!(
+                "watch: the runes of the open list did not read alike twice in \
+                 {UNSETTLED_SECONDS} seconds; its rows say Rune not read"
+            ));
+        }
+        self.list = Some(LastSettled {
+            memory: self.memory.clone(),
+            runes: open.runes.clone(),
+        });
+        self.open = Some(open);
+        // After the rewards settled, only what the rune labels then say is news.
+        if first_settled || matches!(agrees, Agrees::InAll | Agrees::InTheRewards { lost: true }) {
+            self.log_the_list(app);
+        }
+        self.log_odd_rows(app);
+    }
+
+    /// Lets the log say again of other rows, or of other places, what it said
+    /// before; only the last line is not written twice in a row.
+    fn other_rows_to_log(&mut self) {
+        self.logged.drain(..self.logged.len().saturating_sub(1));
+    }
+
+    /// The log's line about the open list, unless it was written of these rows in
+    /// these places before.
     fn log_the_list(&mut self, app: &App) {
         let Some(open) = &self.open else { return };
-        let line = app.list_line(&self.memory, open.first, &open.read.unread);
-        if line != self.logged {
+        let line = app.list_line(&self.memory, open.first, &open.read.whys);
+        if !self.logged.contains(&line) {
             app.diag(&line);
-            self.logged = line;
-        }
-        if open.unsettled.is_none() {
-            self.log_odd_rows(app);
+            self.logged.push(line);
         }
     }
 
     /// One line in the log for each height of an odd row, once per list. Only
     /// once the list settled, since one look may show a row half drawn. That
     /// makes such a line rarer and does not rule it out: two reads are alike by
-    /// their whole rows ([`Read::like`]), so an odd row's height may still be a
-    /// passing one.
+    /// their whole rows ([`Read::same_rewards`]), so an odd row's height may still
+    /// be a passing one.
     fn log_odd_rows(&mut self, app: &App) {
         let Some(open) = &self.open else { return };
         for OddRow { height, known } in &open.read.odd {
@@ -684,13 +933,18 @@ impl Watch {
     }
 
     /// No look saw the open list for a while: only the rows of its last read
-    /// are known to be in it, once two reads are alike again.
+    /// are known to be in it, once two reads are alike again; and its runes are
+    /// waited for anew.
     fn start_the_memory_over(&mut self, now: Duration) {
         self.memory.forget();
         self.odd_logged.clear();
+        self.other_rows_to_log();
         if let Some(open) = &mut self.open {
-            open.first = self.memory.see(open.read.rows.clone());
+            open.first = self
+                .memory
+                .see(open.read.rows.clone(), &open.read.unnamed());
             open.unsettled = Some(now);
+            (open.runes, open.waiting) = (ShownRunes::Waiting, now);
         }
     }
 

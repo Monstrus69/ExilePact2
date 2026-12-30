@@ -196,9 +196,12 @@ fn a_still_list_is_read_once() {
     assert!(
         lines[0].ends_with(
             "list: rows 1 to 3 of 3 read, all of the list: \
-             1x Swift Alloy (9.0000 each, 9.0000 in all, shown as 9 Exalted); \
-             10x Divine Orb (400.0000 each, 4000.0000 in all, shown as 10 Divine); \
-             2x Runic Alloy (22.5000 each, 45.0000 in all, shown as 45 Exalted, few trades)"
+             1x Swift Alloy (9.0000 each, 9.0000 in all, shown as 9 Exalted), \
+             runes not named: no tiles; \
+             10x Divine Orb (400.0000 each, 4000.0000 in all, shown as 10 Divine), \
+             runes not named: no tiles; \
+             2x Runic Alloy (22.5000 each, 45.0000 in all, shown as 45 Exalted, few trades), \
+             runes not named: no tiles"
         ),
         "{}",
         lines[0]
@@ -239,7 +242,8 @@ fn an_unread_row_logs_why_and_never_its_text() {
           row 5 did not read (a tier that does not fit); \
           row 6 did not read (a number that does not fit); \
           row 7 did not read (an extra word); \
-          10x Divine Orb (400.0000 each, 4000.0000 in all, shown as 10 Divine)"]
+          10x Divine Orb (400.0000 each, 4000.0000 in all, shown as 10 Divine), \
+          runes not named: no tiles"]
     );
     // Nothing of what the OCR read is in the log.
     let log = game.rig.log();
@@ -277,8 +281,15 @@ fn another_reason_does_not_keep_a_list_from_settling() {
     game.show(list(&[THREE[0], "", "", "1x Orb of Alchemy"], WHOLE));
     game.look();
     let lines = logged(&game, "list: ");
-    assert_eq!(lines.len(), 3, "the fourth read says the same: {lines:?}");
+    assert_eq!(lines.len(), 4, "{lines:?}");
     assert!(!lines[2].contains("did not read"), "{}", lines[2]);
+    // The fourth read says the same but for the runes, which no read named: of
+    // the two rows without a text for another reason now.
+    let without_runes = |line: &str| -> Vec<String> {
+        let row = |row: &str| row.split(", runes not named: ").next().unwrap().to_string();
+        line.split("; ").map(row).collect()
+    };
+    assert_eq!(without_runes(&lines[3]), without_runes(&lines[2]));
 
     // Scrolled: the reason is the row's own, not that of its place.
     let more = (Unseen::No, Unseen::Yes);
