@@ -1282,14 +1282,18 @@ each was read, the margins and the tests:
   it by red over blue by more than 50, green over blue by more than 35 and red over 140; blue
   by blue over red by more than 10. In each list all rows had their one blue tile in the same
   slot, and a gold frame in the same slot or slots, as far as a row was long enough: a list
-  can have rows with none, one or two. A glyph's own colour goes with neither.
+  can have rows with none, one or two. A glyph's own colour goes with neither. Read a mark by
+  its left and right sides: in a last row the view cuts the bottom of the gold frame, and the
+  light under the mouse touches a mark's top and bottom.
 - **What the marks mean** (the owner's and player guides' word, not measured): gold, the
   rune is passed on to monsters unearthed later; blue, it is the Remnant's fixed rune. The
   guides differ on how far one is passed on.
 - **Which runes a combination has** (static reading of poe2db's page of 2026-12-28, not of
   the game): 324 combinations of 2 to 10 runes out of 34, in the order of the tiles, and no
   two with the same reward and quantity. The names are poe2db's. The tiles' glyphs agree
-  with it in the 106 rows it could be tried on (measured): one name, one glyph.
+  with it in the 106 rows it could be tried on (measured): one name, one glyph, tested within
+  each picture. Across all the pictures it held too, by a script that was not kept, so that
+  part cannot be run again.
   [`expedition-helper/rewards-data.md`](expedition-helper/rewards-data.md) § "The combinations".
 - **Reward text** (measured): dark, right-aligned, ending at about 715. Its
   templates in the client's strings are `{0}x {1}`, `Skill: {0}`, `Support: {0}`
@@ -1318,10 +1322,13 @@ each was read, the margins and the tests:
 - **Runeshape Tome** (measured, one tab): the same panel, title `Currency`, with
   five tabs in the band above the parchment (about y 82 to 100, where a Remnant's
   list has plain art) and a search box below the list. Only high rows were seen in
-  that tab.
+  that tab. The Tome has neither mark on its runes (one tab, one shot).
 - **Choosing** a combination closes the list (the owner's word and one shot).
 - **Pause**: every shot of an open list shows `GAME PAUSED` (measured, both
-  sessions).
+  sessions). The words stand right of the panel, level with the top of a list's first row:
+  at 2560 x 1440 at x 1123 to 1437, y 189 to 222 (three shots, all alike), and at
+  1920 x 1080, in that client's own pixels, at x 841 to 1079, y 142 to 167 (one shot).
+  Measured by the colour of the letters; the wider clients were not measured.
 - **Panel name** (static reading, the same files): `Runeshape Combinations`. Its
   other captions are not used by the reader and are not copied here.
 - Not established: a client narrower than 16:9 or lower than 1080, another UI

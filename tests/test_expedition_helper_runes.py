@@ -360,7 +360,11 @@ class Shipped(unittest.TestCase):
         self.assertEqual({rune for c in self.combinations for rune in c["runes"]}, set(runes.RUNES))
 
     def test_lists_photographed_in_the_game_share_their_fixed_rune(self):
-        """The rows of three lists: the game marks one rune as fixed, in the same slot of every row."""
+        """Ten rows of three lists, the shots `carried-one`, `carried-fixed` and `carried-two` of 2026-12-30.
+
+        In each the game marks one rune as fixed, in the same slot of every row. That is what the pictures show,
+        not a rule known of the game. `the_table_agrees_with_every_glyph_in_the_shots` in `eh-watch` checks more.
+        """
         held = {(c["reward"], c["quantity"]): c["runes"] for c in self.combinations}
         for slot, rune, rows in (
                 (3, "Sky", [("Perfect Orb of Transmutation", 1), ("Perfect Orb of Augmentation", 1),

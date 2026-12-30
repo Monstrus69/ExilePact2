@@ -112,8 +112,10 @@ UNLINKED = {
     "Uncut Spirit Gem": (ITEM, WHY_NO_LEVEL),
     "Uncut Support Gem": (ITEM, WHY_NO_LEVEL),
 }
-# The rewards the game words without a quantity: these kinds (a rule of the app too, `eh-core`'s `row.rs`,
+# The rewards taken to be worded without a quantity: these kinds (a rule of the app too, `eh-core`'s `row.rs`,
 # seen in screenshots for gems and in one session's log for uniques), and one item, seen in screenshots.
+# For `Random Currency` it is the app's assumption: nobody has seen the row, and poe2db writes `5x`. If it is
+# wrong, a row that shows a number says `Rune not read`.
 WORDED_WITHOUT = frozenset({GEM, UNIQUE, RANDOM})
 ALONE = frozenset({"Verisium Pile"})
 # Items poe2db writes a level beside although the item has none; the level is dropped.

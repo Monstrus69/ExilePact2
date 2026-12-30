@@ -11,8 +11,9 @@ helper names the rune a combination passes on from two data files:
 that `tools.expedition_helper.rewards fetch` filled: per combination the
 reward's name exactly as `rewards.json` has it, how many of it, and its runes
 from the first tile to the last. The page's entries and the wording of a
-reward come from `rewards.py`. The quantity is null for a reward the game
-words without one: gems, uniques, `Random Currency` and `Verisium Pile`. A
+reward come from `rewards.py`. The quantity is null for a reward taken to be
+worded without one: gems, uniques, `Verisium Pile` and, by assumption, as
+nobody has seen the row, `Random Currency`. A
 rune is named twice on the page, by the page its picture links and by the
 picture's title, and the two must agree. The run stops, with nothing written,
 on a reward `rewards.json` lacks, a rune that is not in `RUNES`, a combination
@@ -54,14 +55,15 @@ SOURCE = poe2db.page_url(rewards.LIST_SLUG)
 SOURCE_NOTE = (
     "The runes of every Runeshape combination, in order, from poe2db's Runeshape Combinations page (poe2db.tw; its "
     "wiki content is CC BY-NC-SA 3.0) as it was on the read date. A reward is named as in rewards.json. The quantity "
-    "is null for a reward the game words without one. The names are poe2db's for the game's runes, by Grinding Gear "
-    "Games."
+    "is null where a row is taken to show no number: gems, uniques and Verisium Pile, as rows seen in the game do, "
+    "and Random Currency by assumption, as nobody has seen its row; if it shows a number, the app says Rune not "
+    "read. The names are poe2db's for the game's runes, by Grinding Gear Games."
 )
 FILE_KEYS = ["schema", "source_note", "source", "read", "combinations"]
 COMBINATION_KEYS = ["reward", "quantity", "runes"]
 
-# Every rune a Remnant can hold, as poe2db names it, without the word `Rune` that ends each name. One that
-# is not here stops `extract`: it needs a row in the ratings first.
+# Every rune on poe2db's page of 2026-12-28, as it is named there, without the word `Rune` that ends each name.
+# One that is not here stops `extract`: it needs a row in the ratings first.
 RUNES = (
     "Adaptive", "Arcane", "Bait", "Bloodletting", "Bond", "Celestial", "Cold", "Cyclonic", "Death", "Earth",
     "Electrocuting", "Fire", "Life", "Lightning", "Momentum", "Moon", "Oath", "Opulent", "Power", "Prismatic",

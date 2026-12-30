@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "source_note": "The runes of every Runeshape combination, in order, from poe2db's Runeshape Combinations page (poe2db.tw; its wiki content is CC BY-NC-SA 3.0) as it was on the read date. A reward is named as in rewards.json. The quantity is null for a reward the game words without one. The names are poe2db's for the game's runes, by Grinding Gear Games.",
+  "source_note": "The runes of every Runeshape combination, in order, from poe2db's Runeshape Combinations page (poe2db.tw; its wiki content is CC BY-NC-SA 3.0) as it was on the read date. A reward is named as in rewards.json. The quantity is null where a row is taken to show no number: gems, uniques and Verisium Pile, as rows seen in the game do, and Random Currency by assumption, as nobody has seen its row; if it shows a number, the app says Rune not read. The names are poe2db's for the game's runes, by Grinding Gear Games.",
   "source": "https://poe2db.tw/us/Runeshape_Combinations",
   "read": "2026-12-28",
   "combinations": [

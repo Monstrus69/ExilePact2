@@ -13,7 +13,7 @@ the detector run after it, in that session).
 
 Questions skipped: the owner could not be asked here. That the app names the runes and
 repeats the guides' verdicts is his request of 2026-12-30. The words of the labels and
-the second column were settled in the workorder; this review adds what they left open.
+the second column were fixed before this review, which adds what they left open.
 
 **What was looked at.** A **throwaway mock** outside the repository, in headless
 Microsoft Edge, with the app's own theme files and fonts. It is not kept and no
@@ -45,7 +45,7 @@ Mode: **Operate**. A glance before a choice, with the game waiting.
 ### Design health (Nielsen, 0 to 4)
 
 Scored on the first outline: a second column of labels like the first ones, 130 px wide,
-with the words the workorder fixed, and one more line in each row of the last list.
+with the words fixed before the review, and one more line in each row of the last list.
 `ui-design.md` as committed already holds every change below.
 
 | # | Heuristic | Score | Key issue |
@@ -75,7 +75,9 @@ the same ground, type and corners, one step quieter.
 - **Value and rune are apart, and level.** Each question has its column, and the row
   holds the two answers together.
 - **What every row has in common is said once**, so the column shows only what a choice
-  can change.
+  can change. *Superseded since:* this waits until the whole list is known, and until
+  then each row names the shared rune too ([`ui-design.md`](../ui-design.md) § "Rune
+  labels").
 - **Doubt stays visible.** Guides that disagree are said to disagree, a condition is
   written out, and a rune that did not read has no name.
 
@@ -108,7 +110,9 @@ the same ground, type and corners, one step quieter.
 6. **[P2] A row without an answer** (heuristic 1). In a list where every row passes on one
    rune and some a second, a short row has only the first. The outline had no word for
    it: `Passes on none` would be untrue, and an empty place looks like a bug.
-   *Changed:* `No other rune`.
+   *Changed:* `No other rune`. *Superseded since:* these words too wait for the whole list
+   ([`ui-design.md`](../ui-design.md) § "Rune labels"). Until then the row names the rune it
+   has, and a row with the shared rune and one more can say `2 runes: see the app` (7).
 7. **[P2] Two runes where two lines have no room**, at 1920 × 1080 with values in 14 px type.
    The outline would have dropped the whole column.
    *Changed:* `2 runes: see the app` on those rows, so the others keep theirs.

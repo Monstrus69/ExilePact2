@@ -137,16 +137,22 @@ the page above, as cached on 2026-12-28: the reward, named exactly as in
   BY-NC-SA 3.0, and the file says so. It holds names and numbers: no picture
   and no text of the game. The owner decided on 2026-12-30 that the app may
   ship it.
-- **The quantity is null where the game words a reward without one**: gems,
-  uniques, `Random Currency` (poe2db writes `5x`) and `Verisium Pile`. Any other
-  reward without a number on the page is one of it.
+- **The quantity is null where the app expects a row without a number**: gems,
+  uniques, `Verisium Pile` and `Random Currency`. Rows of the first three were seen
+  without one: gems and `Verisium Pile` in screenshots, four kinds of unique in the
+  app's log alone. For `Random Currency` it is **the app's assumption**: nobody has
+  seen the row, and poe2db writes `5x`. If it is wrong, a row that shows a number
+  says `Rune not read`, with `no combination of this reward and quantity` in the log.
+  Any other reward without a number on the page is one of it.
 - **Reward and quantity name one combination.** No pair is there twice
   (**measured** on that page; `extract` and `check` stop on one).
 - **A rune is named twice on the page**, by the address its picture links and by
   the picture's title. `extract` stops when the two differ.
 
-After a patch, refresh `rewards.json` first ([above](#refreshing-it)), which
-also renews the cached page, then:
+After a patch, refresh `rewards.json` first ([above](#refreshing-it)), but renew the
+page with `py -3 -m tools.expedition_helper.rewards fetch --max-age 0`. A plain `fetch`
+keeps a combinations page younger than 7 days: `extract` then writes the old
+combinations again, and `compare` agrees with old data. Then:
 
 ```
 py -3 -m tools.expedition_helper.runes extract
@@ -165,10 +171,15 @@ Not established:
 
 - **Whether the game calls a rune what poe2db calls it.** The names are a
   **static reading** of poe2db's page.
-- **Whether the page is right for every combination.** In three lists
-  photographed in the game, every row has the same rune in the slot the game
-  marks as fixed, as it must; `tests/test_expedition_helper_runes.py` holds the
-  file to ten of those rows.
+- **Whether the page is right for every combination.** In each of the 14 open lists
+  photographed, the rows that read all have, by this file, the same rune in the slot
+  the game marks as fixed. That was measured in those lists; it is not a rule known of
+  the game. `tests/test_expedition_helper_runes.py` holds the file to ten rows of three
+  of them, the shots `carried-one`, `carried-fixed` and `carried-two` of 2026-12-30.
+  The wider check is `the_table_agrees_with_every_glyph_in_the_shots` in `eh-watch`'s
+  `tests/shots.rs`, which needs the owner's screenshots: it holds every glyph of the 106
+  rows that read against the names in the table
+  ([research](expedition-helper-research.md) § "How a rune gets its name").
 - **How the game words `Random Currency`, a Boon and `Krillson's Bay Key`.** No
   such row was photographed. `Bait` is only in the key's combination, and poe2db
   shows it with the picture it uses for `Power`.
@@ -189,7 +200,7 @@ and none of the guides is Grinding Gear Games'.
 | `risky` | called a danger | Toxic, Moon |
 | `none` | no advice to give | the other 16 |
 
-The guides, all read on 2026-12-30:
+The guides. Four were read on 2026-12-30, and of the fifth excerpts only:
 
 | Guide | Its own date |
 |---|---|
