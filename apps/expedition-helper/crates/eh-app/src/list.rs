@@ -1,15 +1,22 @@
 //! A list in words: the rows remembered of it, judged by the prices there are
 //! now, as the main window's last list, as the labels beside it and as the
 //! log's line. What the words are is [`crate::view`]'s.
+//!
+//! **What speaks for every row waits for every row** ([`RunesSaid`]): that all
+//! pass on one rune, or none, is said of a list seen whole whose every row's
+//! runes were named, and of no other. Until then each row says what its own
+//! tiles show.
 
-use eh_core::{End, Mark, Memory, Ranking, RowRead, WhyUnread, Worth};
+use eh_core::memory::Entry;
+use eh_core::{Carried, End, Mark, Memory, Ranking, Rune, Runes, WhyUnnamed, WhyUnread, Worth};
 use eh_watch::Unseen;
 use ep_prices::PriceTable;
 
-use crate::place::{place, Place, Set, Words};
+use crate::place::{place, Place, RuneSet, Set, Words};
 use crate::view::{
-    note_lines, note_out_of_view, note_without_prices, Labels, LastList, Missing, NoPrices,
-    NoValue, Outcome, Plate, RowAnswer, Side, Tag, NOTE_ASKING,
+    every_row_lines, note_lines, note_out_of_view, note_without_prices, Labels, LastList, ListRow,
+    ListRunes, Missing, NoPrices, NoValue, Outcome, Plate, RowAnswer, RuneAnswer, Side, Tag,
+    NOTE_ASKING,
 };
 
 /// The prices of the league chosen as the app may use them now, `Ok(None)`
@@ -24,12 +31,79 @@ pub(crate) struct Beside {
     pub(crate) place: Place,
 }
 
+/// Why the last read did not read a row or did not name its runes; `None` for
+/// what it did. For the log alone.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Whys {
+    pub(crate) unread: Option<WhyUnread>,
+    pub(crate) unnamed: Option<WhyUnnamed>,
+}
+
+/// What is said of a list's runes, when anything is.
+struct RunesSaid {
+    /// The runes that every row passes on.
+    every_row: Vec<&'static Rune>,
+    /// What each row says besides; none at all when no row passes on more.
+    rows: Vec<RuneAnswer<'static>>,
+}
+
+impl RunesSaid {
+    /// `None`: the list is known to pass on none.
+    fn of(rows: &[Entry<'static>], rest: End) -> Option<RunesSaid> {
+        let named = |row: &Entry<'static>| -> Option<Vec<&'static Rune>> {
+            let runes = row.runes.as_ref()?;
+            Some(runes.iter().map(|c: &Carried<'static>| c.rune).collect())
+        };
+        let named: Vec<Option<Vec<&'static Rune>>> = rows.iter().map(named).collect();
+        let all: Option<Vec<_>> = named.iter().cloned().collect();
+        let whole = all.filter(|_| rest == End::Reached);
+        let Some(mut whole) = whole else {
+            let own = |runes: Option<Vec<&'static Rune>>| match runes {
+                None => RuneAnswer::Unread,
+                Some(none) if none.is_empty() => RuneAnswer::None,
+                Some(runes) => RuneAnswer::Runes(runes),
+            };
+            return Some(RunesSaid {
+                every_row: Vec::new(),
+                rows: named.into_iter().map(own).collect(),
+            });
+        };
+        if whole.iter().all(Vec::is_empty) {
+            return None;
+        }
+        let mut every_row = Vec::new();
+        for rune in whole.first().cloned().unwrap_or_default() {
+            if whole.iter().all(|row| row.contains(&rune)) {
+                every_row.push(rune);
+                // Once from each: a row may pass on the same one twice.
+                for row in &mut whole {
+                    let at = row.iter().position(|r| *r == rune);
+                    at.map(|at| row.remove(at));
+                }
+            }
+        }
+        if whole.iter().all(Vec::is_empty) {
+            whole.clear();
+        }
+        let besides = |runes: Vec<&'static Rune>| match runes.is_empty() {
+            false => RuneAnswer::Runes(runes),
+            true if every_row.is_empty() => RuneAnswer::None,
+            true => RuneAnswer::NoOther,
+        };
+        Some(RunesSaid {
+            rows: whole.into_iter().map(besides).collect(),
+            every_row,
+        })
+    }
+}
+
 /// See the module.
 pub(crate) struct Judged<'a> {
-    rows: &'a [Option<RowRead<'static>>],
+    rows: &'a [Entry<'static>],
     worths: Vec<Worth>,
     ranking: Ranking,
     prices: PricesNow<'a>,
+    runes: Option<RunesSaid>,
 }
 
 fn tag_of(mark: Mark) -> Tag {
@@ -45,13 +119,14 @@ impl<'a> Judged<'a> {
     pub(crate) fn of(memory: &'a Memory<'static>, prices: PricesNow<'a>) -> Judged<'a> {
         let rows = memory.rows();
         let table = prices.ok().flatten();
-        let worth = |row: &Option<RowRead<'_>>| Worth::of(row.as_ref(), table);
+        let worth = |row: &Entry<'_>| Worth::of(row.read.as_ref(), table);
         let worths: Vec<Worth> = rows.iter().map(worth).collect();
         Judged {
             rows,
             ranking: Ranking::of(&worths, memory.rest()),
             worths,
             prices,
+            runes: RunesSaid::of(rows, memory.rest()),
         }
     }
 
@@ -84,7 +159,7 @@ impl<'a> Judged<'a> {
 
     /// `2x Runic Alloy`; empty for a row that did not read.
     fn reward(&self, k: usize) -> String {
-        self.rows[k].map(|r| r.words()).unwrap_or_default()
+        self.rows[k].read.map(|r| r.words()).unwrap_or_default()
     }
 
     fn missing(&self) -> Missing {
@@ -126,12 +201,23 @@ impl<'a> Judged<'a> {
             }
             (None, _) => Outcome::NonePriced,
         };
+        let said = self.runes.as_ref();
+        let runes = |k: usize| match said.and_then(|said| said.rows.get(k)) {
+            // One that did not read says so, and no more.
+            Some(runes) if self.answer(k) != RowAnswer::Unread => runes.list_lines(),
+            _ => Vec::new(),
+        };
+        let row = |k: usize| ListRow {
+            runes: runes(k),
+            ..self.answer(k).list_row(k + 1, &self.reward(k), self.tag(k))
+        };
         LastList {
             result: result.line(),
             because: self.ranking.mark.and_then(|_| self.missing().because()),
-            rows: (0..self.rows.len())
-                .map(|k| self.answer(k).list_row(k + 1, &self.reward(k), self.tag(k)))
-                .collect(),
+            rows: (0..self.rows.len()).map(row).collect(),
+            runes: said.map(|said| {
+                ListRunes::of(&said.every_row, &said.rows, Runes::shipped().guides_read())
+            }),
         }
     }
 
@@ -149,10 +235,18 @@ impl<'a> Judged<'a> {
             })
             .collect();
         let outlined = |w: &Words| w.tag.as_ref().is_some_and(|t| t.plate == Plate::Outlined);
+        let runes = self.runes.as_ref().map(|said| RuneSet {
+            labels: match said.rows.get(on_screen.clone()) {
+                Some(rows) => rows.iter().map(RuneAnswer::label_forms).collect(),
+                None => Vec::new(),
+            },
+            every_row: every_row_lines(&said.every_row),
+        });
         let set = Set {
             wide: labels.iter().any(outlined) || on_screen.clone().any(|k| self.answer(k).wide()),
             labels,
             note: note_lines(&self.note(on_screen)),
+            runes,
         };
         place(&beside.place, &set)
     }
@@ -190,17 +284,40 @@ impl<'a> Judged<'a> {
         lines
     }
 
+    /// The runes a row passes on, for the log: their names, or why there is
+    /// none. All of them, also one that every row has.
+    fn runes_logged(&self, k: usize, unnamed: Option<WhyUnnamed>) -> String {
+        let name = |c: &Carried<'_>| match c.fixed {
+            true => format!("{} (fixed)", c.rune.name),
+            false => c.rune.name.clone(),
+        };
+        match &self.rows[k].runes {
+            Some(runes) if runes.is_empty() => "passes on none".to_string(),
+            Some(runes) => {
+                let names: Vec<String> = runes.iter().map(name).collect();
+                format!("passes on {}", names.join(" and "))
+            }
+            None => {
+                // The last read has a reason for each one that no read named.
+                let why = unnamed.unwrap_or(WhyUnnamed::RowUnread);
+                format!("runes not named: {}", why.words())
+            }
+        }
+    }
+
     /// The log's line about the rows on the screen: each one's reward,
-    /// quantity, price and value, from the app's data and the prices alone, or
-    /// why it did not read. `unread` has that of each row the last read shows,
-    /// `None` for one it read; `first` is the first of them.
-    pub(crate) fn log_line(&self, first: usize, unread: &[Option<WhyUnread>]) -> String {
+    /// quantity, price and value and the runes it passes on, from the app's data
+    /// and the prices alone, or why it did not read and why its runes have no
+    /// name. `whys` has that of each row the last read shows; `first` is the
+    /// first of them.
+    pub(crate) fn log_line(&self, first: usize, whys: &[Whys]) -> String {
         let row = |k: usize| {
+            let Whys { unread, unnamed } = whys[k - first];
             let said = match &self.worths[k] {
                 Worth::Unread => {
                     // One that read and has no worth all the same lacks its
                     // quantity (`Worth::of`).
-                    let why = unread[k - first].unwrap_or(WhyUnread::NoQuantity);
+                    let why = unread.unwrap_or(WhyUnread::NoQuantity);
                     return format!("row {} did not read ({})", k + 1, why.words());
                 }
                 Worth::Value {
@@ -220,9 +337,10 @@ impl<'a> Judged<'a> {
                     Ok(_) => "no prices yet".to_string(),
                 },
             };
-            format!("{} ({said})", self.reward(k))
+            let runes = self.runes_logged(k, unnamed);
+            format!("{} ({said}), {runes}", self.reward(k))
         };
-        let rows: Vec<String> = (first..first + unread.len())
+        let rows: Vec<String> = (first..first + whys.len())
             .filter(|k| *k < self.rows.len())
             .map(row)
             .collect();

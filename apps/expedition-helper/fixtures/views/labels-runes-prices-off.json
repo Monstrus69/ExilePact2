@@ -1,0 +1,296 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "prices_on": false,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast"
+  ],
+  "prices": {
+    "text": "Prices are off. Turn on \"Get prices\" for values and other leagues.",
+    "warning": false
+  },
+  "status": {
+    "text": "4 labels beside the list; they step aside for the mouse.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "No row has a price: prices are off.",
+      "warning": false
+    },
+    "because": null,
+    "rows": [
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Rune of Foundations",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": null,
+        "runes": [
+          "Protective: avoid if ranged"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Rune of Liberation",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": null,
+        "runes": [
+          "Life: guides disagree"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Greater Regal Orb",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": null,
+        "runes": [
+          "Moon: called risky"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Iron Rune",
+          "warning": false
+        },
+        "value": "No price",
+        "detail": null,
+        "runes": [
+          "Passes on none"
+        ]
+      }
+    ],
+    "runes": {
+      "every_row": null,
+      "reasons": [
+        "Protective, avoid if ranged. Guides say its monsters raise shields that a ranged character has to step inside of.",
+        "Life, guides disagree. One guide calls it fine, two mention reports of poor loot, and a search excerpt of another calls it bad against a single target.",
+        "Moon, called risky. Two guides call it a danger: moon beams strike in the arena."
+      ],
+      "advice": "Rune advice: player guides, read 2026-12-30."
+    }
+  },
+  "labels": {
+    "scale_percent": 100,
+    "type_size": "full",
+    "window": {
+      "left": 796,
+      "top": 161,
+      "width": 346,
+      "height": 271
+    },
+    "items": [
+      {
+        "left": 6,
+        "top": 0,
+        "width": 180,
+        "height": 46,
+        "notch": null,
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Prices are off:",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "turn on in Expedition Helper",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 54,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 117,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 180,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 243,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "No price",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "runes": [
+      {
+        "left": 190,
+        "top": 45,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Protective",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "avoid if ranged",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 190,
+        "top": 108,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Life",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "guides disagree",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 190,
+        "top": 171,
+        "width": 156,
+        "height": 46,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Moon",
+                "tone": "note"
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "text": "called risky",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 190,
+        "top": 243,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Passes on none",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

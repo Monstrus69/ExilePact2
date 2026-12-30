@@ -1,0 +1,320 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "prices_on": true,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast",
+    "HC Conquerors of Wraeclast",
+    "Standard"
+  ],
+  "prices": {
+    "text": "Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.",
+    "warning": false
+  },
+  "status": {
+    "text": "5 labels beside the list; they step aside for the mouse.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "Best: 3x Perfect Exalted Orb, 3.75 Divine.",
+      "warning": false
+    },
+    "because": null,
+    "rows": [
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Perfect Chaos Orb",
+          "warning": false
+        },
+        "value": "120 Exalted",
+        "detail": null,
+        "runes": [
+          "Power: take it"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Perfect Orb of Transmutation",
+          "warning": false
+        },
+        "value": "3 Exalted",
+        "detail": null,
+        "runes": [
+          "Oath: good to pass on"
+        ]
+      },
+      {
+        "tag": {
+          "text": "Best",
+          "plate": "filled"
+        },
+        "reward": {
+          "text": "3x Perfect Exalted Orb",
+          "warning": false
+        },
+        "value": "3.75 Divine",
+        "detail": null,
+        "runes": [
+          "Stone: avoid if physical"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Sovereign Alloy",
+          "warning": false
+        },
+        "value": "45 Exalted",
+        "detail": null,
+        "runes": [
+          "Toxic: called risky"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Swift Alloy",
+          "warning": false
+        },
+        "value": "9 Exalted",
+        "detail": null,
+        "runes": [
+          "Fire"
+        ]
+      }
+    ],
+    "runes": {
+      "every_row": null,
+      "reasons": [
+        "Power, take it. All five guides put it at the top, most of them because it strengthens the Remnant's other runes.",
+        "Oath, good to pass on. Four guides like it, and one of them also calls it a hazard: a monster that summons allies may appear.",
+        "Stone, avoid if physical. One guide tells physical builds to avoid it, because it cuts their damage.",
+        "Toxic, called risky. Two guides call it a danger: its monsters poison, and burst into something toxic when they die."
+      ],
+      "advice": "Rune advice: player guides, read 2026-12-30."
+    }
+  },
+  "labels": {
+    "scale_percent": 100,
+    "type_size": "full",
+    "window": {
+      "left": 598,
+      "top": 158,
+      "width": 262,
+      "height": 216
+    },
+    "items": [
+      {
+        "left": 6,
+        "top": 0,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "120 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 47,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "3 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 85,
+        "width": 96,
+        "height": 46,
+        "notch": {
+          "depth": 6,
+          "at": 23
+        },
+        "tag": {
+          "text": "Best",
+          "plate": "filled"
+        },
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "3.75 Divine",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 141,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "45 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 188,
+        "width": 96,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "9 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "runes": [
+      {
+        "left": 106,
+        "top": 0,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Power: ",
+                "tone": "note"
+              },
+              {
+                "text": "take it",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 47,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Oath: ",
+                "tone": "note"
+              },
+              {
+                "text": "good",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 94,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Stone: ",
+                "tone": "note"
+              },
+              {
+                "text": "some avoid",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 141,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Toxic: ",
+                "tone": "note"
+              },
+              {
+                "text": "risky",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 106,
+        "top": 188,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Fire",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

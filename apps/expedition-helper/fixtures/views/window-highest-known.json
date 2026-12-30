@@ -34,7 +34,8 @@
           "warning": false
         },
         "value": "1.25 Divine",
-        "detail": null
+        "detail": null,
+        "runes": []
       },
       {
         "tag": null,
@@ -43,7 +44,8 @@
           "warning": false
         },
         "value": "45 Exalted",
-        "detail": "few trades"
+        "detail": "few trades",
+        "runes": []
       },
       {
         "tag": null,
@@ -52,7 +54,8 @@
           "warning": false
         },
         "value": "No price",
-        "detail": "depends on the item"
+        "detail": "depends on the item",
+        "runes": []
       },
       {
         "tag": null,
@@ -61,7 +64,8 @@
           "warning": true
         },
         "value": null,
-        "detail": null
+        "detail": null,
+        "runes": []
       },
       {
         "tag": null,
@@ -70,9 +74,11 @@
           "warning": false
         },
         "value": "No price",
-        "detail": "none in the hour's data"
+        "detail": "none in the hour's data",
+        "runes": []
       }
-    ]
+    ],
+    "runes": null
   },
   "labels": {
     "scale_percent": 100,
@@ -230,6 +236,7 @@
           }
         ]
       }
-    ]
+    ],
+    "runes": []
   }
 }

@@ -31,7 +31,8 @@
           "warning": false
         },
         "value": "No price",
-        "detail": "depends on the item"
+        "detail": "depends on the item",
+        "runes": []
       },
       {
         "tag": null,
@@ -40,7 +41,8 @@
           "warning": false
         },
         "value": "No price",
-        "detail": "not in the app's data"
+        "detail": "not in the app's data",
+        "runes": []
       },
       {
         "tag": null,
@@ -49,7 +51,8 @@
           "warning": false
         },
         "value": "No price",
-        "detail": "depends on the item"
+        "detail": "depends on the item",
+        "runes": []
       },
       {
         "tag": null,
@@ -58,9 +61,11 @@
           "warning": false
         },
         "value": "No price",
-        "detail": "not in the app's data"
+        "detail": "not in the app's data",
+        "runes": []
       }
-    ]
+    ],
+    "runes": null
   },
   "labels": {
     "scale_percent": 100,
@@ -188,6 +193,7 @@
           }
         ]
       }
-    ]
+    ],
+    "runes": []
   }
 }

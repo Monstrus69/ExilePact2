@@ -87,6 +87,18 @@ export interface LastList {
   because: string | null;
   /** In the list's order, rows scrolled past included. */
   rows: ListRow[];
+  /** Under the rows; null when no row passes on a rune. */
+  runes: ListRunes | null;
+}
+
+/** What the last list says of its runes under its rows. */
+export interface ListRunes {
+  /** `Every row passes on Cyclonic.` */
+  every_row: string | null;
+  /** `Protective, avoid if ranged. ...`: a line for each rune guides say something of. */
+  reasons: string[];
+  /** Whose advice it is, and of which day; null without any. */
+  advice: string | null;
 }
 
 export interface ListRow {
@@ -97,6 +109,8 @@ export interface ListRow {
   value: string | null;
   /** `few trades`, or why it has no value. */
   detail: string | null;
+  /** The runes it passes on, one a line; empty when the list says it for every row, or the row did not read. */
+  runes: string[];
 }
 
 export const PLATES = ['filled', 'outlined'] as const;
@@ -120,6 +134,18 @@ export interface Labels {
   window: { left: number; top: number; width: number; height: number };
   /** The labels top to bottom, and the note above or below them. */
   items: Label[];
+  /** The runes, right of `items`, top to bottom: one for each row, and the one for all of them. Empty when there is no room or nothing to say. */
+  runes: RuneLabel[];
+}
+
+/** A box without a tag or a notch, in the lengths of `Label`. */
+export interface RuneLabel {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** One or two. */
+  lines: LabelLine[];
 }
 
 export interface Label {
@@ -141,7 +167,10 @@ export interface LabelLine {
 }
 
 export const TONES = ['value', 'aside', 'unread', 'note'] as const;
-/** The row's answer, what qualifies it, a row that did not read, the note. */
+/**
+ * The row's value, what qualifies it, a row that did not read, the note. A rune
+ * label has `note` for the rune and for what to act on, `aside` for the rest.
+ */
 export type Tone = (typeof TONES)[number];
 
 /** What `update_settings` takes: any of these; the app refuses any other key, and a league it does not offer. */
@@ -203,6 +232,7 @@ function record<T>(spec: Spec<T>): Check {
 
 const line = record<Line>({ text: str, warning: bool });
 const tag = nullable(record<Tag>({ text: str, plate: oneOf(PLATES) }));
+const labelLines = list(record<LabelLine>({ parts: list(record<LabelLine['parts'][number]>({ text: str, tone: oneOf(TONES) })) }));
 const view = record<View>({
   theme: oneOf(THEMES),
   version: str,
@@ -215,7 +245,8 @@ const view = record<View>({
   last: record<LastList>({
     result: line,
     because: nullable(str),
-    rows: list(record<ListRow>({ tag, reward: line, value: nullable(str), detail: nullable(str) })),
+    rows: list(record<ListRow>({ tag, reward: line, value: nullable(str), detail: nullable(str), runes: list(str) })),
+    runes: nullable(record<ListRunes>({ every_row: nullable(str), reasons: list(str), advice: nullable(str) })),
   }),
   labels: nullable(
     record<Labels>({
@@ -230,9 +261,10 @@ const view = record<View>({
           height: uint,
           notch: nullable(record<NonNullable<Label['notch']>>({ depth: uint, at: uint })),
           tag,
-          lines: list(record<LabelLine>({ parts: list(record<LabelLine['parts'][number]>({ text: str, tone: oneOf(TONES) })) })),
+          lines: labelLines,
         }),
       ),
+      runes: list(record<RuneLabel>({ left: uint, top: uint, width: uint, height: uint, lines: labelLines })),
     }),
   ),
 });

@@ -22,7 +22,9 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use common::{shots, RowAt, Shot, State};
-use eh_core::{read_row, End, Memory, Rewards, Stretch};
+use eh_core::memory::Entry;
+use eh_core::runes::{self, RowSeen, Seen, Tile};
+use eh_core::{read_row, End, Memory, PassedOn, Rewards, Runes, Stretch, WhyUnnamed};
 use eh_watch::{
     measured, ClientSize, Image, List, ListRead, ListReader, Look, Mark, PanelReader, PixelRect,
     TileAt, Unseen,
@@ -547,7 +549,10 @@ fn the_long_list_is_put_together_from_its_scroll_positions() {
         let (shot, image) = one(file);
         let list = list(&shot, &image, &mut ocr);
         let whole = list.rows.iter().filter(|r| r.whole);
-        let read = |r: &eh_watch::Row| read_row(Rewards::shipped(), r.text.as_deref()?);
+        let read = |r: &eh_watch::Row| Entry {
+            read: read_row(Rewards::shipped(), r.text.as_deref().unwrap_or_default()),
+            runes: None,
+        };
         firsts.push(memory.see(Stretch {
             rows: whole.map(read).collect(),
             above: end(list.above),
@@ -556,7 +561,11 @@ fn the_long_list_is_put_together_from_its_scroll_positions() {
     }
     assert_eq!(firsts, [0, 2, 4]);
     assert_eq!(memory.rest(), End::Reached);
-    let words: Vec<String> = memory.rows().iter().map(|r| r.unwrap().words()).collect();
+    let words: Vec<String> = memory
+        .rows()
+        .iter()
+        .map(|r| r.read.unwrap().words())
+        .collect();
     assert_eq!(words.len(), 14);
     assert_eq!(words[..8], transcribed(&one("many-rows-top.png").0.rows));
     assert_eq!(words[7..], transcribed(&one("few-rows.png").0.rows));
@@ -772,6 +781,132 @@ fn resampled_marks_fade_and_never_appear() {
             assert!(PanelReader.same_list(*size, rest, hovered), "at {height}");
         }
     }
+}
+
+/// What the rows of a list pass on, by the app's own table and what the reader
+/// says of this picture, as the app puts the two together.
+fn passed_on(list: &List, rows: &[RowSeen<'_>]) -> PassedOn<'static> {
+    let at = |at: runes::TileAt| TileAt {
+        row: at.row,
+        tile: at.tile,
+    };
+    Runes::shipped().passed_on(rows, |a, b| match list.looks.between(at(a), at(b)) {
+        Look::Alike => Some(true),
+        Look::Different => Some(false),
+        Look::Unsure => None,
+    })
+}
+
+/// The whole path over the real pictures, the reader, the app's table and the
+/// glyphs: every rune in a gold frame is named in every row that reads, and no
+/// two tiles of a picture speak against the table, carried or not.
+///
+/// This shows that the table's names fit the glyphs. That the game calls a glyph
+/// so it does not show.
+#[test]
+#[ignore = "reads the owner's screenshots: set EH_SHOTS"]
+fn the_table_agrees_with_every_glyph_in_the_shots() {
+    let mut ocr = WindowsBackend::new(None);
+    let seen = |mark: Mark| match mark {
+        Mark::Yes => Seen::Yes,
+        Mark::No => Seen::No,
+        Mark::Unsure => Seen::Unsure,
+    };
+    let (mut rows_named, mut carried, mut tiles, mut unread) = (0, 0, 0, 0);
+    let (mut swapped, mut hidden) = (0, 0);
+    for (shot, image) in open_shots() {
+        let file = &shot.file;
+        let list = list(&shot, &image, &mut ocr);
+        let row = |r: &eh_watch::Row| {
+            let tile = |t: &eh_watch::Tile| Tile {
+                carried: seen(t.gold),
+                fixed: seen(t.blue),
+            };
+            RowSeen {
+                read: r
+                    .text
+                    .as_deref()
+                    .and_then(|t| read_row(Rewards::shipped(), t)),
+                tiles: r.tiles.iter().map(tile).collect(),
+            }
+        };
+        let rows: Vec<RowSeen<'_>> = list.rows.iter().map(row).collect();
+        let answers = passed_on(&list, &rows);
+        assert!(answers.fixed.is_ok(), "{file}: {:?}", answers.fixed);
+        for ((answer, row), at) in answers.rows.iter().zip(&rows).zip(&shot.rows) {
+            if !at.whole {
+                assert!(answer.is_err(), "{file}: {at:?}");
+                continue;
+            }
+            if row.read.is_none() {
+                // `Verisium Pile`, which the app does not take for a reward.
+                assert_eq!(answer, &Err(WhyUnnamed::RowUnread), "{file}: {at:?}");
+                unread += 1;
+                continue;
+            }
+            let named = answer.as_ref();
+            let named = named.unwrap_or_else(|why| panic!("{file}: {at:?}: {why:?}"));
+            let gold = shot.marks(at).into_iter().filter(|(gold, _)| *gold);
+            let fixed: Vec<bool> = named.iter().map(|c| c.fixed).collect();
+            let expected: Vec<bool> = gold.map(|(_, blue)| blue).collect();
+            assert_eq!(fixed, expected, "{file}: {at:?}");
+            rows_named += 1;
+            carried += named.len();
+        }
+
+        // The same with a gold frame on every tile, so that each one's name is
+        // held against all the others.
+        let mut all = rows.clone();
+        for tile in all.iter_mut().flat_map(|row| &mut row.tiles) {
+            tile.carried = Seen::Yes;
+        }
+        let mut names: Vec<Vec<&str>> = Vec::new();
+        for (answer, row) in passed_on(&list, &all).rows.iter().zip(&all) {
+            names.push(vec![]);
+            if row.read.is_some() {
+                let named = answer.as_ref();
+                let named = named.unwrap_or_else(|why| panic!("{file}: {why:?}"));
+                assert_eq!(named.len(), row.tiles.len(), "{file}");
+                tiles += named.len();
+                names.pop();
+                names.push(named.iter().map(|c| c.rune.name.as_str()).collect());
+            }
+        }
+
+        // The control: with the names of two rows changed for each other the
+        // glyphs speak against them, wherever a rune that this moves shows in a
+        // third row. Where it does not, no glyph can tell.
+        for b in 1..names.len() {
+            for a in 0..b {
+                let (one, other) = (&names[a], &names[b]);
+                if one.is_empty() || one.len() != other.len() {
+                    continue;
+                }
+                let moved = one.iter().zip(other).filter(|(x, y)| x != y);
+                let moved: Vec<&str> = moved.flat_map(|(x, y)| [*x, *y]).collect();
+                let third = (0..names.len()).filter(|k| ![a, b].contains(k));
+                let told = third.flat_map(|k| &names[k]).any(|n| moved.contains(n));
+                let mut wrong = all.clone();
+                (wrong[a].read, wrong[b].read) = (all[b].read, all[a].read);
+                let seen = passed_on(&list, &wrong).rows;
+                let seen = seen.contains(&Err(WhyUnnamed::Glyph));
+                assert!(seen || !told, "{file}: rows {} and {}", a + 1, b + 1);
+                swapped += usize::from(seen);
+                hidden += usize::from(!seen);
+            }
+        }
+    }
+    println!(
+        "{rows_named} rows named with {carried} carried runes, {tiles} tiles agree, {unread} rows \
+         do not read; two rows changed for each other: seen {swapped} times, not seen {hidden}"
+    );
+    assert_eq!((rows_named, unread), (106, 2));
+    assert_eq!(
+        carried, 107,
+        "109 gold frames, two of them in an unread row"
+    );
+    assert!(tiles > 450, "{tiles}");
+    assert!(swapped > 100, "{swapped}");
 }
 
 /// The least a list can change by: a scroll of one pixel, and one digit.

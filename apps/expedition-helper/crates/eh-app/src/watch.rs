@@ -35,7 +35,8 @@
 //! after they left the screen.
 //!
 //! **The memory** of a list that scrolls ([`eh_core::memory`]) takes in every
-//! read, settled or not, so that rows scrolled past count. What a read says of
+//! read, settled or not, so that rows scrolled past count, and with each row the
+//! runes it passes on ([`passed_on`]). What a read says of
 //! the list's ends holds until a later one says otherwise. It is lost with the
 //! list, and when [`NO_LOOK_FOR`] passed without a look that saw it: the list
 //! may have been closed and another one opened meanwhile.
@@ -50,14 +51,19 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use eh_core::{read_or_why, End, Memory, Rewards, Stretch, WhyUnread};
+use eh_core::memory::Entry;
+use eh_core::runes::{RowSeen, Seen, Tile, TileAt};
+use eh_core::{
+    read_or_why, Carried, End, Memory, Rewards, RowRead, Runes, Stretch, WhyUnnamed, WhyUnread,
+};
 use eh_watch::{
-    Areas, BackendError, ClientSize, Image, List, ListRead, ListReader, OddRow, PixelRect, Unseen,
+    Areas, BackendError, ClientSize, Image, List, ListRead, ListReader, Look, Mark, OddRow,
+    PixelRect, Unseen,
 };
 
 use crate::app::{App, Looking};
 use crate::glue::{CallFailed, Client, Screen};
-use crate::list::Beside;
+use crate::list::{Beside, Whys};
 use crate::place::Place;
 use crate::view::{Status, Task, BLACK_COPIES, UNSETTLED_SECONDS};
 
@@ -118,11 +124,11 @@ struct Read {
     list: PixelRect,
     /// The whole rows top to bottom.
     boxes: Vec<PixelRect>,
-    /// What they give, row for row.
+    /// What they give and pass on, row for row.
     rows: Stretch<'static>,
-    /// Why each of them did not read; `None` for one that did. For the log
+    /// Why each of them did not read, or its runes got no name. For the log
     /// alone: another reason makes no other read ([`Read::like`]).
-    unread: Vec<Option<WhyUnread>>,
+    whys: Vec<Whys>,
     /// How many of them gave any text.
     with_text: usize,
     /// Rows that neither the view's edge cuts nor a known height fits. For the
@@ -144,27 +150,42 @@ impl Read {
             Unseen::Unknown => End::Unknown,
         };
         let text = |r: &&eh_watch::Row| r.text.as_deref().is_some_and(|t| !t.trim().is_empty());
-        let read = |r: &&eh_watch::Row| match r.text.as_deref() {
-            Some(text) => read_or_why(Rewards::shipped(), text),
-            None => Err(WhyUnread::NoText),
+        let read = |r: &eh_watch::Row| match r.text.as_deref() {
+            Some(text) if r.whole => read_or_why(Rewards::shipped(), text),
+            _ => Err(WhyUnread::NoText),
         };
-        let read: Vec<_> = whole.iter().map(read).collect();
+        // Of all rows, the cut ones too: a tile is known by its row's place
+        // among them.
+        let reads: Vec<_> = list.rows.iter().map(read).collect();
+        let runes = passed_on(&list, &reads);
+        let rows = || reads.iter().zip(&runes).skip(first).take(whole.len());
         Some(Read {
             panel: list.panel,
             list: list.list,
             boxes: whole.iter().map(|r| r.rect).collect(),
             with_text: whole.iter().copied().filter(text).count(),
             odd: list.odd,
-            unread: read.iter().map(|r| r.err()).collect(),
+            whys: rows()
+                .map(|(read, runes)| Whys {
+                    unread: read.err(),
+                    unnamed: runes.as_ref().err().copied(),
+                })
+                .collect(),
             rows: Stretch {
-                rows: read.iter().map(|r| r.ok()).collect(),
+                rows: rows()
+                    .map(|(read, runes)| Entry {
+                        read: read.ok(),
+                        runes: runes.as_ref().ok().cloned(),
+                    })
+                    .collect(),
                 above: end(first > 0, list.above),
                 below: end(first + whole.len() < list.rows.len(), list.below),
             },
         })
     }
 
-    /// Whether the two show the same rows in the same places.
+    /// Whether the two show the same rows in the same places, passing on the
+    /// same runes.
     fn like(&self, other: &Read) -> bool {
         let near = |a: i32, b: i32| a.abs_diff(b) <= STILL.unsigned_abs();
         let still = |a: &PixelRect, b: &PixelRect| {
@@ -181,6 +202,39 @@ impl Read {
                 .zip(&other.boxes)
                 .all(|(a, b)| still(a, b))
     }
+}
+
+/// The runes each row of a list passes on, or why they have no name: the
+/// reader's marks, given to the rules of [`eh_core::runes`]. `reads`: what each
+/// of its rows gives.
+fn passed_on(
+    list: &List,
+    reads: &[Result<RowRead<'static>, WhyUnread>],
+) -> Vec<Result<Vec<Carried<'static>>, WhyUnnamed>> {
+    let seen = |mark: Mark| match mark {
+        Mark::Yes => Seen::Yes,
+        Mark::No => Seen::No,
+        Mark::Unsure => Seen::Unsure,
+    };
+    let tile = |tile: &eh_watch::Tile| Tile {
+        carried: seen(tile.gold),
+        fixed: seen(tile.blue),
+    };
+    let row = |(row, read): (&eh_watch::Row, &Result<RowRead<'static>, _>)| RowSeen {
+        read: read.ok(),
+        tiles: row.tiles.iter().map(tile).collect(),
+    };
+    let rows: Vec<RowSeen<'_>> = list.rows.iter().zip(reads).map(row).collect();
+    let at = |at: TileAt| eh_watch::TileAt {
+        row: at.row,
+        tile: at.tile,
+    };
+    let alike = |a: TileAt, b: TileAt| match list.looks.between(at(a), at(b)) {
+        Look::Alike => Some(true),
+        Look::Different => Some(false),
+        Look::Unsure => None,
+    };
+    Runes::shipped().passed_on(&rows, alike).rows
 }
 
 /// The list that is open.
@@ -602,7 +656,7 @@ impl Watch {
     /// for prices that came since; the same line is not written twice.
     fn log_the_list(&mut self, app: &App) {
         let Some(open) = &self.open else { return };
-        let line = app.list_line(&self.memory, open.first, &open.read.unread);
+        let line = app.list_line(&self.memory, open.first, &open.read.whys);
         if line != self.logged {
             app.diag(&line);
             self.logged = line;

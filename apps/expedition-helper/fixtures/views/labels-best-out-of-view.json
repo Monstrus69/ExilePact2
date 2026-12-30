@@ -34,7 +34,8 @@
           "warning": false
         },
         "value": "10 Divine",
-        "detail": null
+        "detail": null,
+        "runes": []
       },
       {
         "tag": null,
@@ -43,7 +44,8 @@
           "warning": false
         },
         "value": "9 Exalted",
-        "detail": null
+        "detail": null,
+        "runes": []
       },
       {
         "tag": null,
@@ -52,7 +54,8 @@
           "warning": false
         },
         "value": "45 Exalted",
-        "detail": null
+        "detail": null,
+        "runes": []
       },
       {
         "tag": null,
@@ -61,7 +64,8 @@
           "warning": false
         },
         "value": "0.4 Exalted",
-        "detail": null
+        "detail": null,
+        "runes": []
       },
       {
         "tag": null,
@@ -70,9 +74,11 @@
           "warning": false
         },
         "value": "1.25 Divine",
-        "detail": null
+        "detail": null,
+        "runes": []
       }
-    ]
+    ],
+    "runes": null
   },
   "labels": {
     "scale_percent": 100,
@@ -194,6 +200,7 @@
           }
         ]
       }
-    ]
+    ],
+    "runes": []
   }
 }

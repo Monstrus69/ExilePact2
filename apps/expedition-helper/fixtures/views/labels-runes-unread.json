@@ -1,0 +1,315 @@
+{
+  "theme": "exile",
+  "version": "1.0.0",
+  "enabled": true,
+  "prices_on": true,
+  "league": "Conquerors of Wraeclast",
+  "leagues": [
+    "Conquerors of Wraeclast",
+    "HC Conquerors of Wraeclast",
+    "Standard"
+  ],
+  "prices": {
+    "text": "Prices from the hour to 15:00 UTC, 2026-12-28, 2 hours old.",
+    "warning": false
+  },
+  "status": {
+    "text": "5 labels beside the list; they step aside for the mouse.",
+    "warning": false
+  },
+  "last": {
+    "result": {
+      "text": "Highest known: 3x Regal Orb, 4.5 Exalted.",
+      "warning": false
+    },
+    "because": "1 row did not read, so none is marked best.",
+    "rows": [
+      {
+        "tag": null,
+        "reward": {
+          "text": "1x Lesser Jeweller's Orb",
+          "warning": false
+        },
+        "value": "0.6 Exalted",
+        "detail": null,
+        "runes": [
+          "Arcane"
+        ]
+      },
+      {
+        "tag": {
+          "text": "Highest known",
+          "plate": "outlined"
+        },
+        "reward": {
+          "text": "3x Regal Orb",
+          "warning": false
+        },
+        "value": "4.5 Exalted",
+        "detail": null,
+        "runes": [
+          "Rune not read"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "2x Exalted Orb",
+          "warning": false
+        },
+        "value": "2 Exalted",
+        "detail": null,
+        "runes": [
+          "Arcane"
+        ]
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "Row 4: can't read this one",
+          "warning": true
+        },
+        "value": null,
+        "detail": null,
+        "runes": []
+      },
+      {
+        "tag": null,
+        "reward": {
+          "text": "2x Arcanist's Etcher",
+          "warning": false
+        },
+        "value": "0.6 Exalted",
+        "detail": null,
+        "runes": [
+          "Arcane"
+        ]
+      }
+    ],
+    "runes": {
+      "every_row": null,
+      "reasons": [],
+      "advice": null
+    }
+  },
+  "labels": {
+    "scale_percent": 100,
+    "type_size": "full",
+    "window": {
+      "left": 796,
+      "top": 179,
+      "width": 346,
+      "height": 316
+    },
+    "items": [
+      {
+        "left": 6,
+        "top": 0,
+        "width": 180,
+        "height": 28,
+        "notch": null,
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "1 row did not read",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 36,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "0.6 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 90,
+        "width": 180,
+        "height": 46,
+        "notch": {
+          "depth": 6,
+          "at": 23
+        },
+        "tag": {
+          "text": "Highest known",
+          "plate": "outlined"
+        },
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "4.5 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 162,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "2 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 225,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Can't read this one",
+                "tone": "unread"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 6,
+        "top": 288,
+        "width": 180,
+        "height": 28,
+        "notch": {
+          "depth": 6,
+          "at": 14
+        },
+        "tag": null,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "0.6 Exalted",
+                "tone": "value"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "runes": [
+      {
+        "left": 190,
+        "top": 36,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Arcane",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 190,
+        "top": 99,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Rune not read",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 190,
+        "top": 162,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Arcane",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 190,
+        "top": 225,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Rune not read",
+                "tone": "aside"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "left": 190,
+        "top": 288,
+        "width": 156,
+        "height": 28,
+        "lines": [
+          {
+            "parts": [
+              {
+                "text": "Arcane",
+                "tone": "note"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

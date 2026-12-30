@@ -29,7 +29,7 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use eh_core::{Memory, Rewards, WhyUnread};
+use eh_core::{Memory, Rewards};
 use eh_watch::{ListReader, PixelRect};
 use ep_prices::PriceTable;
 use ep_update::{turned_line, AppSettingsView, Updater, Version};
@@ -37,7 +37,7 @@ use serde_json::Value;
 
 use crate::glue::{CallFailed, Screen, Shell};
 use crate::league::offered;
-use crate::list::{Judged, PricesNow};
+use crate::list::{Judged, PricesNow, Whys};
 use crate::prices::{read_reply, Prices};
 use crate::settings::{read_patch, Settings};
 use crate::store::{Store, StoreError};
@@ -446,15 +446,15 @@ impl App {
     }
 
     /// The log's line about the rows of `memory` that the last read shows, from
-    /// `first` on, with why it did not read each of them.
+    /// `first` on, with why it did not read each of them or name its runes.
     pub(crate) fn list_line(
         &self,
         memory: &Memory<'static>,
         first: usize,
-        unread: &[Option<WhyUnread>],
+        whys: &[Whys],
     ) -> String {
         let s = lock(&self.state);
-        Judged::of(memory, s.prices_now()).log_line(first, unread)
+        Judged::of(memory, s.prices_now()).log_line(first, whys)
     }
 
     pub(crate) fn steady(&self) -> Duration {
