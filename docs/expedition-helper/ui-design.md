@@ -1,10 +1,11 @@
 # Expedition Helper — UI Design
 
-Expedition Helper has two windows: **labels** over the game, one beside each
+Expedition Helper has two windows: **labels** over the game, beside each
 Runeshape combination while the list of an Expedition Remnant is open, and one
 ordinary **main window** with the switches, the league, where the prices are
-from, the last list in words and the updates. The labels answer one question,
-*"which of these is worth the most, and how sure is that?"*; the main window
+from, the last list in words and the updates. The labels answer *"which of these is
+worth the most, and how sure is that?"*, and in a second, quieter column *"which rune
+does it pass on, and what do player guides say of that?"*; the main window
 answers *"is it working, with which prices, and what did the last list hold?"*,
 and holds the two switches that allow the app its requests.
 
@@ -13,8 +14,8 @@ critique, the alternatives and what was decided:
 [`design/review-direction.md`](design/review-direction.md); the audit of the built
 pages: [`design/review-pages.md`](design/review-pages.md). The prices switch, what
 is said while it is off, and the updates section came after both, the same way,
-direction first: [`design/review-release.md`](design/review-release.md). The
-product brief:
+direction first: [`design/review-release.md`](design/review-release.md). So did the
+rune labels: [`design/review-runes.md`](design/review-runes.md). The product brief:
 [`PRODUCT.md`](../../apps/expedition-helper/PRODUCT.md); the guide:
 [`README.md`](README.md). The labels start from
 Crafting Helper's reveal badges
@@ -24,8 +25,9 @@ keep their shape, type and grounds, so the two apps read as one family.
 Every size below is the label's own. The game's panel, its places, sizes and
 colours, was measured in the owner's screenshots
 ([research](expedition-helper-research.md) § "The Runeshape Combinations panel").
-The labels were seen over the game in two sessions, on 2026-12-29; what they showed
-and what they did not is under § "Not established".
+The value labels were seen over the game in two sessions, on 2026-12-29; what they
+showed and what they did not is under § "Not established". The rune labels have not
+been seen over the game yet.
 
 ## Principles
 
@@ -36,7 +38,11 @@ and what they did not is under § "Not established".
 - **Never colour alone.** The best row is told by a word, the plate behind it
   and a heavier edge. Unread rows and failures are told by words.
 - **Every row gets an answer.** A row with no price says why: an empty place
-  would look like a bug, or like "worth nothing".
+  would look like a bug, or like "worth nothing". The same goes for a row that
+  passes on no rune, or whose rune did not read.
+- **Advice is somebody's.** What a rune is good for is the word of player guides,
+  not a fact of the game and not the app's own finding. The main window says whose
+  word it is, and from when.
 - **Nothing is sent without permission.** Two switches, both off until the player
   turns them on, allow the app's requests: prices from GGG, the update check from
   GitHub. Beside each stands who is asked and when. Apart from them the app sends
@@ -66,6 +72,11 @@ are always Alegreya Sans, never Cinzel.
 focused, every click and the pointer let through. The window is as large as the
 box around its labels and no larger.
 
+There are two columns. The **value labels** and their note stand beside the panel;
+everything from here to § "When they show" is about them, but where it names the rune
+labels. The **rune labels** stand right of them (§ "Rune labels"). The value labels
+are the same, box by box and word by word, whether there are rune labels or not.
+
 ### What a label says
 
 One or two lines. The tag comes first when there is one, then the row's answer.
@@ -89,6 +100,7 @@ One or two lines. The tag comes first when there is one, then the row's answer.
 - No green and no gold on a label: the game's own highlight and its item
   colours would compete with them.
 - `few trades` never removes a tag. It stands beside the value it weakens.
+- A tag is about the price alone. No rune gives, moves or removes one.
 
 ### Which tag
 
@@ -106,8 +118,9 @@ One or two lines. The tag comes first when there is one, then the row's answer.
   window changed size, *Label the combinations* was turned off or on, or no look
   saw the list for more than 2 seconds. It does so too when a read does not
   continue what is remembered as a scroll would, with two known rows at least still
-  in view. Rows read before then no longer count, so `Best` can fall back to `Highest known` until the list
-  is scrolled through again.
+  in view, or when a row that is remembered passes on another rune than before. Rows
+  read before then no longer count, so `Best` can fall back to `Highest known` until the
+  list is scrolled through again.
 - **Equal means equal as written.** The row with the highest value leads; every
   row whose label would show the same amount shares its tag. Two labels reading
   `1.25 Divine` with `Best` on one of them would look like a mistake, and the
@@ -214,7 +227,7 @@ figures. At scale 1:
 |---|---|---|---|
 | Height | 28 px | 46 px | 10 + 18 × `n` px |
 
-- **One width for every label of a set and its note: 96 px, or 180 px** when
+- **One width for every value label of a set and its note: 96 px, or 180 px** when
   the set holds a note, `few trades`, a reason, `Can't read this one`,
   `Highest known`, `Equal highest known` or `under 0.1 Exalted`. Measured in
   the theme's font, with 9 px of padding a side: the widest words of the first
@@ -270,15 +283,15 @@ The place:
 - A label's middle is its row's middle.
 - **Every whole row gets a label**, and only whole rows: a row cut by the
   list's edge gets none until it is scrolled in.
-- It is all of the set or none of it. No room to the right of the panel inside
-  the client: no labels, and the main window says so. There is no second place:
+- It is all of the value labels or none of them. No room to the right of the panel
+  inside the client: no labels, and the main window says so. There is no second place:
   the panel is docked at the left edge of the game's picture (measured:
   [research](expedition-helper-research.md) § "Sizes, scale and the black bars").
 - Distances are at scale 1 and follow the display's scale. No label leaves the
   game's client, and none stands in what the app copies of it.
 
-**Giving way.** While the mouse pointer is on the list, all labels and the note
-are gone; they come back when it leaves.
+**Giving way.** While the mouse pointer is on the list, all labels of both columns
+and the note are gone; they come back when it leaves.
 
 - *On the list* means inside the box around all rows read and the scrollbar,
   cut rows and the gaps between rows included. The title is not the list. The
@@ -311,9 +324,115 @@ Runeshape Tome opens gets no labels.
 that tells whether one is open. The small one shows the same art for every list
 (measured), so a scroll changes nothing in it.
 
+### Rune labels
+
+What a combination **passes on** to later monsters: the runes whose tile has the gold
+frame. A **rune label** says which, and what player guides say of it, one beside
+the value label of each whole row. The app says "passes on" and never how far: whether
+it is the next Remnant or all later ones is not established. It is read before a
+choice, second to the value: first which row is worth the most, then what comes with
+it.
+
+**What it says.** The words are fixed, so a rune says the same everywhere. The *full
+words* take a line for the name and one for the verdict, the *short words* one line for
+both:
+
+| The guides | Full words | Short words | The verdict's colour |
+|---|---|---|---|
+| put it on top | `Power` / `take it` | `Power: take it` | primary |
+| like it | `Death` / `good to pass on` | `Death: good` | secondary |
+| disagree | `Bond` / `guides disagree` | `Bond: disputed` | secondary |
+| warn one kind of build | `Protective` / `avoid if ranged` | `Protective: some avoid` | primary |
+| call it a danger | `Toxic` / `called risky` | `Toxic: risky` | secondary |
+| give no verdict that the app repeats | `Tidal` | `Tidal` | |
+
+The other builds: `avoid if physical`, `avoid if leeching`, `avoid if elemental`, `avoid
+if one element`, `avoid if cursing`, `avoid if culling`. And what else a row can say:
+
+| The row | Words | Colour |
+|---|---|---|
+| passes on two runes | the short words of each, a line each, in the order of their tiles | as above |
+| passes on two, and two lines have no room | `2 runes: see the app` | primary |
+| passes on three or more (never seen) | `3 runes: see the app`, with their number | primary |
+| has no gold frame, and another row of the list has one, scrolled past or not | `Passes on none` | secondary |
+| passes on nothing but the rune that every row passes on, while another row passes on more | `No other rune` | secondary |
+| a mark, a name or the row itself did not read, or a check failed | `Rune not read` | secondary |
+
+**When there is no rune label.** No row of the list has a gold frame and every mark
+read: there is no rune column at all, as `Passes on none` on every row would tell
+nothing.
+
+**A rune that every row passes on** tells no row from another. It is said once, in a
+box of its own above the column: `Every row passes on` in secondary, and under it the
+rune's short words, `Cyclonic` or `Power: take it`. The rows then say only what they
+pass on besides it. If no row passes on anything else, the box stands alone.
+
+**How it is drawn.** It has to come second, and never pass for a price:
+
+- **The labels' ground and no edge at all**, no notch and no plate. The value labels keep
+  their edge, and the most valuable one its heavier edge and its plate, so that one is
+  still the first thing seen. The rune label hangs on to its row by its place: level
+  with the value label, and closer to it than to the rune label of the next row.
+- **400 weight throughout**, where a value has 500. Names in `--color-text-primary`.
+  Of the verdicts, `take it`, `avoid if …` and `some avoid` are in primary too, the
+  others in `--color-text-secondary`: the two that ask for something are easier to
+  find, and it is the word that says which of them it is.
+- `Rune not read` is quiet, without the warning colour of `Can't read this one`. A
+  whole list can say it, `Verisium Pile` always does, and it takes nothing away from
+  the value.
+- Never the words `Best` or `Highest`, never an amount, no new colour, no motion. Ground
+  and colours are the value labels', so the contrast is that of § "Sizes".
+
+**Place and size**, at scale 1:
+
+| | Length |
+|---|---|
+| From the value label's right side to the rune label's left, the same at both type sizes | 4 px |
+| Width, one for all rune labels and the box above | 156 px; 134 in the 12 px set |
+| Clear room at each side of the words | 9 px |
+| Height | as a value label: 28 px for one line, 46 for two; 24 and 40 in the 12 px set |
+| From the box `Every row passes on` to the nearest rune label | 8 px |
+
+- **156 px is the longest words' width.** Measured in the theme's font on 2026-12-30, the
+  same in both themes: `Bloodletting: some avoid` needs 135.2 px at 14 px type and 115.9
+  at 12, in a room of 138 and 118.6. After it come `Protective: some avoid` (121.5),
+  `avoid if one element` (110.2), `3 runes: see the app` (106.5) and `Every row passes on`
+  (106.3). Words that outgrow the box all the same are drawn at the size that fits, one
+  factor for the rune column, which never touches the value labels' own.
+- **The type is the value labels' type**, 14 px or 12, never a size of its own.
+- A rune label's middle is its row's middle. The column starts beside the value labels as
+  they are, 96 or 180 px wide. When they change width, as when the prices arrive, the
+  column moves with them, in place and at the same moment.
+- **The box above** ends 8 px above the first rune label; without rune labels, above
+  the place that one of one line would have in the first row. With no room above it
+  stands 8 px below the last one, and with room for neither it is left out: the main
+  window says it. It is placed by its own column. The note beside it does not move, so
+  the two may end at different heights.
+
+**Without room.** The value labels are placed first, as if there were no runes. Then
+the first of these that fits is taken, for the whole column:
+
+1. the full words;
+2. the short words;
+3. the short words, with `2 runes: see the app` on each row that passes on two;
+4. no rune column, and the value labels alone.
+
+It fits when all of it is inside the client, clear of what the app copies, and two rune
+labels are at least 4 px apart. At 2560 × 1440 the full words fit (rows 63 px on, 50
+needed). At 1920 × 1080 (47 px on) two neighbours of two lines fit in the 12 px set,
+which needs 44, and not in the 14 px one: so there the short words show while the values
+are in 14 px type (computed). The third step fits wherever the value labels
+do, so only the client's right side can bring the fourth. The last list has the runes in
+full words in every case. The status line counts the value labels, whatever becomes of
+the runes.
+
+**When they show.** With the value labels and never without them: every rule of § "Where a
+label goes" and § "When they show" holds for them too. They need no prices, so with *Get
+prices* off they stand beside `No price`. They have no switch of their own.
+
 ### Known limits
 
-Both are kept as they are. The guide has the others
+They are kept as they are. The guide has the others
 ([`README.md`](README.md) § "Known limitations").
 
 - **Windows' scale above 100 %.** The labels grow with it and the game's rows do
@@ -322,7 +441,15 @@ Both are kept as they are. The guide has the others
   the 12 px set at 100 % and not at all at 125 %, and at 1440 up to 125 % and not
   at 150 % (computed): no label is shown then, and the main window says so.
 - **A Remnant's own rune bar.** The game draws it beside the panel, so a label
-  can lie over a part of it. Clicks go through the label.
+  can lie over a part of it, and with two columns over more of it. Clicks go through
+  the label.
+- **The game's words `GAME PAUSED`.** At 1920 × 1080 they start near x 840, beside
+  the first row. The rune column ends there at about x 860 beside the narrow value
+  labels and 944 beside the wide ones (computed), so the first row's rune label, or the
+  box above it, can lie over a part of them. At 2560 × 1440 the column ends at 1058 or
+  1142.
+- **`some avoid` does not say who.** Where only the short words have room, the build is
+  named in the last list alone.
 
 ### Label states
 
@@ -343,6 +470,18 @@ One view fixture, `labels-<state>.json`, and one preview each.
 | `prices-off` | `No price`, one row with its own reason, the note `Prices are off:` / `turn on in Expedition Helper`, no tag |
 | `tight` | rows 45 px apart: the 12 px set |
 | `away` | nothing: the pointer is on the list |
+
+For the rune labels six more, by their fixtures' full names. The value labels in them
+are what they would be without runes:
+
+| State | What it shows |
+|---|---|
+| `labels-runes` | full words beside values of both shapes: `take it`, `good to pass on`, `guides disagree`, `avoid if ranged`, `called risky`, a name alone, and one row that says `Passes on none`; `Best` on a row whose rune is not the one to take |
+| `labels-runes-two` | rows that pass on two runes, a line each, one of them `Bloodletting: some avoid`; a row with one |
+| `labels-runes-fixed` | the box `Every row passes on` / `Cyclonic`; under it rows with another rune, and one with `No other rune` |
+| `labels-runes-unread` | `Rune not read` beside a value and beside `Can't read this one`, between rows whose runes read |
+| `labels-runes-tight` | rows 47 px apart, values in 14 px type: the short words |
+| `labels-runes-prices-off` | `No price`, the note for prices turned off, and the runes all the same |
 
 ## Main window
 
@@ -368,8 +507,8 @@ to plain ones. From the top:
    list and the labels from the answer already held, and sends nothing.
 5. **The prices line**, under the league: that prices are off, or the hour, its
    date and its age, or why there are none.
-6. **Last list** (`h2`): the last list read, in words. This is the way to read
-   it without the labels.
+6. **Last list** (`h2`): the last list read, in words, with the runes it passes on.
+   This is the way to read it without the labels.
 7. **Updates** (`h2`): the switch *Automatically check for updates*, off by
    default, and *Check now* (§ "Updates").
 8. The foot: **Theme**, a native select, Exile or Claude; the version, and a newer
@@ -387,8 +526,8 @@ whether the app looks at the screen, *Get prices* whether it asks GGG,
 says what it says, whatever the others are.
 
 **Why 720 high.** Scrolled to its top, the window shows a list of seven priced
-rows whole. On the built page (measured in headless Edge, 100 % scale) the seventh
-row then ends 50 px above the edge of the part that scrolls in Exile and 92 in
+rows whole, when no runes are named in it (with them: § "Last list"). On the built
+page (measured in headless Edge, 100 % scale) the seventh row then ends 50 px above the edge of the part that scrolls in Exile and 92 in
 Claude, and the heading *Updates* shows whole below it, which tells that there is
 more. With the line under a qualified result the row ends 30 and 74 px above, and in
 Exile the heading is just out of sight; at 680 that line would cut the seventh row by
@@ -536,9 +675,39 @@ contrast theme keeps the native bar.
 - It stays when the panel closes and is replaced by the next list. It shows
   while the labels are away, have no room, or stand over a game on another
   screen.
-- Seven priced rows show at the default size without scrolling: with the window
-  at its top, the seventh ends above the edge of the part that scrolls. *Updates*
-  follows below and may be scrolled to.
+- Seven priced rows without runes show at the default size without scrolling: with
+  the window at its top, the seventh ends above the edge of the part that scrolls.
+  *Updates* follows below and may be scrolled to.
+
+**With runes**, whenever the list would get a rune column or the box above it, and
+also when that had no room:
+
+- **Under each reward, what it passes on**, in secondary: the full words on one line, the
+  name and the verdict with a colon between, `Power: take it`, `Protective: avoid if
+  ranged`, `Tidal`. Each rune has a line of its own, three and more as well. A row
+  without one says `Passes on none`, `No other rune` or `Rune not read`, as on its label.
+  The first head becomes `Reward, and what it passes on`. A row that did not read keeps
+  its one sentence, which says it all.
+- **A rune that every row passes on** is said once, on a line between the result and the
+  table: `Every row passes on Cyclonic.`, with a verdict `Every row passes on Power: take
+  it.` The rune that every row has but none passes on is not mentioned: it helps no
+  choice.
+- **Why, below the table:** one sentence or two for each rune named above that has a
+  verdict, in the order in which they first come up, each once: the name, the verdict's
+  full words, then the reason as the app's data gives it, which names the guides as
+  whose word it is. `Protective, avoid if ranged. Guides say its monsters raise shields
+  that a ranged character has to step inside of.` A rune without a verdict gets none.
+- **Whose advice, and from when:** the last line, in secondary, whenever a verdict stands
+  in the list: `Rune advice: player guides, read 2026-12-30.` The date is the data's.
+- **Four rows show whole at 480 × 720, not seven.** The line under the reward makes a
+  priced row 49 px high in Exile instead of 29, and 45 in Claude instead of 27. Measured
+  on a mock of the built page (100 % scale, one rune a row, rewards that need one line),
+  with the window at its top: the fourth row ends 36 px above the edge of the part that
+  scrolls in Exile and 82 in Claude, with the line for a rune that every row passes on.
+  With the line under a qualified result as well it is 16 and 64. The fifth shows whole in
+  Exile only without both lines, by 7 px. So the rule for a list with runes is **four
+  rows**, held on `window-runes`; the seven hold for a list without. A higher window was
+  rejected: seven rows would need about 850 px, more than a 1080p screen has free at 125 %.
 
 ### Words
 
@@ -565,6 +734,8 @@ contrast theme keeps the native bar.
 | Result, one row | `One row: <reward>, 45 Exalted.` |
 | Result, none priced | `No row has a price.` |
 | Result, none priced because prices are off: a row has an exchange id | `No row has a price: prices are off.` |
+| A rune that every row passes on | `Every row passes on Cyclonic.` |
+| What a row passes on; why; whose advice | § "Last list", "With runes" |
 | Nothing read yet | `None read yet. The next list you open is written here, with every value the labels show.` |
 | Nothing read yet, prices off | `None read yet. The next list you open is written here, without values while prices are off.` |
 | Update lines | § "Updates" |
@@ -655,6 +826,12 @@ For the prices switch, two more, by their fixtures' full names:
 | `window-prices-off` | a first start: prices off, nothing read, `Ready` |
 | `window-prices-off-list` | prices off, a list read: `No price` on each row, `No row has a price: prices are off.` |
 
+For the runes, one more:
+
+| State | What it shows |
+|---|---|
+| `window-runes` | seven priced rows that read, each with one line under the reward: runes with every kind of verdict, one without, and a row that says `No other rune`; the line for a rune that every row passes on; the reasons and the advice's date. Its fourth row shows whole at 480 × 720 |
+
 And for the updates section one per state, `window-updates-<state>`, each drawn
 over the view of `window-prices-off`, its own part in
 `fixtures/app-settings/<state>.json`; the preview is `/?state=updates-<state>`. In
@@ -683,10 +860,10 @@ fixtures are signed for:
   described by its help.
 - The window has four polite live regions: the status line, the prices line, the
   last list's result, and the update lines. The prices line is one because it is the
-  answer to the switch above it. The rows and the download's numbers are not
-  announced; they are there to be read.
-- The labels take no focus and are not announced. Everything they say is in the
-  last list, which follows Windows' text size setting, as the labels cannot.
+  answer to the switch above it. The rows, the runes with their reasons, and the
+  download's numbers are not announced; they are there to be read.
+- The labels take no focus and are not announced. Everything they say, the runes
+  included, is in the last list, which follows Windows' text size setting, as the labels cannot.
 - Text contrast at least 4.5:1 (measured on the built pages: 6.4:1 at the least on
   a label, 7.6:1 in the main window), no text under 12 px but for the case in
   § "Sizes", usable at text 200 %. Of the new controls, computed: 6.8:1 at the least,
@@ -728,13 +905,18 @@ Open:
 | Whether the small area can come back black with nothing wrong (a loading screen, a dark map). The line for it showed once, for two seconds; what the game showed then was not noted (§ "Live 2") | how often the line for black copies shows without cause; its words are true either way | not planned; a known limit until seen again |
 | Whether one answer of the feed lists everything that traded in its hour | no words here: a reward or a league missing from the answer is said to be missing from the data (§ "Why a row has no price") | not planned; [`rewards-data.md`](rewards-data.md) § "Not established" |
 | How the labels that the shots do not hold look over the game: `Best` alone, the two for a tie, `few trades`, `No price yet`, and the notes for a request that is out or failed. `Best` alone was up in Live 3 and not photographed; for the look of all of them there are only the previews and the page tests | nothing but their look; they share the form of the ones seen | not planned |
+| How the rune labels look over the game: whether the second column is read as belonging to its row, whether `take it` beside one row and `Best` beside another confuse, how much of the rune bar and of `GAME PAUSED` it covers | the column's look and place; so far only a mock has been looked at ([review](design/review-runes.md)) | the first session with the rune labels |
+| Whether the game calls a rune what the app calls it. The names are poe2db's (a reading of its page) | every rune's name on a label and in the last list | the same session, for the runes the game names there |
+| How far a rune is passed on: to the next Remnant or to all later ones. The guides differ | nothing: the words are "passes on" | not planned |
 | An update installed by the running app. None of the family's apps has run one from a real release ([`app-updates.md`](../app-updates.md)) | the lines from `verifying` on, and the restart; `ep-update`'s tests hold the steps | the second release of the app |
 | Whether the labels come back after their window was closed from outside. It happened once, by mistake: the status line said `! Can't show the labels: get_webview_window failed.`, and the window was not back 31 seconds later, when the app was closed (§ "Live 3"). Whether a player can close it is not established either | the labels; a new start showed them again | not planned; a known limit |
 | Whether the labels leave when *Label the combinations* is turned off with a list open. No list was open when it was (§ "Live 2"), and Live 3 did not turn it off | nothing drawn; `eh-app`'s tests hold it (`nothing_is_copied_with_the_switch_off`) | not planned |
 
 ## Not in this version
 
-Which runes a row needs or whether you own them, the price of one, a price
+The runes of a row that are not passed on, whether you own them, which runes you
+already carry, how far one is passed on, what a rune does number by number, a setting
+for your build, a switch for the rune labels, the price of one, a price
 history, prices asked for on a timer or kept from one start to the next, a button to
 refresh them, updates installed without a press, word of an update beside the
 game's list, the Runeshape Tome, labels on vendors or items, a hotkey, a size
