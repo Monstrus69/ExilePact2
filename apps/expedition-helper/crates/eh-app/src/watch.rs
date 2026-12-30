@@ -30,7 +30,6 @@
 //! picture that changed too much for the reader to call its rows the same takes
 //! them away while it is read, whatever changed in it.
 //!
-//!
 //! - *The rewards* settle by two looks that agree on the rows' rewards, the ends
 //!   and the places ([`Read::same_rewards`]), or by one that shows the same rows,
 //!   whatever their marks. The value labels, the note, the last list and the

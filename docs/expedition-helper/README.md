@@ -405,8 +405,8 @@ to 6 ms to each read (computed; the running app was not timed again).
 
 You can read the same of your own PC: `watch: minute:` in the log gives the looks,
 the copies and their pixels, the reads and the watch thread's CPU time. A look at the
-marks alone counts as a read without an OCR call. Windows counts that time in steps of 15.6 ms, so for such short work it is a rough figure:
-against known busy times it came out between a third too low and three quarters too
+marks alone counts as a read without an OCR call. Windows counts that time in steps of
+15.6 ms, so for such short work it is a rough figure: against known busy times it came out between a third too low and three quarters too
 high (measured 2026-12-29).
 
 **The parts**, measured on the same PC outside the running app. The three of the reader
