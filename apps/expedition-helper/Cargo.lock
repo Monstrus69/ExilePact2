@@ -843,7 +843,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "eh-app"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "eh-core",
  "eh-watch",
@@ -857,7 +857,7 @@ dependencies = [
 
 [[package]]
 name = "eh-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ep-prices",
  "qt-screen",
@@ -867,7 +867,7 @@ dependencies = [
 
 [[package]]
 name = "eh-watch"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "eh-core",
  "qt-capture",
@@ -993,7 +993,7 @@ dependencies = [
 
 [[package]]
 name = "expedition-helper"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "eh-app",
  "ep-net",

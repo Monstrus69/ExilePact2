@@ -1242,8 +1242,9 @@ game" and "Live 5: tiers without a craft".
 
 The list that an Expedition Remnant opens, and the hideout's Runeshape Tome,
 which draws the same rows. "Measured" is read off the pixels of the owner's
-screenshots: 14 of 2026-12-28, at 2560 x 1440, 1920 x 1080 and 3440 x 1417, and
-seven of 2026-12-29, which add 3440 x 1440 and the rows of runes and gems. Lengths
+screenshots: 14 of 2026-12-28, at 2560 x 1440, 1920 x 1080 and 3440 x 1417,
+seven of 2026-12-29, which add 3440 x 1440 and the rows of runes and gems, and three of
+2026-12-30, which add marks on the runes. Lengths
 are pixels of a client 1440 high, from the left edge of the game's picture. How
 each was read, the margins and the tests:
 [`expedition-helper/expedition-helper-research.md`](expedition-helper/expedition-helper-research.md)
@@ -1274,6 +1275,22 @@ each was read, the margins and the tests:
   take five runes or fewer to mean a low row.
 - **Runes** (measured): tiles 45 wide, the first at x 76, each next 54 on, 3 below
   the row's top.
+- **Marks on the runes** (measured, 14 open lists with 108 whole rows): a *gold frame*, a
+  band about 4 wide just outside of the tile with three spikes above it, and *blue corners*,
+  the tile's own 2 wide edge in blue instead of red-brown with a small square in each corner.
+  They lie on different pixels, so a tile can have both. Gold differs from the paper beside
+  it by red over blue by more than 50, green over blue by more than 35 and red over 140; blue
+  by blue over red by more than 10. In each list all rows had their one blue tile in the same
+  slot, and a gold frame in the same slot or slots, as far as a row was long enough: a list
+  can have rows with none, one or two. A glyph's own colour goes with neither.
+- **What the marks mean** (the owner's and player guides' word, not measured): gold, the
+  rune is passed on to monsters unearthed later; blue, it is the Remnant's fixed rune. The
+  guides differ on how far one is passed on.
+- **Which runes a combination has** (static reading of poe2db's page of 2026-12-28, not of
+  the game): 324 combinations of 2 to 10 runes out of 34, in the order of the tiles, and no
+  two with the same reward and quantity. The names are poe2db's. The tiles' glyphs agree
+  with it in the 106 rows it could be tried on (measured): one name, one glyph.
+  [`expedition-helper/rewards-data.md`](expedition-helper/rewards-data.md) § "The combinations".
 - **Reward text** (measured): dark, right-aligned, ending at about 715. Its
   templates in the client's strings are `{0}x {1}`, `Skill: {0}`, `Support: {0}`
   and `Skill Level {0}: {1}` (static reading, files dated 2026-12-13). All four were
@@ -1311,4 +1328,5 @@ each was read, the margins and the tests:
   brightness or HDR, the Tome's other tabs, a quantity of two digits, what a unique
   or quest row looks like, a reward too wide for the room beside five runes or
   fewer, a row with one rune or with more than nine, a list that changes while it is
-  open, and other client languages.
+  open, whether the game itself uses poe2db's rune names, how far a rune is passed on, the
+  marks on a client lower than 1080, and other client languages.

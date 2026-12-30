@@ -6,10 +6,11 @@
 > and brought in line with it on 2026-12-29, for its first release, 1.0.0. The app
 > was tried in the game in two sessions, both on that day: an hour with the labels,
 > before the switch *Get prices* and the section *Updates* were built, and a few
-> minutes with *Get prices* and *Check now*.
+> minutes with *Get prices* and *Check now*. The rune labels came with 1.1.0, on
+> 2026-12-30, and have not been tried in the game yet.
 > Every fact below is taken from
 > [`docs/expedition-helper/ui-design.md`](../../docs/expedition-helper/ui-design.md)
-> and the owner's requests of 2026-12-28 and 2026-12-29. Where this brief and
+> and the owner's requests of 2026-12-28, 2026-12-29 and 2026-12-30. Where this brief and
 > `ui-design.md` disagree, `ui-design.md` wins; there is no `DESIGN.md`, and
 > `ui-design.md`
 > with the family's `theme/` (a byte copy of the sister apps') is the one
@@ -29,7 +30,8 @@ Rust.
 
 Path of Exile 2 players at an Expedition Remnant, choosing one of several
 Runeshape combinations: each names a reward and a quantity, and which one is
-worth the most is not on the screen. They look for a second or two, choose and
+worth the most is not on the screen. Nor is the name of the rune it passes on to
+later monsters, which can make them richer or more dangerous. They look for a second or two, choose and
 go on. The game runs in English.
 
 ## Product Purpose
@@ -40,6 +42,10 @@ price of one times the quantity, and the most valuable row is marked. Prices
 come from Grinding Gear Games' public Currency Exchange data for the league the
 player picked, once the player has turned them on. A row that cannot be priced says
 why.
+
+Beside it, second to the value, say which rune the combination passes on, and what
+player guides think of that: take it, be careful, or that they disagree. A rune the app
+is not sure of gets no name.
 
 ## Operating Context
 
@@ -63,6 +69,13 @@ why.
 
 - **Rust decides, the page renders**: every word on a label, a note and a line
   is Rust's.
+- **Rune labels.** The marks on the runes are read from the screen by colour; the name comes
+  from a table of all combinations built into the app, and only when the picture agrees
+  with it ([ADR 0010](../../docs/adr/0010-expedition-helper-names-runes-from-a-table.md)). The
+  app says "passes on" and never how far, which is not established.
+- **Rune advice is opinion.** Player guides', from a dated file, shown as theirs. It never
+  changes a value or `Best`, and it does not know the player's build or what he already
+  carries.
 - **Reads the screen only.** While the game is in front, one small spot is
   copied twice a second to see whether a list is open. While one is, the list's
   own area is copied instead, as often, and its text is read only when the
@@ -81,8 +94,9 @@ why.
   ([`docs/app-updates.md`](../../docs/app-updates.md)).
 - **Prices are an hour's, and old by nature.** The window names the hour and
   its age; a price made from few trades says so.
-- **Not in this version**: a hotkey, the hideout's Runeshape Tome,
-  which runes a row needs, prices for uniques and gems.
+- **Not in this version**: a hotkey, the hideout's Runeshape Tome, the runes of a row
+  that are not passed on, whether the player owns them or carries one already, a setting for
+  the build, a switch for the rune labels, prices for uniques and gems.
 - **Sizes.** Label type 14 px, 12 px where rows are tight, less only for an
   amount of six figures there (`ui-design.md` § "Sizes"); spacing on the 4 px
   grid.
@@ -110,6 +124,10 @@ why.
   the audit of the built pages.
 - [`docs/expedition-helper/design/review-release.md`](../../docs/expedition-helper/design/review-release.md),
   the critique of the two switches and the updates section, before they were built.
+- [`docs/expedition-helper/design/review-runes.md`](../../docs/expedition-helper/design/review-runes.md),
+  the critique of the rune labels, before they were built.
+- [`docs/expedition-helper/rewards-data.md`](../../docs/expedition-helper/rewards-data.md),
+  the runes of each combination and the guides behind the rune advice.
 - [`docs/expedition-helper/README.md`](../../docs/expedition-helper/README.md), the
   guide: privacy, what a look costs, known limitations.
 - Crafting Helper's
@@ -120,8 +138,8 @@ why.
 
 1. The most valuable row is the one thing the eye lands on.
 2. `Best` stands alone only when every row has a price and all were seen.
-3. Refuse, never guess: another reward's price beside a row is the worst
-   failure this app has.
+3. Refuse, never guess: another reward's price beside a row, or another rune's
+   name, is the worst failure this app has.
 4. No price is not no worth: say why.
 5. Nothing is asked of a server before the player allows it, and beside each switch
    stands who is asked and when.

@@ -12,7 +12,7 @@ established**.
 
 The reader built on this is the crate
 `apps/expedition-helper/crates/eh-watch`. Its numbers stand in `src/layout.rs`,
-`src/check.rs` and `src/rows.rs`, each beside the figure it rests on.
+`src/check.rs`, `src/rows.rs` and `src/marks.rs`, each beside the figure it rests on.
 
 ## The Runeshape Combinations panel
 
@@ -24,10 +24,16 @@ never committed. What they hold is written down in
 panel, the list, every row and the tooltip, and the rows' text.
 
 Seven more were taken on 2026-12-29 with the app running (§ "Live 2"). A figure
-from them says so. They stay on the owner's machine too and no test reads them:
-their figures come from throwaway scripts that follow the same rules, and those
-of the tiles and the ink from the reader's own code run over the shots. No figure
-here comes from the one screenshot of § "Live 3".
+from them says so. They stay on the owner's machine too, and those figures come from
+throwaway scripts that follow the same rules, those of the tiles and the ink from the
+reader's own code run over the shots. No figure here comes from the one screenshot of
+§ "Live 3".
+
+Four of those seven and three that the owner took on 2026-12-30 joined the folder on that
+day, for the runes: rows of two runes, gems, a list with one gold frame in eleven rows,
+gold and blue on one tile, and two gold frames in a row. The tests read them since, so they
+have 14 shots of an open list, with 108 whole rows, and the Tome with 6. The app's own
+labels stand beside the panel in some of them, outside of what the reader copies.
 
 ### How it was read, and how to repeat it
 
@@ -276,7 +282,124 @@ rule switched off, to see the tests fail (measured).
   With a limit of 10 the row under the mouse is another list.
 - **What a look costs** (measured on the owner's machine, optimised test build,
   without the screen copy and the OCR): the small check 13 µs, a comparison of two
-  list pictures 2.6 ms, finding the rows 1.7 ms.
+  list pictures 2.6 ms, finding the rows 1.7 ms. Measured again on 2026-12-30, the reader
+  as it was before the runes and as it is now, in one throwaway program with that
+  optimisation, over four lists of 7 to 12 rows at 2560x1440, the median of 200 calls, twice:
+
+  | | Before the runes | With them |
+  |---|---|---|
+  | The small check | 11 µs | 11 µs |
+  | Two pictures compared, alike but not byte for byte | 2.4 to 2.5 ms | 2.7 to 2.9 ms; 3.8 once |
+  | A list read, without the OCR | 1.5 to 1.6 ms | 3.7 to 7.5 ms, more with more tiles |
+
+  Naming the runes and the running app were not timed.
+
+### The marks on the runes
+
+In a Remnant's list some tiles have a **gold frame** and some **blue corners**. What they
+mean is the owner's word and the guides': gold, the rune is passed on to monsters unearthed
+later; blue, it is the Remnant's fixed one. How far a rune is passed on is **not
+established**: three guides say to all later monsters, one to the next Remnant only.
+
+**What they look like** (measured on the pixels, 2026-12-30):
+
+- *Gold frame*: a band of about 4 pixels just outside of the tile, with three spikes on top
+  that rise above the row's box. The tile's own edge stays as it was inside of it.
+- *Blue corners*: the tile's own edge, 2 pixels wide, is blue instead of red-brown, with a
+  small square in each corner. All of it is inside the tile.
+- So the two lie on different pixels, and a tile with both shows each of them whole. Nor does
+  a frame reach the next tile: tiles stand 54 apart and are 45 wide.
+- The colour of a glyph (black, purple, yellow, grey) says nothing of either mark: gold was
+  seen around black and purple ones.
+
+**How the reader tells them** (`marks.rs`): for each slot, over the lines between the tile's
+corners, the share of lines that have a gold pixel in the 5 columns left of the tile and in
+the 4 right of it, and a blue one at its left and at its right edge. Gold is red over blue by
+more than 50, green over blue by more than 35, and red over 140; blue is blue over red by more
+than 10. Top and bottom are left out: the view cuts the frame's bottom in a last row, and the
+light under the mouse touches both. A mark is there when both sides have 0.6 or more, missing
+when neither has more than 0.18, and **unsure** in between.
+
+**The margins**, by the reader's own code over the 114 whole rows, ten slots a row
+(`every_mark_in_the_shots_is_where_the_list_file_says` prints them):
+
+| | With it, the weaker side at the lowest | Without it, the stronger side at the highest |
+|---|---|---|
+| Gold frame: 109 tiles, 1,031 other slots | 0.92 | 0.12 |
+| Blue corners: 108 tiles, 1,032 other slots | 1.00 | 0.00 |
+| A tile at all: 546, 594 empty slots | 1.00 | 0.00 |
+
+No mark and no pair of tiles was unsure. That includes both rows under the mouse, the 14
+tiles with both marks, 11 rows with two gold frames and ten rows with none. A throwaway script,
+written before the reader, had looked at eleven slots a row. It found the same 0.92 for gold
+and, taking the weaker side, 0.00 in each of its 1,145 slots without gold; blue was as clear.
+
+- **The limits can move.** Beside each in `marks.rs` stands what happens. With 70 and 45 for
+  gold the frames keep 0.78; with 45 and 30 one side alone of a slot without a frame reaches
+  0.44, and with 40 and 25 bare paper passes. Blue holds from 5 to 20.
+- **Other heights, on resampled shots only** (`resampled_marks_fade_and_never_appear`; no
+  measurement of the game): at 900, 1200 and 2160 no mark was unsure, gold 0.80 or more and
+  blue 0.90 or more. At 720 gold has 0.69 or more and blue 0.25, and 40 marks were unsure.
+  Without a mark no side has more than 0.12 at any of them: marks fade and none appears.
+- **In every one of the 14 lists** the fixed tile stood in one slot in all whole rows, with
+  the same glyph, and the gold frame in the same slot or slots of every row long enough to
+  have them. That the game keeps to this in rows out of view is not established.
+- **The Tome** has neither mark (one tab, one shot).
+
+### How a rune gets its name
+
+**From a table: reward and quantity give the runes in order, and the marked slot picks
+one.** The table is `combinations.json`, from poe2db's page as cached on 2026-12-28. So the
+names are a **static reading** of poe2db; that the game calls a glyph so is not established.
+
+- **No ambiguity** (measured on that page): 324 combinations have 324 different pairs of
+  reward and quantity. A row worded without a quantity names its combination when its
+  reward has just one.
+- **The table fits the pictures** (measured, `the_table_agrees_with_every_glyph_in_the_shots`):
+  106 of the 108 whole rows read, and their 107 gold tiles got a name. The other two are
+  `Verisium Pile`. In each picture two tiles with one name look alike and two with different
+  names do not, over 494 tiles and 33 of the 34 names. The 34th, `Bait`, is in one combination
+  alone, that of `Krillson's Bay Key`, which was not photographed.
+- **How alike** (the same test run, inner part of a tile, grey, best of shifts by one pixel):
+  pairs that count as alike correlate at 0.817 or more within one picture, and the others at
+  0.547 or less. The limits are 0.70 and 0.62, and between them the answer is unsure.
+  Resampled to 720 to 2160: 0.741 and 0.585.
+
+**A patch can change a combination, and then the app must refuse.** Four checks, none of
+which needs a stored picture (`eh-core`'s `runes.rs`):
+
+1. The row has as many tiles as its combination has runes.
+2. Every row has exactly one fixed tile, in one slot, and the table has one rune there for
+   all of them. If not, no rune of the list is named.
+3. No tile of the picture contradicts the name of the carried one: by looking like it under
+   another name, or unlike it under the same one.
+4. The row has a gold frame in every slot where another row has one, as far as it is long
+   enough.
+
+**What that catches** (measured 2026-12-30, a throwaway program over the reader, the app's
+table and its rules). In the table one carried rune at a time was given each of the 33 wrong
+names, and the row was read again:
+
+| List | Rows that read | Refused |
+|---|---|---|
+| `carried-fixed`, the carried rune is the fixed one | 3 | 99 of 99 |
+| `many-rows-top`, `windowed`, `ultrawide` | 8 each | 94 % |
+| `carried-two` | 10 | 92 % |
+| `many-rows-middle` | 8 | 91 % |
+| `gems-top`, `gems-hovered` | 7 each | 90 % |
+| `many-rows-bottom`, `hovered` | 10 each | 83 % |
+| `few-rows` | 7 | 74 % |
+| `runes-short`, rows of four runes and of two | 7 | 57 % |
+| `gems-bottom`, one carried rune in the list | 10 | 15 of 33 |
+| `carried-one` | 3 | 30 of 99 |
+| all | | 3,000 of 3,531, 85 % |
+
+The rest got the wrong name: **the checks see a contradiction, and a rune that no other tile of
+the list shows contradicts nothing.** The fewer tiles a list has, the less there is to
+contradict. As a control, the test above also gives two rows of a list each other's names: seen 142
+times, and not seen the 7 times that no third row could tell. So a changed combination of the
+same length, with the same fixed rune and a new rune that nothing in view speaks against, is
+named wrongly. For a maintainer the signs are the reasons of checks 1 to 3 in the log.
 
 ### Names in the client
 
@@ -305,6 +428,9 @@ a quantity (measured, Live 2).
 - A quantity of two digits, a quest row, a list with one row, a row with one rune or
   with more than nine. Rows of uniques read in Live 2, by the app's log; what they
   look like was not photographed.
+- Whether the game calls the runes what poe2db calls them, how far one is passed on, and
+  whether the marks stand in the same slots in rows out of view (§ "The marks on the runes").
+- A row with three gold frames or more, and the marks at heights below 1080 in the game.
 - A high row under the mouse, and a list that changes while it is open.
 - Client languages other than English.
 

@@ -27,7 +27,8 @@ colours, was measured in the owner's screenshots
 ([research](expedition-helper-research.md) § "The Runeshape Combinations panel").
 The value labels were seen over the game in two sessions, on 2026-12-29; what they
 showed and what they did not is under § "Not established". The rune labels have not
-been seen over the game yet.
+been seen over the game yet, only in a browser and, placed by the app's own code, beside the
+rows measured in the screenshots.
 
 ## Principles
 
@@ -411,12 +412,13 @@ what they pass on besides it. If no row passes on anything else, the box stands 
 | Height | as a value label: 28 px for one line, 46 for two; 24 and 40 in the 12 px set |
 | From the box `Every row passes on` to the nearest rune label | 8 px |
 
-- **156 px is the longest words' width.** Measured in the theme's font on 2026-12-30, the
-  same in both themes: `Bloodletting: some avoid` needs 135.2 px at 14 px type and 115.9
-  at 12, in a room of 138 and 118.6. After it come `Protective: some avoid` (121.5),
-  `avoid if one element` (110.2), `3 runes: see the app` (106.5) and `Every row passes on`
-  (106.3). Words that outgrow the box all the same are drawn at the size that fits, one
-  factor for the rune column, which never touches the value labels' own.
+- **156 px is the longest words' width.** Measured in the theme's font on 2026-12-30,
+  the same in both themes: `Bloodletting: some avoid` needs 135.2 px at 14 px type and
+  115.9 at 12, in a room of 138 and 119.2 (the built page, by `corner-safety`). After
+  it come `Protective: some avoid` (121.5), `avoid if one element` (110.2), `3 runes:
+  see the app` (106.5) and `Every row passes on` (106.3). Words that outgrow the box
+  all the same are drawn at the size that fits, one factor for the rune column, which
+  never touches the value labels' own.
 - **The type is the value labels' type**, 14 px or 12, never a size of its own.
 - A rune label's middle is its row's middle. The column starts beside the value labels as
   they are, 96 or 180 px wide. When they change width, as when the prices arrive, the
@@ -721,7 +723,7 @@ also when that had no room:
   in the list: `Rune advice: player guides, read 2026-12-30.` The date is the data's.
 - **Four rows show whole at 480 × 720, not seven.** The line under the reward makes a
   priced row 49 px high in Exile instead of 29, and 45 in Claude instead of 27. Measured
-  on a mock of the built page (100 % scale, one rune a row, rewards that need one line),
+  on the built page (headless Edge, 100 % scale, one rune a row, rewards that need one line),
   with the window at its top: the fourth row ends 36 px above the edge of the part that
   scrolls in Exile and 82 in Claude, with the line for a rune that every row passes on.
   With the line under a qualified result as well it is 16 and 64. The fifth shows whole in
@@ -925,7 +927,7 @@ Open:
 | Whether the small area can come back black with nothing wrong (a loading screen, a dark map). The line for it showed once, for two seconds; what the game showed then was not noted (§ "Live 2") | how often the line for black copies shows without cause; its words are true either way | not planned; a known limit until seen again |
 | Whether one answer of the feed lists everything that traded in its hour | no words here: a reward or a league missing from the answer is said to be missing from the data (§ "Why a row has no price") | not planned; [`rewards-data.md`](rewards-data.md) § "Not established" |
 | How the labels that the shots do not hold look over the game: `Best` alone, the two for a tie, `few trades`, `No price yet`, and the notes for a request that is out or failed. `Best` alone was up in Live 3 and not photographed; for the look of all of them there are only the previews and the page tests | nothing but their look; they share the form of the ones seen | not planned |
-| How the rune labels look over the game: whether the second column is read as belonging to its row, whether `take it` beside one row and `Best` beside another confuse, how much of the rune bar and of `GAME PAUSED` it covers | the column's look and place; so far only a mock has been looked at ([review](design/review-runes.md)) | the first session with the rune labels |
+| How the rune labels look over the game: whether the second column is read as belonging to its row, whether `take it` beside one row and `Best` beside another confuse, how much of the rune bar and of `GAME PAUSED` it covers | the column's look and place; so far a mock ([review](design/review-runes.md)) and the built pages, in a browser | the first session with the rune labels |
 | Whether the game calls a rune what the app calls it. The names are poe2db's (a reading of its page) | every rune's name on a label and in the last list | the same session, for the runes the game names there |
 | How far a rune is passed on: to the next Remnant or to all later ones. The guides differ | nothing: the words are "passes on" | not planned |
 | An update installed by the running app. None of the family's apps has run one from a real release ([`app-updates.md`](../app-updates.md)) | the lines from `verifying` on, and the restart; `ep-update`'s tests hold the steps | the second release of the app |
