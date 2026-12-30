@@ -176,8 +176,10 @@ it; it needs the cache, so it runs only on a machine that has fetched.
 
 Not established:
 
-- **Whether the game calls a rune what poe2db calls it.** The names are a
-  **static reading** of poe2db's page.
+- **Whether the game calls a rune what poe2db calls it**, for all but one. The names are a
+  **static reading** of poe2db's page. `Fire` is **measured**: the game's own text calls the
+  glyph that the app names so "Fire Rune" (2026-12-30, one screenshot,
+  [research](expedition-helper-research.md) § "Live 4").
 - **Whether the page is right for every combination.** In each of the 14 screenshots
   of an open list, which show 7 different lists, the rows that read all have, by this file, the same rune in the slot
   the game marks as fixed. That was measured in those screenshots; it is not a rule known of
@@ -251,8 +253,12 @@ Not established:
 - **Prismatic, Adaptive, Vision and Ward's culling** rest on raidrelay.com alone.
   So does Stone here; a search excerpt says the same of it, but which page it is
   from was not noted.
-- **How far a rune carries.** Three guides say to all later monsters, one says to
-  the next Remnant only, so the app says "passes on" and no more.
+- **How far a rune carries, as an effect in the game.** The game states it: its own text, at
+  one slot with the gold frame and the blue corners, says that the modifier in that slot is
+  added to all monsters unearthed after this Remnant (one screenshot,
+  [research](expedition-helper-research.md) § "Live 4"). Three guides agree, and aoeah.com says
+  the next Remnant only. The text does not say which of the two marks means it, and nobody
+  watched the effect. The app says "passes on" and no more.
 
 ## Not established
 

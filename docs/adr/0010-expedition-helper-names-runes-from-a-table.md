@@ -80,7 +80,11 @@ alone where we are not sure.
   the same with rune labels and without. *When* they come is free of the runes too (the owner,
   2026-12-30): the runes settle on their own. Two looks that agree on the rewards bring the values, and
   the rune labels wait for two that agree on the runes.
-- **The app says "passes on"** and not how far, which is not established.
+- **The app says "passes on"** and not how far. When this was decided the guides differed on it.
+  Since then the game's own text was read at one slot that had the gold frame and the blue corners:
+  the modifier in it is added to all monsters unearthed after this Remnant
+  ([research](../expedition-helper/expedition-helper-research.md) § "Live 4"). It does not say which
+  of the two marks means that, and the effect was not watched, so the words stay.
 
 ## Consequences
 
@@ -89,7 +93,8 @@ alone where we are not sure.
   and a new rune that no row seen in one look with it speaks against, is named wrongly. Tried on the owner's
   screenshots with every wrong name in turn, 85 % were refused, and in one list of three rows 30 %.
   The guide says so under its known limitations, and the log gives the reason for each refusal.
-- The names are poe2db's. If the game calls a rune otherwise, the table has to change.
+- The names are poe2db's. The game was seen to use one of them, Fire. If it calls another rune
+  otherwise, the table has to change.
 - A wrong verdict is the project's own mistake. A player sees in the app neither what a verdict rests
   on nor how old it is; the guide says both.
 - The verdicts age with the game and with the guides, and somebody has to read those again.

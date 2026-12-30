@@ -1244,7 +1244,8 @@ The list that an Expedition Remnant opens, and the hideout's Runeshape Tome,
 which draws the same rows. "Measured" is read off the pixels of the owner's
 screenshots: 14 of 2026-12-28, at 2560 x 1440, 1920 x 1080 and 3440 x 1417,
 seven of 2026-12-29, which add 3440 x 1440 and the rows of runes and gems, and three of
-2026-12-30, which add marks on the runes. Lengths
+2026-12-30, which add marks on the runes. Two more of that day, from § "Live 4" of the
+document below, are named where they are used. Lengths
 are pixels of a client 1440 high, from the left edge of the game's picture. How
 each was read, the margins and the tests:
 [`expedition-helper/expedition-helper-research.md`](expedition-helper/expedition-helper-research.md)
@@ -1288,11 +1289,19 @@ each was read, the margins and the tests:
   in a last row the view cuts the bottom of the gold frame, and the light under the mouse
   touches a mark's top and bottom.
 - **What the marks mean** (the owner's and player guides' word, not measured): gold, the
-  rune is passed on to monsters unearthed later; blue, it is the Remnant's fixed rune. The
-  guides differ on how far one is passed on.
+  rune is passed on to monsters unearthed later; blue, it is the Remnant's fixed rune.
+- **How far a rune is passed on** (the game's own text, read on one screenshot of 2026-12-30,
+  2560 x 1440; the effect was not watched): at a slot with both marks it says that the modifier
+  in that slot is added to all monsters unearthed after this Remnant. It does not say which of
+  the two marks means that. Three player guides agree with it, and one says the next Remnant
+  only. How it was read:
+  [`expedition-helper/expedition-helper-research.md`](expedition-helper/expedition-helper-research.md)
+  § "Live 4".
 - **Which runes a combination has** (static reading of poe2db's page of 2026-12-28, not of
   the game): 324 combinations of 2 to 10 runes out of 34, in the order of the tiles, and no
-  two with the same reward and quantity. The names are poe2db's. The tiles' glyphs agree
+  two with the same reward and quantity. The names are poe2db's. One of them is measured as
+  the game's own: it calls the glyph that is `Fire` by this list "Fire Rune" (2026-12-30, one
+  screenshot). The tiles' glyphs agree
   with it (measured, on all 108 whole rows in those 14 screenshots, 55 of them
   different): within each picture, one name had one glyph. That test compares no tile with
   another picture's. A script that was not kept did, and found the same, but that part cannot
@@ -1325,7 +1334,9 @@ each was read, the margins and the tests:
 - **Beside the panel** (measured, in both sessions): the game goes on drawing its
   world there, and in it parts of the Remnant itself. Its own bar of runes and the
   button at the bar's end can lie right of the panel, level with a row of the list,
-  so whatever a mod draws beside the panel can cover them.
+  so whatever a mod draws beside the panel can cover them. With the list closed and the
+  mouse on a lit rune of that bar, the game opens a text that names the rune (measured,
+  one screenshot of 2026-12-30).
 - **Runeshape Tome** (measured, one tab): the same panel, title `Currency`, with
   five tabs in the band above the parchment (about y 82 to 100, where a Remnant's
   list has plain art) and a search box below the list. Only high rows were seen in
@@ -1342,5 +1353,6 @@ each was read, the margins and the tests:
   brightness or HDR, the Tome's other tabs, a quantity of two digits, what a unique
   or quest row looks like, a reward too wide for the room beside five runes or
   fewer, a row with one rune or with more than nine, a list that changes while it is
-  open, whether the game itself uses poe2db's rune names, how far a rune is passed on, the
-  marks on a client lower than 1080, and other client languages.
+  open, whether the game itself uses poe2db's names for the 33 runes other than Fire, whether
+  a rune passed on does reach every later monster, the marks on a client lower than 1080, and
+  other client languages.

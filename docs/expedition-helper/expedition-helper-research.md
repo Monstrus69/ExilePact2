@@ -308,8 +308,11 @@ rule switched off, to see the tests fail (measured).
 
 In a Remnant's list some tiles have a **gold frame** and some **blue corners**. What they
 mean is the owner's word and the guides': gold, the rune is passed on to monsters unearthed
-later; blue, it is the Remnant's fixed one. How far a rune is passed on is **not
-established**: three guides say to all later monsters, one to the next Remnant only.
+later; blue, it is the Remnant's fixed one. How far a rune is passed on, the game says
+itself: at one slot with both marks its text was that the modifier in that slot is added to
+all monsters unearthed after this Remnant (read on one screenshot, § "Live 4"). The text does
+not say which of the two marks means that, and the effect was not watched. Three guides agree
+with it, and aoeah.com says the next Remnant only.
 
 **What they look like** (measured on the pixels, 2026-12-30):
 
@@ -361,7 +364,8 @@ and, taking the weaker side, 0.00 in each of its 1,145 slots without gold; blue 
 
 **From a table: reward and quantity give the runes in order, and the marked slot picks
 one.** The table is `combinations.json`, from poe2db's page as cached on 2026-12-28. So the
-names are a **static reading** of poe2db; that the game calls a glyph so is not established.
+names are a **static reading** of poe2db. That the game calls a glyph so is **measured** for
+one of the 34, `Fire` (§ "Live 4"), and not established for the others.
 
 - **No ambiguity** (measured on that page): 324 combinations have 324 different pairs of
   reward and quantity. A row worded without a quantity names its combination when its
@@ -483,8 +487,9 @@ uncut gems without a level were not seen.
 - A quantity of two digits, a quest row, a list with one row, a row with one rune or
   with more than nine. Rows of uniques read in Live 2, by the app's log; what they
   look like was not photographed.
-- Whether the game calls the runes what poe2db calls them, how far one is passed on, and
-  whether the marks stand in the same slots in rows out of view (§ "The marks on the runes").
+- Whether the game calls the runes other than Fire what poe2db calls them, whether a rune
+  passed on does reach every later monster, as the game's text says, and whether the marks stand
+  in the same slots in rows out of view (§ "The marks on the runes").
 - A row with three gold frames or more, and the marks at heights below 1080 in the game.
 - A high row under the mouse, and a list that changes while it is open.
 - Client languages other than English.
@@ -633,3 +638,86 @@ The second run was not polled.
 **Not tried**: another hour, so no second price request was seen; a price request at a
 start; an automatic check; an install; a failed request; a list of another length;
 another size of the game's window; another league.
+
+### Live 4
+
+2026-12-30, the rune labels over the owner's client at 2560x1440, for 412 seconds. The build
+was the one of commit 53e7548, which called itself 1.1.0; the version was set to 1.0.1 after the
+session. The app started with an empty folder, so on its defaults. The owner opened the lists,
+moved the app's switches and took six screenshots; the operator read those and the app's log.
+There were two lists: one of two rows, and one of five. Of eleven checks eight passed and
+three failed. They are named here as the procedure named them.
+
+**Passed:**
+
+- `build` and `control`: the exe run was the one built, by its SHA-256, and the first list in
+  the log has the two rewards on the screen, `1x Farrul's Rune of Grace` and `1x Farrul's Rune
+  of the Hunt`. The procedure wanted that list with prices off first. The owner had turned
+  on *Get prices* and the automatic update check before he opened it, so the shot with prices
+  off came later, of the same list.
+- `runes-named`: with prices off, `Life` with the words `guides disagree` under it and `Rage`
+  stood beside the two labels that said `No price`. The log named the same two.
+- `runes-match`: five names in the two lists, Life, Rage, Fire, Cold and Electrocuting, and five
+  glyphs that differ. Fire was named on four rows, each time for the same glyph.
+- `two-gold`: the first two rows of the second list have two gold frames each, and their labels
+  a line for each rune, `Fire` and `Cold`, `Fire` and `Electrocuting`.
+- `gives-way`: with the mouse on a row there was no label of either column (one shot). That
+  they came back is the owner's word.
+- `name-in-game`: with the list closed and the mouse on the lit rune in slot 2 of the second
+  Remnant's own bar, the game opened a text that begins "Fire Rune", with the glyph beside it.
+  It is the glyph the app had named `Fire`. Below, the text says that monsters gain extra fire
+  damage, and that the modifier in this slot is added to all monsters unearthed after this
+  Remnant. The session's notes have only the beginning; the rest was read on the same screenshot
+  afterwards. In the list that slot has the gold frame and the blue corners, so the text does
+  not say which of the two means it.
+- `stop-clean`: closing the window ended the process, with the log's `stop` line.
+
+**Failed:**
+
+- `values-as-before`: the values, `Best` and the count in the status line were right, but the
+  check also wanted the rune labels to stay where they were when the prices came. They stood
+  about 84 px further left with prices on than off, at the same height. The cause is the
+  design, not a fault in the build: the column starts 4 px right of the value labels, which were
+  180 px wide with prices off and 96 px with these values
+  ([`ui-design.md`](ui-design.md) § "Rune labels"). What the procedure expected was wrong. It
+  was left as it is; the owner was told of it and neither objected nor decided.
+- `second-list`: rows 1 to 4 were right, and row 5, `Uncut Skill Gem`, said `Can't read this one`
+  and `Rune not read` in all six reads of the list. The game writes that row without a
+  quantity, and that build read no such reward without one (the log: `no quantity`). A row
+  without a reward gets no rune. The glyph and the price had nothing to do with it: the tile
+  was whole, and with prices off the first list had named its runes. Since then a reward
+  without a price id reads from its name alone (`eh-core`'s `row.rs`), and a test reads this very
+  screenshot; over the game that was not seen yet.
+- `gold-and-blue`: the same row and the same cause. Slot 2 had both marks on all five rows,
+  and its rune was named on four.
+
+**What changed after it**, besides the version, the documents and the rows without a quantity:
+the owner read `guides disagree` and wanted the app to be the final voice. The verdicts have
+their own words since, and Life is a name alone. None of this was seen over the game, and 1.0.1's
+own exe has not run there.
+
+**Also in the shots and the log:**
+
+- In three shots, two of the first list and one of the second, each rune label stood level with
+  its own row, right of the value label, and could be read. None lay over a Remnant's rune bar.
+  Beside narrow value labels the column was clear of `GAME PAUSED`; beside wide ones its first
+  label lay over a part of the first letter, as computed.
+- `Best` alone, on 14 Exalted, a `3x` row with its value for all three, and `few trades` were
+  photographed for the first time.
+- One request for prices, answered with status 200 and 5,000 markets. Turning the switch off
+  and on again asked nothing. One automatic update check, at the moment its switch was turned
+  on, found nothing newer.
+- Once the status line said `Can't read the list: something like it is open, but no rows were
+  found in it.`; the list was read again four seconds later. What was on the screen then was
+  not seen.
+- No line `runes not named:` and none that the runes `did not read alike twice`.
+
+**Limits.** *Blinking was not measured.* The owner said "done, all good" after about six seconds
+in one piece with prices on, where ten were asked for. The second list stood for 40 seconds
+without a new line in the log, but the log has no line for a blink. Asked again, he did not
+answer that part. The small `i` beside a Remnant's rune bar was not observed. The game's name
+was seen for one rune of 34. What a rune does to later monsters was not watched.
+
+**Not tried**: another size of the game's window; a list that scrolls; a list with a row that
+passes on none, or with a rune that every row passes on and that reads on all of them; any
+rune with a verdict other than Life.

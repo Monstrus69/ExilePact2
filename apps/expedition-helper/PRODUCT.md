@@ -4,10 +4,12 @@
 
 > Expedition Helper's product brief, tracked, written before the app was built
 > and brought in line with it on 2026-12-29, for its first release, 1.0.0. The app
-> was tried in the game in two sessions, both on that day: an hour with the labels,
+> was tried in the game in two sessions on that day: an hour with the labels,
 > before the switch *Get prices* and the section *Updates* were built, and a few
 > minutes with *Get prices* and *Check now*. The rune labels came with 1.0.1, on
-> 2026-12-30, and have not been tried in the game yet.
+> 2026-12-30, and were tried that day for seven minutes, on two lists. After that the
+> words of the verdicts and the reading of rewards without a quantity changed; neither
+> change has been seen over the game.
 > Every fact below is taken from
 > [`docs/expedition-helper/ui-design.md`](../../docs/expedition-helper/ui-design.md)
 > and the owner's requests of 2026-12-28, 2026-12-29 and 2026-12-30. Where this brief and
@@ -60,10 +62,12 @@ verdict the rune's name stands alone, and a rune that did not read for sure gets
 - What the panel looks like (sizes, colours, whether it shows that all rows
   were seen) was measured in the owner's screenshots at three window sizes:
   [`expedition-helper-research.md`](../../docs/expedition-helper/expedition-helper-research.md).
-  How the labels look over it was seen in two sessions: at 2560 × 1440, 1920 × 1080
+  How the labels look over it was seen in three sessions: at 2560 × 1440, 1920 × 1080
   and 3440 × 1440 (§ "Live 2" there) each stood beside its own row, clear of the
   list; with prices off, at 2560 × 1440 (§ "Live 3"), each said `No price` and the
-  note said how to turn them on.
+  note said how to turn them on. The rune labels were seen at 2560 × 1440 alone
+  (§ "Live 4"): each stood level with its own row, right of the value label. Of the
+  verdicts only one was up, in words that have since been replaced.
 
 ## Capabilities and Constraints
 
@@ -72,7 +76,9 @@ verdict the rune's name stands alone, and a rune that did not read for sure gets
 - **Rune labels.** The marks on the runes are read from the screen by colour; the name comes
   from a table of all combinations built into the app, and only when the picture agrees
   with it ([ADR 0010](../../docs/adr/0010-expedition-helper-names-runes-from-a-table.md)). The
-  app says "passes on" and never how far, which is not established.
+  app says "passes on" and never how far. The game's own text, read at one slot with both
+  marks, says to all monsters unearthed after this Remnant; the effect was not watched
+  (§ "Live 4" of the research).
 - **Rune advice is the project's own judgement**, based on player guides and not measured in
   the game. The app is the final voice: it names no guide, and where it is not sure it gives
   no verdict (the owner, 2026-12-30). The documents name the sources. The advice never

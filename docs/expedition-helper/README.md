@@ -19,11 +19,11 @@ downloads as `Expedition.Helper.exe`. There is no installer: run the file. A new
 version installs from the app ([Overview](#overview)). To build it yourself, see
 [Working on the app](#working-on-the-app).
 
-The app was tried in the game in two sessions, both on 2026-12-29: an hour with the
-labels, and a few minutes with *Get prices* and *Check now*
-([what they showed](expedition-helper-research.md) § "Live 2" and § "Live 3"). What
-they did not show is under [Known limitations](#known-limitations). The rune labels
-came after both sessions: they were tried on screenshots of the game, and not yet in it.
+The app was tried in the game in three sessions: on 2026-12-29 an hour with the labels,
+and a few minutes with *Get prices* and *Check now*; on 2026-12-30 seven minutes with the
+rune labels, in a build from before the last changes to 1.0.1
+([what they showed](expedition-helper-research.md) § "Live 2", § "Live 3" and § "Live 4").
+What they did not show is under [Known limitations](#known-limitations).
 
 - UI design, with every word on a label or a line: [`ui-design.md`](ui-design.md);
   its reviews: [before the pages](design/review-direction.md),
@@ -112,8 +112,11 @@ where the most valuable row is when it is scrolled out of view.
 In the game's list a rune in a **gold frame** goes on to monsters you unearth later, and
 one with **blue corners** is the Remnant's fixed one, the same in every row. That is the
 owner's and the guides' word; what the app sees is the frame and the corners. How far a
-rune goes, to the next Remnant or to all later ones, is not established (the guides
-differ), so the app says "passes on" and no more.
+rune goes, the game says itself: its text at one slot with both marks was that the modifier
+in that slot is added to all monsters unearthed after this Remnant. That was read on one
+screenshot, it does not say which of the two marks means it, and nobody watched the effect
+([research](expedition-helper-research.md) § "Live 4"). Three of the guides below agree, and
+aoeah.com says the next Remnant only. The app says "passes on" and no more.
 
 | Rune label | Short, where two lines have no room | Meaning |
 |---|---|---|
@@ -619,14 +622,18 @@ already exists, only its assets are replaced.
 
 ## Known limitations
 
-- **Tried in two sessions only**, of an hour and of six and a half minutes, on one
-  PC. A plain `Best`, and the value of more than one of an item, were up in the
-  second one but not photographed. Not tried: turning *Label the combinations* off
-  with a list open. The values were compared with the prices the app had loaded, not
-  with what the items sold for.
-- **The rune labels were not tried in the game yet.** What the app reads of the runes was
-  measured on 14 screenshots of open lists, at three window sizes; how the labels look beside
-  a list was seen in a browser alone.
+- **Tried in three sessions only**, of an hour, of six and a half minutes and of seven, on
+  one PC. Not tried: turning *Label the combinations* off with a list open. The values were
+  compared with the prices the app had loaded, not with what the items sold for.
+- **The rune labels were tried in one session**, on two lists of two and five rows, at
+  2560 × 1440 ([research](expedition-helper-research.md) § "Live 4"). They named every rune in
+  a gold frame but one. That one said `Rune not read`, on a row of `Uncut Skill Gem`, which the
+  game writes without a quantity. 1.0.1 reads such rows, and since that session its verdicts
+  have other words: neither has been seen over the game, nor has 1.0.1's own exe run there.
+  Of the verdicts only one was up, on Life, which has none now. Not seen over the game either:
+  the short words, `Passes on none`, `No other rune`, the box `Every row passes on`, and any
+  other window size. The owner reported no blinking, but it was not measured. What the app
+  reads of the marks was measured on 14 screenshots of open lists, at three window sizes.
 - **A changed combination can get a wrong name.** The names are poe2db's list of 2026-12-28.
   When a patch changes a combination, the checks of
   [How a rune gets its name](#how-a-rune-gets-its-name) refuse it, unless it has as many runes
@@ -646,7 +653,8 @@ already exists, only its assets are replaced.
   not measured. If one does, tiles or marks can be missing in it, and the app refuses names for
   that. The next looks put it right, unless you scroll before the rune labels came: then
   `Rune not read` can stay until you open the list again.
-- **The rune names are poe2db's.** Whether the game uses the same ones is not established.
+- **The rune names are poe2db's.** The game was seen to use one of the 34, "Fire Rune" for the
+  glyph the app calls `Fire`. Whether it uses the others is not established.
 - **The rune verdicts are a judgement, and they age.** They were not measured in the game. Two of
   the guides they are based on are older than the game's version 1.0, and some verdicts rest on
   one guide alone. The app shows neither that nor a date. It does not know your build
@@ -668,12 +676,13 @@ already exists, only its assets are replaced.
   in the larger type. `ele` and `leech` are cut short there: the last list has the full words.
 - **The rune labels can lie over a part of the game's words `GAME PAUSED`**, beside the first
   row: at 1920 × 1080 whatever the width of the value labels, and at 2560 × 1440 while they
-  are the wide ones. That is computed from where the words stand in the screenshots. Clicks
-  go through.
-- ***Get prices* and *Check now* were tried once**, with one list of two rows, in one
-  league and within one hour of prices. Not tried in the game: a price request in a
-  later hour or at a start, one that fails, and an automatic update check. Tests hold
-  them, with GGG and GitHub played by the tests.
+  are the wide ones. That is computed from where the words stand in the screenshots; at
+  2560 × 1440 it was seen so. Clicks go through.
+- ***Get prices* was tried in two sessions and *Check now* in one**, each time in one league
+  and within one hour of prices. One automatic update check ran, when its switch was turned
+  on, and found nothing newer. Not tried in the game: a price request in a later hour or at a
+  start, one that fails, and an automatic update check at a start. Tests hold them, with GGG
+  and GitHub played by the tests.
 - **If the label window is closed from outside, the labels are gone**, and the status
   line says `! Can't show the labels: get_webview_window failed.` It happened once, by
   a mistake in a test; the app did not bring the window back in the 31 seconds before
@@ -832,7 +841,9 @@ already exists, only its assets are replaced.
 - `Uncut Skill Gem`, `Verisium Pile` and other rewards without a price id now read when the
   game writes them without a quantity. Before, they said `Can't read this one`.
 - Values, `Best` and the other marks are as before.
-- The rune labels were tried on screenshots of the game, not yet in it.
+- The rune labels were tried in the game for seven minutes, on two lists. The verdicts' words
+  and the reading of rewards without a quantity changed after that, and have not been seen
+  over the game.
 
 ### 1.0.0
 
