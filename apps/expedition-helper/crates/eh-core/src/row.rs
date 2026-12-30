@@ -448,6 +448,37 @@ mod tests {
         assert_eq!(read("1x 2x Swift Alloy"), None);
     }
 
+    /// The game writes a long reward up to the last rune's tile. What a cut first
+    /// letter or a tile's edge can leave of it, and a digit lost or read as
+    /// another sign, is no level and no quantity.
+    #[test]
+    fn an_unclear_level_or_quantity_stays_unread() {
+        let why = |text: &str| read_or_why(Rewards::shipped(), text).map(|r| r.words());
+        let gem = "Skill Level 20: Verisium Manifestations";
+        for text in [
+            // What the OCR made of the letter cut in half (measured).
+            "5kill Level 20: Verisium Manifestations",
+            "Skill Level 2: Verisium Manifestations",
+            "Skill Level 2O: Verisium Manifestations",
+            "Skill Level 120: Verisium Manifestations",
+            "Skill Level 19: Verisium Manifestations",
+            "Skill Level: Verisium Manifestations",
+            "1 Skill Level 20: Verisium Manifestations",
+        ] {
+            assert_eq!(why(text), Err(WhyUnread::Number), "{text}");
+        }
+        for text in [
+            "Bx Greater Orb of Transmutation",
+            "x Greater Orb of Transmutation",
+        ] {
+            assert_eq!(why(text), Err(WhyUnread::NoQuantity), "{text}");
+        }
+        // The controls: the whole name, and one that is only a letter short.
+        assert_eq!(why(gem).as_deref(), Ok(gem));
+        let short = why("kill Level 20: Powered by Verisium");
+        assert_eq!(short.as_deref(), Ok("Skill Level 20: Powered by Verisium"));
+    }
+
     #[test]
     fn a_tier_must_match_exactly() {
         for tier in ["Lesser", "Greater"] {

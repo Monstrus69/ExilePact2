@@ -733,17 +733,21 @@ already exists, only its assets are replaced.
 - **Three rows that did not read.** In the first session three rows of two lists did not
   read, at any opening the log has. What they said was not noted, and whether the OCR misread
   them or the app's reward table or row rules turned them away is not established.
-  Since then the log gives a reason for each row that did not read.
+  Since then the log gives a reason for each row that did not read. Version 1.0.0 cut
+  the first letter off a long reward beside five runes, such as `Skill Level 20: Verisium
+  Manifestations`. That may be what kept these three from reading, but nothing shows it. The
+  fix was tried on screenshots only ([research](expedition-helper-research.md) § "OCR").
 - **Rows not seen yet**: a quantity of two digits, a quest reward, a list with one
-  row, and a row of five runes or fewer whose name is too long for the room beside
-  them. The app expects them as the game's own row templates word them; a row that
-  differs is `Can't read this one`.
+  row, and a row of fewer than five runes whose name has no room beside them. After five
+  runes the game was seen to write such a name in smaller letters, on the runes' line; with
+  the gold frame on the last of the five it was not seen. The app expects all of these as the
+  game's own row templates word them; a row that differs is `Can't read this one`.
 - **A row of another height.** Every row seen had one of two heights. From reading
   the code, not from the game: a row of a clearly different height counts as cut off, so it
   gets no label. Unless it is the topmost row in view, the rows below it get none
   either. The app also takes it that rows are still unseen, so `More rows: scroll
   the list` stays while that row is in view, and scrolling does not clear it. No
-  such row was seen; a long name beside five runes or fewer might make one. The log
+  such row was seen; a name longer than those seen so far might make one. The log
   names the height of one it meets in a list that held still, but a log without that
   line does not prove that there was none.
 - **`10 black copies in a row`** came up once in the first session and went by itself two
@@ -840,6 +844,8 @@ already exists, only its assets are replaced.
 - The rune labels need no prices and send nothing: the lists they use are built into the app.
 - `Uncut Skill Gem`, `Verisium Pile` and other rewards without a price id now read when the
   game writes them without a quantity. Before, they said `Can't read this one`.
+- A long reward beside five runes, such as `Skill Level 20: Verisium Manifestations`, could
+  say `Can't read this one`, because its first letter was cut off. It reads now.
 - Values, `Best` and the other marks are as before.
 - The rune labels were tried in the game for seven minutes, on two lists. The verdicts' words
   and the reading of rewards without a quantity changed after that, and have not been seen

@@ -12,8 +12,9 @@
 //! because half of a high row is as high as a low one, a low one there has to
 //! show what such a half lacks: at the upper edge its first rune, and at the
 //! lower one its reward, on the line of the runes. The number of runes does not
-//! settle it: it fits every row seen, but whether a reward too wide for the room
-//! beside few runes makes a high one is not established
+//! settle it, though it fits every row seen. Beside five runes a long reward stays
+//! in a low row, in smaller letters up to the last tile (measured, three rows);
+//! what one does that has no room beside fewer runes was not seen
 //! (`docs/expedition-helper/expedition-helper-research.md` § "Rows").
 
 use qt_screen::{Image, PixelRect};
@@ -202,13 +203,14 @@ impl<'a> Picture<'a> {
     fn has_tile(&self, top: i32, slot: i32) -> bool {
         let (left, right) = (TILE.0 + slot * TILE_STEP, TILE.1 + slot * TILE_STEP);
         let lines = top + self.layout.len(8)..top + self.layout.len(44);
-        // The paper between two tiles, or right of the last one.
-        let paper = self.mean(PixelRect::new(
-            self.layout.x(right + 3),
-            lines.start,
-            self.layout.x(right + 7),
-            lines.end,
-        ));
+        // The paper between two tiles, or right of the last one. There a wide
+        // reward's first letter can stand in this strip, and it would darken the
+        // mean; the upper quartile is still paper.
+        let (from, to) = (self.layout.x(right + 3), self.layout.x(right + 7));
+        let strip = lines.clone().flat_map(|y| self.across(y, from, to));
+        let mut strip: Vec<u8> = strip.copied().collect();
+        strip.sort_unstable();
+        let paper = f64::from(strip.get(strip.len() * 3 / 4).copied().unwrap_or(0));
         let dark = |edge: i32| {
             let (from, to) = (self.layout.x(edge - 3), self.layout.x(edge + 3));
             let dark = lines.clone().filter(|y| {

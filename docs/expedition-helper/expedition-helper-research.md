@@ -40,6 +40,12 @@ five rows with an `Uncut Skill Gem` that has no quantity. It is not in `shots.tx
 of the figures below; the test `the_row_without_a_quantity_reads_in_the_session_shot` has its
 rows, their marks and their runes.
 
+A second one of that day, 2560x1440 too, is beside it as `gem-level-unread.png`: a list of
+eleven whole rows and a cut one, in which `Skill Level 20: Verisium Manifestations` did not
+read in the app. A figure from it says so. The test
+`the_rows_beside_the_last_tile_read_in_the_session_shot` has its rows, their marks and their
+runes.
+
 ### How it was read, and how to repeat it
 
 - **The figures** come from the PNGs' pixels, read by a throwaway script. An
@@ -129,10 +135,16 @@ rows, their marks and their runes.
     does not (measured, Live 2). `1x Saqawal's Rune of Memory` has five runes, which
     leave 378 pixels to x 715, and a reward 333 wide. It is low with 45 to spare,
     where a high row of Live 1 had 126.
-  - **Not seen**: five runes or fewer with a reward too wide for the room beside
-    them, more than 378 after five. The widest seen were 333 after five and 338
-    after three. Such a row may be low, high or of a third height, so the reader
-    does not take the number of runes for the game's rule.
+- **A long reward after five runes stays beside them, in smaller letters** (measured
+  on three rows of `gem-level-unread.png`, which are not among the 45). The last tile
+  ends at x 337. `Skill Level 20: Verisium Manifestations`, `Skill Level 20: Powered by
+  Verisium` and `Skill Level 20: Remnants of Kalguur` start at 340, 340 and 343 and are
+  374, 374 and 372 wide. Their letters are 18 high and the word `Skill` is 36, 40 and 40
+  wide; in the two shorter skill gems below them it is 19 and 42. All three rows are low.
+  - **Not seen**: a reward that has no room beside fewer than five runes; the widest seen
+    was 338 after three. Nor one so long that these smaller letters would not do. Such a
+    row may be low, high or of a third height, so the reader does not take the number of
+    runes for the game's rule.
 - **Runes** (measured): square tiles 45 wide, the first at x 76-121, each next one
   54 on, from 3 to 47 below the row's top. So the last 4 lines of a low row are
   border and nothing else.
@@ -191,11 +203,14 @@ then gets no label until it is scrolled further in.
 - **The ink is measured on dark text**, the only kind seen. A complete low row
   whose reward is drawn lighter or in a colour may have too little of it, and would
   count as cut at the lower edge.
-- **The first tile is not always told** (measured, Live 2). In one of those 19 low
-  rows, `1x Rune of Renown`, the right side of the first tile is dark enough on 30
-  of its 36 lines, where the reader wants nine in ten. With the shot moved so that
-  this row stands at the view's upper edge and lacks 0 to 4 lines, it counts as cut;
-  the other 18 count as whole. Away from that edge nothing depends on the check.
+- **The first tile is not always told** (measured, with the low rows of the shots at
+  1440 moved to the view's upper edge, where they lack 0 to 4 lines). The `1x Swift
+  Alloy` of `many-rows-top` counts as cut there when it lacks 2 to 4. `1x Rune of
+  Renown` counted as cut at all five places while the reader took the mean brightness
+  right of a tile for the paper: the right side of its first tile was dark enough on 30
+  of 36 lines, where nine in ten are wanted. With the upper quartile in its place
+  (§ "OCR") it counts as whole. Every other row did both ways. Away from that edge the
+  check has no say in whether a row is whole.
 
 ### Scrollbar
 
@@ -265,6 +280,55 @@ Windows' OCR (en-US), at twice the size, as `qt-capture` runs it.
   lost its `1x` or read it as `tx`, which the app reports as a row it could not
   read. The rows' boxes came out right at 720, 900, 1200 and 2160. Heights below
   1080 are not established in the game.
+
+**The first letter beside the last tile.** On 2026-12-30 the owner found `Skill Level 20:
+Verisium Manifestations` unread in the app until he scrolled; the picture is
+`gem-level-unread.png`. Measured on it with the reader, Windows' OCR and the reward table:
+
+- **The cause.** The reader started a name's place 7 px right of the last tile, at x 344
+  after five runes. The long rewards start at 340 and 343 (§ "Rows"), so it cut 4 px off
+  the first letter in two rows and 1 px in the third. No tile reached into the text.
+- **What came of it.** The first row read as `5kill Level 20: ...`, and a word with a digit
+  has to match exactly, so the row was refused. The second lost its `S` and was still near
+  enough to its name. The third read whole.
+- **Why a scroll could clear it.** What the OCR makes of half a letter goes by the row's
+  height in the picture. Moved up by 0 to 69 px, that row read at 17 of the 70 places and
+  not at the other 53. How far one step of the game's list scrolls was not measured.
+- **Version 1.0.0 has the same error**: its reader gave the same text and the same 17 places.
+- **The place starts 4 px right of the tile now.** The three rows at 64 heights each, 192
+  readings at each size, those at 1080 and 1200 on the shot resampled:
+
+  | Start, right of the tile | 1440 | 1080 | 1200 | What else |
+  |---|---|---|---|---|
+  | 1 to 3 | all read | all read | all read | a gold frame's band and dark line stand there |
+  | 4 | all read | all read | all read | clear of the frame at 1440, 1417 and 1080 |
+  | 5, 6 | all read | all read | all read | 5 lost the `3x` of a quantity at 1080 |
+  | 7, as it was | 48 unread | 112 unread | all read | a `3x` read as `Bx` |
+
+  Rows with a `1x` or a `3x`, moved left to start at 340, read right with 4 at all 32
+  heights tried at 1440 and 1080. No start gave a wrong reward or quantity. At the shots'
+  own sizes no other row reads otherwise than before.
+- **The letter could hide the tile too.** To find a tile the reader compares its sides with
+  the paper 3 to 7 px right of it, where such a letter stands. It took that strip's mean, which
+  the letter darkens; a tile missed that way goes to the OCR with the name. It takes the upper
+  quartile now. Measured on the 14 shots, **with letters of `gem-level-unread.png` put beside
+  the last tile of their low rows**, not as the game drew them there; at 1080 and 1200 the
+  shots are resampled as well. Rows whose name's place started a tile or more too far left:
+
+  | Letter put in | Height | Rows | With the mean | With the quartile |
+  |---|---|---|---|---|
+  | `S` | the shots' own | 76 | 2 | 0 |
+  | `S` | 1080 | 70 | 30 | 2 |
+  | `S` | 1200 | 70 | 15 | 0 |
+  | `1` | the shots' own | 76 | 3 | 0 |
+  | `1` | 1080 | 70 | 49 | 0 |
+  | `1` | 1200 | 70 | 10 | 0 |
+
+  With the whole text of the three rows put on the rows of five runes, 72 of 72 read both ways
+  at the shots' own sizes, and 57 of 60 with the mean and 60 of 60 with the quartile at 1080
+  and at 1200; none read as another reward.
+- **Not seen**: such a row with the gold frame on its last tile, where the frame stands
+  where the letter begins.
 
 ### The margins of the reader's limits
 
@@ -479,9 +543,10 @@ uncut gems without a level were not seen.
 - A UI brightness other than the owner's (+0.0), and HDR. The small check goes by
   colour, so another setting may read as closed.
 - The Tome's other tabs, and any other panel on the same parchment.
-- What a row looks like whose reward is too wide for the room beside five runes or
-  fewer (§ "Rows"). The reader's checks at the view's edges do not go by the number
-  of runes, but for the sixth tile at the lower one (§ "Whole or cut").
+- What a row looks like whose reward has no room beside fewer than five runes, or is
+  longer still than the three seen after five (§ "Rows"), and one of those three with the
+  gold frame on its last tile (§ "OCR"). The reader's checks at the view's edges do not go
+  by the number of runes, but for the sixth tile at the lower one (§ "Whole or cut").
 - Whether every reward is drawn in dark text. The check at the lower edge wants it
   (§ "Whole or cut").
 - A quantity of two digits, a quest row, a list with one row, a row with one rune or
@@ -568,7 +633,9 @@ The game's settings file was neither backed up nor touched, at the owner's wish.
   the app's reward table or row rules turned them away: that session's log says only
   that a row did not read. Since then the log gives a reason for each such row; `no
   name near enough` still leaves open whether the OCR misread the row or the table
-  lacks the reward.
+  lacks the reward. The first letter that the reader cut off long rewards beside five runes
+  (§ "OCR") may be what kept these three from reading: that version had the error. Nothing
+  shows it.
 - **A list opened again stood where it had been left**, at its end: the first look
   at each of three openings found it there (the log). The app had not seen the rows
   above since it opened, said so, and put `Highest known` on a row of 8.9 Exalted

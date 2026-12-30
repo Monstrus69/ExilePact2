@@ -97,12 +97,19 @@ fn compared(
 /// Where a whole row has its reward's name: right of its runes, or below them.
 /// A cut row has no such place: what the OCR makes of a part of a name can come
 /// close to the name of another reward.
+///
+/// Beside the runes it starts 4 px right of the last tile. Not less: a gold frame
+/// takes the 3 columns right of its tile (measured), and its dark line could pass
+/// for the `1` of a quantity. Not more: a reward as wide as its room starts 3 px
+/// from the tile (measured), and at 7 px so much of its first letter was cut off
+/// that `Skill` read as `5kill`. The one column of it that 4 px still cost does no
+/// harm (measured).
 fn name(picture: &Picture<'_>, row: &Shown) -> Option<PixelRect> {
     let layout = &picture.layout;
     let (left, top) = match row.whole? {
         Kind::OneLine => match picture.runes_beside(row.rect.top) {
             0 => (ROW.0, 6),
-            runes => (TILE.1 + (runes - 1) * TILE_STEP + 3, 6),
+            runes => (TILE.1 + (runes - 1) * TILE_STEP, 6),
         },
         Kind::TwoLines => (ROW.0, 54),
     };

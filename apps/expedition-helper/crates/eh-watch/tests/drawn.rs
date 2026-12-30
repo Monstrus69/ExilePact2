@@ -81,6 +81,9 @@ struct Drawn {
     glyphs: Vec<Vec<Glyph>>,
     /// How many letters the reward's name has.
     letters: i32,
+    /// How far right of the last tile's edge one more letter starts, in the low
+    /// rows: the first one of a name that is as wide as its room.
+    first_letter: Option<i32>,
 }
 
 struct Canvas {
@@ -121,6 +124,7 @@ impl Drawn {
             part: None,
             glyphs: Vec::new(),
             letters: 12,
+            first_letter: None,
         }
     }
 
@@ -264,6 +268,10 @@ impl Drawn {
                 let left = 710 - 14 * letter;
                 fill([left, line + 14, left + 4, line + 38], [15; 3]);
             }
+            if let Some(from) = self.first_letter {
+                let left = last_edge(self.runes[k]) + from;
+                fill([left, line + 14, left + 4, line + 38], [15; 3]);
+            }
             fill(
                 [68, bottom, 723, bottom + 2],
                 if lit { LIGHT } else { [60; 3] },
@@ -296,6 +304,11 @@ impl Drawn {
     fn px(&self, n: i32) -> i32 {
         (f64::from(n) * f64::from(self.size.height) / 1440.0).round() as i32
     }
+}
+
+/// The right edge of the last of so many tiles, at a height of 1440.
+fn last_edge(runes: i32) -> i32 {
+    121 + 54 * (runes - 1)
 }
 
 fn cut(image: &Image, area: PixelRect) -> Image {
@@ -374,6 +387,107 @@ fn the_rows_are_found_at_every_size() {
         assert_eq!(read_from[0].len(), 5, "{size:?}");
         let names = left + drawn.px(540) - drawn.area().left;
         assert!(read_from[0].iter().all(|l| l.bbox.left > names), "{size:?}");
+    }
+}
+
+/// A row's paper as it is drawn, and the reader's around the names.
+const PAPERS: [Colour; 2] = [[160; 3], [170; 3]];
+
+/// What the reader hands to the OCR.
+fn handed_over(list: &Drawn) -> Image {
+    let mut given = None;
+    let read = PanelReader.read_list(list.size, &list.copy(), &mut |image| {
+        given = Some(image.clone());
+        Ok(strokes(image))
+    });
+    assert!(matches!(read, Ok(ListRead::List(_))), "{read:?}");
+    given.expect("an OCR call")
+}
+
+/// A pixel of an image, by its place in it.
+fn pixel(image: &Image, x: i32, y: i32) -> Colour {
+    let at = (y * image.width as i32 + x) as usize * 4;
+    [image.bgra[at], image.bgra[at + 1], image.bgra[at + 2]]
+}
+
+/// A name too wide for its room comes close to the last tile: after five runes
+/// the game's own was seen to start at 340, where the tile ends at 337. From 341
+/// on it has to reach the OCR.
+#[test]
+fn a_name_beside_the_last_tile_keeps_its_first_letter() {
+    for size in SIZES {
+        for runes in 1..=5 {
+            let list = Drawn {
+                first_letter: Some(4),
+                ..Drawn::new(size, &[runes; 3])
+            };
+            let (given, copy, area) = (handed_over(&list), list.copy(), list.area());
+            let left = area.left - list.px(52);
+            let from = last_edge(runes) + 4;
+            for (top, _) in list.rows() {
+                for y in list.px(top + 14)..list.px(top + 38) {
+                    for x in list.px(from)..list.px(from + 4) {
+                        let at = (left + x - area.left, y - area.top);
+                        let what = format!("{size:?}, {runes} runes, x {x}, y {y}");
+                        assert_eq!(pixel(&copy, at.0, at.1), [15; 3], "drawn: {what}");
+                        assert_eq!(pixel(&given, at.0, at.1), [15; 3], "{what}");
+                    }
+                }
+            }
+            for row in list.read().rows {
+                assert_eq!(row.tiles.len(), runes as usize, "{size:?}: {row:?}");
+            }
+            // And the last tile does not come with it: the letter beside it must not
+            // hide it from the reader.
+            for y in 0..given.height as i32 {
+                for x in 0..given.width as i32 {
+                    let seen = pixel(&given, x, y);
+                    let paper = PAPERS.contains(&seen) || seen == [15; 3];
+                    assert!(paper, "{size:?}, {runes} runes: {seen:?} at {x}, {y}");
+                }
+            }
+        }
+    }
+}
+
+/// The other side of the same place: a tile's edge in the picture could pass for
+/// the `1` of a quantity. Rows without a reward, so that all the OCR may see is
+/// paper: the rows' own, 160 here, and the reader's around it.
+#[test]
+fn no_tile_and_no_mark_is_handed_to_the_ocr() {
+    for size in SIZES {
+        for runes in 1..=5 {
+            let last = runes - 1;
+            for (gold, fixed) in [
+                (vec![last], None),
+                (vec![], Some(last)),
+                (vec![last], Some(last)),
+                (vec![], None),
+            ] {
+                let list = Drawn {
+                    letters: 0,
+                    ..Drawn::new(size, &[runes; 3]).marked(&gold, fixed)
+                };
+                let what = format!("{size:?}, {runes} runes, gold {gold:?}, blue {fixed:?}");
+                let (given, copy) = (handed_over(&list), list.copy());
+                let (width, height) = (given.width as i32, given.height as i32);
+                let mut first = width;
+                for y in 0..height {
+                    for x in 0..width {
+                        let seen = pixel(&given, x, y);
+                        assert!(PAPERS.contains(&seen), "{what}: {seen:?} at {x}, {y}");
+                        if seen == PAPERS[0] {
+                            first = first.min(x);
+                        }
+                    }
+                }
+                // The control: the names' places were handed over, and with a gold
+                // frame one column more to the left would have had its line in it.
+                assert!(first < width, "{what}");
+                let line = (0..height).any(|y| pixel(&copy, first - 1, y) == GOLD_LINE);
+                assert_eq!(line, !gold.is_empty(), "{what}");
+            }
+        }
     }
 }
 

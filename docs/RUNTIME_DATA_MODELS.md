@@ -1263,17 +1263,21 @@ each was read, the margins and the tests:
   The first row of a list at its start is at 203; the last one of a list at its
   end stops at 912. Two heights were seen:
   - *Low*, 52 high and the next row 63 on, the reward beside the runes: every row
-    seen with two to five runes, rewards 146 to 338 wide.
+    seen with two to five runes, rewards 146 to 374 wide.
   - *High*, 97 high and the next row 108 on, the reward on a line below the runes:
     every row seen with six to nine, rewards 183 to 435 wide. With six and seven
     runes it stood below even where it would have fitted beside them.
 
   The number of runes fits all 45 different rows seen. The width left beside them
   does not: a reward after five runes stayed on their line with 45 to spare, and one
-  in a high row stood below with 126 to spare. **Not established** is what a reward
-  does that does not fit beside five runes or fewer (five leave about 378): it was
-  not seen, and may stand below the runes or make a row of a third height. So do not
-  take five runes or fewer to mean a low row.
+  in a high row stood below with 126 to spare. After five runes, which leave about 378,
+  the game writes a long reward in smaller letters and keeps the row low (measured on three
+  rows of one screenshot of 2026-12-30, 2560 x 1440): 372 to 374 wide, from 3 to 6 right of
+  the last tile on, with letters 18 high where shorter rewards of the list have 19. So text
+  can stand right beside a tile, where a gold frame's band would be. **Not established** is
+  what a reward does that has no room beside fewer runes, or is longer still: it may stand
+  below the runes or make a row of a third height. So do not take five runes or fewer to
+  mean a low row.
 - **Runes** (measured): tiles 45 wide, the first at x 76, each next 54 on, 3 below
   the row's top.
 - **Marks on the runes** (measured on 14 screenshots of 7 different lists, 108 whole rows,
@@ -1351,8 +1355,8 @@ each was read, the margins and the tests:
   other captions are not used by the reader and are not copied here.
 - Not established: a client narrower than 16:9 or lower than 1080, another UI
   brightness or HDR, the Tome's other tabs, a quantity of two digits, what a unique
-  or quest row looks like, a reward too wide for the room beside five runes or
-  fewer, a row with one rune or with more than nine, a list that changes while it is
-  open, whether the game itself uses poe2db's names for the 33 runes other than Fire, whether
-  a rune passed on does reach every later monster, the marks on a client lower than 1080, and
-  other client languages.
+  or quest row looks like, a reward that has no room beside fewer than five runes, a row
+  with one rune or with more than nine, a list that changes while it is open, whether
+  the game itself uses poe2db's names for the 33 runes other than Fire, whether a rune passed
+  on does reach every later monster, the marks on a client lower than 1080, and other client
+  languages.

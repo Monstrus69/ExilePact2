@@ -11,8 +11,8 @@
 //!
 //! `tests/shots.txt` lists the shots with the measured places and the
 //! transcribed rows. Every test fails when a listed shot is missing from the
-//! folder or a PNG there is not listed. One later picture is in the folder's
-//! `later`, and its test holds its rows. The messages name files, places and
+//! folder or a PNG there is not listed. Two later pictures are in the folder's
+//! `later`, and their tests hold their rows. The messages name files, places and
 //! rewards of the app's own data, never what the OCR read.
 
 #![cfg(windows)]
@@ -25,7 +25,10 @@ use std::path::PathBuf;
 use common::{shots, RowAt, Shot, State};
 use eh_core::memory::Entry;
 use eh_core::runes::{self, RowSeen, Seen, Tile};
-use eh_core::{read_row, End, Memory, PassedOn, Rewards, Runes, Stretch, Unnamed, WhyUnnamed};
+use eh_core::{
+    read_or_why, read_row, End, Memory, PassedOn, Rewards, Runes, Stretch, Unnamed, WhyUnnamed,
+    WhyUnread,
+};
 use eh_watch::{
     measured, ClientSize, Image, List, ListRead, ListReader, Look, Mark, PanelReader, PixelRect,
     TileAt, Unseen,
@@ -972,6 +975,87 @@ fn the_row_without_a_quantity_reads_in_the_session_shot() {
         };
         let named: Vec<String> = named.iter().map(name).collect();
         assert_eq!(named, runes, "{reward}");
+    }
+}
+
+/// The list in which the owner found on 2026-12-30 that a long reward beside
+/// five runes did not read: the game writes it in smaller letters, up to 3 px from
+/// the last tile, and the reader cut its first letter off. Also in the folder of
+/// its own.
+///
+/// What the OCR makes of a cut letter goes by its height in the picture, so the
+/// rewards are read again a little higher in it, and at a height of 1080. That
+/// one is resampled, which is not how the game draws at that size.
+#[test]
+#[ignore = "reads the owner's screenshots: set EH_SHOTS"]
+fn the_rows_beside_the_last_tile_read_in_the_session_shot() {
+    // Each row's reward, its tiles and the rune in its gold frame.
+    const ROWS: [(&str, usize, &str); 11] = [
+        ("1x Thaumaturgic Flux (Level 19)", 5, "Earth"),
+        ("Skill Level 20: Verisium Manifestations", 5, "Lightning"),
+        ("Skill Level 20: Powered by Verisium", 5, "Earth"),
+        ("Skill Level 20: Remnants of Kalguur", 5, "Tempest"),
+        ("Skill Level 20: Grim Pillars", 5, "Earth"),
+        ("Skill Level 20: Bitter Dead", 5, "Prismatic"),
+        ("Verisium Pile", 3, "Sky"),
+        ("Support: Scouring Flame", 3, "Fire"),
+        ("Support: Runeforged Blades", 3, "Electrocuting"),
+        ("Skill: Verisium Manifestations", 3, "Rage"),
+        ("Skill: Powered by Verisium", 3, "Earth"),
+    ];
+    let file = folder().join("later").join("gem-level-unread.png");
+    let image = qt_capture::decode_jpeg_file(&file).unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!((image.width, image.height), (2560, 1440));
+    assert!(is_open(&image), "the small check");
+    let mut ocr = WindowsBackend::new(None);
+    // The list with the area cut so many pixels lower, its rewards checked.
+    let mut read_at = |image: &Image, lower: i32| -> List {
+        let what = format!("at {}, cut {lower} px lower", image.height);
+        let size = size_of(image);
+        let area = PanelReader.areas(size).expect("a size it places").list;
+        let area = PixelRect::new(area.left, area.top + lower, area.right, area.bottom + lower);
+        let mut ocr = |copy: &Image| ScreenBackend::ocr(&mut ocr, copy);
+        let read = PanelReader.read_list(size, &cut(image, area), &mut ocr);
+        let Ok(ListRead::List(list)) = read else {
+            panic!("{what}: no list found");
+        };
+        assert_eq!(list.rows.len(), ROWS.len() + 1, "{what}");
+        for (k, (row, (reward, ..))) in list.rows.iter().zip(ROWS).enumerate() {
+            assert!(row.whole, "{what}: row {}", k + 1);
+            let read = row.text.as_deref().ok_or(WhyUnread::NoText);
+            let read = read.and_then(|t| read_or_why(Rewards::shipped(), t));
+            let read = read.map(|r| r.words());
+            assert_eq!(read.as_deref(), Ok(reward), "{what}: row {}", k + 1);
+        }
+        let last = &list.rows[ROWS.len()];
+        assert!(!last.whole && last.text.is_none(), "{what}: the cut row");
+        list
+    };
+    let list = read_at(&image, 0);
+    for lower in 1..=3 {
+        read_at(&image, lower);
+    }
+    read_at(&qt_capture::pixels::resize(&image, 1920, 1080), 0);
+
+    // Each mark where the picture has it, and the runes by their names.
+    assert_eq!((list.above, list.below), (Unseen::No, Unseen::Yes));
+    let rows = rows_seen(&list);
+    let answers = passed_on(&list, &rows);
+    assert_eq!(answers.fixed.map(|r| r.name.as_str()), Ok("Ward"));
+    for ((row, answer), (reward, tiles, rune)) in list.rows.iter().zip(&answers.rows).zip(ROWS) {
+        assert_eq!(row.tiles.len(), tiles, "{reward}");
+        for (slot, tile) in row.tiles.iter().enumerate() {
+            let mark = |there| if there { Mark::Yes } else { Mark::No };
+            let there = (mark(slot == 1), mark(slot == 2));
+            assert_eq!((tile.gold, tile.blue), there, "{reward}: slot {}", slot + 1);
+        }
+        let named = answer.as_ref();
+        let named = named.unwrap_or_else(|why| panic!("{reward}: {why:?}"));
+        let named: Vec<(&str, bool)> = named
+            .iter()
+            .map(|c| (c.rune.name.as_str(), c.fixed))
+            .collect();
+        assert_eq!(named, [(rune, false)], "{reward}");
     }
 }
 
