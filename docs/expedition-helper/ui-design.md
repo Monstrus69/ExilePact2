@@ -354,18 +354,36 @@ if one element`, `avoid if cursing`, `avoid if culling`. And what else a row can
 | passes on two runes | the short words of each, a line each, in the order of their tiles | as above |
 | passes on two, and two lines have no room | `2 runes: see the app` | primary |
 | passes on three or more (never seen) | `3 runes: see the app`, with their number | primary |
-| has no gold frame, and another row of the list has one, scrolled past or not | `Passes on none` | secondary |
-| passes on nothing but the rune that every row passes on, while another row passes on more | `No other rune` | secondary |
+| has no gold frame, unless the whole list is known to have none (below) | `Passes on none` | secondary |
+| passes on nothing but the rune in the box above the column, while another row passes on more | `No other rune` | secondary |
 | a mark, a name or the row itself did not read, or a check failed | `Rune not read` | secondary |
 
-**When there is no rune label.** No row of the list has a gold frame and every mark
-read: there is no rune column at all, as `Passes on none` on every row would tell
-nothing.
+**What speaks for every row waits for every row.** Three things do: the box `Every row
+passes on`, the words `No other rune`, and a rune column left out because no row passes
+on anything. They need the whole list: the rows read are known to be
+all of it, as for `Best` (§ "Which tag"; prices play no part here), and none of them says
+`Rune not read`. Until then each row says what its own tiles show, and nothing is said of
+the others:
 
-**A rune that every row passes on** tells no row from another. It is said once, in a
-box of its own above the column: `Every row passes on` in secondary, and under it the
-rune's short words, `Cyclonic` or `Power: take it`. The rows then say only what they
-pass on besides it. If no row passes on anything else, the box stands alone.
+- A rune that all rows read so far pass on is named on each of them, like any other.
+- A row without a gold frame says `Passes on none`, also while no row read so far has one.
+
+When the last row is read, the words change in place. In a list with `Verisium Pile` they
+never do. One row is not enough to know a rune for all of them: in the pictures so far the
+marks stood in the same slots in every row that was long enough, but whether the game
+keeps to that in rows out of view is not established. Nor do many rows without a gold frame
+speak for the rest: in one picture ten rows had none, and the eleventh had one. What this
+costs: where two lines have no room (below), a row that passes on the shared rune and one
+more says `2 runes: see the app` until the list was seen whole.
+
+**When there is no rune label.** The whole list is known, by the rule above, and no row
+has a gold frame: there is no rune column at all, as `Passes on none` on every row would
+tell nothing.
+
+**A rune that every row passes on**, by the same rule, tells no row from another. It is
+said once, in a box of its own above the column: `Every row passes on` in secondary, and
+under it the rune's short words, `Cyclonic` or `Power: take it`. The rows then say only
+what they pass on besides it. If no row passes on anything else, the box stands alone.
 
 **How it is drawn.** It has to come second, and never pass for a price:
 
@@ -478,8 +496,8 @@ are what they would be without runes:
 |---|---|
 | `labels-runes` | full words beside values of both shapes: `take it`, `good to pass on`, `guides disagree`, `avoid if ranged`, `called risky`, a name alone, and one row that says `Passes on none`; `Best` on a row whose rune is not the one to take |
 | `labels-runes-two` | rows that pass on two runes, a line each, one of them `Bloodletting: some avoid`; a row with one |
-| `labels-runes-fixed` | the box `Every row passes on` / `Cyclonic`; under it rows with another rune, and one with `No other rune` |
-| `labels-runes-unread` | `Rune not read` beside a value and beside `Can't read this one`, between rows whose runes read |
+| `labels-runes-fixed` | a list seen whole, every rune read: the box `Every row passes on` / `Cyclonic`; under it rows with another rune, and one with `No other rune` |
+| `labels-runes-unread` | `Rune not read` beside a value and beside `Can't read this one`, between rows that all pass on one rune: each names it, and there is no box |
 | `labels-runes-tight` | rows 47 px apart, values in 14 px type: the short words |
 | `labels-runes-prices-off` | `No price`, the note for prices turned off, and the runes all the same |
 
@@ -690,8 +708,10 @@ also when that had no room:
   its one sentence, which says it all.
 - **A rune that every row passes on** is said once, on a line between the result and the
   table: `Every row passes on Cyclonic.`, with a verdict `Every row passes on Power: take
-  it.` The rune that every row has but none passes on is not mentioned: it helps no
-  choice.
+  it.` The rule is the labels' (§ "Rune labels"): only for a list seen whole in which every
+  rune read. For any other, also one that closed before its end was seen, each row names
+  the rune and the line is not there. The rune that every row has but none passes on is
+  not mentioned: it helps no choice.
 - **Why, below the table:** one sentence or two for each rune named above that has a
   verdict, in the order in which they first come up, each once: the name, the verdict's
   full words, then the reason as the app's data gives it, which names the guides as
@@ -734,7 +754,7 @@ also when that had no room:
 | Result, one row | `One row: <reward>, 45 Exalted.` |
 | Result, none priced | `No row has a price.` |
 | Result, none priced because prices are off: a row has an exchange id | `No row has a price: prices are off.` |
-| A rune that every row passes on | `Every row passes on Cyclonic.` |
+| A rune that every row passes on, once the whole list was seen and every rune read | `Every row passes on Cyclonic.` |
 | What a row passes on; why; whose advice | § "Last list", "With runes" |
 | Nothing read yet | `None read yet. The next list you open is written here, with every value the labels show.` |
 | Nothing read yet, prices off | `None read yet. The next list you open is written here, without values while prices are off.` |
@@ -830,7 +850,7 @@ For the runes, one more:
 
 | State | What it shows |
 |---|---|
-| `window-runes` | seven priced rows that read, each with one line under the reward: runes with every kind of verdict, one without, and a row that says `No other rune`; the line for a rune that every row passes on; the reasons and the advice's date. Its fourth row shows whole at 480 × 720 |
+| `window-runes` | a list seen whole, seven priced rows that read, each with one line under the reward: runes with every kind of verdict, one without, and a row that says `No other rune`; the line for a rune that every row passes on; the reasons and the advice's date. Its fourth row shows whole at 480 × 720 |
 
 And for the updates section one per state, `window-updates-<state>`, each drawn
 over the view of `window-prices-off`, its own part in
