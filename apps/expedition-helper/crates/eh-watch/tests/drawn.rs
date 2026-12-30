@@ -536,6 +536,22 @@ fn hidden_rows_are_told_by_the_scrollbar_and_the_outermost_rows() {
     );
 }
 
+/// A copy of `list` with one letter more in the fifth row's reward.
+fn with_another_letter(list: &Drawn) -> Image {
+    let mut now = list.copy();
+    let area = list.area();
+    let left = area.left - list.px(52);
+    let (top, _) = list.rows()[4];
+    for y in list.px(top + 14)..list.px(top + 38) {
+        for x in list.px(717 - 14 * 12)..list.px(721 - 14 * 12) {
+            let line = (y - area.top) * area.width();
+            let at = (line + left + x - area.left) as usize * 4;
+            now.bgra[at..at + 3].fill(15);
+        }
+    }
+    now
+}
+
 #[test]
 fn the_same_list_is_told_from_another() {
     for size in SIZES {
@@ -566,19 +582,8 @@ fn the_same_list_is_told_from_another() {
         assert!(!same(&list, &without), "{size:?}");
         assert!(!same(&list, &list.with_thumb(219, 606)), "{size:?}");
         // Another reward, by one letter of it.
-        let mut now = list.copy();
-        let area = list.area();
-        let left = PanelReader.areas(list.size).unwrap().list.left - list.px(52);
-        let (top, _) = list.rows()[4];
-        for y in list.px(top + 14)..list.px(top + 38) {
-            for x in list.px(717 - 14 * 12)..list.px(721 - 14 * 12) {
-                let line = (y - area.top) * area.width();
-                let at = (line + left + x - area.left) as usize * 4;
-                now.bgra[at..at + 3].fill(15);
-            }
-        }
         assert!(
-            !PanelReader.same_list(list.size, &list.copy(), &now),
+            !PanelReader.same_list(list.size, &list.copy(), &with_another_letter(&list)),
             "{size:?}"
         );
         // One row less.
@@ -848,6 +853,56 @@ fn a_gold_frame_that_moved_is_another_list() {
                 !same(&other.with_mouse_on(0)),
                 "{size:?}: {gold:?}, {fixed:?}"
             );
+        }
+    }
+}
+
+/// The frame's colour alone tells the mark: in a grey of the same brightness it
+/// is none, and no pixel of the rows changed as far as the rows go.
+#[test]
+fn a_mark_that_reads_otherwise_leaves_the_same_rows() {
+    let bright = |[b, g, r]: Colour| {
+        let [b, g, r] = [b, g, r].map(u32::from);
+        ((114 * b + 587 * g + 299 * r) / 1000) as u8
+    };
+    for size in SIZES {
+        let list = Drawn::new(size, &[8, 7, 6, 5, 4, 3]).marked(&[1], Some(2));
+        let list = list.with_thumb(213, 600);
+        let copy = list.copy();
+        let recoloured = |list: &Drawn| {
+            let mut image = list.copy();
+            for pixel in image.bgra.chunks_exact_mut(4) {
+                if pixel[..3] == GOLD {
+                    pixel[..3].fill(bright(GOLD));
+                }
+            }
+            image
+        };
+        let answers = |now: &Image| {
+            let rows = PanelReader.same_rows(list.size, &copy, now);
+            assert_eq!(rows, PanelReader.same_rows(list.size, now, &copy));
+            (PanelReader.same_list(list.size, &copy, now), rows)
+        };
+        assert_eq!(answers(&copy), (true, true), "{size:?}");
+        let lit = list.with_mouse_on(2);
+        assert_eq!(answers(&lit.copy()), (true, true), "{size:?}");
+        for now in [recoloured(&list), recoloured(&lit)] {
+            assert_eq!(answers(&now), (false, true), "{size:?}");
+            let read = PanelReader.read_list(list.size, &now, &mut |_| Ok(vec![]));
+            let Ok(ListRead::List(read)) = read else {
+                panic!("{size:?}: {read:?}");
+            };
+            assert!(marks(&read).iter().all(|row| !row.contains('g')));
+        }
+
+        // Another place, another reward, another scrollbar: other rows.
+        let step = (1440 / size.1 as i32).max(1);
+        for now in [
+            list.scrolled(step).copy(),
+            with_another_letter(&list),
+            list.with_thumb(219, 606).copy(),
+        ] {
+            assert_eq!(answers(&now), (false, false), "{size:?}");
         }
     }
 }

@@ -384,27 +384,40 @@ impl<'a> Picture<'a> {
     /// less than [`SHADE`] (measured: 25); its runes and its text stay as they
     /// are, and so does every pixel of the others.
     ///
-    /// The marks on the tiles are compared as marks: the gold frame tells which
-    /// rune a row passes on, and part of it is within [`SHADE`] of the paper it
-    /// covers, as the blue edge is of the red-brown one.
+    /// The marks on the tiles have no say of their own. Part of the gold frame is
+    /// within [`SHADE`] of the paper it covers, as the blue edge is of the
+    /// red-brown one, so a mark can read otherwise in the same rows; but a frame
+    /// drawn or gone in full may change more pixels than [`STRAY`], and then
+    /// these are other rows.
+    pub(crate) fn same_rows(&self, now: &Picture<'_>) -> bool {
+        self.shows(now, &self.rows(), &now.rows())
+    }
+
+    /// Whether `now` shows the same rows ([`Picture::same_rows`]) and the same
+    /// marks on their tiles, compared as marks: the gold frame tells which rune
+    /// a row passes on.
     pub(crate) fn same(&self, now: &Picture<'_>) -> bool {
+        let (before, rows) = (self.rows(), now.rows());
+        self.shows(now, &before, &rows) && self.tiles(&before) == now.tiles(&rows)
+    }
+
+    /// [`Picture::same_rows`], with the rows of this picture and of `now`.
+    fn shows(&self, now: &Picture<'_>, before: &[Shown], rows: &[Shown]) -> bool {
         let near = |a: i32, b: i32, off: i32| (a - b).abs() <= off;
         let bar = match (self.thumb(), now.thumb()) {
             (Some(a), Some(b)) => near(a.0, b.0, 1) && near(a.1, b.1, 1),
             (a, b) => a.is_none() && b.is_none(),
         };
-        let (before, rows) = (self.rows(), now.rows());
         if !bar || before.len() != rows.len() {
             return false;
         }
         let border = self.layout.len(3).max(2);
-        let mut pairs = before.iter().zip(&rows);
+        let mut pairs = before.iter().zip(rows);
         let in_place = pairs.all(|(a, b)| {
             a.whole == b.whole
                 && near(a.rect.top, b.rect.top, border)
                 && near(a.rect.bottom, b.rect.bottom, border)
         });
-        let marked = self.tiles(&before) == now.tiles(&rows);
         // Clear of the border under the mouse on all sides; without a row, all
         // there is.
         let inside: Vec<PixelRect> = match before.is_empty() {
@@ -426,7 +439,7 @@ impl<'a> Picture<'a> {
             };
             (area.top..area.bottom).map(line).sum()
         };
-        in_place && marked && inside.iter().map(changed).sum::<i32>() <= self.layout.len(STRAY)
+        in_place && inside.iter().map(changed).sum::<i32>() <= self.layout.len(STRAY)
     }
 
     /// The box around the rows and the scrollbar.

@@ -45,6 +45,9 @@ pub struct Script {
     /// To whether two copies show the same list; `None`: they do when every
     /// pixel is the same.
     pub same: Option<bool>,
+    /// To whether two copies show the same rows, whatever their marks; `None`:
+    /// the answer that `same` gives.
+    pub same_rows: Option<bool>,
 }
 
 /// How often each question was asked.
@@ -53,6 +56,7 @@ pub struct Asked {
     pub panel_open: usize,
     pub read_list: usize,
     pub same_list: usize,
+    pub same_rows: usize,
 }
 
 /// See the module. Clones share one script and one count.
@@ -75,6 +79,7 @@ impl ScriptedReader {
             open: false,
             list: ListRead::NoList,
             same: None,
+            same_rows: None,
         };
         ScriptedReader {
             shared: Arc::new(Mutex::new((script, Asked::default()))),
@@ -123,6 +128,13 @@ impl ListReader for ScriptedReader {
         let mut s = self.lock();
         s.1.same_list += 1;
         s.0.same.unwrap_or(before == now)
+    }
+
+    fn same_rows(&mut self, _client: ClientSize, before: &Image, now: &Image) -> bool {
+        let mut s = self.lock();
+        s.1.same_rows += 1;
+        let same = s.0.same_rows.or(s.0.same);
+        same.unwrap_or(before == now)
     }
 }
 
@@ -199,12 +211,21 @@ mod tests {
         script.set(|s| s.same = Some(true));
         assert!(reader.same_list(SIZE, &copy(1), &copy(2)));
 
+        // The same rows: the same answer, or one of its own.
+        assert!(reader.same_rows(SIZE, &copy(1), &copy(2)));
+        script.set(|s| s.same = None);
+        assert!(reader.same_rows(SIZE, &copy(1), &copy(1)));
+        assert!(!reader.same_rows(SIZE, &copy(1), &copy(2)));
+        script.set(|s| s.same_rows = Some(true));
+        assert!(reader.same_rows(SIZE, &copy(1), &copy(2)));
+
         assert_eq!(
             script.asked(),
             Asked {
                 panel_open: 2,
                 read_list: 3,
-                same_list: 3
+                same_list: 3,
+                same_rows: 4
             }
         );
     }

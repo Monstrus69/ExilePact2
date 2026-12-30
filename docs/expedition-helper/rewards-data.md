@@ -171,9 +171,9 @@ Not established:
 
 - **Whether the game calls a rune what poe2db calls it.** The names are a
   **static reading** of poe2db's page.
-- **Whether the page is right for every combination.** In each of the 14 open lists
-  photographed, the rows that read all have, by this file, the same rune in the slot
-  the game marks as fixed. That was measured in those lists; it is not a rule known of
+- **Whether the page is right for every combination.** In each of the 14 screenshots
+  of an open list, which show 7 different lists, the rows that read all have, by this file, the same rune in the slot
+  the game marks as fixed. That was measured in those screenshots; it is not a rule known of
   the game. `tests/test_expedition_helper_runes.py` holds the file to ten rows of three
   of them, the shots `carried-one`, `carried-fixed` and `carried-two` of 2026-12-30.
   The wider check is `the_table_agrees_with_every_glyph_in_the_shots` in `eh-watch`'s

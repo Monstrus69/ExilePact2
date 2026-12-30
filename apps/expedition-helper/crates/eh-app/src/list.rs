@@ -6,6 +6,12 @@
 //! pass on one rune, or none, is said of a list seen whole whose every row's
 //! runes were named, and of no other. Until then each row says what its own
 //! tiles show.
+//!
+//! **The rewards do not wait for the runes.** Of a list whose rewards settled
+//! what is shown of its runes is a state of its own ([`ShownRunes`]): nothing
+//! while they are waited for, that none was read once that took too long, or the
+//! names as they settled. The log's line alone goes by the memory, so it can
+//! name a rune before a label does.
 
 use eh_core::memory::Entry;
 use eh_core::{Carried, End, Mark, Memory, Ranking, Rune, Runes, WhyUnnamed, WhyUnread, Worth};
@@ -22,6 +28,29 @@ use crate::view::{
 /// The prices of the league chosen as the app may use them now, `Ok(None)`
 /// while they are asked for, or why there are none.
 pub(crate) type PricesNow<'a> = Result<Option<&'a PriceTable>, NoPrices>;
+
+/// What the labels and the last list say of the runes: one state for both.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) enum ShownRunes {
+    /// No two looks agreed on them yet. Nothing is said, not even that they did
+    /// not read, since nothing failed.
+    #[default]
+    Waiting,
+    /// They were waited for too long: every row says that its rune did not read.
+    /// Silence would say that no row passes one on.
+    NotRead,
+    /// What the memory held of each row, top to bottom, when two looks agreed,
+    /// less the names that a later look took away.
+    Settled(Vec<Option<Vec<Carried<'static>>>>),
+}
+
+/// The last list that settled, as it is shown.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LastSettled {
+    /// Its rewards. The runes in it are not for showing.
+    pub(crate) memory: Memory<'static>,
+    pub(crate) runes: ShownRunes,
+}
 
 /// The rows of a list that are on the screen, for their labels.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,13 +77,20 @@ struct RunesSaid {
 }
 
 impl RunesSaid {
-    /// `None`: the list is known to pass on none.
-    fn of(rows: &[Entry<'static>], rest: End) -> Option<RunesSaid> {
-        let named = |row: &Entry<'static>| -> Option<Vec<&'static Rune>> {
-            let runes = row.runes.as_ref()?;
+    /// Of a list with so many `rows`. `None`: its runes are waited for, or it is
+    /// known to pass on none.
+    fn of(shown: &ShownRunes, rows: usize, rest: End) -> Option<RunesSaid> {
+        let named = |k: usize| -> Option<Vec<&'static Rune>> {
+            let ShownRunes::Settled(shown) = shown else {
+                return None;
+            };
+            let runes = shown.get(k)?.as_ref()?;
             Some(runes.iter().map(|c: &Carried<'static>| c.rune).collect())
         };
-        let named: Vec<Option<Vec<&'static Rune>>> = rows.iter().map(named).collect();
+        if *shown == ShownRunes::Waiting {
+            return None;
+        }
+        let named: Vec<Option<Vec<&'static Rune>>> = (0..rows).map(named).collect();
         let all: Option<Vec<_>> = named.iter().cloned().collect();
         let whole = all.filter(|_| rest == End::Reached);
         let Some(mut whole) = whole else {
@@ -117,7 +153,12 @@ fn tag_of(mark: Mark) -> Tag {
 }
 
 impl<'a> Judged<'a> {
-    pub(crate) fn of(memory: &'a Memory<'static>, prices: PricesNow<'a>) -> Judged<'a> {
+    /// `runes`: what is shown of them. The log's line needs none.
+    pub(crate) fn of(
+        memory: &'a Memory<'static>,
+        runes: &ShownRunes,
+        prices: PricesNow<'a>,
+    ) -> Judged<'a> {
         let rows = memory.rows();
         let table = prices.ok().flatten();
         let worth = |row: &Entry<'_>| Worth::of(row.read.as_ref(), table);
@@ -128,7 +169,7 @@ impl<'a> Judged<'a> {
             ranking: Ranking::of(&worths, memory.rest()),
             worths,
             prices,
-            runes: RunesSaid::of(rows, memory.rest()),
+            runes: RunesSaid::of(runes, rows.len(), memory.rest()),
         }
     }
 

@@ -344,9 +344,10 @@ and, taking the weaker side, 0.00 in each of its 1,145 slots without gold; blue 
   measurement of the game): at 900, 1200 and 2160 no mark was unsure, gold 0.80 or more and
   blue 0.90 or more. At 720 gold has 0.69 or more and blue 0.25, and 40 marks were unsure.
   Without a mark no side has more than 0.12 at any of them: marks fade and none appears.
-- **In every one of the 14 lists** the fixed tile stood in one slot in all whole rows, with
-  the same glyph, and the gold frame in the same slot or slots of every row long enough to
-  have them. That the game keeps to this in rows out of view is not established.
+- **In every one of the 14 screenshots**, which show 7 different lists, the fixed tile stood
+  in one slot in all whole rows, with the same glyph, and the gold frame in the same slot or
+  slots of every row long enough to have them. That the game keeps to this in rows out of view
+  is not established.
 - **The Tome** has neither mark (one tab, one shot).
 
 ### How a rune gets its name
@@ -421,10 +422,12 @@ the game:
   is often read once, and a contradiction seen only there would be lost.
 - **It stays**, and names in later reads are not taken. Otherwise scrolling the contradicting
   row out of view would bring the wrong name back.
-- **What lifts it**: one read that settled (seen twice), shows every row remembered, reads
-  each one that ever read, names runes, and contradicts nothing itself. A row's own refusal
-  goes only when that read names the row. A half drawn first look is put right by this, as
-  nothing is remembered yet beyond its rows.
+- **What lifts it**: one read whose runes settled (seen twice alike), that shows every row
+  remembered, reads each one that ever read, names runes, and contradicts nothing itself. A
+  row's own refusal goes only when that read names the row. The runes settle on their own, and
+  not with the rewards: those can have settled, and the value labels be up, while the refusal
+  stands. A half drawn first look is put right by this, as nothing is remembered yet beyond its
+  rows.
 - **It ends with the memory of the list**: the panel closed, another window in front, two
   seconds without a look, a jump with fewer than two rows in common, or a list that showed
   no scrollbar at first and then does.
@@ -438,9 +441,9 @@ the game:
   scrolled list more views are compared, each within itself, and two rows never in view
   together are not compared at all.
 - Whether a look can meet a half drawn panel or list. If one does and the list is scrolled
-  before it settled, the refusal stays until the list is opened again.
-- How often a contradiction shows in the game at all. In the 14 lists there was none: every row
-  that read got its name.
+  before its runes settled, the refusal stays until the list is opened again.
+- How often a contradiction shows in the game at all. In the 14 screenshots, of 7 different
+  lists, there was none: every row that read got its name.
 
 ### Names in the client
 

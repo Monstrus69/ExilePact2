@@ -10,11 +10,12 @@
 //! The top and the bottom are left out, because the view cuts the frame's
 //! bottom in a last row, and the light under the mouse touches both.
 //!
-//! The figures beside the limits are of the owner's fourteen open lists and the
-//! Tome, 114 whole rows at client heights of 1440, 1417 and 1080; "scaled" are
-//! the ones of 1440 resampled to 720, 900, 1200 and 2160, which is no
-//! measurement of the game (`tests/shots.rs` prints them all). There the marks
-//! fade below 1080 and never appear where there are none.
+//! The figures beside the limits are of the owner's 14 screenshots of an open
+//! list, which show 7 different lists, and of the Tome: 114 whole rows at client
+//! heights of 1440, 1417 and 1080. "Scaled" are the ones of 1440 resampled to
+//! 720, 900, 1200 and 2160, which is no measurement of the game (`tests/shots.rs`
+//! prints them all). There the marks fade below 1080 and never appear where there
+//! are none.
 
 use qt_screen::Image;
 

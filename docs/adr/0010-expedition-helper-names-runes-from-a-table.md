@@ -62,10 +62,14 @@ The table, checked against the picture; no name in doubt; and the guides' word, 
   date; says so where they disagree; and says nothing for a rune they do not rate.
 - **A name that the picture contradicted stays away.** The app remembers a list that scrolls. A look
   that contradicts the table takes the name away, also one given before, and later looks do not bring
-  it back until one held still, showed every remembered row and contradicted nothing, or the list is
-  forgotten. A row or a mark that was only not seen takes nothing away.
+  it back until the list is forgotten, or until one whose runes were seen twice alike shows every
+  remembered row, reads every row that ever read, names runes and contradicts nothing. A row refused by
+  itself gets its name back only if that look names it. A row or a mark that was only not seen takes
+  nothing away.
 - **It never touches the price.** No rune gives, moves or removes `Best`, and the value labels say
-  the same with rune labels and without. *When* they come is not free of the runes yet: see below.
+  the same with rune labels and without. *When* they come is free of the runes too (the owner,
+  2026-12-30): the runes settle on their own. Two looks that agree on the rewards bring the values, and
+  the rune labels wait for two that agree on the runes.
 - **The app says "passes on"** and not how far, which is not established.
 
 ## Consequences
@@ -80,9 +84,11 @@ The table, checked against the picture; no name in doubt; and the guides' word, 
   on the screen shows how old it is.
 - The advice does not know the player's build or what he already carries. The app sees one list at a
   time, so it could only guess both.
-- Labels show once two looks in a row agree, on the runes too. A mark that reads otherwise in the
-  second one holds the value labels back as well, by a look or longer. In the screenshots no mark was
-  unsure; in the game it was not tried.
+- One mark that never holds still keeps every rune label of the view away: there is none for 5 seconds,
+  then every row says `Rune not read`. The values stand meanwhile. Only a picture that changes in more
+  pixels than the light under the mouse does takes them away, for the length of one read, because the app
+  cannot know before it reads that only a rune changed. Neither was seen in the game, and in the
+  screenshots no mark was unsure.
 - No new request, no new permission, no picture stored: the privacy section stays as it was, but for
   the runes' names in the log.
 - Files, formats and how to refresh them:

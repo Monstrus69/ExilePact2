@@ -26,7 +26,8 @@
 //! settled, or a contradiction that was scrolled past would be lost. Later names
 //! are not taken, or scrolling the contradiction out of view would bring them
 //! back. One thing lifts it ([`Memory::settled`]): all the rows that are
-//! remembered, seen together in a settled read that contradicts nothing.
+//! remembered, seen together in a read whose runes settled and that contradicts
+//! nothing.
 //!
 //! That the rows fit does not prove it is the same list: the end of one can be
 //! all of another. So the app also starts over ([`Memory::forget`]) whenever
@@ -180,8 +181,9 @@ impl<'r> Memory<'r> {
         first
     }
 
-    /// Says that `read`, the last one taken in, settled: it was seen twice.
-    /// `first` is the row it starts at, as [`Memory::see`] gave it.
+    /// Says that the runes of `read`, the last one taken in, settled: they were
+    /// seen twice. That its rewards were is not enough. `first` is the row it
+    /// starts at, as [`Memory::see`] gave it.
     ///
     /// This is what lifts a refusal, and only when all that is known is in this
     /// one picture: it shows every remembered row, reads each one that ever

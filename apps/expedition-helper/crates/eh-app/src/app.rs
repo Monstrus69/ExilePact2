@@ -37,7 +37,7 @@ use serde_json::Value;
 
 use crate::glue::{CallFailed, Screen, Shell};
 use crate::league::offered;
-use crate::list::{Judged, PricesNow, Whys};
+use crate::list::{Judged, PricesNow, ShownRunes, Whys};
 use crate::prices::{read_reply, Prices};
 use crate::settings::{read_patch, Settings};
 use crate::store::{Store, StoreError};
@@ -141,8 +141,8 @@ impl State {
 
     /// The last list by the prices there are now.
     fn judged(&self) -> Option<Judged<'_>> {
-        let memory = self.watched.list.as_ref()?;
-        Some(Judged::of(memory, self.prices_now()))
+        let list = self.watched.list.as_ref()?;
+        Some(Judged::of(&list.memory, &list.runes, self.prices_now()))
     }
 
     /// The labels of the rows on the screen, up or not; `None` without room.
@@ -454,7 +454,7 @@ impl App {
         whys: &[Whys],
     ) -> String {
         let s = lock(&self.state);
-        Judged::of(memory, s.prices_now()).log_line(first, whys)
+        Judged::of(memory, &ShownRunes::Waiting, s.prices_now()).log_line(first, whys)
     }
 
     pub(crate) fn steady(&self) -> Duration {

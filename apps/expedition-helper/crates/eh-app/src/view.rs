@@ -110,8 +110,8 @@ pub struct LastList {
     /// In the list's order, rows scrolled past included.
     pub rows: Vec<ListRow>,
     /// What is said of the runes beside the rows' own lines ([`ListRow::runes`]);
-    /// `null` when nothing is said of any: no list yet, or one that is known to
-    /// pass on none.
+    /// `null` when nothing is said of any: no list yet, one whose runes are still
+    /// waited for, or one that is known to pass on none.
     pub runes: Option<ListRunes>,
 }
 
@@ -143,7 +143,7 @@ pub struct ListRow {
     pub detail: Option<String>,
     /// What it passes on, a line each: `Power: take it`. Empty when that is not
     /// said: of a row that did not read, and in a list whose rows have no rune
-    /// label.
+    /// label, for now or at all.
     pub runes: Vec<String>,
 }
 
@@ -276,8 +276,10 @@ fn line(parts: &[(&str, Tone)]) -> LabelLine {
 /// How many black copies in a row it takes to say that the game cannot be
 /// seen (chosen, not measured; Crafting Helper's).
 pub const BLACK_COPIES: u32 = 10;
-/// How long a list may be read without two reads alike before the status line
-/// says so, in seconds (chosen, not measured).
+/// How long a list may be read without two reads alike in their rewards before
+/// the status line says so, in seconds (chosen, not measured). Runes that no two
+/// looks agree on are waited for as long; then the rune labels say that they did
+/// not read, and the status line says nothing.
 pub const UNSETTLED_SECONDS: u64 = 5;
 
 /// What a failed call kept the app from doing.
@@ -320,7 +322,7 @@ pub enum Status {
     NoRowsFound,
     /// This many rows, and none gave any text.
     NoTextRead { rows: usize },
-    /// [`UNSETTLED_SECONDS`] without two reads alike.
+    /// [`UNSETTLED_SECONDS`] without two reads alike, whatever their runes.
     Unsettled,
     /// Another window is in front, or the game is not running.
     NotInFront,
@@ -683,7 +685,8 @@ pub enum RuneAnswer<'a> {
     None,
     /// Nothing but what every row passes on, while another row has more.
     NoOther,
-    /// A mark, a name or the row did not read, or a check failed.
+    /// A mark, a name or the row did not read, a check failed, or no two looks
+    /// agreed on the list's runes in time.
     Unread,
 }
 

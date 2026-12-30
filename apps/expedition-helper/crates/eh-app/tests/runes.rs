@@ -321,7 +321,8 @@ fn rune_labels_go_and_come_with_the_value_labels() {
     assert_eq!(game.rune_labels(), ONE_EACH_SAID[..2]);
 }
 
-/// Two reads settle a list when they show the same runes, too.
+/// Two reads settle a list by its rewards, and its runes only when they show the
+/// same ones, too.
 #[test]
 fn two_reads_alike_have_the_same_runes() {
     let mut game = Game::new();
@@ -337,7 +338,9 @@ fn two_reads_alike_have_the_same_runes() {
     game.look();
     game.show(runes_list(&ONE_EACH, WHOLE));
     game.look();
-    assert!(!game.up(), "they differ in one rune");
+    assert_eq!(game.labels().len(), 3, "the values");
+    let none = Vec::<String>::new();
+    assert_eq!(game.rune_labels(), none, "they differ in one rune");
     game.show(runes_list(&ONE_EACH, WHOLE));
     game.look();
     assert_eq!(game.rune_labels(), ONE_EACH_SAID);
@@ -486,7 +489,8 @@ fn a_half_drawn_first_look_takes_no_name_for_good() {
             // Drawn in full, and the look that shows the same.
             game.show(runes_list(&ONE_EACH, ends));
             game.look();
-            assert!(!game.up());
+            assert!(game.up());
+            assert_eq!(game.rune_labels(), Vec::<String>::new());
             game.look();
             assert_eq!(game.rune_labels(), ONE_EACH_SAID, "{why}");
             let line = logged(&game).pop().unwrap();
@@ -542,14 +546,6 @@ fn a_refusal_does_not_keep_a_list_from_settling() {
 
 #[test]
 fn runes_that_differ_after_a_scroll_change_no_value_label() {
-    let prices = || {
-        let league = "Conquerors of Wraeclast";
-        let paid = [90, 500, 700, 300];
-        let of = |(row, paid): (&(&str, &str), u64)| {
-            market(league, row.0.strip_prefix("1x ").unwrap(), 10, paid)
-        };
-        feed(LONGER.iter().zip(paid).map(of).collect())
-    };
     // The same rows with the gold frame in the second slot.
     let elsewhere = LONGER.map(|(text, runes)| {
         let runes = runes.replace('*', "");
@@ -559,8 +555,7 @@ fn runes_that_differ_after_a_scroll_change_no_value_label() {
         (text, glyphs.join(" "))
     });
     let scrolled = |below: &[(&str, &str)]| {
-        let mut game = Game::before_the_prices(NOW, prices_on());
-        game.rig.answer(&prices());
+        let mut game = with_their_prices();
         game.settle_on_runes(&LONGER[..3], TOP);
         let above = game.labels();
         assert!(above.contains(&"Highest known / 70 Exalted".to_string()));
@@ -600,6 +595,488 @@ fn runes_that_differ_after_a_scroll_change_no_value_label() {
         };
         assert_eq!(without_runes(a), without_runes(b));
     }
+}
+
+// ---------------------------------------------------------------------------
+// The rewards settle without the runes.
+
+/// [`ONE_EACH`] with other runes in the second row.
+fn second(runes: &'static str) -> [(&'static str, &'static str); 3] {
+    let mut rows = ONE_EACH;
+    rows[1].1 = runes;
+    rows
+}
+const UNSURE: &str = "Adaptive Time Sky~ Tidal*? Rebirth";
+/// Too few tiles: the picture contradicts the table.
+const SHORT: &str = "Adaptive Time Sky~ Tidal*";
+/// The gold frame in the second slot of every row: other names.
+const ELSEWHERE: [(&str, &str); 3] = [
+    (ONE_EACH[0].0, "Adaptive Death* Sky~ Oath Celestial"),
+    (ONE_EACH[1].0, "Adaptive Time* Sky~ Tidal Rebirth"),
+    (ONE_EACH[2].0, "Prismatic Wisdom* Sky~ Arcane Rebirth"),
+];
+const ELSEWHERE_SAID: [&str; 3] = [
+    "Death / good to pass on",
+    "Time / good to pass on",
+    "Wisdom",
+];
+const UNREAD: &str = "Rune not read";
+
+/// Whether another picture of the list is said to show the same rows with other
+/// marks, or has to be read in full.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Differing {
+    InMarks,
+    InFull,
+}
+const EITHER: [Differing; 2] = [Differing::InMarks, Differing::InFull];
+
+/// Opens the panel with these rows, and does not look yet. From then on another
+/// picture differs as told.
+fn opened(game: &Game, rows: &[(&str, &str)], ends: (Unseen, Unseen), differing: Differing) {
+    game.show(runes_list(rows, ends));
+    game.script.set(|s| {
+        s.open = true;
+        s.same_rows = (differing == Differing::InMarks).then_some(true);
+    });
+    game.world().small = 200;
+}
+
+/// Another picture with these rows, and one look at it.
+fn look_at(game: &mut Game, rows: &[(&str, &str)]) {
+    game.show(runes_list(rows, WHOLE));
+    game.look();
+}
+
+/// Whether each view sent since the first `from` had labels.
+fn labels_sent_since(game: &Game, from: usize) -> Vec<bool> {
+    let views = game.rig.shell.views();
+    views[from..].iter().map(|v| v.labels.is_some()).collect()
+}
+
+fn waits_logged(game: &Game) -> usize {
+    let line = "watch: the runes of the open list did not read alike twice in 5 seconds; \
+                its rows say Rune not read";
+    game.rig.log().matches(line).count()
+}
+
+/// Prices for the rows of [`LONGER`].
+fn with_their_prices() -> Game {
+    let game = Game::before_the_prices(NOW, prices_on());
+    let league = "Conquerors of Wraeclast";
+    let of = |(row, paid): (&(&str, &str), u64)| {
+        market(league, row.0.strip_prefix("1x ").unwrap(), 10, paid)
+    };
+    let markets = LONGER.iter().zip([90, 500, 700, 300]).map(of);
+    game.rig.answer(&feed(markets.collect()));
+    game
+}
+
+#[test]
+fn runes_that_differ_between_two_looks_do_not_delay_the_value_labels() {
+    for differing in EITHER {
+        for ends in [WHOLE, MORE_BELOW] {
+            // The control: the same rewards without a tile.
+            let mut without = with_their_prices();
+            without.settle_on_runes(&ONE_EACH.map(|(text, _)| (text, "")), ends);
+            let tag = if ends == WHOLE {
+                "Best"
+            } else {
+                "Highest known"
+            };
+            assert!(without.labels().contains(&format!("{tag} / 70 Exalted")));
+
+            let mut game = with_their_prices();
+            opened(&game, &second(UNSURE), ends, differing);
+            game.look();
+            assert!(!game.up(), "one look is not enough");
+            game.show(runes_list(&ONE_EACH, ends));
+            game.look();
+            assert_eq!(game.labels(), without.labels(), "{differing:?}, {ends:?}");
+            assert_eq!(game.rune_labels(), Vec::<String>::new());
+            assert_eq!(game.status(), without.status());
+
+            let (view, control) = (game.view(), without.view());
+            assert_eq!(view.labels.unwrap().items, control.labels.unwrap().items);
+            assert_eq!(view.last.result, control.last.result);
+            assert_eq!(view.last.because, control.last.because);
+            assert_eq!(view.last.runes, None);
+            let rewards = |rows: Vec<eh_app::view::ListRow>| -> Vec<_> {
+                let row = |r: eh_app::view::ListRow| (r.tag, r.reward, r.value, r.detail);
+                rows.into_iter().map(row).collect()
+            };
+            assert!(view.last.rows.iter().all(|row| row.runes.is_empty()));
+            assert_eq!(rewards(view.last.rows), rewards(control.last.rows));
+        }
+    }
+}
+
+#[test]
+fn a_mark_that_never_reads_the_same_twice_leaves_the_value_labels_up() {
+    let unsettled = "! Can't read the list: 5 seconds of reads, no two alike. Open it again for \
+                     another try.";
+    for differing in EITHER {
+        for pair in [[second(UNSURE), ONE_EACH], [ELSEWHERE, ONE_EACH]] {
+            let mut game = with_their_prices();
+            opened(&game, &pair[0], WHOLE, differing);
+            game.look();
+            look_at(&mut game, &pair[1]);
+            let (labels, sent) = (game.labels(), game.rig.shell.views().len());
+            let end = game.clock() + Duration::from_secs(30);
+            let mut k = 0;
+            while game.clock() < end {
+                k += 1;
+                game.show(runes_list(&pair[k % 2], WHOLE));
+                // The look, and the ticks between it and the next.
+                for _ in 0..5 {
+                    let wait = game.tick();
+                    game.pass(wait);
+                    assert_eq!(game.labels(), labels, "{differing:?}, look {k}");
+                    assert_ne!(game.status(), unsettled);
+                }
+            }
+            assert!(k >= 60, "{k} looks");
+            if differing == Differing::InMarks {
+                assert!(labels_sent_since(&game, sent).iter().all(|up| *up));
+            }
+        }
+    }
+
+    // The control: rewards that alternate.
+    let mut game = Game::new();
+    opened(&game, &ONE_EACH[..2], WHOLE, Differing::InFull);
+    for k in 0..11 {
+        assert_ne!(game.status(), unsettled, "look {k}");
+        look_at(&mut game, &ONE_EACH[k % 2..][..2]);
+        assert!(!game.up());
+    }
+    assert_eq!(game.status(), unsettled);
+}
+
+#[test]
+fn rune_labels_wait_for_two_looks_that_agree_on_the_runes() {
+    for differing in EITHER {
+        let mut game = Game::new();
+        opened(&game, &ONE_EACH, WHOLE, differing);
+        game.look();
+        assert!(!game.up());
+        assert!(logged(&game)[0].contains("passes on Tidal"), "it is known");
+        for runes in [UNSURE, ONE_EACH[1].1] {
+            look_at(&mut game, &second(runes));
+            assert_eq!(game.labels().len(), 3, "the values");
+            assert_eq!(game.rune_labels(), Vec::<String>::new());
+            assert_eq!(game.view().last.runes, None);
+            assert_eq!(listed(&game), vec![Vec::<String>::new(); 3]);
+        }
+        look_at(&mut game, &ONE_EACH);
+        assert_eq!(game.rune_labels(), ONE_EACH_SAID, "{differing:?}");
+        assert_eq!(listed(&game)[1], ["Tidal"]);
+    }
+}
+
+#[test]
+fn a_settled_list_whose_runes_flicker_keeps_its_value_labels() {
+    for differing in EITHER {
+        let mut game = Game::new();
+        opened(&game, &ONE_EACH, WHOLE, differing);
+        game.look();
+        look_at(&mut game, &ONE_EACH);
+        let (labels, sent) = (game.labels(), game.rig.shell.views().len());
+        let items = game.view().labels.unwrap().items;
+        assert_eq!(game.rune_labels(), ONE_EACH_SAID);
+
+        // A mark that was not seen: nothing goes.
+        for k in 0..24 {
+            look_at(&mut game, &second([UNSURE, ONE_EACH[1].1][k % 2]));
+            assert_eq!(game.labels(), labels);
+            assert_eq!(game.rune_labels(), ONE_EACH_SAID, "{differing:?}, look {k}");
+            assert_eq!(listed(&game)[1], ["Tidal"]);
+        }
+        // Another name: all of them go, once, and the values stay.
+        let mut shown = Vec::new();
+        for _ in 0..4 {
+            look_at(&mut game, &ELSEWHERE);
+            assert_eq!(game.view().labels.unwrap().items, items);
+            shown.push(game.rune_labels());
+        }
+        assert_eq!(shown[0], Vec::<String>::new());
+        assert!(
+            shown[1..].iter().all(|said| *said == ELSEWHERE_SAID),
+            "{shown:?}"
+        );
+        assert_eq!(waits_logged(&game), 0);
+        if differing == Differing::InMarks {
+            assert!(labels_sent_since(&game, sent).iter().all(|up| *up));
+            // The window is as wide as what stands in it.
+            let calls = common::lock(&game.rig.shell.window_calls).clone();
+            assert_eq!(calls, ["show", "move", "move"]);
+        }
+    }
+}
+
+#[test]
+fn a_refusal_lifts_only_on_a_look_that_settled_for_runes() {
+    let refused = "runes not named: another number of tiles than the combination has";
+    for differing in EITHER {
+        // The rewards settle on the second look, and the runes do not.
+        let mut game = Game::new();
+        opened(&game, &second(SHORT), WHOLE, differing);
+        game.look();
+        look_at(&mut game, &ONE_EACH);
+        assert!(game.up());
+        let line = logged(&game).pop().unwrap();
+        assert!(line.contains(refused) && !line.contains("Tidal"), "{line}");
+        look_at(&mut game, &ONE_EACH);
+        assert_eq!(game.rune_labels(), ONE_EACH_SAID, "{differing:?}");
+        assert!(logged(&game).pop().unwrap().contains("passes on Tidal"));
+
+        // Both settled with the refusal; no single look takes it away.
+        let mut game = Game::new();
+        opened(&game, &second(SHORT), WHOLE, differing);
+        game.look();
+        look_at(&mut game, &second(SHORT));
+        let without = [ONE_EACH_SAID[0], UNREAD, ONE_EACH_SAID[2]];
+        assert_eq!(game.rune_labels(), without);
+        for runes in [ONE_EACH[1].1, UNSURE, ONE_EACH[1].1] {
+            look_at(&mut game, &second(runes));
+            assert_eq!(game.rune_labels(), without, "{differing:?}: {runes}");
+        }
+        look_at(&mut game, &ONE_EACH);
+        assert_eq!(game.rune_labels(), ONE_EACH_SAID, "{differing:?}");
+    }
+}
+
+#[test]
+fn the_first_value_label_comes_as_soon_with_runes_as_without() {
+    let none = ONE_EACH.map(|(text, _)| (text, ""));
+    // The first two looks, and what they cost until the labels were up.
+    let first_label = |looks: [&[(&str, &str)]; 2], another: bool, differing: Differing| {
+        let mut game = Game::new();
+        opened(&game, looks[0], WHOLE, differing);
+        let start = game.clock();
+        for look in 1.. {
+            assert!(look < 9, "the labels never came");
+            game.tick();
+            if game.up() {
+                return (look, game.clock() - start, game.spent());
+            }
+            game.pass(eh_app::watch::LOOK_EVERY);
+            if another {
+                game.show(runes_list(looks[1], WHOLE));
+            }
+        }
+        unreachable!()
+    };
+    let half = eh_app::watch::LOOK_EVERY;
+    // The picture stands still, but for the marks.
+    let still = Differing::InMarks;
+    assert_eq!(first_label([&none; 2], false, still), (2, half, (1, 2, 1)));
+    assert_eq!(
+        first_label([&ONE_EACH; 2], false, still),
+        (2, half, (1, 2, 1))
+    );
+    for rows in [second(UNSURE), second(SHORT), ELSEWHERE] {
+        let differ = first_label([&ONE_EACH, &rows], true, still);
+        assert_eq!(differ, (2, half, (1, 2, 1)), "{rows:?}");
+    }
+    // Every look shows another picture, and is read.
+    let full = Differing::InFull;
+    let read = (2, half, (1, 2, 2));
+    assert_eq!(first_label([&none; 2], true, full), read);
+    assert_eq!(first_label([&ONE_EACH; 2], true, full), read);
+    let differ = first_label([&ONE_EACH, &second(UNSURE)], true, full);
+    assert_eq!(differ, read);
+}
+
+#[test]
+fn a_list_whose_runes_differ_is_not_read_or_logged_again_and_again() {
+    for pair in [
+        [ONE_EACH, second(UNSURE)],
+        [ONE_EACH, ELSEWHERE],
+        [second(UNSURE), second(SHORT)],
+        [ELSEWHERE, second(SHORT)],
+    ] {
+        for settled in [false, true] {
+            for differing in EITHER {
+                let mut game = Game::new();
+                opened(&game, &pair[0], WHOLE, differing);
+                game.spent();
+                let mut looks = 1;
+                game.look();
+                if settled {
+                    game.look();
+                    looks += 1;
+                }
+                let mut lines = Vec::new();
+                for k in 1..=60 {
+                    look_at(&mut game, &pair[k % 2]);
+                    looks += 1;
+                    if k == 12 {
+                        lines = logged(&game);
+                    }
+                }
+                let what = format!("{:?}, {settled}, {differing:?}", pair.map(|rows| rows[1].1));
+                let (small, list, ocr) = game.spent();
+                assert_eq!((small, list), (1, looks), "{what}");
+                if differing == Differing::InMarks {
+                    assert_eq!(ocr, 1, "{what}");
+                }
+                assert_eq!(logged(&game), lines, "{what}");
+                let mut once = lines.clone();
+                once.sort();
+                once.dedup();
+                assert_eq!(once.len(), lines.len(), "{what}: {lines:?}");
+                assert!(lines.len() <= 4, "{what}: {lines:?}");
+                assert!(waits_logged(&game) <= 1, "{what}");
+            }
+        }
+    }
+
+    // The rows are compared with the copy whose text was read, not with the one
+    // whose marks were looked at last.
+    let mut game = Game::new();
+    opened(&game, &ONE_EACH, WHOLE, Differing::InMarks);
+    game.look();
+    let read = game.world().list;
+    look_at(&mut game, &second(UNSURE));
+    game.script.set(|s| s.same_rows = None);
+    game.world().list = read;
+    game.look();
+    assert_eq!(game.spent(), (1, 3, 1));
+    assert!(game.up());
+    // The control: any other picture is read.
+    look_at(&mut game, &ONE_EACH);
+    assert_eq!(game.spent(), (0, 1, 1));
+}
+
+/// The reader takes the picture for the same rows, and the look at the marks
+/// finds others: then they are read, as any other rows.
+#[test]
+fn a_look_at_the_marks_that_finds_other_rows_reads_them() {
+    let mut cut = runes_list(&ONE_EACH, WHOLE);
+    if let eh_app::eh_watch::ListRead::List(list) = &mut cut {
+        list.rows[2].whole = false;
+        list.rows[2].tiles.clear();
+    }
+    for other in [runes_list(&TWO[..2], WHOLE), cut] {
+        let mut game = Game::new();
+        opened(&game, &ONE_EACH, WHOLE, Differing::InMarks);
+        game.look();
+        game.look();
+        assert_eq!(game.rune_labels(), ONE_EACH_SAID);
+        game.spent();
+        game.show(other);
+        game.look();
+        assert!(!game.up());
+        assert_eq!(game.spent(), (0, 1, 1));
+        game.look();
+        assert_eq!(game.labels().len(), 2);
+        assert!(game.status().starts_with("2 labels "));
+    }
+    // No list there at all: it is closed.
+    let mut game = Game::new();
+    opened(&game, &ONE_EACH, WHOLE, Differing::InMarks);
+    game.look();
+    game.look();
+    game.close();
+    game.look();
+    assert!(!game.up());
+    assert!(game.status().starts_with("Ready"), "{}", game.status());
+}
+
+#[test]
+fn a_contradicted_name_goes_while_the_value_labels_stay() {
+    for (runes, why, left) in [
+        (
+            "Adaptive Time Sky~ Celestial* Rebirth",
+            "a glyph that contradicts the name",
+            [ONE_EACH_SAID[0], UNREAD, ONE_EACH_SAID[2]],
+        ),
+        (
+            SHORT,
+            "another number of tiles than the combination has",
+            [ONE_EACH_SAID[0], UNREAD, ONE_EACH_SAID[2]],
+        ),
+        // The whole list.
+        (
+            "Adaptive~ Time Sky Tidal* Rebirth",
+            "fixed tiles in different slots",
+            [UNREAD; 3],
+        ),
+    ] {
+        for differing in EITHER {
+            let mut game = Game::new();
+            opened(&game, &ONE_EACH, WHOLE, differing);
+            game.look();
+            look_at(&mut game, &ONE_EACH);
+            let (labels, lines) = (game.labels(), logged(&game).len());
+            let sent = game.rig.shell.views().len();
+            assert_eq!(game.rune_labels(), ONE_EACH_SAID);
+
+            look_at(&mut game, &second(runes));
+            assert_eq!(game.labels(), labels, "{why}");
+            assert_eq!(game.rune_labels(), left, "{differing:?}: {why}");
+            assert_eq!(listed(&game)[1], [UNREAD]);
+            let logs = logged(&game);
+            assert_eq!(logs.len(), lines + 1, "{logs:?}");
+            assert!(logs.last().unwrap().contains(why), "{logs:?}");
+            // No single look brings it back.
+            look_at(&mut game, &ONE_EACH);
+            assert_eq!(game.labels(), labels);
+            assert_eq!(game.rune_labels(), left, "{differing:?}: {why}");
+            if differing == Differing::InMarks {
+                assert!(labels_sent_since(&game, sent).iter().all(|up| *up));
+            }
+        }
+    }
+}
+
+#[test]
+fn runes_that_do_not_settle_say_so_after_five_seconds() {
+    for differing in EITHER {
+        let mut game = Game::new();
+        opened(&game, &ONE_EACH, WHOLE, differing);
+        game.look();
+        let mut said = Vec::new();
+        for k in 1..=30 {
+            look_at(&mut game, &second([ONE_EACH[1].1, UNSURE][k % 2]));
+            assert!(game.status().starts_with("3 labels "), "{}", game.status());
+            said.push(game.rune_labels());
+        }
+        // Looks half a second apart: the eleventh is 5 seconds after the first.
+        let nothing = Vec::<String>::new();
+        assert!(said[..9].iter().all(|s| *s == nothing), "{said:?}");
+        assert!(said[9..].iter().all(|s| *s == [UNREAD; 3]), "{said:?}");
+        assert_eq!(listed(&game), [[UNREAD]; 3]);
+        let runes = game.view().last.runes.unwrap();
+        assert_eq!((runes.every_row, runes.advice), (None, None));
+        assert_eq!(waits_logged(&game), 1);
+
+        // The last look had the name; one more like it.
+        look_at(&mut game, &ONE_EACH);
+        assert_eq!(game.rune_labels(), ONE_EACH_SAID, "{differing:?}");
+
+        // Another wait has a time and a line of its own.
+        for k in 0..=10 {
+            assert_eq!(waits_logged(&game), 1, "look {k}");
+            look_at(&mut game, &[ELSEWHERE, ONE_EACH][k % 2]);
+        }
+        assert_eq!(game.rune_labels(), [UNREAD; 3]);
+        assert_eq!(waits_logged(&game), 2);
+    }
+
+    // The wait begins with the rows on the screen, not with the scroll that led
+    // to them: one late mark after it does not say that a rune did not read.
+    let mut game = Game::new();
+    opened(&game, &ONE_EACH, WHOLE, Differing::InFull);
+    for k in 0..14 {
+        look_at(&mut game, &ONE_EACH[k % 2..][..2]);
+    }
+    look_at(&mut game, &second(UNSURE));
+    look_at(&mut game, &ONE_EACH);
+    assert!(game.up());
+    assert_eq!(game.rune_labels(), Vec::<String>::new());
+    assert_eq!(waits_logged(&game), 0);
 }
 
 #[test]

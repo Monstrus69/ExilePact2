@@ -2,7 +2,7 @@
 //! list of Runeshape combinations in a copy of the game's window, and what it
 //! answers. Pure: no capture, no thread, no clock.
 //!
-//! Four questions ([`ListReader`]):
+//! Five questions ([`ListReader`]):
 //!
 //! 1. **Which area to copy**, from the client's size alone: a small one that
 //!    tells whether the list is open, and the list's own. None for a size the
@@ -17,7 +17,11 @@
 //!    [`Looks`]). It names no rune.
 //! 4. **Is this the same picture of the list** as an earlier copy. The
 //!    reader's answer, not a comparison of every pixel: the row under the
-//!    mouse changes shade.
+//!    mouse changes shade. A mark on a rune that reads otherwise makes another
+//!    picture.
+//! 5. **Are these the same rows**, whatever their marks. Rewards that were read
+//!    in the one copy are then the other's too, and only the marks have to be
+//!    looked at.
 //!
 //! Every box in an answer is in the client's own pixels, 0,0 at its top left,
 //! wherever the copied area lies in it.
@@ -188,10 +192,15 @@ pub trait ListReader: Send {
     /// Whether `now` shows the list as `before` did, both copies of
     /// [`Areas::list`]: the same rows in the same places, whatever the mouse
     /// lights up, the same marks on their runes, and the same scrollbar. One
-    /// that came or moved makes it another picture: the app reads a list again
-    /// only when this says so, the gold frame tells which rune a row passes on,
-    /// and the scrollbar whether rows are hidden.
+    /// that came or moved makes it another picture: the app looks at a list
+    /// again only when this says so, the gold frame tells which rune a row
+    /// passes on, and the scrollbar whether rows are hidden.
     fn same_list(&mut self, client: ClientSize, before: &Image, now: &Image) -> bool;
+
+    /// The same question without the marks: the same rows in the same places
+    /// and the same scrollbar, so the same rewards. A yes to
+    /// [`ListReader::same_list`] is one here, too.
+    fn same_rows(&mut self, client: ClientSize, before: &Image, now: &Image) -> bool;
 }
 
 #[cfg(test)]

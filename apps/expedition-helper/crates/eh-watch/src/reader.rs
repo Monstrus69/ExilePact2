@@ -66,16 +66,31 @@ impl ListReader for PanelReader {
     }
 
     fn same_list(&mut self, client: ClientSize, before: &Image, now: &Image) -> bool {
-        if before == now {
-            return true;
-        }
-        let Some(layout) = Layout::of(client) else {
-            return false;
-        };
-        match (Picture::of(before, layout), Picture::of(now, layout)) {
-            (Some(before), Some(now)) => before.same(&now),
-            _ => false,
-        }
+        compared(client, before, now, |before, now| before.same(now))
+    }
+
+    fn same_rows(&mut self, client: ClientSize, before: &Image, now: &Image) -> bool {
+        compared(client, before, now, |before, now| before.same_rows(now))
+    }
+}
+
+/// Two copies, compared by `same` unless every pixel is the same. One that is
+/// not of the list's area shows no list.
+fn compared(
+    client: ClientSize,
+    before: &Image,
+    now: &Image,
+    same: fn(&Picture<'_>, &Picture<'_>) -> bool,
+) -> bool {
+    if before == now {
+        return true;
+    }
+    let Some(layout) = Layout::of(client) else {
+        return false;
+    };
+    match (Picture::of(before, layout), Picture::of(now, layout)) {
+        (Some(before), Some(now)) => same(&before, &now),
+        _ => false,
     }
 }
 

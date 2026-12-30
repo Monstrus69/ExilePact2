@@ -314,11 +314,19 @@ and the note are gone; they come back when it leaves.
 ### When they show
 
 All of these hold: *Label the combinations* is on, the game is in front, the list
-of a Remnant is open, its rows were read twice alike, the runes they pass on too
-(a look that shows the picture just read counts as the second), the pointer is not on
-the list, and every label has room. They go on the first look at which one of them stops holding: another list, a scrolled one, a closed panel. They appear,
-change and go in place, with no fade and no motion. The list the hideout's
-Runeshape Tome opens gets no labels.
+of a Remnant is open, its rows were read twice alike, with the same rewards in the same
+places (a look that shows the same rows as the one just read counts as the second,
+whatever the marks on their runes), the pointer is not on the list, and every label has
+room. They go on the first look at which one of them stops holding: another list, a
+scrolled one, a closed panel. They appear, change and go in place, with no fade and no
+motion. The list the hideout's Runeshape Tome opens gets no labels.
+
+**The runes settle on their own.** All of the above goes by the rewards alone, so a rune
+that reads otherwise neither delays a value label nor makes one blink (what is left:
+§ "Known limits"). The rune labels need one thing more: two
+looks in a row that agree on every row's runes, or that show the same picture, marks too.
+Most often that is the look that brings the values. What shows until then:
+§ "Rune labels", "While the runes are waited for".
 
 **While a list is open, each look copies the list's area** and not the small one
 that tells whether one is open. The small one shows the same art for every list
@@ -360,7 +368,22 @@ if one element`, `avoid if cursing`, `avoid if culling`. And what else a row can
 | passes on three or more (never seen) | `3 runes: see the app`, with their number | primary |
 | has no gold frame, unless the whole list is known to have none (below) | `Passes on none` | secondary |
 | passes on nothing but the rune in the box above the column, while another row passes on more | `No other rune` | secondary |
-| a mark, a name or the row itself did not read, or a check failed, in this look or in an earlier one of the open list | `Rune not read` | secondary |
+| a mark, a name or the row itself did not read, or a check failed, in this look or in an earlier one of the open list; or no two looks agreed on the list's runes for 5 seconds, and then every row says it | `Rune not read` | secondary |
+
+**While the runes are waited for** (§ "When they show"), the labels and the last list are in
+one of three states:
+
+1. **Waiting: no rune column, no box, no runes in the last list.** Not `Rune not read`:
+   nothing has failed yet, and those words would be replaced half a second later on every
+   list that has one late mark.
+2. **Waited for 5 seconds: `Rune not read` on every row, no box**, until two looks agree. No
+   column at all also means that no row passes on a rune, so silence for good would say
+   something false. The status line says nothing of it.
+3. **Settled: the names.** They stay while single looks differ, so a mark that comes and goes
+   does not make the column blink. Until the runes settle again a label can lose its name and
+   not gain one: a row that a look refuses says `Rune not read` from that look on. When a
+   row names other runes than its label does, all rune labels go, and it is the first
+   state again. A mark that was not seen changes nothing.
 
 **A name can go again.** When a later look contradicts the table, a name that stood on a
 label goes: the row says `Rune not read` from then on, wherever the list is scrolled, and
@@ -378,11 +401,12 @@ the others:
 - A row without a gold frame says `Passes on none`, also while no row read so far has one.
 
 When the last row is read, the words change in place. In a list with `Verisium Pile` they
-never do. One row is not enough to know a rune for all of them: in the 14 lists measured
-([research](expedition-helper-research.md) § "The marks on the runes") the marks stood in
+never do. One row is not enough to know a rune for all of them: in the 14 screenshots
+measured, of 7 different lists
+([research](expedition-helper-research.md) § "The marks on the runes"), the marks stood in
 the same slots in every row that was long enough, but whether the game keeps to that in
 rows out of view is not established. Nor do many rows without a gold frame speak for the
-rest: in one of the 14, the screenshot `gems-bottom`, ten rows had none, and the eleventh had
+rest: in one of the 14 screenshots, `gems-bottom`, ten rows had none, and the eleventh had
 one. What this
 costs: where two lines have no room (below), a row that passes on the shared rune and one
 more says `2 runes: see the app` until the list was seen whole.
@@ -483,9 +507,12 @@ They are kept as they are. The guide has the others
   |---|---|---|---|---|
   | 1920 × 1080 | 841 to 1079 | 142 to 167 | 860: over their first 19 px | 944: over 103 px |
   | 2560 × 1440 | 1123 to 1437 | 189 to 222 | 1058: clear of them | 1142: over 19 px |
-- **A rune can delay a value label.** Two reads that name other runes, or name one and not the
-  other, are not alike (§ "When they show"), so a mark that reads unsteadily holds back all
-  labels, and not only its own. It changes no value and no tag.
+- **One unsteady mark holds back every rune label**, and not only its own: a name rests on
+  checks over all rows in view, and the box and `Passes on none` speak for the list. There is
+  no column, then `Rune not read` on every row (§ "Rune labels"). The values are untouched. Only a
+  picture that changes in more pixels than the light under the mouse does, such as a gold
+  frame drawn or gone in full, takes them away for the length of one read, because the app
+  cannot know before it reads that only a rune changed. Neither was seen in the game.
 - **`some avoid` does not say who.** Where only the short words have room, the build is
   named in the last list alone.
 
@@ -718,7 +745,10 @@ contrast theme keeps the native bar.
   *Updates* follows below and may be scrolled to.
 
 **With runes**, whenever the list would get a rune column or the box above it, and
-also when that had no room:
+also when that had no room. While the runes are waited for it has none, and after 5 seconds
+`Rune not read` under each reward, by the labels' own three states (§ "Rune labels"); a list
+that closes meanwhile stays as it was. The result, the values and the rows never wait for
+them.
 
 - **Under each reward, what it passes on**, in secondary: the full words on one line, the
   name and the verdict with a colon between, `Power: take it`, `Protective: avoid if
@@ -809,7 +839,7 @@ these is said on the status line, in the warning colour, with a leading `!`:
 | 10 black copies in a row, about 5 seconds | `! Can't see the game: 10 black copies in a row. It has to run windowed or borderless.` |
 | The small area says that a list is open, and two looks in a row find no rows in it | `! Can't read the list: something like it is open, but no rows were found in it.` |
 | Rows found, and not one of them gave any text | `! Can't read the list: its 5 rows gave no text. Open it again for another try.`; one: `its one row gave no text` |
-| Rows found, and 5 seconds without two reads alike | `! Can't read the list: 5 seconds of reads, no two alike. Open it again for another try.` |
+| Rows found, and 5 seconds without two reads alike in their rewards. Runes that differ are not said here (§ "Rune labels") | `! Can't read the list: 5 seconds of reads, no two alike. Open it again for another try.` |
 
 - **`Ready` is earned by a look.** It needs English OCR and a copy of the small
   area that was taken without an error, was not black and showed no list. Until
@@ -826,8 +856,8 @@ these is said on the status line, in the warning colour, with a leading `!`:
   that finds the game at a size with a place. It promises nothing about any
   other size.
 - **`5 labels beside the list` is earned too**: only once the label window was
-  shown without an error. When the rows change and no two reads are alike for
-  5 seconds, the count gives way to the line above. A long scroll can bring
+  shown without an error. When the rows change and no two reads have the same
+  rewards for 5 seconds, the count gives way to the line above. A long scroll can bring
   that up; the next two reads alike take it away.
 - **A failure stays until what failed works again**: that call, a size with a
   place for the list, a copy that is not black, a list that reads. Closing the
@@ -946,7 +976,7 @@ Open:
 | Whether one answer of the feed lists everything that traded in its hour | no words here: a reward or a league missing from the answer is said to be missing from the data (§ "Why a row has no price") | not planned; [`rewards-data.md`](rewards-data.md) § "Not established" |
 | How the labels that the shots do not hold look over the game: `Best` alone, the two for a tie, `few trades`, `No price yet`, and the notes for a request that is out or failed. `Best` alone was up in Live 3 and not photographed; for the look of all of them there are only the previews and the page tests | nothing but their look; they share the form of the ones seen | not planned |
 | How the rune labels look over the game: whether the second column is read as belonging to its row, whether `take it` beside one row and `Best` beside another confuse, how much of the rune bar and of `GAME PAUSED` it covers | the column's look and place; so far a mock ([review](design/review-runes.md)) and the built pages, in a browser | the first session with the rune labels |
-| Whether a look can meet a half drawn panel, with rows and not yet all of their tiles, marks or scrollbar | how often a name is refused without cause. The next looks put it right, unless the list is scrolled before the labels came: then `Rune not read` stays until it is opened again | not planned; a known limit until seen |
+| Whether a look can meet a half drawn panel, with rows and not yet all of their tiles, marks or scrollbar | how often a name is refused without cause. The next looks put it right, unless the list is scrolled before the rune labels came: then `Rune not read` stays until it is opened again | not planned; a known limit until seen |
 | Whether the game calls a rune what the app calls it. The names are poe2db's (a reading of its page) | every rune's name on a label and in the last list | the same session, for the runes the game names there |
 | How far a rune is passed on: to the next Remnant or to all later ones. The guides differ | nothing: the words are "passes on" | not planned |
 | An update installed by the running app. None of the family's apps has run one from a real release ([`app-updates.md`](../app-updates.md)) | the lines from `verifying` on, and the restart; `ep-update`'s tests hold the steps | the second release of the app |

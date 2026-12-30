@@ -134,6 +134,16 @@ was seen and every rune in it read, a rune that every row passes on is said once
 above the column: `Every row passes on` / `Cyclonic`; and if no row passes on any, there
 is no rune label at all. If the column has no room, it goes and the value labels stay.
 
+**The runes settle on their own.** The value labels come once two looks in a row read the
+same rewards in the same places, whatever the runes. The rune labels come once two looks in
+a row agree on the runes as well, which is most often the same look. Until then there is no
+rune label and the last list has no runes. If no two looks agreed on them for 5 seconds,
+every row says `Rune not read` until two do. Rune labels that are up stay while a mark is
+not seen for a look. They lose a name as soon as a look contradicts it, and if a row names
+another rune than its label does, all of them go until two looks agree again. A rune that
+reads otherwise delays no value label and takes none away; the one case that is left is in
+[Known limitations](#known-limitations).
+
 The main window's last list has all of it in full, with one reason for each rune that has
 a verdict and the line `Rune advice: player guides, read 2026-12-30.`
 
@@ -157,8 +167,9 @@ can open a list where it was left, already scrolled down: the rows above then co
 not seen until you scroll up.
 
 No rune starts the rows over, so none moves `Best`. When a row in view passes on
-other runes than the app remembers of it, only the runes start over: the names of the
-rows out of view go until you scroll to them again.
+other runes than the app remembers of it, only the runes start over: the rune labels go
+until two looks agree on them, and the names of the rows out of view until you scroll to
+them again.
 
 ## Platforms and prerequisites
 
@@ -212,6 +223,11 @@ Takes no arguments.
     each row on the screen its reward, quantity, price of one, value and the words of
     its label, then the runes: `passes on Cyclonic (fixed) and Earth`, `passes on
     none`, or `runes not named: ` and why. A list that did not change is written once.
+    Until two looks agree on the rewards, each read that says something new has a line.
+    After that there is one when the runes settle, when a look takes away a name that
+    a label shows, and for prices that came since the runes settled. No line is written a second time for the same rows in the same places.
+    A line has what the app remembers, so before the runes settle it can name a rune
+    that no label shows yet.
     For a row that did not read it says why: `no text`, `no quantity`, `no name near
     enough` (the OCR misread the name, or the app's table lacks the reward), `two
     names too close`, `a tier that does not fit`, `a number that does not fit` or `an
@@ -222,6 +238,9 @@ Takes no arguments.
     different slots`, `fixed runes that disagree`, `a glyph that contradicts the
     name`, `an unsure gold frame`, `no gold frame where another row has one`, `no
     tiles` or `the row did not read`.
+  - `watch: the runes of the open list did not read alike twice in 5 seconds; its rows
+    say Rune not read`, once each time they are waited for in vain
+    ([What a rune label says](#what-a-rune-label-says)).
   - `watch: a row of the list is <n> px high and clear of the view's edges; ...`: a
     row of a height the app does not know ([Known limitations](#known-limitations)),
     once per height for each open list that held still.
@@ -337,9 +356,11 @@ itself: when the hour holds no trades for it, the prices line says so.
    the table, a name given before goes too, also when the list was only scrolled past that
    place. From then on the row says `Rune not read`, wherever you scroll. If it is the list's
    fixed runes that disagree, that holds for every row, seen or still to come. A row or a mark
-   that a look did not see takes no name away. Only two things bring names back: a look
-   that held still, showed every row the app remembers of the list, named runes and
-   contradicted nothing; or the list being forgotten ([A list that scrolls](#a-list-that-scrolls)).
+   that a look did not see takes no name away. Only two things bring names back. One is a
+   look whose runes were seen twice alike, that shows every row the app remembers of the
+   list, reads every row that ever read, names runes and contradicts nothing; a row that was
+   refused by itself gets its name back only if that look names it. The other is the list
+   being forgotten ([A list that scrolls](#a-list-that-scrolls)).
 5. **The verdict** is `rune-ratings.json`'s, a file written by hand from the guides.
 
 Both tables are built into the app and dated; it asks no server for them. What was measured,
@@ -354,9 +375,11 @@ switch is off, it copies nothing. Otherwise it looks twice a second:
 - **No list open**: one copy of one small area of the panel's place, 0.8 % of the
   game's window at 2560 × 1440, and no OCR.
 - **A list open**: one copy of the list's area, 15 % of the window at that size.
-  The OCR runs only when the picture of the list changed, so a list that stays as
-  it is gets read once. While labels are up the app also asks Windows for the
-  mouse pointer's place ten times a second.
+  The OCR runs only when the rows changed, so a list that stays as it is gets read
+  once. A picture that differs in the marks on its runes alone is looked at again
+  without the OCR: by the parts below that is one more comparison and one look at the
+  tiles, 6 to 10 ms (computed), for each such look and no other. While labels are up
+  the app also asks Windows for the mouse pointer's place ten times a second.
 
 **Measured on the running app** (2026-12-29, before there were rune labels, on the owner's
 PC, the game 2560 × 1440;
@@ -381,8 +404,8 @@ they add about 0.05 s a minute to a list left alone, 0.4 ms at each of its 118 l
 to 6 ms to each read (computed; the running app was not timed again).
 
 You can read the same of your own PC: `watch: minute:` in the log gives the looks,
-the copies and their pixels, the reads and the watch thread's CPU time. Windows
-counts that time in steps of 15.6 ms, so for such short work it is a rough figure:
+the copies and their pixels, the reads and the watch thread's CPU time. A look at the
+marks alone counts as a read without an OCR call. Windows counts that time in steps of 15.6 ms, so for such short work it is a rough figure:
 against known busy times it came out between a third too low and three quarters too
 high (measured 2026-12-29).
 
@@ -607,21 +630,24 @@ already exists, only its assets are replaced.
 - **A refused name can come back** once the app has forgotten the list, for example when you
   open it again. It then stays until a look shows the contradiction again.
 - **The last list can show a name that was refused at the very end.** It has the list as it
-  last held still. A contradiction seen in passing right before the list closed is in the log
-  alone.
+  last held still. A contradiction seen while it was scrolled, right before it closed, is in
+  the log alone.
 - **A panel seen half drawn.** Whether a look can meet the list before all of it is drawn was
   not measured. If one does, tiles or marks can be missing in it, and the app refuses names for
-  that. The next looks put it right, unless you scroll before the labels came: then
+  that. The next looks put it right, unless you scroll before the rune labels came: then
   `Rune not read` can stay until you open the list again.
 - **The rune names are poe2db's.** Whether the game uses the same ones is not established.
 - **The rune advice is opinion, and it ages.** Two of the guides are older than the game's
   version 1.0, and some verdicts rest on one guide alone. The app does not know your build
   or what you already carry, and has no setting for either.
-- **A mark that reads unsteadily can delay the values.** Labels show once two looks in a row
-  agree, on the runes too. If a mark reads otherwise in the second, the value labels come a look
-  later, about half a second, or step aside for one. If no two looks agreed they would not come
-  at all, and after 5 seconds the status line would say `Can't read the list`. In the 14
-  screenshots no mark was unsure; in the game it was not tried.
+- **A mark that reads unsteadily keeps the rune labels away**, all of them and not only its
+  own. If it never reads alike in two looks in a row there are none for 5 seconds, and then
+  every row says `Rune not read`. The values, `Best` and the status line are untouched
+  ([What a rune label says](#what-a-rune-label-says)). One case is left: a picture that
+  changes in more pixels than the light under the mouse does, such as a gold frame that is
+  drawn or gone in full, takes the value labels away for the length of one read, because the
+  app cannot know before it reads that only a rune changed. In the 14 screenshots no mark was
+  unsure; neither case was seen in the game.
 - **Where `Rune not read` is to be expected.** On `Verisium Pile`, always; a list with it never
   gets the box `Every row passes on`. On screenshots scaled down to a height of 720 some marks
   were too faded to be sure of; at 900 none was. With another UI brightness or HDR the marks
