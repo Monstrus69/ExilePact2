@@ -381,7 +381,7 @@ switch is off, it copies nothing. Otherwise it looks twice a second:
 - **No list open**: one copy of one small area of the panel's place, 0.8 % of the
   game's window at 2560 × 1440, and no OCR.
 - **A list open**: one copy of the list's area, 15 % of the window at that size.
-  As a rule the OCR runs only when the rows changed, so a list that stays as it is gets
+  The OCR runs, as a rule, only when the rows changed, so a list that stays as it is gets
   read once. Now and then it runs once more for the same rows: when a gold frame comes or
   goes whole, or when a look at the marks alone gives nothing. A picture
   that differs in the marks on its runes alone is looked at again without the OCR: by the
