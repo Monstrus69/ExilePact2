@@ -348,7 +348,7 @@ rule switched off, to see the tests fail (measured).
 - **The reward's ink** (`INK_SHARE` 0.03, `INK` 0.5). With no ink asked for, half of
   a drawn high row with few runes passes as a low one. Every test passes with a
   share from 0.0001 to 0.08; at 0.09 a test fails on drawn low rows, and at 0.11
-  four fail on the shots. Every test passes with `INK` from 0.15 to 0.75; at 0.05
+  eight more fail on the shots. Every test passes with `INK` from 0.15 to 0.75; at 0.05
   drawn and resampled rows fail.
 - **A changed pixel** differs by more than 40, and up to 12 of them are ignored.
   With a limit of 10 the row under the mouse is another list.
@@ -365,8 +365,13 @@ rule switched off, to see the tests fail (measured).
   | A list read, without the OCR | 1.5 to 1.6 ms | 3.7 to 7.5 ms, more with more tiles |
 
   Naming the runes and the running app were not timed. Since then a picture that is not the
-  same is compared once more without the marks, to tell whether its rows are. That was not
-  timed; it does what the comparison before the runes did, 2.4 to 2.5 ms.
+  same is compared once more without the marks, to tell whether its rows are.
+
+  Timed once more that day in the same way, on six lists of 7 to 12 rows, with the reader
+  right before the first letter's fix (§ "OCR") and with it, twice each. A read took 3.9 to
+  8.3 ms before and 4.0 to 8.2 with it, a comparison 2.9 to 3.4 and 2.8 to 3.3, and the
+  second comparison, without the marks, 2.5 to 3.0 and 2.4 to 2.9. So no cost of the fix
+  shows in these figures.
 
 ### The marks on the runes
 
