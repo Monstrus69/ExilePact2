@@ -547,7 +547,8 @@ one of four templates: `{0}x {1}`, `Skill: {0}`, `Support: {0}`,
 Live 2, with the level 20). `Verisium Pile` stands there as its name alone, without
 a quantity (measured, Live 2). So does `Uncut Skill Gem` (measured on 2026-12-30, one
 screenshot), while `1x Uncut Skill Gem (Level 19)` in the same list has one. The two other
-uncut gems without a level were not seen.
+uncut gems without a level read without a quantity too, by the app's log alone (§ "Live 5");
+they are on no screenshot.
 
 ### Not established
 

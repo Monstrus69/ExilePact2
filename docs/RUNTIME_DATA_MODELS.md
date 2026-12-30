@@ -1297,8 +1297,9 @@ each was read, the margins and the tests:
 - **How far a rune is passed on** (the game's own text, read on one screenshot of 2026-12-30,
   2560 x 1440; the effect was not watched): with the list closed and the mouse on the lit rune in
   slot 2 of the Remnant's own bar, it said that the modifier in this slot is added to all monsters
-  unearthed after this Remnant. In that Remnant's list, slot 2 of every row had the gold frame and
-  the blue corners. That both are the same slot is an inference from its number and its glyph, and
+  unearthed after this Remnant. The same text, headed "Fire Rune", says that monsters gain extra
+  fire damage (the same screenshot; no number is recorded here). In that Remnant's list, slot 2 of
+  every row had the gold frame and the blue corners. That both are the same slot is an inference from its number and its glyph, and
   the text does not say which of the two marks means that. Three player guides agree with it, and
   one says the next Remnant only. How it was read:
   [`expedition-helper/expedition-helper-research.md`](expedition-helper/expedition-helper-research.md)
