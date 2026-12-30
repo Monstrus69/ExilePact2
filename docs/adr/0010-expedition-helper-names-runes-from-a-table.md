@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-30. Ships with Expedition Helper 1.1.0.
+Accepted, 2026-12-30. Ships with Expedition Helper 1.0.1.
 
 ## Context
 

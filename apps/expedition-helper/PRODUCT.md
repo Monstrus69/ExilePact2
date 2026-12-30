@@ -6,7 +6,7 @@
 > and brought in line with it on 2026-12-29, for its first release, 1.0.0. The app
 > was tried in the game in two sessions, both on that day: an hour with the labels,
 > before the switch *Get prices* and the section *Updates* were built, and a few
-> minutes with *Get prices* and *Check now*. The rune labels came with 1.1.0, on
+> minutes with *Get prices* and *Check now*. The rune labels came with 1.0.1, on
 > 2026-12-30, and have not been tried in the game yet.
 > Every fact below is taken from
 > [`docs/expedition-helper/ui-design.md`](../../docs/expedition-helper/ui-design.md)

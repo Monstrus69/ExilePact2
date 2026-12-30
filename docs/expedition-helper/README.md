@@ -153,7 +153,7 @@ epoe.io, worstguidesever.com, aoeah.com, and conquestcapped.com, of which only a
 engine's excerpts could be read. Where they do not settle it, as for Bond, Life and Rebirth,
 the app gives the name alone. The addresses, each verdict and what stays uncertain:
 [`rewards-data.md`](rewards-data.md) § "The rune ratings". The verdicts do not know your
-build, and **it does not know what you already carry**: the app sees one list at a time,
+build, and **the app does not know what you already carry**: it sees one list at a time,
 not which row you chose before nor when a new expedition starts. Two of the guides say that
 a rune you already have adds nothing a second time, or not to count on it.
 
@@ -588,7 +588,7 @@ secrets, the tag and publishing are the owner's:
 
    ```sh
    py -3 -m tools.expedition_helper.release check            # every version agrees; the notes exist
-   py -3 -m tools.expedition_helper.release notes 1.1.0      # the release body, as it will read
+   py -3 -m tools.expedition_helper.release notes 1.0.1      # the release body, as it will read
    py -3 -m tools.expedition_helper.release cut --push       # tag HEAD and push the tag
    ```
 
@@ -799,7 +799,7 @@ already exists, only its assets are replaced.
 
 ## Release notes
 
-### 1.1.0
+### 1.0.1
 
 - New: a second label beside each row says which rune the combination passes on to later
   monsters, the one in the gold frame, and the app's verdict on it: `take it`, `good to
