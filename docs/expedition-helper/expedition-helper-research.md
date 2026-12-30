@@ -295,7 +295,9 @@ rule switched off, to see the tests fail (measured).
   | Two pictures compared, alike but not byte for byte | 2.4 to 2.5 ms | 2.7 to 2.9 ms; 3.8 once |
   | A list read, without the OCR | 1.5 to 1.6 ms | 3.7 to 7.5 ms, more with more tiles |
 
-  Naming the runes and the running app were not timed.
+  Naming the runes and the running app were not timed. Since then a picture that is not the
+  same is compared once more without the marks, to tell whether its rows are. That was not
+  timed; it does what the comparison before the runes did, 2.4 to 2.5 ms.
 
 ### The marks on the runes
 

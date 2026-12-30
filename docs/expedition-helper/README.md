@@ -378,8 +378,9 @@ switch is off, it copies nothing. Otherwise it looks twice a second:
   The OCR runs only when the rows changed, so a list that stays as it is gets read
   once. A picture that differs in the marks on its runes alone is looked at again
   without the OCR: by the parts below that is one more comparison and one look at the
-  tiles, 6 to 10 ms (computed), for each such look and no other. While labels are up
-  the app also asks Windows for the mouse pointer's place ten times a second.
+  tiles, 6 to 10 ms (computed) for each such look. A list that shows other rows is
+  compared that second time too, before it is read. While labels are up the app also
+  asks Windows for the mouse pointer's place ten times a second.
 
 **Measured on the running app** (2026-12-29, before there were rune labels, on the owner's
 PC, the game 2560 × 1440;
@@ -400,8 +401,9 @@ names it):
 where only the watch thread was read, what the OCR and the pages use on the app's
 other threads. The whole process was not timed with a list open. **Nor are the runes**,
 which the app has looked at since. With no list open they cost nothing. By the parts below
-they add about 0.05 s a minute to a list left alone, 0.4 ms at each of its 118 looks, and 2
-to 6 ms to each read (computed; the running app was not timed again).
+they add about 0.05 s a minute to a list left alone, 0.4 ms at each of its 118 looks, 2 to
+6 ms to each read, and about 2.5 ms more to one that follows the second comparison
+(computed; the running app was not timed again).
 
 You can read the same of your own PC: `watch: minute:` in the log gives the looks,
 the copies and their pixels, the reads and the watch thread's CPU time. A look at the

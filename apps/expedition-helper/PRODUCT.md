@@ -78,8 +78,8 @@ is not sure of gets no name.
   carries.
 - **Reads the screen only.** While the game is in front, one small spot is
   copied twice a second to see whether a list is open. While one is, the list's
-  own area is copied instead, as often, and its text is read only when the
-  picture changed. The app also asks
+  own area is copied instead, as often, and its text is read only when its
+  rows changed. The app also asks
   Windows which window is in front and where the mouse pointer is. It reads no
   game memory and sends the game no key, click or movement.
 - **Network: only with permission.** Two switches, both off by default. *Get
