@@ -1244,9 +1244,9 @@ The list that an Expedition Remnant opens, and the hideout's Runeshape Tome,
 which draws the same rows. "Measured" is read off the pixels of the owner's
 screenshots: 14 of 2026-12-28, at 2560 x 1440, 1920 x 1080 and 3440 x 1417,
 seven of 2026-12-29, which add 3440 x 1440 and the rows of runes and gems, and three of
-2026-12-30, which add marks on the runes. Two more of that day, from § "Live 4" of the
-document below, are named where they are used. Lengths
-are pixels of a client 1440 high, from the left edge of the game's picture. How
+2026-12-30, which add marks on the runes. Three more of that day are named where they are used:
+two from § "Live 4" of the document below, and `gem-level-unread.png`, which is from its
+§ "Live 5" and described in its § "OCR". Lengths are pixels of a client 1440 high, from the left edge of the game's picture. How
 each was read, the margins and the tests:
 [`expedition-helper/expedition-helper-research.md`](expedition-helper/expedition-helper-research.md)
 § "The Runeshape Combinations panel".
@@ -1272,7 +1272,7 @@ each was read, the margins and the tests:
   does not: a reward after five runes stayed on their line with 45 to spare, and one
   in a high row stood below with 126 to spare. After five runes, which leave about 378,
   the game writes a long reward in smaller letters and keeps the row low (measured on three
-  rows of one screenshot of 2026-12-30, 2560 x 1440): 372 to 374 wide, from 3 to 6 right of
+  rows of `gem-level-unread.png`, 2026-12-30, 2560 x 1440): 372 to 374 wide, from 3 to 6 right of
   the last tile on, with letters 18 high where shorter rewards of the list have 19. So text
   can stand right beside a tile, where a gold frame's band would be. **Not established** is
   what a reward does that has no room beside fewer runes, or is longer still: it may stand
@@ -1288,7 +1288,7 @@ each was read, the margins and the tests:
   over blue by more than 35 and red over 140; blue by blue over red by more than 10. In each
   of the 7 lists all whole rows seen had their one blue tile in the same slot, and a gold
   frame in the same slot or slots, as far as a row was long enough: a list can have rows
-  with none, one or two. That rests on 7 cases, not 14, and is not established as a rule of
+  with none, one or two. A Remnant's list in which no row has one was never seen. That rests on 7 cases, not 14, and is not established as a rule of
   the game. A glyph's own colour goes with neither. Read a mark by its left and right sides:
   in a last row the view cuts the bottom of the gold frame, and the light under the mouse
   touches a mark's top and bottom.
@@ -1320,7 +1320,8 @@ each was read, the margins and the tests:
   `Verisium Pile` stands there as its name alone, with no quantity. So does
   `Uncut Skill Gem` (measured on 2026-12-30, one screenshot at 2560 x 1440), while
   `1x Uncut Skill Gem (Level 19)` in the same list has one. `Uncut Spirit Gem` and
-  `Uncut Support Gem` without a level were not seen. So a row without a quantity is not
+  `Uncut Support Gem` without a level read without one too, by the expedition helper's log alone
+  (2026-12-30, § "Live 5" of the research doc; on no screenshot). So a row without a quantity is not
   always one the OCR misread.
 - **OCR** (measured, Windows' OCR, en-US): names read right at all three sizes;
   `1x` reads as `lx`. The handwritten title does not read. That holds for the

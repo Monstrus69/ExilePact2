@@ -25,10 +25,10 @@ keep their shape, type and grounds, so the two apps read as one family.
 Every size below is the label's own. The game's panel, its places, sizes and
 colours, was measured in the owner's screenshots
 ([research](expedition-helper-research.md) § "The Runeshape Combinations panel").
-The value labels were seen over the game in three sessions, two on 2026-12-29 and one on
-2026-12-30, and the rune labels in the last one, at 2560 × 1440. What they showed and what they
-did not is under § "Not established". The verdicts' words of today came after it: they were
-seen in a browser alone.
+The value labels were seen over the game in four sessions, two on 2026-12-29 and two on
+2026-12-30, and the rune labels in the last two, at 2560 × 1440. What they showed and what they
+did not is under § "Not established". Which of the verdicts' words of today were seen there is in
+the research's § "Live 5", under `verdict-words`; all of them were seen in a browser.
 
 ## Principles
 
@@ -432,7 +432,9 @@ more says `2 runes: see the app` until the list was seen whole.
 
 **When there is no rune label.** The whole list is known, by the rule above, and no row
 has a gold frame: there is no rune column at all, as `Passes on none` on every row would
-tell nothing.
+tell nothing. Such a list was never seen in the game. And a gold frame that the reader does not
+see counts as none, so if a patch recoloured the frame, the column would go in the same silence
+([`README.md`](README.md) § "Known limitations").
 
 **A rune that every row passes on**, by the same rule, tells no row from another. It is
 said once, in a box of its own above the column: `Every row passes on` in secondary, and
@@ -968,9 +970,9 @@ fixtures are signed for:
 
 ## Not established
 
-What the screenshots of 2026-12-28, the two sessions of 2026-12-29 and the one of
+What the screenshots of 2026-12-28, the two sessions of 2026-12-29 and the two of
 2026-12-30 answered, and what stays open. The sections named are the
-[research doc](expedition-helper-research.md)'s; all four are written down in its
+[research doc](expedition-helper-research.md)'s; all five are written down in its
 § "Live sessions".
 
 Answered:
@@ -983,6 +985,7 @@ Answered:
 | Whether the scrollbar shows that all rows were seen | It shows on the list of 14 rows and not on the one of 7, and its thumb tells which end is reached. The app calls an end reached only when the outermost row agrees | § "Scrollbar" |
 | How the labels look over the game | In five shots at three sizes each stood beside its own row, readable, and nothing lay over the list, its runes or the game's text. At 1920 × 1080 labels of two lines stood on neighbouring rows in the 12 px set without touching. The owner saw nothing wrong | § "Live 2" |
 | How the rune labels look over the game | At 2560 × 1440, in three shots of two lists, each stood level with its own row, right of the value label, and could be read, with one line and with two. None lay over a Remnant's rune bar; for `GAME PAUSED` see § "Known limits" | § "Live 4" |
+| Whether a rune or value label blinks while a list is left alone | No, by the owner's word, asked after ten seconds. The log had no new line for 52 seconds then, but it has none for a blink either, so nothing but his eye measured it | § "Live 5" |
 | Whether they give way | Yes: with the mouse on a row and its tooltip open no label and no note showed, and in the later session no rune label either | § "Live 2", § "Live 4" |
 | Whether an open list reads twice alike well within 5 seconds | Yes, in every list left open: the labels came within about a second of the first look, and about a second after a list of 19 rows had been scrolled through. The line for unsettled rows never came | § "Live 2" |
 | Whether the note for prices turned off shows over the game | Yes: in one shot at 2560 × 1440 both its lines could be read, with `No price` on the two rows | § "Live 3" |
@@ -1000,11 +1003,11 @@ Open:
 | Whether the small area can come back black with nothing wrong (a loading screen, a dark map). The line for it showed once, for two seconds; what the game showed then was not noted (§ "Live 2") | how often the line for black copies shows without cause; its words are true either way | not planned; a known limit until seen again |
 | Whether one answer of the feed lists everything that traded in its hour | no words here: a reward or a league missing from the answer is said to be missing from the data (§ "Why a row has no price") | not planned; [`rewards-data.md`](rewards-data.md) § "Not established" |
 | How the labels that the shots do not hold look over the game: the two for a tie, `No price yet`, and the notes for a request that is out or failed. For the look of all of them there are only the previews and the page tests. (`Best` alone and `few trades` are in the shots of § "Live 4") | nothing but their look; they share the form of the ones seen | not planned |
-| What of the rune labels Live 4 did not show: any verdict in its words of today, so also whether `take it` beside one row and `Best` beside another confuse; `Passes on none`, `No other rune`, the box above the column, the short words, `2 runes: see the app`; any size but 2560 × 1440 | the column's look; for these a mock ([review](design/review-runes.md)) and the built pages, in a browser | the words of the verdicts: the next session; the rest is not planned |
-| Whether a rune or value label blinks while a list is left alone. The owner reported none, and the log, which has no line for a blink, showed nothing new in 40 seconds (§ "Live 4"). It was not measured | nothing drawn; the rule is § "When they show" | the next session |
+| What of the rune labels the sessions did not show: the verdicts' words that § "Live 5" names as missing under `verdict-words`; whether `take it` beside one row and `Best` beside another confuse; `Passes on none`, `No other rune`, the box above the column, the short words, `2 runes: see the app`; any size but 2560 × 1440 | the column's look; for these a mock ([review](design/review-runes.md)) and the built pages, in a browser | the words of the verdicts: § "Live 5"; the rest is not planned |
+| Whether there is a list in which no row has a gold frame. None was seen | the rune column left out without a word (§ "Rune labels") | not planned; a known limit until seen |
 | Whether a look can meet a half drawn panel, with rows and not yet all of their tiles, marks or scrollbar | how often a name is refused without cause. The next looks put it right, unless the list is scrolled before the rune labels came: then `Rune not read` stays until it is opened again | not planned; a known limit until seen |
 | Whether the game calls a rune what the app calls it, for 33 of the 34. The names are poe2db's (a reading of its page). `Fire` is answered: the game's text at that glyph begins "Fire Rune" (§ "Live 4") | every other rune's name on a label and in the last list | not planned |
-| Whether a rune passed on does reach every later monster. The game's own text for a lit rune of a Remnant's own bar, in the slot that has both marks in the list, says that it is added to all monsters unearthed after this Remnant (§ "Live 4"); three guides agree and one does not. The effect was not watched | nothing: the words are "passes on" | not planned |
+| Whether a rune passed on does reach every later monster. The game's own text for the lit rune in slot 2 of a Remnant's own bar says that it is added to all monsters unearthed after this Remnant (§ "Live 4"). That this is the slot with both marks in the list is an inference from its number and its glyph; three guides agree and one does not. The effect was not watched | nothing: the words are "passes on" | not planned |
 | An update installed by the running app. None of the family's apps has run one from a real release ([`app-updates.md`](../app-updates.md)) | the lines from `verifying` on, and the restart; `ep-update`'s tests hold the steps | the second release of the app |
 | Whether the labels come back after their window was closed from outside. It happened once, by mistake: the status line said `! Can't show the labels: get_webview_window failed.`, and the window was not back 31 seconds later, when the app was closed (§ "Live 3"). Whether a player can close it is not established either | the labels; a new start showed them again | not planned; a known limit |
 | Whether the labels leave when *Label the combinations* is turned off with a list open. No list was open when it was (§ "Live 2"), and Live 3 did not turn it off | nothing drawn; `eh-app`'s tests hold it (`nothing_is_copied_with_the_switch_off`) | not planned |

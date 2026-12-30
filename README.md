@@ -208,12 +208,12 @@ installed when you press its button
 ([`docs/app-updates.md`](docs/app-updates.md)); otherwise the app makes no network
 request. (WebView2, Microsoft's runtime that draws its windows, connects on its
 own: see the guide's Known limitations.) It sends the game nothing and reads no
-game memory. It was tried in the game in three sessions: on 2026-12-29 an hour
+game memory. It was tried in the game in four sessions: on 2026-12-29 an hour
 with the labels, before the two switches were built, and a few minutes with *Get
-prices* and *Check now*; on 2026-12-30 seven minutes with the rune labels, on two lists.
-That was an earlier build, in which one row did not read: a reward that the game writes
-without a quantity. Since then 1.0.1 reads such rows, and its verdicts have other words;
-neither has been seen over the game.
+prices* and *Check now*; on 2026-12-30 seven minutes with the rune labels, and then 82
+minutes of play. In the last one a reward that the game writes without a quantity read, which
+it had not before, and a long reward beside five runes did not. 1.0.1 reads that one now, on
+the screenshots tried; over the game that has not been seen, nor has every verdict.
 
 - Guide (what the labels mean, what a look costs, privacy, known limitations,
   release notes):

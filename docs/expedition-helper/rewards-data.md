@@ -150,7 +150,8 @@ the page above, as cached on 2026-12-28: the reward, named exactly as in
   (Level 19)` in the same list has one. The file keeps its 1. The app reads a reward
   without a price id from its name alone, and takes the only combination the reward has;
   each of the nine such items and quest rewards has just one. The two other gems without a
-  level, the key and the Boons were not seen.
+  level read without a quantity too, in the app's log alone
+  ([research](expedition-helper-research.md) § "Live 5"); the key and the Boons were not seen.
 - **Reward and quantity name one combination.** No pair is there twice
   (**measured** on that page; `extract` and `check` stop on one).
 - **A rune is named twice on the page**, by the address its picture links and by

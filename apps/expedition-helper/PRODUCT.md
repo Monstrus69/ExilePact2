@@ -7,9 +7,10 @@
 > was tried in the game in two sessions on that day: an hour with the labels,
 > before the switch *Get prices* and the section *Updates* were built, and a few
 > minutes with *Get prices* and *Check now*. The rune labels came with 1.0.1, on
-> 2026-12-30, and were tried that day for seven minutes, on two lists. After that the
-> words of the verdicts and the reading of rewards without a quantity changed; neither
-> change has been seen over the game.
+> 2026-12-30, and were tried that day for seven minutes and then for 82 minutes of play, where
+> `Verisium Pile` read without a quantity and showed its rune. After that the reading of long
+> rewards beside five runes changed: that was tried on screenshots only and has not been seen
+> over the game. Nor has every verdict been seen there.
 > Every fact below is taken from
 > [`docs/expedition-helper/ui-design.md`](../../docs/expedition-helper/ui-design.md)
 > and the owner's requests of 2026-12-28, 2026-12-29 and 2026-12-30. Where this brief and
@@ -62,12 +63,12 @@ verdict the rune's name stands alone, and a rune that did not read for sure gets
 - What the panel looks like (sizes, colours, whether it shows that all rows
   were seen) was measured in the owner's screenshots at three window sizes:
   [`expedition-helper-research.md`](../../docs/expedition-helper/expedition-helper-research.md).
-  How the labels look over it was seen in three sessions: at 2560 × 1440, 1920 × 1080
+  How the labels look over it was seen in four sessions: at 2560 × 1440, 1920 × 1080
   and 3440 × 1440 (§ "Live 2" there) each stood beside its own row, clear of the
   list; with prices off, at 2560 × 1440 (§ "Live 3"), each said `No price` and the
   note said how to turn them on. The rune labels were seen at 2560 × 1440 alone
-  (§ "Live 4"): each stood level with its own row, right of the value label. Of the
-  verdicts only one was up, in words that have since been replaced.
+  (§ "Live 4", § "Live 5"): each stood level with its own row, right of the value label. Which
+  of the verdicts' words were seen is in § "Live 5", under `verdict-words`.
 
 ## Capabilities and Constraints
 

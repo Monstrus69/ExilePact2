@@ -19,10 +19,10 @@ downloads as `Expedition.Helper.exe`. There is no installer: run the file. A new
 version installs from the app ([Overview](#overview)). To build it yourself, see
 [Working on the app](#working-on-the-app).
 
-The app was tried in the game in three sessions: on 2026-12-29 an hour with the labels,
+The app was tried in the game in four sessions: on 2026-12-29 an hour with the labels,
 and a few minutes with *Get prices* and *Check now*; on 2026-12-30 seven minutes with the
-rune labels, in a build from before the last changes to 1.0.1
-([what they showed](expedition-helper-research.md) § "Live 2", § "Live 3" and § "Live 4").
+rune labels and then 82 minutes of play, both in builds from before the last change to 1.0.1
+([what they showed](expedition-helper-research.md) § "Live 2" to § "Live 5").
 What they did not show is under [Known limitations](#known-limitations).
 
 - UI design, with every word on a label or a line: [`ui-design.md`](ui-design.md);
@@ -136,7 +136,9 @@ is no room. A row that passes on three or more, which was never seen, always say
 `3 runes: see the app`, with their number; the last list names them. Once the whole list
 was seen and every rune in it read, a rune that every row passes on is said once, in a box
 above the column: `Every row passes on` / `Cyclonic`; and if no row passes on any, there
-is no rune label at all. If the column has no room, it goes and the value labels stay.
+is no rune label at all. A list without any gold frame was never seen, though
+([Known limitations](#known-limitations)). If the column has no room, it goes and the value
+labels stay.
 
 **The runes settle on their own.** The value labels come once two looks in a row read the
 same rewards in the same places, whatever the runes. The rune labels come once two looks in
@@ -416,7 +418,10 @@ other threads. The whole process was not timed with a list open. **Nor are the r
 which the app has looked at since. With no list open they cost nothing. By the parts below
 they add about 0.05 s a minute to a list left alone, 0.4 ms at each of its 118 looks, 2 to
 6 ms to each read, and about 2.5 ms more to one that follows the second comparison
-(computed; the running app was not timed again).
+(computed). The running app was not timed again in the same way. Three single minutes of its
+log, with the runes, are in the [research](expedition-helper-research.md) § "Live 5": 1.2 s with
+a list open and 4 OCR calls, 1.0 s with lists opened and scrolled, and 0.23 s with no list open,
+which is more than the table has; why is not established.
 
 You can read the same of your own PC: `watch: minute:` in the log gives the looks,
 the copies and their pixels, the reads and the watch thread's CPU time. A look at the
@@ -435,6 +440,11 @@ were measured again on 2026-12-30, with the runes and without:
 | Finding the rows in a copy of the list, their runes' tiles and marks, and which tiles look alike | 3.7 to 7.5 ms, more with more tiles; 1.5 without the runes | the same |
 | Comparing two copies of the list, the marks too | 2.7 to 2.9 ms; 2.4 to 2.5 without the runes | the same |
 | OCR of a list of 7 rows | about 190 ms elapsed | 41 pictures through the quest tracker's `ocr.ps1` |
+
+The reader's figures with the runes are from four lists. The reader of today was timed later that
+day on six others: 4.0 to 8.2 ms to find the rows and 2.8 to 3.3 to compare two copies. The reader
+right before its last change took as long on those six, so that change shows no cost (the same
+section of the research).
 
 ## Privacy
 
@@ -624,18 +634,29 @@ already exists, only its assets are replaced.
 
 ## Known limitations
 
-- **Tried in three sessions only**, of an hour, of six and a half minutes and of seven, on
-  one PC. Not tried: turning *Label the combinations* off with a list open. The values were
+- **Tried in four sessions only**, of an hour, of six and a half minutes, of seven and of 82,
+  on one PC. Not tried: turning *Label the combinations* off with a list open. The values were
   compared with the prices the app had loaded, not with what the items sold for.
-- **The rune labels were tried in one session**, on two lists of two and five rows, at
-  2560 × 1440 ([research](expedition-helper-research.md) § "Live 4"). They named every rune in
-  a gold frame but one. That one said `Rune not read`, on a row of `Uncut Skill Gem`, which the
-  game writes without a quantity. 1.0.1 reads such rows, and since that session its verdicts
-  have other words: neither has been seen over the game, nor has 1.0.1's own exe run there.
-  Of the verdicts only one was up, on Life, which has none now. Not seen over the game either:
+- **The rune labels were tried in two sessions**, both at 2560 × 1440
+  ([research](expedition-helper-research.md) § "Live 4" and § "Live 5"). In the first, a row of
+  `Uncut Skill Gem` said `Rune not read`, because the game writes it without a quantity. 1.0.1
+  reads such rows: in the second, `Verisium Pile` was seen with its rune. There `Skill Level 20:
+  Verisium Manifestations` did not read when its list was opened, all three times. That build was
+  from before the fix for such long rewards, and the fix has not been seen over the game. Which of
+  the verdicts' words were seen is in § "Live 5", under `verdict-words`. On no screenshot of the game:
   the short words, `Passes on none`, `No other rune`, the box `Every row passes on`, and any
-  other window size. The owner reported no blinking, but it was not measured. What the app
-  reads of the marks was measured on 14 screenshots of open lists, at three window sizes.
+  other window size. Asked for it, the owner saw no price and no rune name blink; nothing but his
+  eye measured that. What the app reads of the marks was measured on 14 screenshots of open
+  lists, at three window sizes.
+- **A gold frame that the app does not see counts as none.** It is not unsure then, so the row
+  says `Passes on none`, and once the whole list is known and no row has one, the rune labels and
+  the runes in the last list are gone without a word. Only the log's `passes on none` shows it. A
+  list without any gold frame was never seen in the game. So if yours has gold frames, you have
+  scrolled through all of it, and neither the labels nor the last list say anything of runes, look
+  at the log ([Maintenance triggers](#maintenance-triggers)).
+- **One look can go wrong.** Once in the 82 minutes two rows of a list that had read did not read
+  in one look, with `no text` in the log, and read again two seconds later. It was seen in the log
+  only, and the cause is not established.
 - **A changed combination can get a wrong name.** The names are poe2db's list of 2026-12-28.
   When a patch changes a combination, the checks of
   [How a rune gets its name](#how-a-rune-gets-its-name) refuse it, unless it has as many runes
@@ -672,15 +693,16 @@ already exists, only its assets are replaced.
 - **Where `Rune not read` is to be expected.** On a row that says `Can't read this one`; while a
   list has one it does not get the box `Every row passes on`. On screenshots scaled down to
   a height of 720 some marks
-  were too faded to be sure of; at 900 none was. With another UI brightness or HDR the marks
-  may not read either.
+  were too faded to be sure of; at 900 none was. Another UI brightness and HDR were not tried:
+  a mark that is unsure there says `Rune not read`, but a gold frame too faint to count says
+  `Passes on none`.
 - **At 1920 × 1080 the rune labels are short**, because two lines have no room beside values
   in the larger type. `ele` and `leech` are cut short there: the last list has the full words.
 - **The rune labels can lie over a part of the game's words `GAME PAUSED`**, beside the first
   row: at 1920 × 1080 whatever the width of the value labels, and at 2560 × 1440 while they
   are the wide ones. That is computed from where the words stand in the screenshots; at
   2560 × 1440 it was seen so. Clicks go through.
-- ***Get prices* was tried in two sessions and *Check now* in one**, each time in one league
+- ***Get prices* was tried in three sessions and *Check now* in one**, each time in one league
   and within one hour of prices. One automatic update check ran, when its switch was turned
   on, and found nothing newer. Not tried in the game: a price request in a later hour or at a
   start, one that fails, and an automatic update check at a start. Tests hold them, with GGG
@@ -727,7 +749,8 @@ already exists, only its assets are replaced.
   reads from its name alone, says `No price` / `not in the app's data`, and gets its
   rune's name. There are nine: the three uncut gems that name no level, `Verisium Pile`,
   `Krillson's Bay Key` and the four Boons. Only `Uncut Skill Gem` and `Verisium Pile` were
-  seen without a quantity in the game. A reward with a price id still needs its quantity,
+  seen without a quantity on a screenshot; the two other gems are in the app's log alone, and
+  the key and the Boons were not met. A reward with a price id still needs its quantity,
   or it is `Can't read this one`. One error is left: if the OCR loses both the `1x` and
   the `(Level 19)` of an uncut gem, the row reads as the gem without a level. It then says
   `No price` where there is one, never a wrong price, and names a rune only if the tiles
@@ -850,9 +873,10 @@ already exists, only its assets are replaced.
 - A long reward beside five runes, such as `Skill Level 20: Verisium Manifestations`, could
   say `Can't read this one`, because its first letter was cut off. It reads now.
 - Values, `Best` and the other marks are as before.
-- The rune labels were tried in the game for seven minutes, on two lists. The verdicts' words
-  and the reading of rewards without a quantity changed after that, and have not been seen
-  over the game.
+- The rune labels were tried in the game for seven minutes and then for 82 minutes of play, where
+  `Verisium Pile` read without a quantity and showed its rune. The change for long rewards beside
+  five runes came after that: it was tried on screenshots only and has not been seen over the
+  game. Not every verdict has been seen there either.
 
 ### 1.0.0
 

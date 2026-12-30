@@ -42,7 +42,8 @@ rows, their marks and their runes.
 
 A second one of that day, 2560x1440 too, is beside it as `gem-level-unread.png`: a list of
 eleven whole rows and a cut one, in which `Skill Level 20: Verisium Manifestations` did not
-read in the app. A figure from it says so. The test
+read in the app. It is the game's screen out of a screenshot of § "Live 5", pixel for pixel. A
+figure from it says so. The test
 `the_rows_beside_the_last_tile_read_in_the_session_shot` has its rows, their marks and their
 runes.
 
@@ -282,7 +283,7 @@ Windows' OCR (en-US), at twice the size, as `qt-capture` runs it.
   1080 are not established in the game.
 
 **The first letter beside the last tile.** On 2026-12-30 the owner found `Skill Level 20:
-Verisium Manifestations` unread in the app until he scrolled; the picture is
+Verisium Manifestations` unread in the app until he scrolled (§ "Live 5"); the picture is
 `gem-level-unread.png`. Measured on it with the reader, Windows' OCR and the reward table:
 
 - **The cause.** The reader started a name's place 7 px right of the last tile, at x 344
@@ -371,7 +372,9 @@ rule switched off, to see the tests fail (measured).
   right before the first letter's fix (§ "OCR") and with it, twice each. A read took 3.9 to
   8.3 ms before and 4.0 to 8.2 with it, a comparison 2.9 to 3.4 and 2.8 to 3.3, and the
   second comparison, without the marks, 2.5 to 3.0 and 2.4 to 2.9. So no cost of the fix
-  shows in these figures.
+  shows in these figures. They reach a little higher than the table's, also for the reader
+  before the fix. The lists were others, six against four; whether that is all of it is not
+  established.
 
 ### The marks on the runes
 
@@ -558,6 +561,8 @@ uncut gems without a level were not seen.
   longer still than the three seen after five (§ "Rows"), and one of those three with the
   gold frame on its last tile (§ "OCR"). The reader's checks at the view's edges do not go
   by the number of runes, but for the sixth tile at the lower one (§ "Whole or cut").
+- What a Remnant's list looks like in which no row has a gold frame, and whether there is one.
+  None is among the 14 screenshots or in the lists written down from the live sessions.
 - Whether every reward is drawn in dark text. The check at the lower edge wants it
   (§ "Whole or cut").
 - A quantity of two digits, a quest row, a list with one row, a row with one rune or
@@ -766,14 +771,14 @@ three failed. They are named here as the procedure named them.
   without a reward gets no rune. The glyph and the price had nothing to do with it: the tile
   was whole, and with prices off the first list had named its runes. Since then a reward
   without a price id reads from its name alone (`eh-core`'s `row.rs`), and a test reads this very
-  screenshot; over the game that was not seen yet.
+  screenshot. Over the game such a row was seen in § "Live 5".
 - `gold-and-blue`: the same row and the same cause. Slot 2 had both marks on all five rows,
   and its rune was named on four.
 
 **What changed after it**, besides the version, the documents and the rows without a quantity:
 the owner read `guides disagree` and wanted the app to be the final voice. The verdicts have
-their own words since, and Life is a name alone. None of this was seen over the game, and 1.0.1's
-own exe has not run there.
+their own words since, and Life is a name alone. What of this was seen over the game is in
+§ "Live 5".
 
 **Also in the shots and the log:**
 
@@ -800,3 +805,77 @@ was seen for one rune of 34. What a rune does to later monsters was not watched.
 **Not tried**: another size of the game's window; a list that scrolls; a list with a row that
 passes on none, or with a rune that every row passes on and that reads on all of them; any
 rune with a verdict other than Life.
+
+### Live 5
+
+2026-12-30, 17:41 to 19:03 UTC, the rune labels over the owner's client at 2560x1440 for 4919
+seconds, while he played. The build called itself 1.0.1 and was the one of commit 614e62e. It
+was **built before** the fix for the first letter beside the last tile (§ "OCR"), so that fix
+was not seen over the game. It was the first session with the verdicts in the app's own words
+and with a reader that takes a reward without a quantity. The app started with an empty folder,
+so on its defaults. The owner turned *Get prices* on, opened the lists and took four screenshots;
+the operator read those and the app's log. The log had 36 openings of a list and 78 lines of one.
+It was not kept: what stands here is from the lines in the session's notes, which hold 11
+different lists. The six checks, named as the procedure named them:
+
+- `build`: passed. The exe run was the one built, by its SHA-256.
+- `control`: passed. The log starts with `Expedition Helper 1.0.1`, and its rows are those on
+  the first two screenshots, the second of them after a scroll.
+- `unnumbered-row`: passed. `Verisium Pile`, which the game writes without a quantity, said `No
+  price` / `not in the app's data` and `Sky`, on two screenshots. The gold frame was on the second
+  of its three tiles, where the table has Sky. The log named the reward and had no line with `no
+  quantity`. It also has `Uncut Spirit Gem`, `Uncut Support Gem` and `Uncut Skill Gem` read
+  without one; those are on no screenshot.
+- `no-blink`: passed, by the owner's word. Asked whether any price or rune name had vanished or
+  blinked in ten seconds with the mouse off the list, he answered "prices and runes didnt
+  blink", and said nothing apart of vanishing. The log has no line at all for 52 seconds around
+  then, with the game in front. It has no line for a blink either, so nothing but his eye
+  measured it.
+- `verdict-words`: **not observed so far**: the screenshots show one verdict, `Prismatic` / `avoid if
+  elemental`, in the app's words, but neither Bond, Life or Rebirth, which should have their name
+  alone, nor the lower part of the app's window with the reasons.
+- `stop-clean`: passed. The owner closed the window, `stop: after 4919 s` is the log's last line,
+  and the process was gone.
+
+**The row that did not read.** The owner reported a row with an error that cleared after
+scrolling down and back up. It was row 2 of a list of 14 with `1x Thaumaturgic Flux (Level 19)`
+first: `Skill Level 20: Verisium Manifestations` said `Can't read this one` and `Rune not read`,
+and the ten other rows in view had both labels.
+
+- *The log*: the row did not read when that list was opened, all three times. Six lines have it,
+  each with `a number that does not fit` and the list at its top. In two of the openings it read
+  after a scroll that made it the topmost whole row, and stayed read at the list's top too, until
+  the list or the game's window was left. One scroll to rows 4 to 14 and back did not clear it.
+- *The two pictures*, one before and one after: at the same scroll position the row said first
+  what is above, then `No price` / `not in the app's data` and `Lightning`. The list's area is the
+  same in both, pixel for pixel, so the game drew nothing different.
+- *The cause* is the reader's: it cut off the first letter of such a long reward. It was measured
+  on the first of the two pictures, and the reader with the fix reads the row there (§ "OCR").
+  **That fix has not been seen over the game.**
+
+**One look without text, not explained.** In a list of four rows with `1x Blazing Flux` first,
+which had read whole at 18:47:33 UTC, the look of 18:47:39 gave three rows: rows 1 and 2 did not
+read, with `no text`, and the third was the list's last reward. The log also counted a row 18 px
+high as cut, away from the view's edges. Two seconds later all four rows read again. This is from
+the log only, there is no screenshot, and the cause is not established. It is another reason than
+that of the row above.
+
+**Also in the log:**
+
+- No line `runes not named:` and none that the runes `did not read alike twice`.
+- Each of the 11 lists has a row that passes on a rune. In one all six rows pass on `Prismatic`,
+  the Remnant's fixed one, and nothing else; in others single rows pass on none. What the labels
+  said there was not photographed.
+- CPU time of the watch's thread, now with the runes, from the three minute lines in the notes:
+
+  | The minute | Copies | OCR calls | CPU time |
+  |---|---|---|---|
+  | A list open, most of it left alone, then scrolled | 118 of the list | 4 | 1.234 s |
+  | Lists opened and scrolled, another window in front at times | 80 of the list, 12 small | 5 | 1.016 s |
+  | No list open | 117 small | 0 | 0.234 s |
+
+  The last is more than any of the 30 such minutes of § "Live 2" (0.094 s at most). It is one
+  minute, and why is not established.
+
+**Not tried or not photographed**: another size of the game's window; the labels `Passes on none`
+and `No other rune`, and the box `Every row passes on`.
