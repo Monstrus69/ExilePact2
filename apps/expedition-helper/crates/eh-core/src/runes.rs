@@ -27,7 +27,9 @@
 //! with the same fixed rune, whose new carried rune no other row shows.
 //!
 //! The verdicts are the project's own judgement, based on player guides and not
-//! measured in the game, and how far a rune is passed on is not established.
+//! measured in the game. How far a rune is passed on, the game's own text says: to
+//! all monsters unearthed after this Remnant. Nobody watched the effect, and the
+//! app does not say it.
 
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
@@ -932,7 +934,10 @@ mod tests {
                 "Death",
                 "Worth it with care: slain monsters may merge into stronger ones.",
             ),
-            ("Moon", "Moon beams may strike in the arena."),
+            (
+                "Moon",
+                "A danger in the arena that you may have to walk around.",
+            ),
             (
                 "Oath",
                 "Worth it if you can handle more: a monster that summons allies may appear.",
@@ -946,7 +951,10 @@ mod tests {
                 "Second only to Opulent: it may strengthen the Remnant's other runes, and with \
                  them the danger.",
             ),
-            ("Prismatic", "Monsters may resist the elements more."),
+            (
+                "Prismatic",
+                "It may not suit a character that deals elemental damage.",
+            ),
             (
                 "Protective",
                 "Its monsters may raise shields that a ranged character has to step inside of.",
@@ -955,13 +963,13 @@ mod tests {
                 "Soul",
                 "Worth it with care: each kill may strengthen the rest of the pack.",
             ),
-            ("Stone", "Monsters may take less physical damage."),
-            ("Time", "Worth it: slain monsters may come back rarer."),
             (
-                "Toxic",
-                "Its monsters may poison, and burst into something toxic when they die.",
+                "Stone",
+                "It may not suit a character that deals physical damage.",
             ),
-            ("Vision", "Monsters may reflect curses."),
+            ("Time", "Worth it: it may go well together with Oath."),
+            ("Toxic", "A danger: you may need good chaos defences."),
+            ("Vision", "It may not suit a character that curses."),
             ("Ward", "It may stop culling."),
         ];
         let table = Runes::shipped();

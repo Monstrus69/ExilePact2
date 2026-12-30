@@ -675,7 +675,8 @@ impl RowAnswer<'_> {
 // What a row passes on.
 
 /// What a row passes on, as its rune label and the last list say it (§ "Rune
-/// labels"). Never how far it is passed on: that is not established.
+/// labels"). Never how far it is passed on: the game's own text says it, but the
+/// effect was not watched.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuneAnswer<'a> {
     /// These, in the order of their tiles; one or more.
@@ -1476,7 +1477,7 @@ mod tests {
         );
         assert_eq!(
             said.reasons[2],
-            "Moon, risky. Moon beams may strike in the arena."
+            "Moon, risky. A danger in the arena that you may have to walk around."
         );
 
         // A list without a verdict gives no reason.

@@ -253,12 +253,13 @@ Not established:
 - **Prismatic, Adaptive, Vision and Ward's culling** rest on raidrelay.com alone.
   So does Stone here; a search excerpt says the same of it, but which page it is
   from was not noted.
-- **How far a rune carries, as an effect in the game.** The game states it: its own text, at
-  one slot with the gold frame and the blue corners, says that the modifier in that slot is
-  added to all monsters unearthed after this Remnant (one screenshot,
-  [research](expedition-helper-research.md) § "Live 4"). Three guides agree, and aoeah.com says
-  the next Remnant only. The text does not say which of the two marks means it, and nobody
-  watched the effect. The app says "passes on" and no more.
+- **How far a rune carries, as an effect in the game.** The game states it: its own text for
+  the lit rune in slot 2 of a Remnant's own bar says that the modifier in this slot is added to
+  all monsters unearthed after this Remnant (one screenshot,
+  [research](expedition-helper-research.md) § "Live 4"). In that Remnant's list, slot 2 of every
+  row had both marks; that it is the same slot follows from its number and its glyph. Three
+  guides agree, and aoeah.com says the next Remnant only. The text does not say which of the
+  two marks means it, and nobody watched the effect. The app says "passes on" and no more.
 
 ## Not established
 

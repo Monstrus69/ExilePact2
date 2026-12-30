@@ -112,10 +112,12 @@ where the most valuable row is when it is scrolled out of view.
 In the game's list a rune in a **gold frame** goes on to monsters you unearth later, and
 one with **blue corners** is the Remnant's fixed one, the same in every row. That is the
 owner's and the guides' word; what the app sees is the frame and the corners. How far a
-rune goes, the game says itself: its text at one slot with both marks was that the modifier
-in that slot is added to all monsters unearthed after this Remnant. That was read on one
-screenshot, it does not say which of the two marks means it, and nobody watched the effect
-([research](expedition-helper-research.md) § "Live 4"). Three of the guides below agree, and
+rune goes, the game says itself, in its text for the lit rune in slot 2 of a Remnant's own bar:
+the modifier in this slot is added to all monsters unearthed after this Remnant. In that
+Remnant's list, slot 2 of every row had both marks. That the two are the same slot follows from
+the number and the glyph. The text was read on one screenshot, it does not say which of the two
+marks means it, and nobody watched the effect ([research](expedition-helper-research.md)
+§ "Live 4"). Three of the guides below agree, and
 aoeah.com says the next Remnant only. The app says "passes on" and no more.
 
 | Rune label | Short, where two lines have no room | Meaning |
@@ -809,8 +811,9 @@ already exists, only its assets are replaced.
 - **A patch that redraws the runes' tiles, the gold frame or the blue corners**: the numbers in
   `eh-watch`'s `marks.rs`, over new screenshots. The sign is `an unsure gold frame`, `unsure
   blue corners in the list` or `a row without exactly one fixed tile in the list` in the log.
-  If a patch draws the gold frame in another colour, the log shows none of these: it says
-  `passes on none` for every row, and the rune labels go.
+  If a patch draws the gold frame in another colour, the log shows none of these. Each row says
+  `Passes on none`, and once the whole list is known the rune labels go. So the sign is a list
+  whose picture has gold frames and whose log has `passes on none` throughout.
 - **A new league**: the default in `eh-app`'s `league.rs`, with Crafting Helper's.
 - **GGG changing the feed**: Crafting Helper's guide lists what to change
   ([Maintenance triggers](../crafting-helper/README.md#maintenance-triggers)); the
@@ -842,8 +845,8 @@ already exists, only its assets are replaced.
 - A rune the app is not sure of says `Rune not read`. It never gets a guessed name. After a game
   patch that changes combinations a name can still be wrong until the app has a new table.
 - The rune labels need no prices and send nothing: the lists they use are built into the app.
-- `Uncut Skill Gem`, `Verisium Pile` and other rewards without a price id now read when the
-  game writes them without a quantity. Before, they said `Can't read this one`.
+- Some rewards that never have a price, such as `Uncut Skill Gem` and `Verisium Pile`, said
+  `Can't read this one`, because the game writes them without a quantity. They read now.
 - A long reward beside five runes, such as `Skill Level 20: Verisium Manifestations`, could
   say `Can't read this one`, because its first letter was cut off. It reads now.
 - Values, `Best` and the other marks are as before.

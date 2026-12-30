@@ -13,11 +13,12 @@ reward's name exactly as `rewards.json` has it, how many of it, and its runes
 from the first tile to the last. The page's entries and the wording of a
 reward come from `rewards.py`. The quantity is null for a reward taken to be
 worded without one: gems, uniques, `Verisium Pile` and, by assumption, as
-nobody has seen the row, `Random Currency`. A rune is named twice on the page,
-by the page its picture links and by the picture's title, and the two must
-agree. The run stops, with nothing written, on a reward `rewards.json` lacks, a
-rune that is not in `RUNES`, a combination without runes, and two combinations
-of one reward and quantity.
+nobody has seen the row, `Random Currency`. A row of the game can lack the
+quantity the file has: `Uncut Skill Gem`, 1 in the file, was seen without one.
+A rune is named twice on the page, by the page its picture links and by the
+picture's title, and the two must agree. The run stops, with nothing written,
+on a reward `rewards.json` lacks, a rune that is not in `RUNES`, a combination
+without runes, and two combinations of one reward and quantity.
 
 `check` holds that file to the same rules, and `rune-ratings.json` to its own.
 The ratings are written by hand and are the project's own judgement: one row
@@ -58,7 +59,8 @@ SOURCE_NOTE = (
     "wiki content is CC BY-NC-SA 3.0) as it was on the read date. A reward is named as in rewards.json. The quantity "
     "is null where a row is taken to show no number: gems, uniques and Verisium Pile, as rows seen in the game do, "
     "and Random Currency by assumption, as nobody has seen its row; if it shows a number, the app says Rune not "
-    "read. The names are poe2db's for the game's runes, by Grinding Gear Games."
+    "read. A row of the game can lack the quantity given here, as Uncut Skill Gem was seen to. The "
+    "names are poe2db's for the game's runes, by Grinding Gear Games."
 )
 FILE_KEYS = ["schema", "source_note", "source", "read", "combinations"]
 COMBINATION_KEYS = ["reward", "quantity", "runes"]

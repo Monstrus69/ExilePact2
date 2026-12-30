@@ -347,9 +347,11 @@ with it.
 **What the gold frame means**, that the rune in it goes on to later monsters, is the
 owner's word and the guides'. It was not measured: the app sees the frame and nothing of
 what follows from it ([research](expedition-helper-research.md) § "The marks on the runes").
-The game's own text at one slot, which had the gold frame and the blue corners, says that the
-modifier in it is added to all monsters unearthed after this Remnant (one screenshot, § "Live 4"
-there). It does not say which of the two marks means that, and the effect was not watched.
+The game's own text for the lit rune in slot 2 of a Remnant's own bar says that the modifier in
+this slot is added to all monsters unearthed after this Remnant (one screenshot, § "Live 4"
+there). In that Remnant's list, slot 2 of every row had both marks; that it is the same slot
+follows from its number and its glyph. The text does not say which of the two marks means that,
+and the effect was not watched.
 
 **What it says.** The words are fixed, so a rune says the same everywhere. The *full
 words* take a line for the name and one for the verdict, the *short words* one line for
@@ -1002,7 +1004,7 @@ Open:
 | Whether a rune or value label blinks while a list is left alone. The owner reported none, and the log, which has no line for a blink, showed nothing new in 40 seconds (§ "Live 4"). It was not measured | nothing drawn; the rule is § "When they show" | the next session |
 | Whether a look can meet a half drawn panel, with rows and not yet all of their tiles, marks or scrollbar | how often a name is refused without cause. The next looks put it right, unless the list is scrolled before the rune labels came: then `Rune not read` stays until it is opened again | not planned; a known limit until seen |
 | Whether the game calls a rune what the app calls it, for 33 of the 34. The names are poe2db's (a reading of its page). `Fire` is answered: the game's text at that glyph begins "Fire Rune" (§ "Live 4") | every other rune's name on a label and in the last list | not planned |
-| Whether a rune passed on does reach every later monster. The game's own text at one slot with both marks says that it is added to all monsters unearthed after this Remnant (§ "Live 4"); three guides agree and one does not. The effect was not watched | nothing: the words are "passes on" | not planned |
+| Whether a rune passed on does reach every later monster. The game's own text for a lit rune of a Remnant's own bar, in the slot that has both marks in the list, says that it is added to all monsters unearthed after this Remnant (§ "Live 4"); three guides agree and one does not. The effect was not watched | nothing: the words are "passes on" | not planned |
 | An update installed by the running app. None of the family's apps has run one from a real release ([`app-updates.md`](../app-updates.md)) | the lines from `verifying` on, and the restart; `ep-update`'s tests hold the steps | the second release of the app |
 | Whether the labels come back after their window was closed from outside. It happened once, by mistake: the status line said `! Can't show the labels: get_webview_window failed.`, and the window was not back 31 seconds later, when the app was closed (§ "Live 3"). Whether a player can close it is not established either | the labels; a new start showed them again | not planned; a known limit |
 | Whether the labels leave when *Label the combinations* is turned off with a list open. No list was open when it was (§ "Live 2"), and Live 3 did not turn it off | nothing drawn; `eh-app`'s tests hold it (`nothing_is_copied_with_the_switch_off`) | not planned |

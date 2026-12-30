@@ -81,10 +81,11 @@ alone where we are not sure.
   2026-12-30): the runes settle on their own. Two looks that agree on the rewards bring the values, and
   the rune labels wait for two that agree on the runes.
 - **The app says "passes on"** and not how far. When this was decided the guides differed on it.
-  Since then the game's own text was read at one slot that had the gold frame and the blue corners:
-  the modifier in it is added to all monsters unearthed after this Remnant
-  ([research](../expedition-helper/expedition-helper-research.md) § "Live 4"). It does not say which
-  of the two marks means that, and the effect was not watched, so the words stay.
+  Since then the game's own text was read for the lit rune in slot 2 of a Remnant's own bar: the
+  modifier in this slot is added to all monsters unearthed after this Remnant
+  ([research](../expedition-helper/expedition-helper-research.md) § "Live 4"). In that Remnant's
+  list, slot 2 of every row had the gold frame and the blue corners; that it is the same slot
+  follows from its number and its glyph. The text does not say which of the two marks means that, and the effect was not watched, so the words stay.
 
 ## Consequences
 

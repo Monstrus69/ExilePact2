@@ -378,10 +378,16 @@ rule switched off, to see the tests fail (measured).
 In a Remnant's list some tiles have a **gold frame** and some **blue corners**. What they
 mean is the owner's word and the guides': gold, the rune is passed on to monsters unearthed
 later; blue, it is the Remnant's fixed one. How far a rune is passed on, the game says
-itself: at one slot with both marks its text was that the modifier in that slot is added to
-all monsters unearthed after this Remnant (read on one screenshot, § "Live 4"). The text does
-not say which of the two marks means that, and the effect was not watched. Three guides agree
-with it, and aoeah.com says the next Remnant only.
+itself. That rests on two observations and what joins them (§ "Live 4"):
+
+1. With the list closed and the mouse on the lit rune in slot 2 of the Remnant's own bar, the
+   game's text said that the modifier in this slot is added to all monsters unearthed after
+   this Remnant (one screenshot).
+2. In that Remnant's list, slot 2 of every row had the gold frame and the blue corners.
+3. That both are the same slot is an inference, from its number and its glyph, `Fire` in both.
+
+The text does not say which of the two marks means that, and the effect was not watched. Three
+guides agree with it, and aoeah.com says the next Remnant only.
 
 **What they look like** (measured on the pixels, 2026-12-30):
 
@@ -740,8 +746,9 @@ three failed. They are named here as the procedure named them.
   It is the glyph the app had named `Fire`. Below, the text says that monsters gain extra fire
   damage, and that the modifier in this slot is added to all monsters unearthed after this
   Remnant. The session's notes have only the beginning; the rest was read on the same screenshot
-  afterwards. In the list that slot has the gold frame and the blue corners, so the text does
-  not say which of the two means it.
+  afterwards: the owner's screenshot 50, kept with his others and not in the repository. In the
+  list, slot 2 of every row had the gold frame and the blue corners. That it is the same slot
+  follows from its number and its glyph, and the text does not say which of the two marks means it.
 - `stop-clean`: closing the window ended the process, with the log's `stop` line.
 
 **Failed:**

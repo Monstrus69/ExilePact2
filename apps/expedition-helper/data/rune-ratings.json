@@ -237,7 +237,7 @@
       "verdict": "risky",
       "condition": null,
       "short_condition": null,
-      "reason": "Moon beams may strike in the arena.",
+      "reason": "A danger in the arena that you may have to walk around.",
       "sources": [
         {
           "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
@@ -369,7 +369,7 @@
       "verdict": "avoid_if",
       "condition": "elemental",
       "short_condition": "ele",
-      "reason": "Monsters may resist the elements more.",
+      "reason": "It may not suit a character that deals elemental damage.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -493,7 +493,7 @@
       "verdict": "avoid_if",
       "condition": "physical",
       "short_condition": "physical",
-      "reason": "Monsters may take less physical damage.",
+      "reason": "It may not suit a character that deals physical damage.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -524,7 +524,7 @@
       "verdict": "good",
       "condition": null,
       "short_condition": null,
-      "reason": "Worth it: slain monsters may come back rarer.",
+      "reason": "Worth it: it may go well together with Oath.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",
@@ -551,7 +551,7 @@
       "verdict": "risky",
       "condition": null,
       "short_condition": null,
-      "reason": "Its monsters may poison, and burst into something toxic when they die.",
+      "reason": "A danger: you may need good chaos defences.",
       "sources": [
         {
           "url": "https://epoe.io/blog/path-of-exile-2-expedition-guide",
@@ -572,7 +572,7 @@
       "verdict": "avoid_if",
       "condition": "cursing",
       "short_condition": "cursing",
-      "reason": "Monsters may reflect curses.",
+      "reason": "It may not suit a character that curses.",
       "sources": [
         {
           "url": "https://raidrelay.com/poe-2-grand-expedition-farming",

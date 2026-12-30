@@ -1295,10 +1295,12 @@ each was read, the margins and the tests:
 - **What the marks mean** (the owner's and player guides' word, not measured): gold, the
   rune is passed on to monsters unearthed later; blue, it is the Remnant's fixed rune.
 - **How far a rune is passed on** (the game's own text, read on one screenshot of 2026-12-30,
-  2560 x 1440; the effect was not watched): at a slot with both marks it says that the modifier
-  in that slot is added to all monsters unearthed after this Remnant. It does not say which of
-  the two marks means that. Three player guides agree with it, and one says the next Remnant
-  only. How it was read:
+  2560 x 1440; the effect was not watched): with the list closed and the mouse on the lit rune in
+  slot 2 of the Remnant's own bar, it said that the modifier in this slot is added to all monsters
+  unearthed after this Remnant. In that Remnant's list, slot 2 of every row had the gold frame and
+  the blue corners. That both are the same slot is an inference from its number and its glyph, and
+  the text does not say which of the two marks means that. Three player guides agree with it, and
+  one says the next Remnant only. How it was read:
   [`expedition-helper/expedition-helper-research.md`](expedition-helper/expedition-helper-research.md)
   § "Live 4".
 - **Which runes a combination has** (static reading of poe2db's page of 2026-12-28, not of
@@ -1309,7 +1311,7 @@ each was read, the margins and the tests:
   with it (measured, on all 108 whole rows in those 14 screenshots, 55 of them
   different): within each picture, one name had one glyph. That test compares no tile with
   another picture's. A script that was not kept did, and found the same, but that part cannot
-  be run again.
+  be run again, and it is not recorded whether it had the two `Verisium Pile` rows.
   [`expedition-helper/rewards-data.md`](expedition-helper/rewards-data.md) § "The combinations".
 - **Reward text** (measured): dark, right-aligned, ending at about 715. Its
   templates in the client's strings are `{0}x {1}`, `Skill: {0}`, `Support: {0}`
@@ -1335,7 +1337,7 @@ each was read, the margins and the tests:
   and a paper lighter by 25 of 255 at most; nothing else in the list changes. Its
   tooltip starts at the panel's right edge, above the row; two were seen, about
   1092 and 594 wide.
-- **Beside the panel** (measured, in both sessions): the game goes on drawing its
+- **Beside the panel** (measured, Live 1 and Live 2): the game goes on drawing its
   world there, and in it parts of the Remnant itself. Its own bar of runes and the
   button at the bar's end can lie right of the panel, level with a row of the list,
   so whatever a mod draws beside the panel can cover them. With the list closed and the

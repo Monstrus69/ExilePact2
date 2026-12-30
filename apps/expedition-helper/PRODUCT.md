@@ -76,8 +76,9 @@ verdict the rune's name stands alone, and a rune that did not read for sure gets
 - **Rune labels.** The marks on the runes are read from the screen by colour; the name comes
   from a table of all combinations built into the app, and only when the picture agrees
   with it ([ADR 0010](../../docs/adr/0010-expedition-helper-names-runes-from-a-table.md)). The
-  app says "passes on" and never how far. The game's own text, read at one slot with both
-  marks, says to all monsters unearthed after this Remnant; the effect was not watched
+  app says "passes on" and never how far. The game's own text for the lit rune in slot 2
+  of a Remnant's own bar says to all monsters unearthed after this Remnant. That slot had both
+  marks in the list, matched by its number and its glyph; the effect was not watched
   (§ "Live 4" of the research).
 - **Rune advice is the project's own judgement**, based on player guides and not measured in
   the game. The app is the final voice: it names no guide, and where it is not sure it gives
