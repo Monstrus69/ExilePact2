@@ -1,4 +1,4 @@
-# Expedition Helper: the reward table
+# Expedition Helper: the reward table, the combinations and the rune ratings
 
 `apps/expedition-helper/data/rewards.json` holds one row per distinct reward
 of a Runeshape combination: its name, its kind, the id GGG's Currency Exchange
@@ -6,6 +6,11 @@ feed knows it by or the reason it has none, the page that was read and the day
 it was read. The developer tool `tools/expedition_helper/rewards.py` writes it;
 the app only reads it. How the app gets from a row to a value:
 [the guide](README.md) § "How a value is made".
+
+Two more files stand beside it: `combinations.json`, the runes of every
+combination ([below](#the-combinations)), and `rune-ratings.json`, what player
+guides say of each rune ([below](#the-rune-ratings)). The developer tool
+`tools/expedition_helper/runes.py` writes the first and checks both.
 
 Labels used below: **measured** (counted or read by the tool named beside it),
 **static reading** (read in a file, never watched in the game), and **not
@@ -26,8 +31,8 @@ established**.
   for the combinations page again after 7 days and for an item page once. The
   cache is outside the repository, in
   `%LOCALAPPDATA%\ExilePact2\expedition-helper\poe2db-cache\`.
-- Only names, ids, addresses and dates are kept: no rune recipes, no pictures,
-  no prices from poe2db.
+- `rewards.json` keeps only names, ids, addresses and dates: no pictures and no
+  prices from poe2db. The runes of each combination are in `combinations.json`.
 
 ## Refreshing it
 
@@ -120,6 +125,103 @@ The last three groups were counted in that one hour, and no other was counted.
 The label for all three is `none in the hour's data`, which says what the answer
 holds and not what was traded or what a reward is worth
 ([`ui-design.md`](ui-design.md) § "Why a row has no price").
+
+## The combinations
+
+`apps/expedition-helper/data/combinations.json` holds the 324 combinations of
+the page above, as cached on 2026-12-28: the reward, named exactly as in
+`rewards.json`, its quantity, and its runes from the first tile to the last.
+
+- **Source and licence.** poe2db's page
+  <https://poe2db.tw/us/Runeshape_Combinations>; its wiki content is CC
+  BY-NC-SA 3.0, and the file says so. It holds names and numbers: no picture
+  and no text of the game. The owner decided on 2026-12-30 that the app may
+  ship it.
+- **The quantity is null where the game words a reward without one**: gems,
+  uniques, `Random Currency` (poe2db writes `5x`) and `Verisium Pile`. Any other
+  reward without a number on the page is one of it.
+- **Reward and quantity name one combination.** No pair is there twice
+  (**measured** on that page; `extract` and `check` stop on one).
+- **A rune is named twice on the page**, by the address its picture links and by
+  the picture's title. `extract` stops when the two differ.
+
+After a patch, refresh `rewards.json` first ([above](#refreshing-it)), which
+also renews the cached page, then:
+
+```
+py -3 -m tools.expedition_helper.runes extract
+py -3 -m tools.expedition_helper.runes check
+py -3 -m tools.expedition_helper.runes compare
+```
+
+None of the three sends a request. `extract` stops, with nothing written, on a
+reward `rewards.json` lacks, a rune it does not know, a combination without
+runes and two combinations with one reward and quantity. A new rune needs its
+name in `RUNES` in `runes.py` and a row in the ratings. `compare` reads the page
+again in memory and prints how many combinations of the shipped file agree with
+it; it needs the cache, so it runs only on a machine that has fetched.
+
+Not established:
+
+- **Whether the game calls a rune what poe2db calls it.** The names are a
+  **static reading** of poe2db's page.
+- **Whether the page is right for every combination.** In three lists
+  photographed in the game, every row has the same rune in the slot the game
+  marks as fixed, as it must; `tests/test_expedition_helper_runes.py` holds the
+  file to ten of those rows.
+- **How the game words `Random Currency`, a Boon and `Krillson's Bay Key`.** No
+  such row was photographed. `Bait` is only in the key's combination, and poe2db
+  shows it with the picture it uses for `Power`.
+
+## The rune ratings
+
+`apps/expedition-helper/data/rune-ratings.json` says, for each of the 34 runes,
+what player guides think of passing it on to later monsters. It is written by
+hand, in our own words. **It is the guides' opinion, not a fact of the game**,
+and none of the guides is Grinding Gear Games'.
+
+| Verdict | Meaning | Runes |
+|---|---|---|
+| `take` | every guide puts it at the top | Opulent, Power |
+| `good` | the guides that rate it like it | Death, Oath, Soul, Time |
+| `disputed` | the guides disagree | Bond, Life, Rebirth |
+| `avoid_if` | bad for the build in `condition` | Protective (ranged), Stone (physical), Bloodletting (leeching), Prismatic (elemental), Adaptive (one element), Vision (cursing), Ward (culling) |
+| `risky` | called a danger | Toxic, Moon |
+| `none` | no advice to give | the other 16 |
+
+The guides, all read on 2026-12-30:
+
+| Guide | Its own date |
+|---|---|
+| <https://raidrelay.com/poe-2-grand-expedition-farming> | updated 2026-12-30 |
+| <https://epoe.io/blog/path-of-exile-2-expedition-guide> | patch 0.5.5e |
+| <https://worstguidesever.com/poe2-remnants-verisium-guide> | patch 0.5.5h, 2026-12-10 |
+| <https://www.aoeah.com/news/4989--poe-2-10-expedition-farm-guide-island-rumors-tablets-biomes-maps--atlas> | 1.0, 2026-12-22 |
+| <https://conquestcapped.com/guides/path-of-exile-2/expedition-remnants-runes/> | not read |
+
+conquestcapped.com refused the fetch (HTTP 403), so only a search engine's
+excerpts of it were read. Its sources are marked `excerpt_only`, and a rating
+that rested on it alone would have to say so in its reason; none does. The
+excerpts may be from that page or from its tier list
+(<https://conquestcapped.com/guides/path-of-exile-2/expedition-tier-list/>).
+
+**To change a rating**, edit the rune's row: the verdict, the condition
+(`avoid_if` alone, a few words in lower case that follow "avoid if"), the reason
+(one line, naming it as the guides' word) and the sources, each with its
+address, what it says in a few words of ours and the day it was read. Never copy
+a sentence of a guide. `py -3 -m tools.expedition_helper.runes check` holds the
+file to these rules, and `tests/test_expedition_helper_runes.py` lists the
+verdicts agreed, so change them there too. After a patch, read the guides again
+and set the new dates.
+
+Not established:
+
+- **Whether any rating is right.** Two of the guides are older than 1.0.
+- **Prismatic, Adaptive, Vision and Ward's culling** rest on raidrelay.com alone.
+  So does Stone here; a search excerpt says the same of it, but which page it is
+  from was not noted.
+- **How far a rune carries.** Three guides say to all later monsters, one says to
+  the next Remnant only, so the app says "passes on" and no more.
 
 ## Not established
 
