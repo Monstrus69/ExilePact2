@@ -13,11 +13,11 @@ reward's name exactly as `rewards.json` has it, how many of it, and its runes
 from the first tile to the last. The page's entries and the wording of a
 reward come from `rewards.py`. The quantity is null for a reward taken to be
 worded without one: gems, uniques, `Verisium Pile` and, by assumption, as
-nobody has seen the row, `Random Currency`. A
-rune is named twice on the page, by the page its picture links and by the
-picture's title, and the two must agree. The run stops, with nothing written,
-on a reward `rewards.json` lacks, a rune that is not in `RUNES`, a combination
-without runes, and two combinations of one reward and quantity.
+nobody has seen the row, `Random Currency`. A rune is named twice on the page,
+by the page its picture links and by the picture's title, and the two must
+agree. The run stops, with nothing written, on a reward `rewards.json` lacks, a
+rune that is not in `RUNES`, a combination without runes, and two combinations
+of one reward and quantity.
 
 `check` holds that file to the same rules, and `rune-ratings.json` to its own.
 The ratings are written by hand: one row for each of the 34 runes, with a

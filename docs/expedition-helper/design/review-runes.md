@@ -112,7 +112,7 @@ the same ground, type and corners, one step quieter.
    it: `Passes on none` would be untrue, and an empty place looks like a bug.
    *Changed:* `No other rune`. *Superseded since:* these words too wait for the whole list
    ([`ui-design.md`](../ui-design.md) § "Rune labels"). Until then the row names the rune it
-   has, and a row with the shared rune and one more can say `2 runes: see the app` (7).
+   has, and a row with the shared rune and one more can say `2 runes: see the app` (issue 7).
 7. **[P2] Two runes where two lines have no room**, at 1920 × 1080 with values in 14 px type.
    The outline would have dropped the whole column.
    *Changed:* `2 runes: see the app` on those rows, so the others keep theirs.
