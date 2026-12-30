@@ -19,14 +19,23 @@ fn the_list_of_shots_holds_together() {
     let of = |state: State| shots.iter().filter(|s| s.state == state).count();
     assert_eq!(
         (of(State::Open), of(State::Tome), of(State::Other)),
-        (7, 1, 6)
+        (14, 1, 6)
     );
     for shot in &shots {
         let file = &shot.file;
         assert_eq!(shot.panel.is_some(), shot.state == State::Open, "{file}");
         assert_eq!(shot.list.is_some(), shot.state != State::Other, "{file}");
         assert_eq!(shot.rows.is_empty(), shot.state == State::Other, "{file}");
+        // The marks are a Remnant's, and each is on a tile of some row.
+        let marked = shot.state == State::Open;
+        assert_eq!(shot.fixed.is_some(), marked, "{file}");
+        assert_eq!(!shot.gold.is_empty(), marked, "{file}");
+        let longest = shot.rows.iter().map(|r| r.runes).max().unwrap_or(0);
+        assert!(shot.gold.iter().all(|slot| *slot < longest), "{file}");
         for row in &shot.rows {
+            assert_eq!(row.runes > 0, row.whole, "{file}: {row:?}");
+            // Every row has the fixed rune.
+            assert!(!row.whole || shot.fixed.is_none_or(|slot| slot < row.runes));
             assert!(within(shot.list.unwrap(), row.rect), "{file}: {row:?}");
             assert!(row.text.is_some() || !row.whole, "{file}: {row:?}");
         }

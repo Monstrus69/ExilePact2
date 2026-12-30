@@ -1,4 +1,4 @@
-//! The owner's screenshots of 2026-12-28, read as the app reads the game: cut
+//! The owner's screenshots of 2026-12-28 to 2026-12-30, read as the app reads the game: cut
 //! to the areas the reader asks for, with Windows' own OCR (en-US), and each
 //! row's text matched to its reward.
 //!
@@ -23,7 +23,10 @@ use std::path::PathBuf;
 
 use common::{shots, RowAt, Shot, State};
 use eh_core::{read_row, End, Memory, Rewards, Stretch};
-use eh_watch::{ClientSize, Image, List, ListRead, ListReader, PanelReader, PixelRect, Unseen};
+use eh_watch::{
+    measured, ClientSize, Image, List, ListRead, ListReader, Look, Mark, PanelReader, PixelRect,
+    TileAt, Unseen,
+};
 use qt_capture::WindowsBackend;
 use qt_screen::ScreenBackend;
 
@@ -70,7 +73,7 @@ fn images(wanted: impl Fn(&Shot) -> bool) -> Vec<(Shot, Image)> {
 
 fn open_shots() -> Vec<(Shot, Image)> {
     let shots = images(|s| s.state == State::Open);
-    assert_eq!(shots.len(), 7);
+    assert_eq!(shots.len(), 14);
     shots
 }
 
@@ -136,6 +139,18 @@ fn words(text: Option<&str>) -> String {
     row.map_or("unread".to_string(), |r| r.words())
 }
 
+/// Whether a row's text reads to its transcription. `Verisium Pile` stands
+/// without a quantity, so the app does not take it for a reward: of such a row
+/// the letters have to be the transcribed ones.
+fn reads_as(text: Option<&str>, at: &RowAt) -> bool {
+    let letters = |t: &str| t.split_whitespace().collect::<String>().to_lowercase();
+    let name = at.text.as_deref().expect("a whole row's name");
+    match read_row(Rewards::shipped(), name) {
+        Some(_) => words(text) == name,
+        None => text.is_some_and(|t| letters(t) == letters(name)),
+    }
+}
+
 fn near(a: PixelRect, b: PixelRect, off: i32) -> bool {
     [
         (a.left, b.left),
@@ -195,33 +210,39 @@ fn the_list_file_says_what_the_operator_transcribed() {
     }
 }
 
-/// The positive control: OCR of the whole client, with no reader of ours,
-/// reads the name of every whole row inside the row's measured box. If it does
-/// not, finding the rows cannot help.
+/// The positive control: OCR of the whole panel, with no reader of ours, reads
+/// the name of every whole row inside the row's measured box. If it does not,
+/// finding the rows cannot help.
+///
+/// It is given the panel alone and not the client, because the app's own labels
+/// stand beside it in the later shots: the OCR takes such a label and the row's
+/// name for one line, and that line reads as no name.
 #[test]
 #[ignore = "reads the owner's screenshots: set EH_SHOTS"]
 fn ocr_reads_the_rows_control() {
     let mut ocr = WindowsBackend::new(None);
     let mut read = 0;
     for (shot, image) in open_shots() {
-        let lines = ScreenBackend::ocr(&mut ocr, &image)
+        let panel = shot.panel.unwrap();
+        let lines = ScreenBackend::ocr(&mut ocr, &cut(&image, panel))
             .unwrap_or_else(|e| panic!("{}: {}", shot.file, e.message));
         for row in shot.rows.iter().filter(|r| r.whole) {
             let inside = |b: PixelRect| {
-                let (x, y) = ((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+                let x = (b.left + b.right) / 2 + panel.left;
+                let y = (b.top + b.bottom) / 2 + panel.top;
                 (row.rect.left..row.rect.right).contains(&x)
                     && (row.rect.top..row.rect.bottom).contains(&y)
             };
             let found = lines
                 .iter()
                 .filter(|l| inside(l.bbox))
-                .any(|l| Some(words(Some(&l.text))) == row.text);
+                .any(|l| reads_as(Some(&l.text), row));
             assert!(found, "{}: {:?}", shot.file, row);
             read += 1;
         }
     }
     println!("{read} whole rows read");
-    assert_eq!(read, 59);
+    assert_eq!(read, 59 + 49);
 }
 
 #[test]
@@ -232,7 +253,7 @@ fn the_small_check_tells_open_from_closed_in_every_shot() {
         assert_eq!(is_open(&image), shot.state == State::Open, "{}", shot.file);
         open += usize::from(shot.state == State::Open);
     }
-    assert_eq!(open, 7);
+    assert_eq!(open, 14);
 }
 
 /// The check knows its place: a panel that is not where the layout puts it
@@ -308,18 +329,18 @@ fn every_whole_row_reads_to_its_transcription() {
         let list = list(&shot, &image, &mut ocr);
         for (row, at) in list.rows.iter().zip(&shot.rows).filter(|(_, at)| at.whole) {
             assert!(row.whole, "{}: {at:?}", shot.file);
-            assert_eq!(
-                Some(words(row.text.as_deref())),
-                at.text,
-                "{}: {:?}",
+            let text = row.text.as_deref();
+            assert!(
+                reads_as(text, at),
+                "{}: {} for {at:?}",
                 shot.file,
-                row.rect
+                words(text)
             );
             rows += 1;
         }
     }
-    // Seven lists and the Tome, whose names have the longest of them.
-    assert_eq!(rows, 59 + 6);
+    // Fourteen lists and the Tome, whose names have the longest of them.
+    assert_eq!(rows, 59 + 49 + 6);
 }
 
 /// A row whose runes or text are cut is told by its box. Its text is not read,
@@ -339,28 +360,34 @@ fn a_cut_row_is_not_a_whole_row() {
             }
         }
     }
-    assert_eq!(cut, 5);
+    assert_eq!(cut, 9);
 }
 
-/// The pair was taken seconds apart on one list: hovered.png has the mouse on
-/// a row, its border lit and its tooltip open.
+/// Two shots of one list, taken seconds apart: the second has the mouse on a
+/// row, its border lit and its tooltip open.
+const HOVERED: [(&str, &str); 2] = [
+    ("many-rows-bottom.png", "hovered.png"),
+    ("gems-top.png", "gems-hovered.png"),
+];
+
 #[test]
 #[ignore = "reads the owner's screenshots: set EH_SHOTS"]
 fn a_row_under_the_mouse_is_not_another_list() {
     let size = one("hovered.png").0.size;
-    let [rest, hovered] =
-        ["many-rows-bottom.png", "hovered.png"].map(|file| list_copy(&one(file).1));
-    assert_ne!(rest, hovered);
-    assert!(PanelReader.same_list(size, &rest, &hovered));
-    assert!(PanelReader.same_list(size, &hovered, &rest));
+    for (rest, hovered) in HOVERED {
+        let [rest, hovered] = [rest, hovered].map(|file| list_copy(&one(file).1));
+        assert_ne!(rest, hovered);
+        assert!(PanelReader.same_list(size, &rest, &hovered));
+        assert!(PanelReader.same_list(size, &hovered, &rest));
+    }
 
     // Every other pair of one size is of two lists, or of one scrolled.
     let copies: Vec<(Shot, Image)> = open_shots()
         .into_iter()
-        .filter(|(shot, _)| shot.size == size && shot.file != "hovered.png")
+        .filter(|(shot, _)| shot.size == size && HOVERED.iter().all(|h| h.1 != shot.file))
         .map(|(shot, image)| (shot, list_copy(&image)))
         .collect();
-    assert_eq!(copies.len(), 4);
+    assert_eq!(copies.len(), 10);
     for (a, before) in &copies {
         for (b, now) in &copies {
             let same = PanelReader.same_list(size, before, now);
@@ -475,7 +502,7 @@ fn no_row_of_the_shots_has_another_height() {
             read(&format!("{} at {height}", shot.file), &image);
         }
     }
-    assert_eq!(cut, 5, "the control: the shots' cut rows");
+    assert_eq!(cut, 9, "the control: the shots' cut rows");
 
     // The second shot is the first, scrolled by 179.
     let [top, middle] = ["many-rows-top.png", "many-rows-middle.png"].map(|file| one(file).1);
@@ -544,7 +571,7 @@ fn the_long_list_is_put_together_from_its_scroll_positions() {
 fn resampled_shots_are_read_at_other_heights() {
     let mut ocr = WindowsBackend::new(None);
     let shots = images(|s| s.state != State::Other && s.size.height == 1440);
-    assert_eq!(shots.len(), 6);
+    assert_eq!(shots.len(), 13);
     for height in [720u32, 900, 1200, 2160] {
         let scale = f64::from(height) / 1440.0;
         let px = |n: i32| (f64::from(n) * scale).round() as i32;
@@ -564,9 +591,185 @@ fn resampled_shots_are_read_at_other_heights() {
                 );
                 assert_eq!(row.whole, at.whole, "{what}: {row:?}");
                 if at.whole && height > 1080 {
-                    assert_eq!(Some(words(row.text.as_deref())), at.text, "{what}");
+                    let text = row.text.as_deref();
+                    assert!(reads_as(text, at), "{what}: {} for {at:?}", words(text));
                 }
             }
+        }
+    }
+}
+
+/// The lowest and the highest of some scores.
+#[derive(Clone, Copy)]
+struct Range(f64, f64);
+
+impl Range {
+    const NONE: Range = Range(f64::INFINITY, f64::NEG_INFINITY);
+
+    fn add(&mut self, score: f64) {
+        *self = Range(self.0.min(score), self.1.max(score));
+    }
+}
+
+/// What the tiles of some shots were judged by.
+struct Scores {
+    /// Of the slots with a tile the weaker side, of the others the stronger.
+    edge: Range,
+    no_edge: Range,
+    /// The same of the marked and of the other slots: gold, then blue.
+    marked: [Range; 2],
+    unmarked: [Range; 2],
+    /// The pairs that count as alike, and as different.
+    alike: Range,
+    different: Range,
+    alike_pairs: usize,
+    tiles: usize,
+    unsure_marks: usize,
+    unsure_looks: usize,
+}
+
+impl Scores {
+    fn new() -> Scores {
+        let none = Range::NONE;
+        Scores {
+            edge: none,
+            no_edge: none,
+            marked: [none; 2],
+            unmarked: [none; 2],
+            alike: none,
+            different: none,
+            alike_pairs: 0,
+            tiles: 0,
+            unsure_marks: 0,
+            unsure_looks: 0,
+        }
+    }
+
+    fn print(&self, what: &str) {
+        let marks = ["gold", "blue"].iter().enumerate().map(|(k, name)| {
+            let (yes, no) = (self.marked[k].0, self.unmarked[k].1);
+            format!("{name} {yes:.2} and more, without {no:.2} and less")
+        });
+        println!(
+            "{what}: {} tiles, edge {:.2} and more, without {:.2} and less; {}; \
+             {} pairs alike, {:.3} and more, different {:.3} and less; unsure: {} marks, {} pairs",
+            self.tiles,
+            self.edge.0,
+            self.no_edge.1,
+            marks.collect::<Vec<_>>().join("; "),
+            self.alike_pairs,
+            self.alike.0,
+            self.different.1,
+            self.unsure_marks,
+            self.unsure_looks,
+        );
+    }
+}
+
+/// Reads a shot's tiles and holds them to the list file: their number, no mark
+/// where there is none, none called missing where there is one, and the fixed
+/// rune, the same in every row, never called another one. What is unsure is
+/// counted.
+fn check_marks(what: &str, shot: &Shot, image: &Image, scores: &mut Scores) {
+    let copy = list_copy(image);
+    let read = PanelReader.read_list(size_of(image), &copy, &mut |_| Ok(Vec::new()));
+    let Ok(ListRead::List(list)) = read else {
+        panic!("{what}: {read:?}");
+    };
+    let measured = measured(size_of(image), &copy).expect("a size it places");
+    assert_eq!(list.rows.len(), shot.rows.len(), "{what}");
+    for ((row, at), slots) in list.rows.iter().zip(&shot.rows).zip(&measured.slots) {
+        let marks = shot.marks(at);
+        assert_eq!(row.tiles.len(), marks.len(), "{what}: {at:?}");
+        assert_eq!(slots.is_empty(), !at.whole, "{what}: {at:?}");
+        scores.tiles += marks.len();
+        for (slot, shares) in slots.iter().enumerate() {
+            let weaker = |s: [f64; 2]| s[0].min(s[1]);
+            let stronger = |s: [f64; 2]| s[0].max(s[1]);
+            match slot < marks.len() {
+                true => scores.edge.add(weaker(shares.edge)),
+                false => scores.no_edge.add(stronger(shares.edge)),
+            }
+            let there = marks.get(slot).copied().unwrap_or_default();
+            for (k, (share, there)) in [(shares.gold, there.0), (shares.blue, there.1)]
+                .into_iter()
+                .enumerate()
+            {
+                match there {
+                    true => scores.marked[k].add(weaker(share)),
+                    false => scores.unmarked[k].add(stronger(share)),
+                }
+            }
+        }
+        for (slot, (tile, there)) in row.tiles.iter().zip(marks).enumerate() {
+            for (seen, there) in [(tile.gold, there.0), (tile.blue, there.1)] {
+                let what = format!("{what}: {at:?}, slot {}: {tile:?}", slot + 1);
+                match there {
+                    true => assert_ne!(seen, Mark::No, "{what}"),
+                    false => assert_eq!(seen, Mark::No, "{what}"),
+                }
+                scores.unsure_marks += usize::from(seen == Mark::Unsure);
+            }
+        }
+    }
+    for (a, b, score) in &measured.pairs {
+        let score = score.expect("a glyph on every tile");
+        match list.looks.between(*a, *b) {
+            Look::Alike => {
+                scores.alike.add(score);
+                scores.alike_pairs += 1;
+            }
+            Look::Different => scores.different.add(score),
+            Look::Unsure => scores.unsure_looks += 1,
+        }
+    }
+    let Some(tile) = shot.fixed else { return };
+    let whole = (0..shot.rows.len()).filter(|row| shot.rows[*row].whole);
+    let fixed: Vec<TileAt> = whole.map(|row| TileAt { row, tile }).collect();
+    for pair in fixed.windows(2) {
+        let look = list.looks.between(pair[0], pair[1]);
+        assert_ne!(look, Look::Different, "{what}: {pair:?}");
+    }
+}
+
+/// Every tile of every whole row, at the sizes the game was seen at: nothing is
+/// unsure there, neither a mark nor whether two runes look alike.
+#[test]
+#[ignore = "reads the owner's screenshots: set EH_SHOTS"]
+fn every_mark_in_the_shots_is_where_the_list_file_says() {
+    let mut scores = Scores::new();
+    for (shot, image) in images(|s| s.state != State::Other) {
+        check_marks(&shot.file, &shot, &image, &mut scores);
+    }
+    scores.print("as taken");
+    assert_eq!(scores.tiles, 546);
+    assert_eq!((scores.unsure_marks, scores.unsure_looks), (0, 0));
+}
+
+/// At heights the game was not seen at, with resampled shots: a mark may become
+/// unsure as it fades, and none appears. That is what is left of it when the
+/// picture gets small, and no measurement of the game.
+#[test]
+#[ignore = "reads the owner's screenshots: set EH_SHOTS"]
+fn resampled_marks_fade_and_never_appear() {
+    let shots = images(|s| s.state != State::Other && s.size.height == 1440);
+    for height in [720u32, 900, 1200, 2160] {
+        let mut scores = Scores::new();
+        let mut copies = Vec::new();
+        for (shot, image) in &shots {
+            let width = (f64::from(image.width * height) / f64::from(image.height)).round();
+            let image = qt_capture::pixels::resize(image, width as u32, height);
+            let what = format!("{} at {height}", shot.file);
+            check_marks(&what, shot, &image, &mut scores);
+            copies.push((shot.file.as_str(), size_of(&image), list_copy(&image)));
+        }
+        scores.print(&format!("resampled to {height}"));
+        assert_eq!(scores.unsure_marks > 0, height == 720, "at {height}");
+        // The mouse on a row changes no mark at any of them.
+        let copy = |file: &str| copies.iter().find(|c| c.0 == file).unwrap();
+        for (rest, hovered) in HOVERED {
+            let ((_, size, rest), (_, _, hovered)) = (copy(rest), copy(hovered));
+            assert!(PanelReader.same_list(*size, rest, hovered), "at {height}");
         }
     }
 }

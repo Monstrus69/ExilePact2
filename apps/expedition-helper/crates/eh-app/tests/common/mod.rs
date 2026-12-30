@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use eh_app::eh_core::Rewards;
 use eh_app::eh_watch::scripted::{ScriptedReader, SAMPLE_AREAS};
 use eh_app::eh_watch::{
-    Image, List, ListRead, ListReader, PanelReader, PixelLine, PixelRect, Row, Unseen,
+    Image, List, ListRead, ListReader, Looks, PanelReader, PixelLine, PixelRect, Row, Unseen,
 };
 use eh_app::ep_update::{AppSettingsView, UpdateConfig, UpdateState};
 use eh_app::watch::LOOK_EVERY;
@@ -676,12 +676,14 @@ pub fn list(rows: &[&str], (above, below): (Unseen, Unseen)) -> ListRead {
             rect: PixelRect::new(LIST.left, top, LIST.right - 10, top + 40),
             whole: true,
             text: (!text.is_empty()).then(|| text.to_string()),
+            tiles: vec![],
         }
     };
     ListRead::List(List {
         panel: PANEL,
         list: LIST,
         rows: rows.iter().enumerate().map(row).collect(),
+        looks: Looks::default(),
         odd: vec![],
         above,
         below,

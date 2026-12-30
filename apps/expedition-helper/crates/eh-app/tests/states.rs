@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use common::{feed, market, ok, prices_on, Game, Reply, HOUR, NOW};
-use eh_app::eh_watch::{List, ListRead, PixelRect, Row, Unseen};
+use eh_app::eh_watch::{List, ListRead, Looks, PixelRect, Row, Unseen};
 use eh_app::{AskError, View};
 
 const LEAGUE: &str = "Conquerors of Wraeclast";
@@ -235,6 +235,7 @@ fn list(texts: &[&str], (above, below): (Unseen, Unseen), height: i32) -> ListRe
             rect: PixelRect::new(across.0, top, across.1, top + high),
             whole: true,
             text: (!text.is_empty()).then(|| text.to_string()),
+            tiles: vec![],
         }
     };
     let rows: Vec<Row> = (0..).zip(texts).map(row).collect();
@@ -242,6 +243,7 @@ fn list(texts: &[&str], (above, below): (Unseen, Unseen), height: i32) -> ListRe
         panel,
         list: PixelRect::new(across.0, top, across.1, rows[rows.len() - 1].rect.bottom),
         rows,
+        looks: Looks::default(),
         odd: vec![],
         above,
         below,

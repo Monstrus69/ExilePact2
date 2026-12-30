@@ -7,7 +7,7 @@ mod common;
 mod shot_list;
 
 use common::{failing, feed, lock, market, ok, prices_on, Game, Reply, NOW};
-use eh_app::eh_watch::{List, ListRead, PixelRect, Row, Unseen};
+use eh_app::eh_watch::{List, ListRead, Looks, PixelRect, Row, Unseen};
 use eh_app::view::{LabelView, Labels};
 use eh_app::AskError;
 use shot_list::{shots, Shot, State};
@@ -28,8 +28,10 @@ fn list(shot: &Shot) -> ListRead {
                 rect: r.rect,
                 whole: r.whole,
                 text: r.text.clone().filter(|_| r.whole),
+                tiles: vec![],
             })
             .collect(),
+        looks: Looks::default(),
         odd: vec![],
         above: unseen(shot.hidden.0),
         below: unseen(shot.hidden.1),
@@ -132,7 +134,7 @@ fn no_label_covers_the_list_in_any_shot() {
         .into_iter()
         .filter(|s| s.state == State::Open)
         .collect();
-    assert_eq!(open.len(), 7);
+    assert_eq!(open.len(), 14);
     let (mut without_room, mut checked) = (Vec::new(), 0);
     for shot in &open {
         for scale in [100, 125] {

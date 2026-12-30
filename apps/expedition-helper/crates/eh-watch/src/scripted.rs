@@ -129,7 +129,7 @@ impl ListReader for ScriptedReader {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{List, Row, Unseen};
+    use crate::{List, Looks, Row, Unseen};
 
     const SIZE: ClientSize = ClientSize {
         width: 640,
@@ -149,6 +149,7 @@ mod tests {
             panel: PixelRect::new(0, 0, 220, 360),
             list: PixelRect::new(10, 50, 210, 350),
             rows,
+            looks: Looks::default(),
             odd: vec![],
             above: Unseen::No,
             below: Unseen::Yes,
@@ -180,6 +181,7 @@ mod tests {
             rect: PixelRect::new(10, 50, 200, 90),
             whole: true,
             text: Some("1x Swift Alloy".to_string()),
+            tiles: vec![],
         };
         script.set(|s| s.list = list(vec![row.clone()]));
         match reader.read_list(SIZE, &copy(0), ok) {

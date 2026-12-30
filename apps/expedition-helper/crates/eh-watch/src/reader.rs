@@ -45,15 +45,20 @@ impl ListReader for PanelReader {
         let lines = ocr(&only(&picture, &names))?;
         let thumb = picture.thumb();
         let (above, below) = picture.hidden(&shown, thumb);
-        let rows = shown.iter().zip(&names).map(|(row, name)| Row {
+        let tiles = picture.tiles(&shown);
+        let looks = picture.looks(&shown, &tiles);
+        let rows = shown.iter().zip(&names).zip(tiles);
+        let rows = rows.map(|((row, name), tiles)| Row {
             rect: row.rect,
             whole: row.whole.is_some(),
             text: name.and_then(|name| text_in(&lines, name, picture.area)),
+            tiles,
         });
         Ok(ListRead::List(List {
             panel: picture.layout.panel(),
             list: picture.list(&shown, thumb),
             rows: rows.collect(),
+            looks,
             odd: picture.odd(&shown),
             above,
             below,

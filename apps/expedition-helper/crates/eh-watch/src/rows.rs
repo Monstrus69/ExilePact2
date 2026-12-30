@@ -131,7 +131,7 @@ impl<'a> Picture<'a> {
 
     /// The brightness of a line from `left` to `right`, all in the client's
     /// pixels and kept inside the area.
-    fn across(&self, y: i32, left: i32, right: i32) -> &[u8] {
+    pub(crate) fn across(&self, y: i32, left: i32, right: i32) -> &[u8] {
         let area = self.area;
         let y = y.clamp(area.top, area.bottom - 1) - area.top;
         let left = left.clamp(area.left, area.right);
@@ -141,7 +141,7 @@ impl<'a> Picture<'a> {
     }
 
     /// The view's first line, and the one past its last.
-    fn view(&self) -> (i32, i32) {
+    pub(crate) fn view(&self) -> (i32, i32) {
         (self.layout.y(VIEW.0), self.layout.y(VIEW.1))
     }
 
@@ -383,6 +383,10 @@ impl<'a> Picture<'a> {
     /// the mouse is on. That row's border is wider and its paper lighter by
     /// less than [`SHADE`] (measured: 25); its runes and its text stay as they
     /// are, and so does every pixel of the others.
+    ///
+    /// The marks on the tiles are compared as marks: the gold frame tells which
+    /// rune a row passes on, and part of it is within [`SHADE`] of the paper it
+    /// covers, as the blue edge is of the red-brown one.
     pub(crate) fn same(&self, now: &Picture<'_>) -> bool {
         let near = |a: i32, b: i32, off: i32| (a - b).abs() <= off;
         let bar = match (self.thumb(), now.thumb()) {
@@ -400,6 +404,7 @@ impl<'a> Picture<'a> {
                 && near(a.rect.top, b.rect.top, border)
                 && near(a.rect.bottom, b.rect.bottom, border)
         });
+        let marked = self.tiles(&before) == now.tiles(&rows);
         // Clear of the border under the mouse on all sides; without a row, all
         // there is.
         let inside: Vec<PixelRect> = match before.is_empty() {
@@ -421,7 +426,7 @@ impl<'a> Picture<'a> {
             };
             (area.top..area.bottom).map(line).sum()
         };
-        in_place && inside.iter().map(changed).sum::<i32>() <= self.layout.len(STRAY)
+        in_place && marked && inside.iter().map(changed).sum::<i32>() <= self.layout.len(STRAY)
     }
 
     /// The box around the rows and the scrollbar.

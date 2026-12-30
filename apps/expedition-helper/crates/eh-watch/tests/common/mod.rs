@@ -23,6 +23,8 @@ pub struct RowAt {
     pub whole: bool,
     /// As transcribed; `None` where no name shows.
     pub text: Option<String>,
+    /// How many tiles a whole row has; 0 for a cut one.
+    pub runes: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -36,11 +38,24 @@ pub struct Shot {
     pub hidden: (bool, bool),
     pub rows: Vec<RowAt>,
     pub tooltip: Option<PixelRect>,
+    /// The slot, from 0, of the runes with blue corners.
+    pub fixed: Option<usize>,
+    /// The slots of the runes in a gold frame, where a row is long enough.
+    pub gold: Vec<usize>,
+}
+
+impl Shot {
+    /// Whether each tile of a row has the gold frame and the blue corners.
+    pub fn marks(&self, row: &RowAt) -> Vec<(bool, bool)> {
+        let marks = |slot| (self.gold.contains(&slot), self.fixed == Some(slot));
+        (0..row.runes).map(marks).collect()
+    }
 }
 
 /// The shots in the list's order.
 pub fn shots() -> Vec<Shot> {
     let mut shots: Vec<Shot> = Vec::new();
+    let mut runes: Vec<usize> = Vec::new();
     for line in LIST.lines().map(str::trim) {
         if line.is_empty() || line.starts_with('#') {
             continue;
@@ -69,7 +84,10 @@ pub fn shots() -> Vec<Shot> {
                 hidden: (false, false),
                 rows: Vec::new(),
                 tooltip: None,
+                fixed: None,
+                gold: Vec::new(),
             });
+            runes.clear();
             continue;
         }
         let shot = shots.last_mut().expect("a shot before its boxes");
@@ -78,7 +96,13 @@ pub fn shots() -> Vec<Shot> {
             "no" => false,
             other => panic!("tests/shots.txt: neither yes nor no: {other}"),
         };
+        // Counted from 1 in the file.
+        let slots = || (1..words.len()).map(|k| number(k) as usize - 1).collect();
         match words[0] {
+            "fixed" => shot.fixed = Some(number(1) as usize - 1),
+            "gold" => shot.gold = slots(),
+            // Top to bottom; the rows below take theirs from the end.
+            "runes" => runes = (1..words.len()).rev().map(|k| number(k) as usize).collect(),
             "panel" => shot.panel = Some(rect()),
             "list" => shot.list = Some(rect()),
             "tooltip" => shot.tooltip = Some(rect()),
@@ -91,6 +115,12 @@ pub fn shots() -> Vec<Shot> {
                     other => panic!("tests/shots.txt: neither whole nor cut: {other}"),
                 },
                 text: (words[6] != "-").then(|| words[6..].join(" ")),
+                runes: match words[5] {
+                    "whole" => runes.pop().unwrap_or_else(|| {
+                        panic!("tests/shots.txt: no count of runes for: {line}")
+                    }),
+                    _ => 0,
+                },
             }),
             other => panic!("tests/shots.txt: unknown line {other}"),
         }
