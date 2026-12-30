@@ -128,10 +128,11 @@ differ), so the app says "passes on" and no more.
 | `Rune not read` | the same | The app is not sure, and names nothing |
 
 A row that passes on two runes has a line for each, or `2 runes: see the app` where there
-is no room. Once the whole list was seen and every rune in it read, a rune that every row
-passes on is said once, in a box above the column: `Every row passes on` / `Cyclonic`; and
-if no row passes on any, there is no rune label at all. If the column has no room, it goes
-and the value labels stay.
+is no room. A row that passes on three or more, which was never seen, always says
+`3 runes: see the app`, with their number; the last list names them. Once the whole list
+was seen and every rune in it read, a rune that every row passes on is said once, in a box
+above the column: `Every row passes on` / `Cyclonic`; and if no row passes on any, there
+is no rune label at all. If the column has no room, it goes and the value labels stay.
 
 The main window's last list has all of it in full, with one reason for each rune that has
 a verdict and the line `Rune advice: player guides, read 2026-12-30.`
@@ -151,9 +152,13 @@ It is remembered while it stays open, so rows scrolled past still count, with th
 runes they pass on: scroll through it once and `Best` can stand alone. The app forgets
 them and starts over when the list closes, another window comes to the front, the
 game's window changes size, the switch moves, more than two seconds pass without a
-look that saw the list, a jump leaves fewer than two known rows in view, or a row
-passes on another rune than before. The game can open a list where it was left,
-already scrolled down: the rows above then count as not seen until you scroll up.
+look that saw the list, or a jump leaves fewer than two known rows in view. The game
+can open a list where it was left, already scrolled down: the rows above then count as
+not seen until you scroll up.
+
+No rune starts the rows over, so none moves `Best`. When a row in view passes on
+other runes than the app remembers of it, only the runes start over: the names of the
+rows out of view go until you scroll to them again.
 
 ## Platforms and prerequisites
 
@@ -328,7 +333,14 @@ itself: when the hour holds no trades for it, the prices line says so.
    one under another name, or unlike it under the same name. And the row has a gold frame
    wherever another row has one. If one of these fails, the row says `Rune not read`; if it
    is the second, the whole list does.
-4. **The verdict** is `rune-ratings.json`'s, a file written by hand from the guides.
+4. **A refused name goes, and stays away.** When a later look at the open list contradicts
+   the table, a name given before goes too, also when the list was only scrolled past that
+   place. From then on the row says `Rune not read`, wherever you scroll. If it is the list's
+   fixed runes that disagree, that holds for every row, seen or still to come. A row or a mark
+   that a look did not see takes no name away. Only two things bring names back: a look
+   that held still, showed every row the app remembers of the list, named runes and
+   contradicted nothing; or the list being forgotten ([A list that scrolls](#a-list-that-scrolls)).
+5. **The verdict** is `rune-ratings.json`'s, a file written by hand from the guides.
 
 Both tables are built into the app and dated; it asks no server for them. What was measured,
 and how often a wrong name is caught:
@@ -585,11 +597,22 @@ already exists, only its assets are replaced.
 - **A changed combination can get a wrong name.** The names are poe2db's list of 2026-12-28.
   When a patch changes a combination, the checks of
   [How a rune gets its name](#how-a-rune-gets-its-name) refuse it, unless it has as many runes
-  as before, the same fixed one, and a new rune that no other row in view speaks against.
+  as before, the same fixed one, and a new rune that no row seen in one look with it speaks
+  against. The checks compare the rows of one look: two rows that were never in view together
+  contradict nothing.
   Tried on the 14 pictures, with each wrong name in turn: 85 % were refused in all, from
   every one in one list down to 30 % in a list of three rows
   ([research](expedition-helper-research.md) § "How a rune gets its name"). The way out is a
   fresh table ([Maintenance triggers](#maintenance-triggers)).
+- **A refused name can come back** once the app has forgotten the list, for example when you
+  open it again. It then stays until a look shows the contradiction again.
+- **The last list can show a name that was refused at the very end.** It has the list as it
+  last held still. A contradiction seen in passing right before the list closed is in the log
+  alone.
+- **A panel seen half drawn.** Whether a look can meet the list before all of it is drawn was
+  not measured. If one does, tiles or marks can be missing in it, and the app refuses names for
+  that. The next looks put it right, unless you scroll before the labels came: then
+  `Rune not read` can stay until you open the list again.
 - **The rune names are poe2db's.** Whether the game uses the same ones is not established.
 - **The rune advice is opinion, and it ages.** Two of the guides are older than the game's
   version 1.0, and some verdicts rest on one guide alone. The app does not know your build
@@ -599,9 +622,11 @@ already exists, only its assets are replaced.
   were too faded to be sure of; at 900 none was. With another UI brightness or HDR the marks
   may not read either.
 - **At 1920 × 1080 the rune labels are short**, because two lines have no room beside values
-  in the larger type. `some avoid` does not say who: the last list does. The column can also
-  lie over a part of the game's words `GAME PAUSED` there, beside the first row. Clicks go
-  through.
+  in the larger type. `some avoid` does not say who: the last list does.
+- **The rune labels can lie over a part of the game's words `GAME PAUSED`**, beside the first
+  row: at 1920 × 1080 whatever the width of the value labels, and at 2560 × 1440 while they
+  are the wide ones. That is computed from where the words stand in the screenshots. Clicks
+  go through.
 - ***Get prices* and *Check now* were tried once**, with one list of two rows, in one
   league and within one hour of prices. Not tried in the game: a price request in a
   later hour or at a start, one that fails, and an automatic update check. Tests hold
@@ -704,8 +729,11 @@ already exists, only its assets are replaced.
   with a list open.
 - **New or renamed rewards**: refresh the table ([`rewards-data.md`](rewards-data.md)
   § "Refreshing it"). The sign is `Can't read this one` on a row that reads well.
-- **A patch that changes combinations or adds a rune**: refresh `rewards.json`, which renews
-  the cached page, then `py -3 -m tools.expedition_helper.runes extract`, `check` and `compare`
+- **A patch that changes combinations or adds a rune**: renew the cached page with
+  `py -3 -m tools.expedition_helper.rewards fetch --max-age 0`, since a page younger than 7
+  days is not asked for again without it. Then the rest of refreshing `rewards.json`
+  ([`rewards-data.md`](rewards-data.md) § "Refreshing it"), and
+  `py -3 -m tools.expedition_helper.runes extract`, `check` and `compare`
   ([`rewards-data.md`](rewards-data.md) § "The combinations"). The sign is `Rune not read` on
   rows that read well, with `fixed runes that disagree`, `a glyph that contradicts the name`,
   `another number of tiles than the combination has` or `no combination of this reward and

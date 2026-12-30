@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use common::{shots, RowAt, Shot, State};
 use eh_core::memory::Entry;
 use eh_core::runes::{self, RowSeen, Seen, Tile};
-use eh_core::{read_row, End, Memory, PassedOn, Rewards, Runes, Stretch, WhyUnnamed};
+use eh_core::{read_row, End, Memory, PassedOn, Rewards, Runes, Stretch, Unnamed, WhyUnnamed};
 use eh_watch::{
     measured, ClientSize, Image, List, ListRead, ListReader, Look, Mark, PanelReader, PixelRect,
     TileAt, Unseen,
@@ -553,11 +553,13 @@ fn the_long_list_is_put_together_from_its_scroll_positions() {
             read: read_row(Rewards::shipped(), r.text.as_deref().unwrap_or_default()),
             runes: None,
         };
-        firsts.push(memory.see(Stretch {
+        let read = Stretch {
             rows: whole.map(read).collect(),
             above: end(list.above),
             below: end(list.below),
-        }));
+        };
+        // The rewards alone: no row has a rune, and none is refused one.
+        firsts.push(memory.see(read, &Unnamed::default()));
     }
     assert_eq!(firsts, [0, 2, 4]);
     assert_eq!(memory.rest(), End::Reached);

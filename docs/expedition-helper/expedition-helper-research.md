@@ -97,7 +97,10 @@ labels stand beside the panel in some of them, outside of what the reader copies
   gave a jumble; no list shot tried gave the words). So its text is no test for an
   open list.
 - The game showed `GAME PAUSED` in every shot of an open list (measured, both
-  sessions).
+  sessions). Where the words stand (measured on 2026-12-30, by the colour of the
+  letters): at 1920 × 1080 (`windowed`) x 841 to 1079, y 142 to 167; at 2560 × 1440
+  x 1123 to 1437, y 189 to 222, the same in `few-rows`, `many-rows-top` and
+  `carried-one`. At 1440 the first row's middle is at y 229.
 
 ### Rows
 
@@ -400,6 +403,44 @@ contradict. As a control, the test above also gives two rows of a list each othe
 times, and not seen the 7 times that no third row could tell. So a changed combination of the
 same length, with the same fixed rune and a new rune that nothing in view speaks against, is
 named wrongly. For a maintainer the signs are the reasons of checks 1 to 3 in the log.
+
+### How long a refusal lasts
+
+The checks above look at one picture; the app remembers a list over many (`eh-core`'s
+`memory.rs`). These are the app's rules, chosen and held by tests, not something seen in
+the game:
+
+- **What counts.** A picture contradicts the table when a row has another number of tiles,
+  a glyph speaks against a name, a gold frame is missing where another row has one, or the
+  fixed tiles or their runes disagree. A row, a mark or a tile that was not seen or is
+  unsure, a reward without a combination, and a list with no row to name the fixed rune by
+  contradict nothing: a name given before stays.
+- **What goes.** A contradiction about a row takes that row's name; one about the fixed
+  tiles takes every name in the list, with the rows out of view and those seen later.
+- **Any read can refuse**, also one that was not seen twice. While a list is scrolled a view
+  is often read once, and a contradiction seen only there would be lost.
+- **It stays**, and names in later reads are not taken. Otherwise scrolling the contradicting
+  row out of view would bring the wrong name back.
+- **What lifts it**: one read that settled (seen twice), shows every row remembered, reads
+  each one that ever read, names runes, and contradicts nothing itself. A row's own refusal
+  goes only when that read names the row. A half drawn first look is put right by this, as
+  nothing is remembered yet beyond its rows.
+- **It ends with the memory of the list**: the panel closed, another window in front, two
+  seconds without a look, a jump with fewer than two rows in common, or a list that showed
+  no scrollbar at first and then does.
+- **Runes that differ are no contradiction with the table.** When a row in view passes on
+  other runes than remembered of it, all remembered names go as if not seen, and the newer ones
+  stand. Refusals stay, and so do the rows and their rewards.
+
+**Not measured:**
+
+- What this adds to the 85 % above. That share was measured on single pictures; over a
+  scrolled list more views are compared, each within itself, and two rows never in view
+  together are not compared at all.
+- Whether a look can meet a half drawn panel or list. If one does and the list is scrolled
+  before it settled, the refusal stays until the list is opened again.
+- How often a contradiction shows in the game at all. In the 14 lists there was none: every row
+  that read got its name.
 
 ### Names in the client
 

@@ -119,9 +119,8 @@ One or two lines. The tag comes first when there is one, then the row's answer.
   window changed size, *Label the combinations* was turned off or on, or no look
   saw the list for more than 2 seconds. It does so too when a read does not
   continue what is remembered as a scroll would, with two known rows at least still
-  in view, or when a row that is remembered passes on another rune than before. Rows
-  read before then no longer count, so `Best` can fall back to `Highest known` until the
-  list is scrolled through again.
+  in view. Rows read before then no longer count, so `Best` can fall back to
+  `Highest known` until the list is scrolled through again.
 - **Equal means equal as written.** The row with the highest value leads; every
   row whose label would show the same amount shares its tag. Two labels reading
   `1.25 Divine` with `Best` on one of them would look like a mistake, and the
@@ -334,6 +333,10 @@ it is the next Remnant or all later ones is not established. It is read before a
 choice, second to the value: first which row is worth the most, then what comes with
 it.
 
+**What the gold frame means**, that the rune in it goes on to later monsters, is the
+owner's word and the guides'. It was not measured: the app sees the frame and nothing of
+what follows from it ([research](expedition-helper-research.md) § "The marks on the runes").
+
 **What it says.** The words are fixed, so a rune says the same everywhere. The *full
 words* take a line for the name and one for the verdict, the *short words* one line for
 both:
@@ -357,7 +360,12 @@ if one element`, `avoid if cursing`, `avoid if culling`. And what else a row can
 | passes on three or more (never seen) | `3 runes: see the app`, with their number | primary |
 | has no gold frame, unless the whole list is known to have none (below) | `Passes on none` | secondary |
 | passes on nothing but the rune in the box above the column, while another row passes on more | `No other rune` | secondary |
-| a mark, a name or the row itself did not read, or a check failed | `Rune not read` | secondary |
+| a mark, a name or the row itself did not read, or a check failed, in this look or in an earlier one of the open list | `Rune not read` | secondary |
+
+**A name can go again.** When a later look contradicts the table, a name that stood on a
+label goes: the row says `Rune not read` from then on, wherever the list is scrolled, and
+so does every row when it is the list's fixed runes that disagree. How long, and what
+lifts it: [`README.md`](README.md) § "How a rune gets its name".
 
 **What speaks for every row waits for every row.** Three things do: the box `Every row
 passes on`, the words `No other rune`, and a rune column left out because no row passes
@@ -370,10 +378,12 @@ the others:
 - A row without a gold frame says `Passes on none`, also while no row read so far has one.
 
 When the last row is read, the words change in place. In a list with `Verisium Pile` they
-never do. One row is not enough to know a rune for all of them: in the pictures so far the
-marks stood in the same slots in every row that was long enough, but whether the game
-keeps to that in rows out of view is not established. Nor do many rows without a gold frame
-speak for the rest: in one picture ten rows had none, and the eleventh had one. What this
+never do. One row is not enough to know a rune for all of them: in the 14 lists measured
+([research](expedition-helper-research.md) § "The marks on the runes") the marks stood in
+the same slots in every row that was long enough, but whether the game keeps to that in
+rows out of view is not established. Nor do many rows without a gold frame speak for the
+rest: in one of the 14, the screenshot `gems-bottom`, ten rows had none, and the eleventh had
+one. What this
 costs: where two lines have no room (below), a row that passes on the shared rune and one
 more says `2 runes: see the app` until the list was seen whole.
 
@@ -463,11 +473,16 @@ They are kept as they are. The guide has the others
 - **A Remnant's own rune bar.** The game draws it beside the panel, so a label
   can lie over a part of it, and with two columns over more of it. Clicks go through
   the label.
-- **The game's words `GAME PAUSED`.** At 1920 × 1080 they start near x 840, beside
-  the first row. The rune column ends there at about x 860 beside the narrow value
-  labels and 944 beside the wide ones (computed), so the first row's rune label, or the
-  box above it, can lie over a part of them. At 2560 × 1440 the column ends at 1058 or
-  1142.
+- **The game's words `GAME PAUSED`.** They stand beside the first row, whose rune label,
+  or the box above it, can lie over a part of them. Where the words are was measured on
+  the screenshots, by the colour of their letters
+  ([research](expedition-helper-research.md) § "The panel"); where the column ends is
+  computed:
+
+  | Client | The words, x | y | The column ends beside narrow value labels | Beside wide ones |
+  |---|---|---|---|---|
+  | 1920 × 1080 | 841 to 1079 | 142 to 167 | 860: over their first 19 px | 944: over 103 px |
+  | 2560 × 1440 | 1123 to 1437 | 189 to 222 | 1058: clear of them | 1142: over 19 px |
 - **`some avoid` does not say who.** Where only the short words have room, the build is
   named in the last list alone.
 
@@ -928,6 +943,7 @@ Open:
 | Whether one answer of the feed lists everything that traded in its hour | no words here: a reward or a league missing from the answer is said to be missing from the data (§ "Why a row has no price") | not planned; [`rewards-data.md`](rewards-data.md) § "Not established" |
 | How the labels that the shots do not hold look over the game: `Best` alone, the two for a tie, `few trades`, `No price yet`, and the notes for a request that is out or failed. `Best` alone was up in Live 3 and not photographed; for the look of all of them there are only the previews and the page tests | nothing but their look; they share the form of the ones seen | not planned |
 | How the rune labels look over the game: whether the second column is read as belonging to its row, whether `take it` beside one row and `Best` beside another confuse, how much of the rune bar and of `GAME PAUSED` it covers | the column's look and place; so far a mock ([review](design/review-runes.md)) and the built pages, in a browser | the first session with the rune labels |
+| Whether a look can meet a half drawn panel, with rows and not yet all of their tiles, marks or scrollbar | how often a name is refused without cause. The next looks put it right, unless the list is scrolled before the labels came: then `Rune not read` stays until it is opened again | not planned; a known limit until seen |
 | Whether the game calls a rune what the app calls it. The names are poe2db's (a reading of its page) | every rune's name on a label and in the last list | the same session, for the runes the game names there |
 | How far a rune is passed on: to the next Remnant or to all later ones. The guides differ | nothing: the words are "passes on" | not planned |
 | An update installed by the running app. None of the family's apps has run one from a real release ([`app-updates.md`](../app-updates.md)) | the lines from `verifying` on, and the restart; `ep-update`'s tests hold the steps | the second release of the app |

@@ -15,8 +15,8 @@ pub mod row;
 pub mod runes;
 pub mod worth;
 
-pub use memory::{End, Memory, Stretch};
+pub use memory::{End, Memory, Stretch, Unnamed};
 pub use rewards::{Kind, Reward, Rewards};
 pub use row::{read_or_why, read_row, RowRead, WhyUnread};
-pub use runes::{Carried, PassedOn, Rune, Runes, Verdict, WhyUnnamed};
+pub use runes::{Carried, Contradicts, PassedOn, Rune, Runes, Verdict, WhyUnnamed};
 pub use worth::{amount_words, Mark, Ranking, Worth};

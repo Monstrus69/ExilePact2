@@ -18,6 +18,11 @@
 //! 4. the row has a gold frame in every slot where another row has one, as far
 //!    as its tiles go.
 //!
+//! A failed check is a reason ([`WhyUnnamed`]), and some reasons say more than
+//! that nothing is known: the picture contradicts the table
+//! ([`WhyUnnamed::contradicts`]). Such a one outlasts its read: the memory of the
+//! list ([`crate::memory`]) says how long.
+//!
 //! **What that does not catch**: a changed combination of the same length and
 //! with the same fixed rune, whose new carried rune no other row shows.
 //!
@@ -134,7 +139,36 @@ pub enum WhyUnnamed {
     CarriedMissing,
 }
 
+/// What a picture that contradicts the table speaks against.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Contradicts {
+    /// The names of one row.
+    Row,
+    /// Every name in the list: the second check is of all its rows together.
+    List,
+}
+
 impl WhyUnnamed {
+    /// What the picture contradicts the table about; `None` when a part of it
+    /// was not seen, or the table has nothing to compare it with.
+    pub fn contradicts(self) -> Option<Contradicts> {
+        // No arm for the rest: a new reason has to say which it is.
+        match self {
+            WhyUnnamed::TileCount | WhyUnnamed::Glyph | WhyUnnamed::CarriedMissing => {
+                Some(Contradicts::Row)
+            }
+            WhyUnnamed::FixedNotOne | WhyUnnamed::FixedSlots | WhyUnnamed::FixedRunes => {
+                Some(Contradicts::List)
+            }
+            WhyUnnamed::RowUnread
+            | WhyUnnamed::NoTiles
+            | WhyUnnamed::NoCombination
+            | WhyUnnamed::CarriedUnsure
+            | WhyUnnamed::FixedUnsure
+            | WhyUnnamed::NoRowFits => None,
+        }
+    }
+
     /// The app's own words for it.
     pub fn words(self) -> &'static str {
         match self {
@@ -831,6 +865,36 @@ mod tests {
             row.1 = row.1.replace('*', "");
         }
         assert_eq!(all_said(&list), names(&["", "", ""]));
+    }
+
+    #[test]
+    fn each_reason_says_whether_the_picture_contradicts_the_table() {
+        for (why, about) in [
+            (WhyUnnamed::TileCount, Some(Contradicts::Row)),
+            (WhyUnnamed::Glyph, Some(Contradicts::Row)),
+            (WhyUnnamed::CarriedMissing, Some(Contradicts::Row)),
+            (WhyUnnamed::FixedNotOne, Some(Contradicts::List)),
+            (WhyUnnamed::FixedSlots, Some(Contradicts::List)),
+            (WhyUnnamed::FixedRunes, Some(Contradicts::List)),
+            (WhyUnnamed::RowUnread, None),
+            (WhyUnnamed::NoTiles, None),
+            (WhyUnnamed::NoCombination, None),
+            (WhyUnnamed::CarriedUnsure, None),
+            (WhyUnnamed::FixedUnsure, None),
+            (WhyUnnamed::NoRowFits, None),
+        ] {
+            assert_eq!(why.contradicts(), about, "{why:?}");
+        }
+
+        // A row can hide what the list as a whole contradicts: it gives its own
+        // reason first, and only the fixed rune's answer has the other.
+        let mut list = capture_43();
+        for row in &mut list {
+            row.1 = row.1.replace('*', "*?");
+        }
+        list.push(("2x Regal Orb", "Cyclonic Celestial*?~".to_string()));
+        assert_eq!(all_said(&list), vec![Err(WhyUnnamed::CarriedUnsure); 4]);
+        assert_eq!(fixed_name(&list), Err(WhyUnnamed::FixedRunes));
     }
 
     #[test]

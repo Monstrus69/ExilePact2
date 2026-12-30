@@ -36,7 +36,9 @@
 //!
 //! **The memory** of a list that scrolls ([`eh_core::memory`]) takes in every
 //! read, settled or not, so that rows scrolled past count, and with each row the
-//! runes it passes on ([`passed_on`]). What a read says of
+//! runes it passes on ([`passed_on`]) or why they have no name, which can take
+//! away the names of earlier reads. It is told, too, which read settled
+//! ([`Watch::settle`]), as only such a one can give them back. What a read says of
 //! the list's ends holds until a later one says otherwise. It is lost with the
 //! list, and when [`NO_LOOK_FOR`] passed without a look that saw it: the list
 //! may have been closed and another one opened meanwhile.
@@ -54,7 +56,8 @@ use std::time::Duration;
 use eh_core::memory::Entry;
 use eh_core::runes::{RowSeen, Seen, Tile, TileAt};
 use eh_core::{
-    read_or_why, Carried, End, Memory, Rewards, RowRead, Runes, Stretch, WhyUnnamed, WhyUnread,
+    read_or_why, End, Memory, PassedOn, Rewards, RowRead, Runes, Stretch, Unnamed, WhyUnnamed,
+    WhyUnread,
 };
 use eh_watch::{
     Areas, BackendError, ClientSize, Image, List, ListRead, ListReader, Look, Mark, OddRow,
@@ -126,9 +129,12 @@ struct Read {
     boxes: Vec<PixelRect>,
     /// What they give and pass on, row for row.
     rows: Stretch<'static>,
-    /// Why each of them did not read, or its runes got no name. For the log
-    /// alone: another reason makes no other read ([`Read::like`]).
+    /// Why each of them did not read, or its runes got no name. For the log and
+    /// the memory: another reason makes no other read ([`Read::like`]).
     whys: Vec<Whys>,
+    /// Why the list's fixed rune has no name, when it has none. For the memory
+    /// alone.
+    fixed_unnamed: Option<WhyUnnamed>,
     /// How many of them gave any text.
     with_text: usize,
     /// Rows that neither the view's edge cuts nor a known height fits. For the
@@ -158,7 +164,7 @@ impl Read {
         // among them.
         let reads: Vec<_> = list.rows.iter().map(read).collect();
         let runes = passed_on(&list, &reads);
-        let rows = || reads.iter().zip(&runes).skip(first).take(whole.len());
+        let rows = || reads.iter().zip(&runes.rows).skip(first).take(whole.len());
         Some(Read {
             panel: list.panel,
             list: list.list,
@@ -171,6 +177,7 @@ impl Read {
                     unnamed: runes.as_ref().err().copied(),
                 })
                 .collect(),
+            fixed_unnamed: runes.fixed.err(),
             rows: Stretch {
                 rows: rows()
                     .map(|(read, runes)| Entry {
@@ -182,6 +189,14 @@ impl Read {
                 below: end(first + whole.len() < list.rows.len(), list.below),
             },
         })
+    }
+
+    /// Why the memory gets no names from it, where it has none.
+    fn unnamed(&self) -> Unnamed {
+        Unnamed {
+            rows: self.whys.iter().map(|whys| whys.unnamed).collect(),
+            list: self.fixed_unnamed,
+        }
     }
 
     /// Whether the two show the same rows in the same places, passing on the
@@ -204,13 +219,10 @@ impl Read {
     }
 }
 
-/// The runes each row of a list passes on, or why they have no name: the
-/// reader's marks, given to the rules of [`eh_core::runes`]. `reads`: what each
-/// of its rows gives.
-fn passed_on(
-    list: &List,
-    reads: &[Result<RowRead<'static>, WhyUnread>],
-) -> Vec<Result<Vec<Carried<'static>>, WhyUnnamed>> {
+/// The runes each row of a list passes on, and its fixed one, or why they have no
+/// name: the reader's marks, given to the rules of [`eh_core::runes`]. `reads`:
+/// what each of its rows gives.
+fn passed_on(list: &List, reads: &[Result<RowRead<'static>, WhyUnread>]) -> PassedOn<'static> {
     let seen = |mark: Mark| match mark {
         Mark::Yes => Seen::Yes,
         Mark::No => Seen::No,
@@ -234,7 +246,7 @@ fn passed_on(
         Look::Different => Some(false),
         Look::Unsure => None,
     };
-    Runes::shipped().passed_on(&rows, alike).rows
+    Runes::shipped().passed_on(&rows, alike)
 }
 
 /// The list that is open.
@@ -553,7 +565,7 @@ impl Watch {
                     false => match self.read(app, size, copy) {
                         Held::Nothing(copy) => copy,
                         Held::Rows(copy, read) => {
-                            let first = self.memory.see(read.rows.clone());
+                            let first = self.memory.see(read.rows.clone(), &read.unnamed());
                             self.open = Some(Open {
                                 copy,
                                 read: *read,
@@ -613,7 +625,7 @@ impl Watch {
                 let since = open.unsettled.unwrap_or(now);
                 let open = Open {
                     copy,
-                    first: self.memory.see(read.rows.clone()),
+                    first: self.memory.see(read.rows.clone(), &read.unnamed()),
                     read: *read,
                     seen: now,
                     unsettled: Some(since),
@@ -647,6 +659,8 @@ impl Watch {
         if open.unsettled.take().is_some() {
             let rows = open.read.boxes.len();
             self.misread = (open.read.with_text == 0).then_some(Status::NoTextRead { rows });
+            self.memory
+                .settled(open.first, &open.read.rows, &open.read.unnamed());
             self.list = Some(self.memory.clone());
         }
         self.open = Some(open);
@@ -743,7 +757,9 @@ impl Watch {
         self.memory.forget();
         self.odd_logged.clear();
         if let Some(open) = &mut self.open {
-            open.first = self.memory.see(open.read.rows.clone());
+            open.first = self
+                .memory
+                .see(open.read.rows.clone(), &open.read.unnamed());
             open.unsettled = Some(now);
         }
     }

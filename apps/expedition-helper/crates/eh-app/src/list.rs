@@ -99,6 +99,7 @@ impl RunesSaid {
 
 /// See the module.
 pub(crate) struct Judged<'a> {
+    memory: &'a Memory<'static>,
     rows: &'a [Entry<'static>],
     worths: Vec<Worth>,
     ranking: Ranking,
@@ -122,6 +123,7 @@ impl<'a> Judged<'a> {
         let worth = |row: &Entry<'_>| Worth::of(row.read.as_ref(), table);
         let worths: Vec<Worth> = rows.iter().map(worth).collect();
         Judged {
+            memory,
             rows,
             ranking: Ranking::of(&worths, memory.rest()),
             worths,
@@ -285,7 +287,9 @@ impl<'a> Judged<'a> {
     }
 
     /// The runes a row passes on, for the log: their names, or why there is
-    /// none. All of them, also one that every row has.
+    /// none. All of them, also one that every row has. `unnamed` is the last
+    /// read's reason; a refusal that is remembered goes before it, since that
+    /// one keeps the names away.
     fn runes_logged(&self, k: usize, unnamed: Option<WhyUnnamed>) -> String {
         let name = |c: &Carried<'_>| match c.fixed {
             true => format!("{} (fixed)", c.rune.name),
@@ -298,8 +302,9 @@ impl<'a> Judged<'a> {
                 format!("passes on {}", names.join(" and "))
             }
             None => {
-                // The last read has a reason for each one that no read named.
-                let why = unnamed.unwrap_or(WhyUnnamed::RowUnread);
+                // The last read has a reason for each one that is not refused.
+                let why = self.memory.refused(k).or(unnamed);
+                let why = why.unwrap_or(WhyUnnamed::RowUnread);
                 format!("runes not named: {}", why.words())
             }
         }
