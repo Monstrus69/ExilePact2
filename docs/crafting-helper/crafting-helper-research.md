@@ -1410,7 +1410,8 @@ what the app's labels, and the hover that follows a reveal, did in the game (§
 "Live 2: the reveal labels in the game" and the two sections after it); last,
 **computed** from the app's data and not measured in the game, which tiers the
 options have when nobody says which item they are for (§ "The tier without the
-item"). The facts alone are in
+item"), and what the labels that rest on it did in the game (§ "Live 5: tiers
+without a craft"). The facts alone are in
 [`docs/RUNTIME_DATA_MODELS.md`](../RUNTIME_DATA_MODELS.md) § "Reveal window
 (Well of Souls)".
 
@@ -1935,7 +1936,8 @@ the game.
 *Show tiers without a craft* (1.0.9) gives each option its tier with no item
 grabbed. **The rule and every figure here are computed from the shipped data
 (`data/classes/`, the game's 1.0.1), not measured in the game**; the last
-table says which of it was also run on the owner's screenshots.
+table says which of it was also run on the owner's screenshots. What a session
+in the game showed of it is the next section, "Live 5".
 
 **The rule** (`ch-watch`'s `without_item.rs`). The window names no class,
 base, level or side (measured, above). It shows the item's picture, which the
@@ -2017,6 +2019,81 @@ options, at other tiers of fewer. Its labels read `T1 of 1`, `T2 or T3` and
 `T7 or T8`.
 
 **Not established**: that a reveal's options are always of one side,
-whether the data holds every modifier a reveal can offer,
-how often two tiers are left in play, and what the looks cost while no craft
-runs. None of this has run in the game yet.
+whether the data holds every modifier a reveal can offer, and
+how often two tiers are left in play (one option of the six in Live 5).
+
+### Live 5: tiers without a craft
+
+Measured 2026-12-30, 11:48-12:12Z (times UTC), with the workorder's Live
+procedure 1 (capture
+`.claude/workorders/crafting-helper-idle-desecration-tiers-live-1.md`; neither
+it nor its screenshots are in the repository). The build was the release exe of
+version 1.0.9 (SHA-256 `35137044…40c505`), built after the last change to the
+app, commit `2debddf`, with a store folder of its own. The app sent the game
+nothing: the owner grabbed, revealed, chose and confirmed by hand. The switch
+was turned in the app's own window by the agent that ran the session, who also
+read the labels' words off the owner's two screenshots.
+
+Two items, a pair of gloves and a helmet, each with a hidden desecrated prefix,
+with the game at 2560 x 1440. No craft was started. The gloves were grabbed
+once, for the control; the helmet never was.
+
+The checks, each against the capture's `## Checks`:
+
+- **build**: pass. The `start:` line said 1.0.9, and the watch was `idle (not
+  guiding)`.
+- **control**: pass. `grab from the shortcut: 21 lines`, a path known to work
+  since 1.0.
+- **off-reads-nothing**: pass. With the switch off and, by the owner's word, the
+  gloves' options open, the log had the grab and no look for the window. In the
+  second the switch went on it had the window and the three options: the control
+  that shows the switch had kept it quiet.
+- **tiers-shown**: pass. The gloves' options logged as `reveal: options T6/7,
+  T1/6, T4/9 or T5/10`, and the labels said `T6 of 7`, `T1 of 6` and `T4 or T5`,
+  one for each option, right of the panel, none over a text.
+- **no-advice**: pass. No label had a word beside its tier, and the log had no
+  pick, no tie and no `no pick` line.
+- **switch-off-hides**: pass. `reveal: badges hidden (off)` in the same second as
+  the switch, then no `reveal:` line for the 11 seconds it stayed off. Switched
+  on again with the options still open, the labels were back about a second later.
+- **hides-after**: pass. `reveal: window gone` and `reveal: badges hidden (window
+  gone)`, in the same second.
+- **tier-matches-copy**: pass. The option taken on the gloves was labelled `T1 of
+  6`, and the item's copy then said `(Tier: 1)`.
+- **second-item**: pass. The helmet's options logged as `T1/10, T5/9, T7/7`, with
+  the labels `T1 of 10`, `T5 of 9` and `T7 of 7`. The first was taken, and the
+  copy said `(Tier: 1)`.
+- **idle-cost**: pass, next.
+- **stop-clean**: pass. `stop`, the process gone within 4 seconds, and no error
+  line in the whole log.
+
+**What the looks cost**, from the `watch: minute:` lines, on one machine:
+
+| Minute ending | The reveal window | Copies, each a look | Found it | OCR reads | Busy |
+|---|---|---|---|---|---|
+| 12:06:34Z | open; the game not in front for 8 s | 91 | 91 | 53 | 5,550 ms |
+| 12:07:54Z | open | 105 | 105 | 60 | 6,197 ms |
+| 12:08:54Z | open, then closed | 73 | 39 | 24 | 4,155 ms |
+| 12:09:55Z | closed | 54 | 0 | 0 | 3,399 ms |
+| 12:10:55Z | closed | 55 | 0 | 0 | 3,252 ms |
+| 12:11:55Z | closed, then open; the game not in front for 3 s | 64 | 27 | 23 | 3,878 ms |
+
+So a minute without the window came to about 3.3 s busy, some 60 ms a look, and
+no OCR; a minute with it open to about what Live 2 counted while guiding. The
+owner had been asked to use the stash, the inventory and a vendor in the two
+closed minutes; which of them were open is not recorded. In 108 of those 109
+looks the search ended at `no panel sides`, in one at `no panel top`: none took
+anything for the window. A line of 17 copies, written when the switch went
+off, is left out.
+
+**The window was lost for a moment** twice on the helmet, as in Live 2: once
+before its labels, and once with them up, when they went and were back about two
+seconds later. Why is not established.
+
+**What this does not show.** Both options taken had a label with one tier, and
+both were tier 1. The one label with two, of the six, was on an option not taken,
+so whether its true tier was one of the two is not known. The copy names no
+number of tiers, so it does not check the `of 6` and the `of 10`. Not observed: an
+option it could not read, a set that fits no one item, labels with no room, any
+item but gloves and a helmet, another size of the game's window, a reroll, and
+any number of options other than three.

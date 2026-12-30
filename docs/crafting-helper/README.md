@@ -3425,7 +3425,12 @@ release already exists, only its assets are replaced.
   gives no time per copy, so placing those 2 before the switch is an
   inference, not a measurement (the research note's § "Live 1",
   watch-off). A slower machine has not been measured.
-  **What the looks without a craft cost is not measured yet** (since 1.0.9).
+  **What the looks without a craft cost** (since 1.0.9) was measured in one
+  session, on one machine at 2560 x 1440
+  ([Live 5](crafting-helper-research.md#live-5-tiers-without-a-craft)). With
+  the reveal closed, a minute held 54 and 55 copies at 3.4 and 3.3 s busy, about
+  60 ms for a copy and its search, and no OCR read. With it open the whole
+  minute, 105 copies, 60 OCR reads and 6.2 s.
   With *Show tiers without a craft* on, the app copies the game's window and
   searches the copy for the reveal window for as long as the game is in front
   and no craft is guided: once a second, so about 60 copies a minute at most,
@@ -3650,11 +3655,16 @@ release already exists, only its assets are replaced.
     long for its row, and any other number of options than three.
   - The best option is as good as the route's chance and cost behind it, with
     all their limits below.
-- **Tiers without a craft** (since 1.0.9). **They have not been tried in the
-  game yet.** The rule was run on the owner's screenshots of four reveals and
-  over the app's own data; when the app looks and what it shows, on a made-up
-  screen. What the bullet above says of the sizes measured, of a reroll and of
-  a number of options other than three holds here too.
+- **Tiers without a craft** (since 1.0.9). **They have been tried in
+  one session in the game**
+  ([Live 5](crafting-helper-research.md#live-5-tiers-without-a-craft),
+  2026-12-30): two reveals, gloves and a helmet, at 2560 x 1440. Every option got
+  its label, and the two options taken had the tier the item's copy then gave,
+  tier 1 both times. The rule was also run on the owner's screenshots of four
+  reveals and over the app's own data; what a craft that starts or ends with the
+  window open does to the labels, on a made-up screen alone. What the bullet
+  above says of the sizes measured, of a reroll and of a number of options other
+  than three holds here too.
   - **When two tiers fit, the label names both**, and you decide. The options
     do not say which item they are for, and the same value can be one tier on
     a belt and another on boots. The app never picks the likelier one, and an
@@ -3663,7 +3673,9 @@ release already exists, only its assets are replaced.
     and about nine in ten when one of the three comes only from a desecration.
     That is computed, not seen in the game: how often you meet two tiers is
     not known ([research
-    note](crafting-helper-research.md#the-tier-without-the-item)).
+    note](crafting-helper-research.md#the-tier-without-the-item)). In the session
+    one label of six named two, on an option that was not taken, so no such label
+    has been checked against an item's copy.
   - **A tier is as good as the app's data.** The true tier is among those
     named as long as the data holds every modifier and tier your item's reveal
     can offer, and that is not established. Where it lacks one that another
@@ -3682,8 +3694,10 @@ release already exists, only its assets are replaced.
     is no room for them, when no option could be read, or when those read fit
     no one item, only `diag.log` has the reason (`reveal: badges hidden (no
     room)`, `reveal: no tiers (…)`).
-  - What it costs your computer is not measured yet (*The watch's cost while
-    guiding*, above).
+  - **The labels can go for a moment and come back.** The app lost the open
+    window once in that session with the labels up, and they were back about two
+    seconds later. Why is not established.
+  - What it costs your computer: *The watch's cost while guiding*, above.
 - **The overlay does not hide under the game's panels**, has no drag or
   edit mode and no scale setting: its place is one of the six in Settings,
   and its size is fixed.
@@ -4327,9 +4341,9 @@ release already exists, only its assets are replaced.
 - **Antivirus and SmartScreen behaviour is not established.** The exe has
   no Authenticode signature, and how an antivirus treats an exe that
   downloads and renames its own file was not measured.
-- **The built exe has run with the game in four sessions**: Live 1 with 0.1.0, and
-  Live 2 to 4 with builds of 1.0.8, for the reveal labels and the hover (both
-  above). 1.0.9's tiers without a craft have not run with it yet. 0.1.0 is
+- **The built exe has run with the game in five sessions**: Live 1 with 0.1.0,
+  Live 2 to 4 with builds of 1.0.8, for the reveal labels and the hover, and
+  Live 5 with 1.0.9, for the tiers without a craft (all above). 0.1.0 is
   proven by tests
   with fakes (a fake shell for the clipboard, the hotkey, the browser and
   the overlay, a fake screen backend, a fake transport and loopback
@@ -4850,12 +4864,14 @@ a craft. Open the reveal, and each option says its tier.
   switch off it looks at nothing without a craft, as before.
 - **A craft you started comes first**, also when it is done or stuck. End it
   to see the tiers of another item.
-- **Not certain.** This was not tried in the game yet, only on screenshots and
-  made-up windows. The tiers come from the helper's own list of modifiers: if
-  that lacks one your item can get, a label can be wrong. After the reveal,
-  the item's copy (`Ctrl+Alt+C`) shows the true tier; if a label said
-  something else, please report it. How much work the extra looking is for
-  your computer is not measured.
+- **Not certain.** This was tried in the game on two items, gloves and a helmet,
+  and both times the tier on the label was the one the item then had. The
+  tiers come from the helper's own list of modifiers: if that lacks one your
+  item can get, a label can be wrong. After the reveal, the item's copy
+  (`Ctrl+Alt+C`) shows the true tier; if a label said something else, please
+  report it. On the one computer it was measured on, the extra looking took
+  about 3 seconds of work in a minute with the reveal closed, and about 6 with
+  it open.
 - **No labels at all** show for waystones, which the list does not hold, when
   no option can be read, when those read fit no one item, or when there is no
   room beside or on the options.
