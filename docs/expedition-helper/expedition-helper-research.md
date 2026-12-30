@@ -35,6 +35,11 @@ gold and blue on one tile, and two gold frames in a row. The tests read them sin
 have 14 shots of an open list, with 108 whole rows, and the Tome with 6. The app's own
 labels stand beside the panel in some of them, outside of what the reader copies.
 
+One more of 2026-12-30, 2560x1440, is in the subfolder `later`, as `uncut-gem.png`: a list of
+five rows with an `Uncut Skill Gem` that has no quantity. It is not in `shots.txt` and in none
+of the figures below; the test `the_row_without_a_quantity_reads_in_the_session_shot` has its
+rows, their marks and their runes.
+
 ### How it was read, and how to repeat it
 
 - **The figures** come from the PNGs' pixels, read by a throwaway script. An
@@ -362,9 +367,10 @@ names are a **static reading** of poe2db; that the game calls a glyph so is not 
   reward and quantity. A row worded without a quantity names its combination when its
   reward has just one.
 - **The table fits the pictures** (measured, `the_table_agrees_with_every_glyph_in_the_shots`):
-  106 of the 108 whole rows read, and their 107 gold tiles got a name. The other two are
-  `Verisium Pile`. In each picture two tiles with one name look alike and two with different
-  names do not, over 494 tiles and 33 of the 34 names. The 34th, `Bait`, is in one combination
+  all 108 whole rows read, and their 109 gold tiles got a name. Until the app read
+  rewards without a price id from their name alone, two rows of `Verisium Pile` were left out.
+  In each picture two tiles with one name look alike and two with different
+  names do not, over 500 tiles and 33 of the 34 names. The 34th, `Bait`, is in one combination
   alone, that of `Krillson's Bay Key`, which was not photographed.
 - **How alike** (the same test run, inner part of a tile, grey, best of shifts by one pixel):
   pairs that count as alike correlate at 0.817 or more within one picture, and the others at
@@ -384,7 +390,8 @@ which needs a stored picture (`eh-core`'s `runes.rs`):
 
 **What that catches** (measured 2026-12-30, a throwaway program over the reader, the app's
 table and its rules). In the table one carried rune at a time was given each of the 33 wrong
-names, and the row was read again:
+names, and the row was read again. That was before `Verisium Pile` read, so the figures leave
+out its row in `carried-two` and in `gems-bottom`; they were not measured again:
 
 | List | Rows that read | Refused |
 |---|---|---|
@@ -402,8 +409,8 @@ names, and the row was read again:
 
 The rest got the wrong name: **the checks see a contradiction, and a rune that no other tile of
 the list shows contradicts nothing.** The fewer tiles a list has, the less there is to
-contradict. As a control, the test above also gives two rows of a list each other's names: seen 142
-times, and not seen the 7 times that no third row could tell. So a changed combination of the
+contradict. As a control, the test above also gives two rows of a list each other's names: seen 156
+times, and not seen the 6 times that no third row could tell. So a changed combination of the
 same length, with the same fixed rune and a new rune that nothing in view speaks against, is
 named wrongly. For a maintainer the signs are the reasons of checks 1 to 3 in the log.
 
@@ -456,7 +463,9 @@ notice) are not used by the reader and are not copied here. A row's reward follo
 one of four templates: `{0}x {1}`, `Skill: {0}`, `Support: {0}`,
 `Skill Level {0}: {1}`. All four were seen on screen (measured; the last three in
 Live 2, with the level 20). `Verisium Pile` stands there as its name alone, without
-a quantity (measured, Live 2).
+a quantity (measured, Live 2). So does `Uncut Skill Gem` (measured on 2026-12-30, one
+screenshot), while `1x Uncut Skill Gem (Level 19)` in the same list has one. The two other
+uncut gems without a level were not seen.
 
 ### Not established
 
@@ -546,7 +555,8 @@ The game's settings file was neither backed up nor touched, at the owner's wish.
 
 - **Rows that did not read**: `Verisium Pile`, at all three sizes. Windows' OCR reads
   the name right in the screenshot (measured); the game shows it without a quantity,
-  and the app leaves a counted reward without one unread (`eh-core`'s `row.rs`). Three
+  and that version read no item without one. Since version 1.0.1 a reward without a price id
+  reads from its name alone (`eh-core`'s `row.rs`). Three
   rows in two other lists did not read either: one in a list of nine, at both
   openings the log has, and two in a list of four, at all three. They were not
   photographed, so what they said is not known, nor whether the OCR misread them or

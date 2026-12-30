@@ -666,7 +666,6 @@ mod tests {
         // One long row with the gold frame, and shorter ones that end before it.
         let mut few = names(&["", "Time", "", "", "", "", "", "", "", "", "", ""]);
         few[0] = Err(WhyUnnamed::NoTiles);
-        few[2] = Err(WhyUnnamed::RowUnread);
         assert_eq!(all_said(&capture_35()), few);
         assert_eq!(fixed_name(&capture_35()), Ok("Sky"));
 
@@ -689,16 +688,21 @@ mod tests {
             "Cyclonic~ Tempest",
             "Cyclonic~ Prismatic",
             "Cyclonic~ Volcanic",
-            "",
+            "Cyclonic~ Sky",
             "Cyclonic~ Prismatic",
             "Cyclonic~ Lightning",
             "Cyclonic~ Earth",
             "Cyclonic~ Cold",
             "",
         ]);
-        two[6] = Err(WhyUnnamed::RowUnread);
         two[11] = Err(WhyUnnamed::NoTiles);
         assert_eq!(all_said(&capture_44()), two);
+        // The same row with a letter misread: it does not read, and that takes
+        // no name from the others.
+        let mut list = capture_44();
+        list[6].0 = "Verisium Pilc";
+        two[6] = Err(WhyUnnamed::RowUnread);
+        assert_eq!(all_said(&list), two);
         assert_eq!(fixed_name(&capture_44()), Ok("Cyclonic"));
     }
 

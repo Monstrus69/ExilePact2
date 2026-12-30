@@ -174,6 +174,64 @@ fn a_rune_that_did_not_read_says_so() {
     assert_eq!((runes.every_row, runes.reasons), (None, vec![]));
 }
 
+/// The list of five in which the owner found it on 2026-12-30: the last row
+/// has no quantity in the game. Its place in the log has the reward and the
+/// rune, and no row did not read.
+#[test]
+fn an_uncut_gem_without_a_quantity_names_its_rune() {
+    let list = [
+        (
+            "3x Greater Orb of Transmutation",
+            "Volcanic Fire*~ Cold* Adaptive Bond",
+        ),
+        (
+            "1x Uncut Skill Gem (Level 19)",
+            "Momentum Fire*~ Electrocuting* Cold Prismatic",
+        ),
+        ("1x Ward Rune", "Volcanic Fire*~"),
+        ("1x Mind Rune", "Volcanic Fire*~"),
+        ("Uncut Skill Gem", "Momentum Fire*~"),
+    ];
+    // While rows may be missing, each row names the rune they share.
+    let mut game = Game::new();
+    game.settle_on_runes(&list, MORE_BELOW);
+    assert_eq!(
+        game.rune_labels(),
+        [
+            "Fire / Cold",
+            "Fire / Electrocuting",
+            "Fire",
+            "Fire",
+            "Fire"
+        ]
+    );
+    let labels = game.labels();
+    let last = labels.iter().rfind(|l| l.starts_with("No price"));
+    assert_eq!(last.unwrap(), "No price / not in the app's data");
+    assert!(!labels.iter().any(|l| l == "Can't read this one"));
+    assert_eq!(game.view().last.rows[4].reward.text, "Uncut Skill Gem");
+
+    // The whole list, as it was: what all share is said once.
+    let mut game = Game::new();
+    game.settle_on_runes(&list, WHOLE);
+    let said = Some("Every row passes on Fire.".to_string());
+    assert_eq!(every_row(&game), said);
+    assert_eq!(listed(&game)[4], ["No other rune"]);
+    assert!(!game.rune_labels().contains(&"Rune not read".to_string()));
+    let line = logged(&game).remove(0);
+    let end = "; Uncut Skill Gem (not in the app's data), passes on Fire (fixed)";
+    assert!(line.ends_with(end), "{line}");
+    assert!(!line.contains("did not read"), "{line}");
+
+    // The control: the gem with a level needs its quantity.
+    let mut lost = list;
+    lost[1].0 = "Uncut Skill Gem (Level 19)";
+    let mut game = Game::new();
+    game.settle_on_runes(&lost, WHOLE);
+    assert!(logged(&game)[0].contains("row 2 did not read (no quantity)"));
+    assert_eq!(game.rune_labels()[1], "Rune not read");
+}
+
 #[test]
 fn a_rune_every_row_carries_is_said_once() {
     // Alone, and with others beside it.

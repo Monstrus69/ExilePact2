@@ -246,7 +246,18 @@ fn no_label_covers_the_list_in_any_shot() {
 #[test]
 fn every_row_of_the_shots_that_reads_says_what_it_passes_on() {
     let (mut unread, mut said) = (0, 0);
-    for shot in shots().iter().filter(|s| s.state == State::Open) {
+    let mut open: Vec<Shot> = shots()
+        .into_iter()
+        .filter(|s| s.state == State::Open)
+        .collect();
+    // The control: the shots have no whole row that does not read, so one more
+    // list has one, with a letter of its name misread.
+    let mut misread = open.iter().find(|s| s.file == "carried-two.png").cloned();
+    let row = misread.iter_mut().flat_map(|s| &mut s.rows);
+    let mut pile = row.filter(|r| r.text.as_deref() == Some("Verisium Pile"));
+    pile.next().expect("its row").text = Some("Verisium Pilc".to_string());
+    open.extend(misread);
+    for shot in &open {
         let game = game(shot, 100, &None);
         let whole = shot.rows.iter().filter(|r| r.whole);
         let reads = |r: &&shot_list::RowAt| {
@@ -265,7 +276,7 @@ fn every_row_of_the_shots_that_reads_says_what_it_passes_on() {
             assert_eq!(words.len() - boxes, whole.count(), "{}", shot.file);
         }
     }
-    assert_eq!(unread, 2, "the two of `Verisium Pile`");
+    assert_eq!(unread, 1, "the control's, and none of the shots'");
     assert!(said > 90, "{said}");
 }
 

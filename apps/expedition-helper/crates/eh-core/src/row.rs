@@ -3,16 +3,22 @@
 //!
 //! **A row that is not sure is not read** ([`read_row`] gives `None`): the
 //! price of another reward beside a row is the worst this app could show, an
-//! unread row only says so, and the log says why ([`WhyUnread`]). Three rules
+//! unread row only says so, and the log says why ([`WhyUnread`]). Four rules
 //! follow.
 //!
 //! - **A quantity is digits, then `x`**, with the look-alikes the OCR gives
 //!   for the digits 1 and 0 (`lx` is what it reads in every `1x`). Nothing
-//!   else is one, and a counted reward without one is unread, never one of it.
+//!   else is one, and a reward with a price id is unread without one, never one
+//!   of it: the OCR may have lost a `3x`.
 //!   Skills and supports are worded without (seen in screenshots). So are
 //!   uniques, by the app's log of one session alone; a row of `Random Currency`
 //!   has not been seen in the game. None of these ever has a price a quantity
 //!   could change.
+//! - **An item or a quest reward without a price id reads from its name alone**,
+//!   since no value can come out wrong. The game writes some of them without a
+//!   quantity: `Uncut Skill Gem` and `Verisium Pile` were seen so. The name has
+//!   to be the row's whole text and exact, as [`Name`] compares: a near one
+//!   could be what the OCR left of a quantity.
 //! - **The nearest name has to be near, and nearer than every other by a
 //!   clear step** ([`CLEARLY`]), by the quest tracker's fuzzy match asked both
 //!   ways round: one way, `Rune of the Hunt` is found whole in `Farrul's Rune
@@ -58,9 +64,10 @@ impl RowRead<'_> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WhyUnread {
     NoText,
-    /// The nearest name is of a kind that is worded with one. Said before any
-    /// other fault of the name: what the OCR made of the quantity is still in
-    /// front of it, and would pass for an extra word.
+    /// The nearest name is of a kind that is worded with one, and it has a
+    /// price id or is not exactly the row's whole text. Said before any other
+    /// fault of the name: what the OCR made of the quantity is still in front of
+    /// it, and would pass for an extra word.
     NoQuantity,
     /// Does not tell why: the OCR may have misread the name, or the table may
     /// lack the reward.
@@ -108,7 +115,9 @@ pub fn read_or_why<'r>(rewards: &'r Rewards, text: &str) -> Result<RowRead<'r>, 
     let (reward, why) = nearest(rewards, name).ok_or(WhyUnread::NoNameNear)?;
     let worded_without = match reward.kind {
         Kind::Gem | Kind::Unique | Kind::Random => true,
-        Kind::Item | Kind::Quest => false,
+        Kind::Item | Kind::Quest => {
+            reward.id.is_none() && Name::of(name).text == Name::of(&reward.name).text
+        }
     };
     if quantity.is_none() && !worded_without {
         return Err(WhyUnread::NoQuantity);
@@ -321,7 +330,6 @@ mod tests {
             "Swift Alloy",
             "x Swift Alloy",
             "1 Swift Alloy",
-            "Medved's Boon",
             "Exalted Orb",
             "Expansive Alloy",
             "1x",
@@ -339,6 +347,84 @@ mod tests {
         }
         let row = read_row(Rewards::shipped(), "Random Currency").unwrap();
         assert_eq!(row.words(), "Random Currency");
+    }
+
+    /// The names of the table's items and quest rewards, without an id or with.
+    fn counted(with_id: bool) -> Vec<&'static str> {
+        let rows = Rewards::shipped().rows().iter();
+        let counted = rows.filter(|r| matches!(r.kind, Kind::Item | Kind::Quest));
+        let wanted = counted.filter(|r| r.id.is_some() == with_id);
+        wanted.map(|r| r.name.as_str()).collect()
+    }
+
+    #[test]
+    fn a_reward_without_a_price_id_reads_without_its_quantity() {
+        let names = counted(false);
+        assert_eq!(
+            names,
+            [
+                "Krillson's Bay Key",
+                "Medved's Boon",
+                "Olroth's Boon",
+                "Uhtred's Boon",
+                "Uncut Skill Gem",
+                "Uncut Spirit Gem",
+                "Uncut Support Gem",
+                "Verisium Pile",
+                "Vorana's Boon",
+            ]
+        );
+        for name in names {
+            assert_eq!(read(name), Some((None, name)));
+            let row = read_row(Rewards::shipped(), name).unwrap();
+            assert_eq!(row.words(), name, "no quantity is made up");
+            // With one it reads as before.
+            assert_eq!(read(&format!("lx {name}")), Some((Some(1), name)));
+        }
+        // As names are compared: no matter the case, the ends, an apostrophe.
+        assert_eq!(read(" uncut  skill gem "), Some((None, "Uncut Skill Gem")));
+        assert_eq!(read("Medveds Boon"), Some((None, "Medved's Boon")));
+    }
+
+    #[test]
+    fn a_reward_with_a_price_id_and_no_quantity_stays_unread() {
+        let names = counted(true);
+        assert_eq!(names.len(), 200);
+        for name in names {
+            let why = read_or_why(Rewards::shipped(), name);
+            assert_eq!(why, Err(WhyUnread::NoQuantity), "{name}");
+        }
+        // Its level is what tells it from the gem that has no id.
+        let level = "Uncut Skill Gem (Level 19)";
+        assert_eq!(read(level), None);
+        assert_eq!(read(&format!("1x {level}")), Some((Some(1), level)));
+    }
+
+    #[test]
+    fn a_near_name_without_a_quantity_stays_unread() {
+        // With a quantity in front of it such a name reads: the control.
+        let (mut near, mut read_with_one) = (0, 0);
+        for name in counted(false).into_iter().chain(["Swift Alloy"]) {
+            for text in one_letter_changes(name) {
+                // A space put in at an end, or a letter for its own capital.
+                if normalize(&text) == normalize(name) {
+                    continue;
+                }
+                assert_eq!(read(&text), None, "{text}");
+                near += 1;
+                read_with_one += usize::from(read(&format!("1x {text}")).is_some());
+            }
+            // What the OCR may leave of a quantity.
+            for left in ["1 ", "Sx ", "x ", "l ", "1. ", "0x ", "2 x "] {
+                let text = format!("{left}{name}");
+                assert_eq!(read(&text), None, "{text}");
+            }
+        }
+        assert!(read_with_one * 10 > near * 9, "{read_with_one} of {near}");
+        let why = |text| read_or_why(Rewards::shipped(), text);
+        for text in ["Uncut Skil Gem", "1 Uncut Skill Gem", "Sx Verisium Pile"] {
+            assert_eq!(why(text), Err(WhyUnread::NoQuantity), "{text}");
+        }
     }
 
     #[test]

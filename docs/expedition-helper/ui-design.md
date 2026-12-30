@@ -166,7 +166,8 @@ first two were this design's words until 2026-12-28, and decision 3 of the
 review record still lists them; the table above replaces them.
 
 A row whose quantity did not read is `Can't read this one`, never the price of
-one.
+one. Only a reward without a price id reads without a quantity, as the game writes
+some of them: it says `not in the app's data`.
 
 ### Before the prices, and without them
 
@@ -414,8 +415,8 @@ the others:
 - A rune that all rows read so far pass on is named on each of them, like any other.
 - A row without a gold frame says `Passes on none`, also while no row read so far has one.
 
-When the last row is read, the words change in place. In a list with `Verisium Pile` they
-never do. One row is not enough to know a rune for all of them: in the 14 screenshots
+When the last row is read, the words change in place. While the list has a row that did not
+read, they do not. One row is not enough to know a rune for all of them: in the 14 screenshots
 measured, of 7 different lists
 ([research](expedition-helper-research.md) § "The marks on the runes"), the marks stood in
 the same slots in every row that was long enough, but whether the game keeps to that in
@@ -445,8 +446,8 @@ what they pass on besides it. If no row passes on anything else, the box stands 
   others in `--color-text-secondary`: the two that ask for something are easier to
   find, and it is the word that says which of them it is.
 - `Rune not read` is quiet, without the warning colour of `Can't read this one`. A
-  whole list can say it, `Verisium Pile` always does, and it takes nothing away from
-  the value.
+  whole list can say it, so does every row that did not read, and it takes nothing away
+  from the value.
 - Never the words `Best` or `Highest`, never an amount, no new colour, no motion. Ground
   and colours are the value labels', so the contrast is that of § "Sizes".
 

@@ -144,6 +144,13 @@ the page above, as cached on 2026-12-28: the reward, named exactly as in
   seen the row, and poe2db writes `5x`. If it is wrong, a row that shows a number
   says `Rune not read`, with `no combination of this reward and quantity` in the log.
   Any other reward without a number on the page is one of it.
+- **A row can lack the quantity the file has.** The game writes `Uncut Skill Gem` without
+  one (**measured**, 2026-12-30: one screenshot, read by the test
+  `the_row_without_a_quantity_reads_in_the_session_shot`), while `1x Uncut Skill Gem
+  (Level 19)` in the same list has one. The file keeps its 1. The app reads a reward
+  without a price id from its name alone, and takes the only combination the reward has;
+  each of the nine such items and quest rewards has just one. The two other gems without a
+  level, the key and the Boons were not seen.
 - **Reward and quantity name one combination.** No pair is there twice
   (**measured** on that page; `extract` and `check` stop on one).
 - **A rune is named twice on the page**, by the address its picture links and by
@@ -177,7 +184,7 @@ Not established:
   the game. `tests/test_expedition_helper_runes.py` holds the file to ten rows of three
   of them, the shots `carried-one`, `carried-fixed` and `carried-two` of 2026-12-30.
   The wider check is `the_table_agrees_with_every_glyph_in_the_shots` in `eh-watch`'s
-  `tests/shots.rs`, which needs the owner's screenshots: it holds every glyph of the 106
+  `tests/shots.rs`, which needs the owner's screenshots: it holds every glyph of the 108
   rows that read against the names in the table
   ([research](expedition-helper-research.md) § "How a rune gets its name").
 - **How the game words `Random Currency`, a Boon and `Krillson's Bay Key`.** No
@@ -257,6 +264,9 @@ Not established:
     and `Rare Unique Item` read, each without a quantity. The log gives the app's
     own name for a row that read, so it does not show that the game's words are
     poe2db's to the letter. No such row was photographed.
+
+  On 2026-12-30 a row of `Uncut Skill Gem` was photographed, without a quantity
+  ([above](#the-combinations)).
 
   No row of `Random Currency` or of a quest item was seen. The app leaves a row it
   cannot match unread (`eh-core`'s `row.rs`:

@@ -229,7 +229,8 @@ Takes no arguments.
     a label shows, and for prices that came since the runes settled. No line is written a second time for the same rows in the same places.
     A line has what the app remembers, so before the runes settle it can name a rune
     that no label shows yet.
-    For a row that did not read it says why: `no text`, `no quantity`, `no name near
+    For a row that did not read it says why: `no text`, `no quantity` (the nearest
+    reward needs one: it has a price id, or the row is not exactly its name), `no name near
     enough` (the OCR misread the name, or the app's table lacks the reward), `two
     names too close`, `a tier that does not fit`, `a number that does not fit` or `an
     extra word`. Why a row's runes have no name, by the checks of [How a rune gets its
@@ -316,7 +317,9 @@ tools.expedition_helper.release` cuts a release
    the name is matched against the 285 rewards of the app's data. A match has to be
    near and clearly nearer than any other name; `Lesser`, `Greater`, `Perfect` and
    every number have to be the same. A row that is not sure is `Can't read this
-   one`: another reward's price beside a row would be worse than none.
+   one`: another reward's price beside a row would be worse than none. An item without
+   its quantity is not read either, since it may be one or three. Only a reward without a
+   price id reads from its name alone, if that is exact: it has no value to get wrong.
 3. **The reward's exchange id gives its price** in Exalted Orbs, by the same rule
    as Crafting Helper's costs: what was traded for it against Exalted, Chaos and
    Divine Orbs in one hour, pooled
@@ -344,7 +347,8 @@ itself: when the hour holds no trades for it, the prices line says so.
    gold band just outside of a tile and for the blue edge inside it, on both sides. A mark
    that is neither clearly there nor clearly missing is unsure, and counts as neither.
 2. **The name comes from a table**, `combinations.json`: the runes of all 324 combinations,
-   in order, as poe2db lists them. Reward and quantity name one combination, and the place
+   in order, as poe2db lists them. Reward and quantity name one combination (without a
+   quantity, the reward has to have just one), and the place
    of the marked tile picks its rune. No tile is recognised by its glyph, and the app holds
    no picture of one.
 3. **The picture has to agree with the table**, since a patch can change a combination.
@@ -653,8 +657,9 @@ already exists, only its assets are replaced.
   drawn or gone in full, takes the value labels away for the length of one read, because the
   app cannot know before it reads that only a rune changed. In the 14 screenshots no mark was
   unsure; neither case was seen in the game.
-- **Where `Rune not read` is to be expected.** On `Verisium Pile`, always; a list with it never
-  gets the box `Every row passes on`. On screenshots scaled down to a height of 720 some marks
+- **Where `Rune not read` is to be expected.** On a row that says `Can't read this one`; while a
+  list has one it does not get the box `Every row passes on`. On screenshots scaled down to
+  a height of 720 some marks
   were too faded to be sure of; at 900 none was. With another UI brightness or HDR the marks
   may not read either.
 - **At 1920 × 1080 the rune labels are short**, because two lines have no room beside values
@@ -702,12 +707,20 @@ already exists, only its assets are replaced.
   with one of its markets missing would get its price from the others, and nothing
   would show it.
 - **Rewards without a price.** Uniques, `Random Currency`, skill and support gems,
-  quest items, and uncut gems that name no level have none, so a list with one of
-  them never has a plain `Best`. They may be the best choice all the same.
-- **`Verisium Pile` is always `Can't read this one`.** The game shows it without a
-  quantity, and the app takes no item without one. It would have no price either
-  way. In the first session three rows of two other lists did not read either, at any
-  opening the log has. What they said was not noted, and whether the OCR misread
+  quest items, uncut gems that name no level, `Verisium Pile` and `Krillson's Bay Key`
+  have none, so a list with one of them never has a plain `Best`. They may be the best
+  choice all the same.
+- **Rows the game writes without a quantity.** An item or quest reward without a price id
+  reads from its name alone, says `No price` / `not in the app's data`, and gets its
+  rune's name. There are nine: the three uncut gems that name no level, `Verisium Pile`,
+  `Krillson's Bay Key` and the four Boons. Only `Uncut Skill Gem` and `Verisium Pile` were
+  seen without a quantity in the game. A reward with a price id still needs its quantity,
+  or it is `Can't read this one`. One error is left: if the OCR loses both the `1x` and
+  the `(Level 19)` of an uncut gem, the row reads as the gem without a level. It then says
+  `No price` where there is one, never a wrong price, and names a rune only if the tiles
+  fit that gem's combination.
+- **Three rows that did not read.** In the first session three rows of two lists did not
+  read, at any opening the log has. What they said was not noted, and whether the OCR misread
   them or the app's reward table or row rules turned them away is not established.
   Since then the log gives a reason for each row that did not read.
 - **Rows not seen yet**: a quantity of two digits, a quest reward, a list with one
@@ -812,6 +825,8 @@ already exists, only its assets are replaced.
 - A rune the app is not sure of says `Rune not read`. It never gets a guessed name. After a game
   patch that changes combinations a name can still be wrong until the app has a new table.
 - The rune labels need no prices and send nothing: the lists they use are built into the app.
+- `Uncut Skill Gem`, `Verisium Pile` and other rewards without a price id now read when the
+  game writes them without a quantity. Before, they said `Can't read this one`.
 - Values, `Best` and the other marks are as before.
 - The rune labels were tried on screenshots of the game, not yet in it.
 

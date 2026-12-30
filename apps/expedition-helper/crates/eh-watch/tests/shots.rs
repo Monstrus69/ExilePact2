@@ -11,7 +11,8 @@
 //!
 //! `tests/shots.txt` lists the shots with the measured places and the
 //! transcribed rows. Every test fails when a listed shot is missing from the
-//! folder or a PNG there is not listed. The messages name files, places and
+//! folder or a PNG there is not listed. One later picture is in the folder's
+//! `later`, and its test holds its rows. The messages name files, places and
 //! rewards of the app's own data, never what the OCR read.
 
 #![cfg(windows)]
@@ -141,16 +142,9 @@ fn words(text: Option<&str>) -> String {
     row.map_or("unread".to_string(), |r| r.words())
 }
 
-/// Whether a row's text reads to its transcription. `Verisium Pile` stands
-/// without a quantity, so the app does not take it for a reward: of such a row
-/// the letters have to be the transcribed ones.
+/// Whether a row's text reads to its transcription.
 fn reads_as(text: Option<&str>, at: &RowAt) -> bool {
-    let letters = |t: &str| t.split_whitespace().collect::<String>().to_lowercase();
-    let name = at.text.as_deref().expect("a whole row's name");
-    match read_row(Rewards::shipped(), name) {
-        Some(_) => words(text) == name,
-        None => text.is_some_and(|t| letters(t) == letters(name)),
-    }
+    words(text) == at.text.as_deref().expect("a whole row's name")
 }
 
 fn near(a: PixelRect, b: PixelRect, off: i32) -> bool {
@@ -799,6 +793,30 @@ fn passed_on(list: &List, rows: &[RowSeen<'_>]) -> PassedOn<'static> {
     })
 }
 
+fn seen(mark: Mark) -> Seen {
+    match mark {
+        Mark::Yes => Seen::Yes,
+        Mark::No => Seen::No,
+        Mark::Unsure => Seen::Unsure,
+    }
+}
+
+/// The rows of a read as the rules take them.
+fn rows_seen(list: &List) -> Vec<RowSeen<'static>> {
+    let tile = |t: &eh_watch::Tile| Tile {
+        carried: seen(t.gold),
+        fixed: seen(t.blue),
+    };
+    let row = |r: &eh_watch::Row| RowSeen {
+        read: r
+            .text
+            .as_deref()
+            .and_then(|t| read_row(Rewards::shipped(), t)),
+        tiles: r.tiles.iter().map(tile).collect(),
+    };
+    list.rows.iter().map(row).collect()
+}
+
 /// The whole path over the real pictures, the reader, the app's table and the
 /// glyphs: every rune in a gold frame is named in every row that reads, and no
 /// two tiles of a picture speak against the table, carried or not.
@@ -809,30 +827,12 @@ fn passed_on(list: &List, rows: &[RowSeen<'_>]) -> PassedOn<'static> {
 #[ignore = "reads the owner's screenshots: set EH_SHOTS"]
 fn the_table_agrees_with_every_glyph_in_the_shots() {
     let mut ocr = WindowsBackend::new(None);
-    let seen = |mark: Mark| match mark {
-        Mark::Yes => Seen::Yes,
-        Mark::No => Seen::No,
-        Mark::Unsure => Seen::Unsure,
-    };
     let (mut rows_named, mut carried, mut tiles, mut unread) = (0, 0, 0, 0);
-    let (mut swapped, mut hidden) = (0, 0);
+    let (mut swapped, mut hidden, mut unread_control) = (0, 0, 0);
     for (shot, image) in open_shots() {
         let file = &shot.file;
         let list = list(&shot, &image, &mut ocr);
-        let row = |r: &eh_watch::Row| {
-            let tile = |t: &eh_watch::Tile| Tile {
-                carried: seen(t.gold),
-                fixed: seen(t.blue),
-            };
-            RowSeen {
-                read: r
-                    .text
-                    .as_deref()
-                    .and_then(|t| read_row(Rewards::shipped(), t)),
-                tiles: r.tiles.iter().map(tile).collect(),
-            }
-        };
-        let rows: Vec<RowSeen<'_>> = list.rows.iter().map(row).collect();
+        let rows = rows_seen(&list);
         let answers = passed_on(&list, &rows);
         assert!(answers.fixed.is_ok(), "{file}: {:?}", answers.fixed);
         for ((answer, row), at) in answers.rows.iter().zip(&rows).zip(&shot.rows) {
@@ -841,7 +841,6 @@ fn the_table_agrees_with_every_glyph_in_the_shots() {
                 continue;
             }
             if row.read.is_none() {
-                // `Verisium Pile`, which the app does not take for a reward.
                 assert_eq!(answer, &Err(WhyUnnamed::RowUnread), "{file}: {at:?}");
                 unread += 1;
                 continue;
@@ -855,6 +854,13 @@ fn the_table_agrees_with_every_glyph_in_the_shots() {
             rows_named += 1;
             carried += named.len();
         }
+
+        // The control: a row whose text is lost counts as unread.
+        let mut lost = rows.clone();
+        let whole = shot.rows.iter().position(|at| at.whole).unwrap();
+        lost[whole].read = None;
+        let said = &passed_on(&list, &lost).rows[whole];
+        unread_control += usize::from(said == &Err(WhyUnnamed::RowUnread));
 
         // The same with a gold frame on every tile, so that each one's name is
         // held against all the others.
@@ -902,13 +908,71 @@ fn the_table_agrees_with_every_glyph_in_the_shots() {
         "{rows_named} rows named with {carried} carried runes, {tiles} tiles agree, {unread} rows \
          do not read; two rows changed for each other: seen {swapped} times, not seen {hidden}"
     );
-    assert_eq!((rows_named, unread), (106, 2));
-    assert_eq!(
-        carried, 107,
-        "109 gold frames, two of them in an unread row"
-    );
+    assert_eq!((rows_named, unread), (108, 0));
+    assert_eq!(unread_control, 14, "one in each shot");
+    assert_eq!(carried, 109, "every gold frame");
     assert!(tiles > 450, "{tiles}");
     assert!(swapped > 100, "{swapped}");
+}
+
+/// The list in which the owner found on 2026-12-30 that a row can lack its
+/// quantity: its last one is `Uncut Skill Gem` alone, while the second has the
+/// `1x` before the gem of a level. The picture is in a folder of its own beside
+/// the listed shots, as the documents' figures are of those; so its rows, their
+/// tiles and the runes of their gold frames, slots 2 and 3, stand here.
+#[test]
+#[ignore = "reads the owner's screenshots: set EH_SHOTS"]
+fn the_row_without_a_quantity_reads_in_the_session_shot() {
+    const ROWS: [(&str, usize, &[&str]); 5] = [
+        (
+            "3x Greater Orb of Transmutation",
+            5,
+            &["Fire (fixed)", "Cold"],
+        ),
+        (
+            "1x Uncut Skill Gem (Level 19)",
+            5,
+            &["Fire (fixed)", "Electrocuting"],
+        ),
+        ("1x Ward Rune", 2, &["Fire (fixed)"]),
+        ("1x Mind Rune", 2, &["Fire (fixed)"]),
+        ("Uncut Skill Gem", 2, &["Fire (fixed)"]),
+    ];
+    let file = folder().join("later").join("uncut-gem.png");
+    let image = qt_capture::decode_jpeg_file(&file).unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!((image.width, image.height), (2560, 1440));
+    assert!(is_open(&image), "the small check");
+    let mut ocr = WindowsBackend::new(None);
+    let ListRead::List(list) = read(&image, &mut ocr) else {
+        panic!("no list found");
+    };
+    assert_eq!((list.above, list.below), (Unseen::No, Unseen::No));
+    assert!(list.rows.iter().all(|r| r.whole), "{:?}", list.odd);
+
+    // The reward and its quantity, or the lack of one.
+    let rewards: Vec<String> = list.rows.iter().map(|r| words(r.text.as_deref())).collect();
+    assert_eq!(rewards, ROWS.map(|r| r.0));
+
+    // Each mark where the picture has it, and the runes by their names.
+    let rows = rows_seen(&list);
+    let answers = passed_on(&list, &rows);
+    assert_eq!(answers.fixed.map(|r| r.name.as_str()), Ok("Fire"));
+    for ((row, answer), (reward, tiles, runes)) in list.rows.iter().zip(&answers.rows).zip(ROWS) {
+        assert_eq!(row.tiles.len(), tiles, "{reward}");
+        for (slot, tile) in row.tiles.iter().enumerate() {
+            let mark = |there| if there { Mark::Yes } else { Mark::No };
+            let there = (mark([1, 2].contains(&slot)), mark(slot == 1));
+            assert_eq!((tile.gold, tile.blue), there, "{reward}: slot {}", slot + 1);
+        }
+        let named = answer.as_ref();
+        let named = named.unwrap_or_else(|why| panic!("{reward}: {why:?}"));
+        let name = |c: &eh_core::runes::Carried<'_>| match c.fixed {
+            true => format!("{} (fixed)", c.rune.name),
+            false => c.rune.name.clone(),
+        };
+        let named: Vec<String> = named.iter().map(name).collect();
+        assert_eq!(named, runes, "{reward}");
+    }
 }
 
 /// The least a list can change by: a scroll of one pixel, and one digit.

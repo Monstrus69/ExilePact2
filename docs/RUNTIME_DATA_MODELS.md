@@ -1293,7 +1293,7 @@ each was read, the margins and the tests:
 - **Which runes a combination has** (static reading of poe2db's page of 2026-12-28, not of
   the game): 324 combinations of 2 to 10 runes out of 34, in the order of the tiles, and no
   two with the same reward and quantity. The names are poe2db's. The tiles' glyphs agree
-  with it (measured, on 106 of the 108 whole rows in those 14 screenshots, 54 of them
+  with it (measured, on all 108 whole rows in those 14 screenshots, 55 of them
   different): within each picture, one name had one glyph. That test compares no tile with
   another picture's. A script that was not kept did, and found the same, but that part cannot
   be run again.
@@ -1302,7 +1302,11 @@ each was read, the margins and the tests:
   templates in the client's strings are `{0}x {1}`, `Skill: {0}`, `Support: {0}`
   and `Skill Level {0}: {1}` (static reading, files dated 2026-12-13). All four were
   seen on screen (measured), with quantities of 1, 2 and 3 and the level 20.
-  `Verisium Pile` stands there as its name alone, with no quantity.
+  `Verisium Pile` stands there as its name alone, with no quantity. So does
+  `Uncut Skill Gem` (measured on 2026-12-30, one screenshot at 2560 x 1440), while
+  `1x Uncut Skill Gem (Level 19)` in the same list has one. `Uncut Spirit Gem` and
+  `Uncut Support Gem` without a level were not seen. So a row without a quantity is not
+  always one the OCR misread.
 - **OCR** (measured, Windows' OCR, en-US): names read right at all three sizes;
   `1x` reads as `lx`. The handwritten title does not read. That holds for the
   screenshots. In the first of the two live sessions of 2026-12-29 (§ "Live 2" of
