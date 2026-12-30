@@ -80,8 +80,9 @@ verdict the rune's name stands alone, and a rune that did not read for sure gets
   carries.
 - **Reads the screen only.** While the game is in front, one small spot is
   copied twice a second to see whether a list is open. While one is, the list's
-  own area is copied instead, as often, and its text is read only when its
-  rows changed. The app also asks
+  own area is copied instead, as often. Its text is as a rule read only when its
+  rows changed, and now and then once more for the same rows: when a gold frame comes or
+  goes whole, or when a look at the marks alone gives nothing. The app also asks
   Windows which window is in front and where the mouse pointer is. It reads no
   game memory and sends the game no key, click or movement.
 - **Network: only with permission.** Two switches, both off by default. *Get

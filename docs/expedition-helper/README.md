@@ -381,8 +381,9 @@ switch is off, it copies nothing. Otherwise it looks twice a second:
 - **No list open**: one copy of one small area of the panel's place, 0.8 % of the
   game's window at 2560 × 1440, and no OCR.
 - **A list open**: one copy of the list's area, 15 % of the window at that size.
-  The OCR runs only when the rows changed, so a list that stays as it is gets read
-  once. A picture that differs in the marks on its runes alone is looked at again
+  As a rule the OCR runs only when the rows changed, so a list that stays as it is gets
+  read once. Now and then it runs once more for the same rows: when a gold frame comes or
+  goes whole, or when a look at the marks alone gives nothing. A picture that differs in the marks on its runes alone is looked at again
   without the OCR: by the parts below that is one more comparison and one look at the
   tiles, 6 to 10 ms (computed) for each such look. A list that shows other rows is
   compared that second time too, before it is read. While labels are up the app also
@@ -794,6 +795,8 @@ already exists, only its assets are replaced.
 - **A patch that redraws the runes' tiles, the gold frame or the blue corners**: the numbers in
   `eh-watch`'s `marks.rs`, over new screenshots. The sign is `an unsure gold frame`, `unsure
   blue corners in the list` or `a row without exactly one fixed tile in the list` in the log.
+  If a patch draws the gold frame in another colour, the log shows none of these: it says
+  `passes on none` for every row, and the rune labels go.
 - **A new league**: the default in `eh-app`'s `league.rs`, with Crafting Helper's.
 - **GGG changing the feed**: Crafting Helper's guide lists what to change
   ([Maintenance triggers](../crafting-helper/README.md#maintenance-triggers)); the
