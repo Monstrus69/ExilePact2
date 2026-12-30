@@ -314,9 +314,9 @@ and the note are gone; they come back when it leaves.
 ### When they show
 
 All of these hold: *Label the combinations* is on, the game is in front, the list
-of a Remnant is open, its rows were read twice alike (a look that shows the picture
-just read counts as the second), the pointer is not on the list, and every label
-has room. They go on the first look at which one of them stops holding: another list, a scrolled one, a closed panel. They appear,
+of a Remnant is open, its rows were read twice alike, the runes they pass on too
+(a look that shows the picture just read counts as the second), the pointer is not on
+the list, and every label has room. They go on the first look at which one of them stops holding: another list, a scrolled one, a closed panel. They appear,
 change and go in place, with no fade and no motion. The list the hideout's
 Runeshape Tome opens gets no labels.
 
@@ -483,6 +483,9 @@ They are kept as they are. The guide has the others
   |---|---|---|---|---|
   | 1920 × 1080 | 841 to 1079 | 142 to 167 | 860: over their first 19 px | 944: over 103 px |
   | 2560 × 1440 | 1123 to 1437 | 189 to 222 | 1058: clear of them | 1142: over 19 px |
+- **A rune can delay a value label.** Two reads that name other runes, or name one and not the
+  other, are not alike (§ "When they show"), so a mark that reads unsteadily holds back all
+  labels, and not only its own. It changes no value and no tag.
 - **`some avoid` does not say who.** Where only the short words have room, the build is
   named in the last list alone.
 

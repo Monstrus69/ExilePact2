@@ -617,6 +617,11 @@ already exists, only its assets are replaced.
 - **The rune advice is opinion, and it ages.** Two of the guides are older than the game's
   version 1.0, and some verdicts rest on one guide alone. The app does not know your build
   or what you already carry, and has no setting for either.
+- **A mark that reads unsteadily can delay the values.** Labels show once two looks in a row
+  agree, on the runes too. If a mark reads otherwise in the second, the value labels come a look
+  later, about half a second, or step aside for one. If no two looks agreed they would not come
+  at all, and after 5 seconds the status line would say `Can't read the list`. In the 14
+  screenshots no mark was unsure; in the game it was not tried.
 - **Where `Rune not read` is to be expected.** On `Verisium Pile`, always; a list with it never
   gets the box `Every row passes on`. On screenshots scaled down to a height of 720 some marks
   were too faded to be sure of; at 900 none was. With another UI brightness or HDR the marks

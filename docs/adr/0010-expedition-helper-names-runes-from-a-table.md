@@ -60,15 +60,19 @@ The table, checked against the picture; no name in doubt; and the guides' word, 
 - **The advice is `rune-ratings.json`**, written by hand in our own words from five player guides,
   each with its address and the day it was read. The app shows it as the guides' opinion, with that
   date; says so where they disagree; and says nothing for a rune they do not rate.
-- **It never touches the price.** No rune gives, moves or removes `Best`, and the value labels are
-  the same with rune labels and without.
+- **A name that the picture contradicted stays away.** The app remembers a list that scrolls. A look
+  that contradicts the table takes the name away, also one given before, and later looks do not bring
+  it back until one held still, showed every remembered row and contradicted nothing, or the list is
+  forgotten. A row or a mark that was only not seen takes nothing away.
+- **It never touches the price.** No rune gives, moves or removes `Best`, and the value labels say
+  the same with rune labels and without. *When* they come is not free of the runes yet: see below.
 - **The app says "passes on"** and not how far, which is not established.
 
 ## Consequences
 
 - The app needs a new release after a patch that changes combinations. Until then most changed
   rows say `Rune not read`, but not all: a combination of the same length, with the same fixed rune
-  and a new rune that no other tile in view speaks against, is named wrongly. Tried on the owner's
+  and a new rune that no row seen in one look with it speaks against, is named wrongly. Tried on the owner's
   screenshots with every wrong name in turn, 85 % were refused, and in one list of three rows 30 %.
   The guide says so under its known limitations, and the log gives the reason for each refusal.
 - The names are poe2db's. If the game calls a rune otherwise, the table has to change.
@@ -76,6 +80,9 @@ The table, checked against the picture; no name in doubt; and the guides' word, 
   on the screen shows how old it is.
 - The advice does not know the player's build or what he already carries. The app sees one list at a
   time, so it could only guess both.
+- Labels show once two looks in a row agree, on the runes too. A mark that reads otherwise in the
+  second one holds the value labels back as well, by a look or longer. In the screenshots no mark was
+  unsure; in the game it was not tried.
 - No new request, no new permission, no picture stored: the privacy section stays as it was, but for
   the runes' names in the log.
 - Files, formats and how to refresh them:
