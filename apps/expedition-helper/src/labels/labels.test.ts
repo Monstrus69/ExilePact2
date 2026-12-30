@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { flushSync } from 'svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Label } from '../ipc';
 import { fakeBridge, fixtureView, namesOf, render, words } from '../test-support';
 import Labels from './Labels.svelte';
@@ -8,6 +9,8 @@ let close: (() => void) | null = null;
 afterEach(() => {
   close?.();
   close = null;
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('the labels', () => {
@@ -37,6 +40,74 @@ describe('the labels', () => {
     expect(drawn).toBeGreaterThan(30);
   });
 
+  it('a_rune_label_is_a_plain_box_with_its_words', () => {
+    let drawn = 0;
+    for (const name of namesOf('labels')) {
+      const view = fixtureView(name);
+      const page = render(Labels, { bridge: fakeBridge(view) });
+      const boxes = [...page.root.querySelectorAll<HTMLElement>('.rune')];
+      const runes = view.labels?.runes ?? [];
+      expect(boxes.length, name).toBe(runes.length);
+      drawn += boxes.length;
+      boxes.forEach((box, k) => {
+        const rune = runes[k];
+        expect([...box.querySelectorAll('p')].map(words), `${name} ${k}`).toEqual(rune.lines.map((l) => l.parts.map((p) => p.text).join('')));
+        expect([box.style.left, box.style.top, box.style.width, box.style.height], `${name} ${k}`).toEqual(
+          [rune.left, rune.top, rune.width, rune.height].map((n) => `${n}px`),
+        );
+        const tones = rune.lines.flatMap((l) => l.parts.map((p) => p.tone));
+        expect([...box.querySelectorAll('[data-tone]')].map((el) => el.getAttribute('data-tone')), `${name} ${k}`).toEqual(tones);
+        // Nothing of what marks a price: no edge, no notch, no plate.
+        expect(box.querySelector('svg, [data-plate]'), `${name} ${k}`).toBeNull();
+      });
+      page.close();
+    }
+    expect(drawn).toBeGreaterThan(30);
+  });
+
+  it('the_value_labels_are_drawn_the_same_with_runes_and_without', () => {
+    const drawn = (runes: boolean) => {
+      const view = fixtureView('labels-runes');
+      if (view.labels && !runes) view.labels.runes = [];
+      const page = render(Labels, { bridge: fakeBridge(view) });
+      const labels = [...page.root.querySelectorAll('.label')].map((el) => el.outerHTML);
+      const count = page.root.querySelectorAll('.rune').length;
+      page.close();
+      return { labels, count };
+    };
+    const [without, withRunes] = [drawn(false), drawn(true)];
+    expect([without.count, withRunes.count, withRunes.labels.length]).toEqual([0, 7, 7]);
+    expect(withRunes.labels).toEqual(without.labels);
+  });
+
+  it('each_column_is_fitted_by_its_own_words', () => {
+    // jsdom lays nothing out, so the words get their widths here.
+    const widths = { label: 0, rune: 0 };
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.closest('.rune') ? widths.rune : widths.label;
+    });
+    const fits = (label: number, rune: number) => {
+      Object.assign(widths, { label, rune });
+      const page = render(Labels, { bridge: fakeBridge(fixtureView('labels-runes')) });
+      flushSync();
+      const fitOf = (selector: string) => [...new Set([...page.root.querySelectorAll<HTMLElement>(selector)].map((el) => el.style.getPropertyValue('--fit')))];
+      const out = [fitOf('.label'), fitOf('.rune')];
+      page.close();
+      return out;
+    };
+    // The rooms are 96 and 156 px wide, less 9 at each side.
+    expect(fits(78, 138)).toEqual([['1'], ['1']]);
+    expect(fits(78, 276)).toEqual([['1'], ['0.5']]);
+    expect(fits(156, 138)).toEqual([['0.5'], ['1']]);
+  });
+
   it('without_labels_the_page_is_empty', () => {
     const bridge = fakeBridge(fixtureView('labels-best'));
     const page = render(Labels, { bridge });
@@ -44,7 +115,7 @@ describe('the labels', () => {
     expect(page.root.querySelectorAll('.label')).toHaveLength(4);
     bridge.push(fixtureView('labels-away'));
     expect(words(page.root)).toBe('');
-    expect(page.root.querySelector('.label')).toBeNull();
+    expect(page.root.querySelector('.label, .rune')).toBeNull();
   });
 
   it('a_box_is_its_physical_pixels_over_the_scale', () => {
@@ -52,9 +123,11 @@ describe('the labels', () => {
     if (!view.labels) throw new Error('labels-one-row has no labels');
     view.labels.scale_percent = 125;
     view.labels.items[0].width = 120;
+    view.labels.runes = [{ left: 133, top: 0, width: 195, height: 35, lines: [{ parts: [{ text: 'Tidal', tone: 'note' }] }] }];
     const page = render(Labels, { bridge: fakeBridge(view) });
     close = page.close;
     expect(page.root.querySelector<HTMLElement>('.label')?.style.width).toBe('96px');
+    expect(page.root.querySelector<HTMLElement>('.rune')?.style.width).toBe('156px');
   });
 
   it('a_label_and_its_notch_are_one_shape', () => {

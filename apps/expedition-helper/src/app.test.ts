@@ -45,12 +45,17 @@ describe('the main window', () => {
 
       const rows = [...root.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map(words));
       const want = view.last.rows.map((r) =>
-        [[r.tag?.text, r.reward.text], r.value === null ? [] : [r.value, r.detail]]
+        [[r.tag?.text, r.reward.text, ...r.runes], r.value === null ? [] : [r.value, r.detail]]
           .map((cell) => cell.filter(Boolean).join(' '))
           .filter((cell) => cell !== ''),
       );
       expect(rows, name).toEqual(want);
       expect(root.querySelectorAll('tbody [data-plate="filled"]').length, name).toBe(view.last.rows.filter((r) => r.tag?.plate === 'filled').length);
+
+      const { runes } = view.last;
+      expect(words(root.querySelector('.every-row')), name).toBe(runes?.every_row ?? '');
+      expect([...root.querySelectorAll('.reasons li')].map(words), name).toEqual(runes?.reasons ?? []);
+      expect(words(root.querySelector('.advice')), name).toBe(runes?.advice ?? '');
 
       expect(get<HTMLInputElement>(root, '#enabled').checked, name).toBe(view.enabled);
       expect(get<HTMLInputElement>(root, '#get-prices').checked, name).toBe(view.prices_on);
@@ -59,6 +64,35 @@ describe('the main window', () => {
       expect(words(get(root, 'footer')), name).toContain(`Version ${view.version}`);
       close?.();
     }
+  });
+
+  it('a_list_says_what_each_row_passes_on_and_why', () => {
+    const headsOf = (root: HTMLElement) => [...root.querySelectorAll('thead th')].map(words);
+    // The baseline: a list of which nothing is said of the runes.
+    const before = open('best');
+    expect(headsOf(before.root)).toEqual(['Reward', 'Value']);
+    expect(before.root.querySelector('.runes, .every-row, .reasons, .advice')).toBeNull();
+    close?.();
+
+    const { root, bridge } = open('runes');
+    expect(headsOf(root)).toEqual(['Reward, and what it passes on', 'Value']);
+    // The rune of every row above the table; why, and whose advice, under it.
+    const order = [...get(root, '[aria-labelledby="last"]').querySelectorAll('.result, .every-row, table, .reasons, .advice')];
+    expect(order.map((el) => (el.localName === 'table' ? 'table' : el.classList[0]))).toEqual(['result', 'every-row', 'table', 'reasons', 'advice']);
+    // None of it is announced.
+    expect(root.querySelectorAll('[role="status"] :is(.every-row, .runes, .reasons, .advice)')).toHaveLength(0);
+
+    // Each rune has a line of its own.
+    const view = fixtureView('window-runes');
+    view.last.rows[1].runes = ['Oath: good to pass on', 'Tidal', 'Moon: called risky'];
+    bridge.push(view);
+    expect([...root.querySelectorAll('tbody tr')[1].querySelectorAll('.runes')].map(words)).toEqual(view.last.rows[1].runes);
+
+    // Every row passes on one rune and nothing else: the rows have no line to announce.
+    for (const row of view.last.rows) row.runes = [];
+    bridge.push(view);
+    expect(headsOf(root)).toEqual(['Reward', 'Value']);
+    expect(words(root.querySelector('.every-row'))).toBe(view.last.runes?.every_row);
   });
 
   it('each_control_sends_its_own_change', () => {

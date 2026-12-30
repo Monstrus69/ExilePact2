@@ -1,11 +1,12 @@
 <script lang="ts">
   // The labels over the game (`labels.html`, `ui-design.md` § "Labels"): one
-  // box per row and the note, as Rust placed, sized and worded them in
-  // `view.labels`. The page draws the boxes and decides nothing; without
-  // labels in the view it is empty. Nothing on it moves.
+  // box per row and the note, and right of them the runes, as Rust placed,
+  // sized and worded them in `view.labels`. The page draws the boxes and
+  // decides nothing; without labels in the view it is empty. Nothing on it
+  // moves.
   import { onMount } from 'svelte';
   import type { Bridge } from '../bridge';
-  import type { View } from '../ipc';
+  import type { LabelLine, View } from '../ipc';
   import TagPlate from '../TagPlate.svelte';
   import { applyTheme } from '../theme';
   import { fitScale, labelShape, PAD_X, pageZoom, unitOf } from './shape';
@@ -15,7 +16,8 @@
   let view = $state<View | null>(null);
   let sheet = $state<HTMLElement | null>(null);
   let ratio = $state(1);
-  let fit = $state(1);
+  /** Each column's own, so that long words of the runes never shrink a value. */
+  let fit = $state({ label: 1, rune: 1 });
 
   const labels = $derived(view?.labels ?? null);
   const unit = $derived(unitOf(labels?.type_size ?? 'full'));
@@ -32,13 +34,15 @@
   // the observer (which also sees the font arrive) never answers itself.
   $effect(() => {
     if (!sheet || !labels || typeof ResizeObserver === 'undefined') return;
-    const words = [...sheet.querySelectorAll<HTMLElement>('.words')];
-    const room = (labels.items[0].width * 100) / labels.scale_percent - 2 * PAD_X * unit;
+    const wordsOf = (column: string) => [...(sheet?.querySelectorAll<HTMLElement>(`${column} .words`) ?? [])];
+    const roomIn = (width: number) => (width * 100) / labels.scale_percent - 2 * PAD_X * unit;
+    const fitOf = (words: HTMLElement[], room: number) => fitScale(Math.max(0, ...words.map((el) => el.offsetWidth)), room);
+    const [values, runes] = [wordsOf('.label'), wordsOf('.rune')];
     const measure = () => {
-      fit = fitScale(Math.max(...words.map((el) => el.offsetWidth)), room);
+      fit = { label: fitOf(values, roomIn(labels.items[0].width)), rune: fitOf(runes, roomIn(labels.runes[0]?.width ?? 0)) };
     };
     const observer = new ResizeObserver(measure);
-    for (const el of words) observer.observe(el);
+    for (const el of [...values, ...runes]) observer.observe(el);
     measure();
     return () => observer.disconnect();
   });
@@ -83,6 +87,12 @@
   });
 </script>
 
+{#snippet text(lines: LabelLine[])}
+  {#each lines as line, n (n)}
+    <p>{#each line.parts as part, i (i)}<span data-tone={part.tone}>{part.text}</span>{/each}</p>
+  {/each}
+{/snippet}
+
 {#if labels}
   <div
     class="labels"
@@ -90,7 +100,6 @@
     style:height={px(labels.window.height)}
     style:--unit="{unit}px"
     style:--pad-x={PAD_X}
-    style:--fit={fit}
     style:zoom
     bind:this={sheet}
   >
@@ -104,6 +113,7 @@
         style:top={px(item.top)}
         style:width={px(item.width)}
         style:height={px(item.height)}
+        style:--fit={fit.label}
       >
         <svg
           class="shape"
@@ -118,10 +128,20 @@
         </svg>
         <div class="words">
           {#if item.tag}<p><TagPlate tag={item.tag} /></p>{/if}
-          {#each item.lines as line, n (n)}
-            <p>{#each line.parts as part, i (i)}<span data-tone={part.tone}>{part.text}</span>{/each}</p>
-          {/each}
+          {@render text(item.lines)}
         </div>
+      </div>
+    {/each}
+    {#each labels.runes as rune, k (k)}
+      <div
+        class="rune"
+        style:left={px(rune.left)}
+        style:top={px(rune.top)}
+        style:width={px(rune.width)}
+        style:height={px(rune.height)}
+        style:--fit={fit.rune}
+      >
+        <div class="words">{@render text(rune.lines)}</div>
       </div>
     {/each}
   </div>
@@ -133,6 +153,7 @@
      which would recolour the words alone, leave the page as it is. Every
      length is in `--unit`: a pixel of the full set, 6/7 of one in the small. */
   .labels {
+    --ground: color-mix(in srgb, var(--color-panel-bg) calc(var(--opacity-default) * 100%), transparent);
     position: relative;
     /* 18 px in both themes: Rust sized the box by it (Exile's `--line-step` is 20). */
     font-size: calc(14 * var(--unit));
@@ -140,7 +161,8 @@
     forced-color-adjust: none;
   }
 
-  .label {
+  .label,
+  .rune {
     position: absolute;
     display: flex;
     align-items: center;
@@ -149,13 +171,18 @@
     white-space: nowrap;
   }
 
+  /* The labels' ground and no edge, so that a rune comes after its row's value. */
+  .rune {
+    background: var(--ground);
+  }
+
   .shape {
     position: absolute;
     top: 0;
   }
 
   .ground {
-    fill: color-mix(in srgb, var(--color-panel-bg) calc(var(--opacity-default) * 100%), transparent);
+    fill: var(--ground);
   }
 
   .edge {

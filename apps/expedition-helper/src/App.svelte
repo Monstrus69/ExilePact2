@@ -18,6 +18,9 @@
   let view = $state<View | null>(null);
   let appSettings = $state<AppSettingsView | null>(null);
 
+  /** What the last list says of the runes, but for the rows' own lines. */
+  const runes = $derived(view?.last.runes ?? null);
+
   $effect(() => {
     applyTheme(document.documentElement, view?.theme);
   });
@@ -106,10 +109,11 @@
             <p class="result" data-warning={view.last.result.warning}>{view.last.result.text}</p>
             {#if view.last.because !== null}<p class="because">{view.last.because}</p>{/if}
           </div>
+          {#if runes !== null && runes.every_row !== null}<p class="every-row">{runes.every_row}</p>{/if}
           {#if view.last.rows.length > 0}
             <table>
               <thead>
-                <tr><th scope="col">Reward</th><th scope="col">Value</th></tr>
+                <tr><th scope="col">{view.last.rows.some((row) => row.runes.length > 0) ? 'Reward, and what it passes on' : 'Reward'}</th><th scope="col">Value</th></tr>
               </thead>
               <tbody>
                 {#each view.last.rows as row, k (k)}
@@ -117,6 +121,7 @@
                     <td data-warning={row.reward.warning} colspan={row.value === null ? 2 : 1}>
                       {#if row.tag}<TagPlate tag={row.tag} />{/if}
                       {row.reward.text}
+                      {#each row.runes as rune, i (i)}<span class="runes">{rune}</span>{' '}{/each}
                     </td>
                     {#if row.value !== null}
                       <td>
@@ -129,6 +134,12 @@
               </tbody>
             </table>
           {/if}
+          {#if runes !== null && runes.reasons.length > 0}
+            <ul class="reasons">
+              {#each runes.reasons as reason, i (i)}<li>{reason}</li>{/each}
+            </ul>
+          {/if}
+          {#if runes !== null && runes.advice !== null}<p class="advice">{runes.advice}</p>{/if}
         </section>
 
         {#if appSettings}<UpdatesSection settings={appSettings} {updates} {bridge} />{/if}
@@ -235,6 +246,9 @@
   .prices,
   :global(.help),
   .because,
+  .every-row,
+  .reasons,
+  .advice,
   table {
     font-size: var(--size-step);
     line-height: var(--line-step);
@@ -243,6 +257,8 @@
   :global(.help),
   .because,
   .detail,
+  .runes,
+  .advice,
   footer {
     color: var(--color-text-secondary);
   }
@@ -287,8 +303,20 @@
     margin-right: 2px;
   }
 
-  .detail {
+  .detail,
+  .runes {
     display: block;
+  }
+
+  .reasons {
+    margin: calc(var(--space-unit) * 2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .reasons li + li,
+  .advice {
+    margin-top: var(--space-unit);
   }
 
   footer {

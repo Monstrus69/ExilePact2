@@ -62,9 +62,10 @@ export function labelShape(label: Label, scalePercent: number): LabelShape {
 }
 
 /**
- * How much smaller than designed the words of a set are drawn: 1 unless its
- * widest outgrow the box, whose width Rust chose by the kind of words. One
- * scale for the whole set, so its labels read alike.
+ * How much smaller than designed the words of a column are drawn, the value
+ * labels' or the runes': 1 unless its widest outgrow the box, whose width Rust
+ * chose by the kind of words. One scale for the whole column, so its labels
+ * read alike.
  */
 export function fitScale(widest: number, room: number): number {
   // Widths are read in whole pixels: one over is rounding.
