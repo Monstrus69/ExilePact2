@@ -5,7 +5,9 @@
 //! The level is not needed: a tier is the one whose range holds the value
 //! (`reveal.rs`). The rest makes a [`Home`]: one class, base variant and side,
 //! whose reveal offers its own modifiers at its own tiers. The options of one
-//! window belong to one hidden modifier, so they have one home between them.
+//! window belong to one hidden modifier, and are taken to be all of its side
+//! (seen on four reveals, not established as a rule), so they have one home
+//! between them.
 //!
 //! - [`read_without_item`] reads one option: every home whose reveal may offer
 //!   this text at these values, with the modifier, the tier and how many there
@@ -52,7 +54,7 @@ use crate::text::Prepared;
 use crate::OptionBox;
 
 /// Where a hidden modifier can be: a class, one of its base variants, and the
-/// side. A reveal's options are all of one.
+/// side. A reveal's options are taken to be all of one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Home {
     /// The class as the `Item Class:` line writes it.
