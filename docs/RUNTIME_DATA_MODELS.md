@@ -1275,25 +1275,28 @@ each was read, the margins and the tests:
   take five runes or fewer to mean a low row.
 - **Runes** (measured): tiles 45 wide, the first at x 76, each next 54 on, 3 below
   the row's top.
-- **Marks on the runes** (measured, 14 open lists with 108 whole rows): a *gold frame*, a
-  band about 4 wide just outside of the tile with three spikes above it, and *blue corners*,
-  the tile's own 2 wide edge in blue instead of red-brown with a small square in each corner.
-  They lie on different pixels, so a tile can have both. Gold differs from the paper beside
-  it by red over blue by more than 50, green over blue by more than 35 and red over 140; blue
-  by blue over red by more than 10. In each list all rows had their one blue tile in the same
-  slot, and a gold frame in the same slot or slots, as far as a row was long enough: a list
-  can have rows with none, one or two. A glyph's own colour goes with neither. Read a mark by
-  its left and right sides: in a last row the view cuts the bottom of the gold frame, and the
-  light under the mouse touches a mark's top and bottom.
+- **Marks on the runes** (measured on 14 screenshots of 7 different lists, 108 whole rows,
+  55 of them different): a *gold frame*, a band about 4 wide just outside of the tile with
+  three spikes above it, and *blue corners*, the tile's own 2 wide edge in blue instead of
+  red-brown with a small square in each corner. They lie on different pixels, so a tile can
+  have both. Gold differs from the paper beside it by red over blue by more than 50, green
+  over blue by more than 35 and red over 140; blue by blue over red by more than 10. In each
+  of the 7 lists all whole rows seen had their one blue tile in the same slot, and a gold
+  frame in the same slot or slots, as far as a row was long enough: a list can have rows
+  with none, one or two. That rests on 7 cases, not 14, and is not established as a rule of
+  the game. A glyph's own colour goes with neither. Read a mark by its left and right sides:
+  in a last row the view cuts the bottom of the gold frame, and the light under the mouse
+  touches a mark's top and bottom.
 - **What the marks mean** (the owner's and player guides' word, not measured): gold, the
   rune is passed on to monsters unearthed later; blue, it is the Remnant's fixed rune. The
   guides differ on how far one is passed on.
 - **Which runes a combination has** (static reading of poe2db's page of 2026-12-28, not of
   the game): 324 combinations of 2 to 10 runes out of 34, in the order of the tiles, and no
   two with the same reward and quantity. The names are poe2db's. The tiles' glyphs agree
-  with it in the 106 rows it could be tried on (measured): one name, one glyph, tested within
-  each picture. Across all the pictures it held too, by a script that was not kept, so that
-  part cannot be run again.
+  with it (measured, on 106 of the 108 whole rows in those 14 screenshots, 54 of them
+  different): within each picture, one name had one glyph. That test compares no tile with
+  another picture's. A script that was not kept did, and found the same, but that part cannot
+  be run again.
   [`expedition-helper/rewards-data.md`](expedition-helper/rewards-data.md) § "The combinations".
 - **Reward text** (measured): dark, right-aligned, ending at about 715. Its
   templates in the client's strings are `{0}x {1}`, `Skill: {0}`, `Support: {0}`
