@@ -85,7 +85,8 @@ alone where we are not sure.
   modifier in this slot is added to all monsters unearthed after this Remnant
   ([research](../expedition-helper/expedition-helper-research.md) § "Live 4"). In that Remnant's
   list, slot 2 of every row had the gold frame and the blue corners; that it is the same slot
-  follows from its number and its glyph. The text does not say which of the two marks means that, and the effect was not watched, so the words stay.
+  follows from its number and its glyph. The text does not say which of the two marks means
+  that, and the effect was not watched, so the words stay.
 
 ## Consequences
 
