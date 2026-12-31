@@ -287,6 +287,10 @@ and avoid, a shorter piece of text shared by several of the chosen mods,
 and by no other, replaces their tokens when it makes the term shorter; it
 is never longer.
 
+Where poe2db has shown a line in two wordings and the game's is not checked,
+only text that both wordings have is used to find the mod (`OTHER_WORDINGS`,
+one line today: Known limitations).
+
 The result is one of:
 
 - **Ok**: at most 250 characters, copied by the shortcut or the button.
@@ -550,13 +554,11 @@ release already exists, only its assets are replaced.
 - **The wording of "Rare Monsters have # additional Modifiers" is poe2db's,
   not checked in the game.** Its second line read "#% increased number of
   Rare Monsters" on 2026-10-28 and "#% increased Rare Monsters" on
-  2026-12-31. 1.0.1 follows the new wording, 1.0.0 the old one. Wanted
-  alone or under "want all", the mod is found by `nal m`, from its first
-  line, which both wordings have. In most "want any" and avoid lists
-  with another mod, the app uses a shorter piece of the second line: `ber`
-  in 1.0.0, mostly `ed r` in 1.0.1. A version whose wording is not the
-  game's misses this mod there: a wanted one is not highlighted, and an
-  avoided one is not excluded. A copied waystone with the mod settles it.
+  2026-12-31. 1.0.1 looks only for text both wordings have, so it finds the
+  mod either way. 1.0.0 follows the old wording: if the game shows the new
+  one, most of its "want any" and avoid lists with this mod and another miss
+  it. A copied waystone with the mod settles which it is; then drop the pair
+  from `OTHER_WORDINGS` (`wr-regex`'s `tokens.rs`).
 - **One mod cannot be wanted alone**: "Area contains # additional Abysses"
   (How the search is built).
 - **No count of modifiers**, and no value thresholds: 0.1.0 has no control
@@ -628,12 +630,12 @@ release already exists, only its assets are replaced.
   modifiers; one is worded differently: "Rare Monsters have # additional
   Modifiers" now also reads "#% increased Rare Monsters", before "#%
   increased number of Rare Monsters".
-- If the game shows the new wording, this fixes searches that combine that
-  modifier with others under *want any* or *avoid*: 1.0.0 looks for text the
-  new wording does not have, so it does not highlight a waystone wanted for
-  that modifier, or exclude one avoided for it. Wanted alone or under *want
-  all* it was not affected. The wording comes from poe2db and was not
-  checked in the game (Known limitations).
+- Searches that combine that modifier with others under *want any* or
+  *avoid* now find it with either wording. 1.0.0 usually looks for text only
+  the old wording has, so if the game shows the new one, it does not
+  highlight a waystone wanted for that modifier, or exclude one avoided for
+  it. Which wording the game shows was not checked. Wanted alone or under
+  *want all*, the modifier was not affected.
 - Saved Want and Avoid choices carry over.
 
 ### 1.0.0

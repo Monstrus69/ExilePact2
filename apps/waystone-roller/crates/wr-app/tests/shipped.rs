@@ -100,3 +100,61 @@ fn choices_saved_by_an_earlier_release_are_kept() {
     want.sort();
     assert_eq!(kept, want);
 }
+
+/// "Rare Monsters have # additional Modifiers" had one second line on
+/// poe2db before Path of Exile 2 1.0 and has another since; which one the
+/// game shows is not checked. Wanted or avoided with any one or two other
+/// mods, it is found under both, and nothing else is.
+#[test]
+fn the_rare_monsters_mod_is_found_under_both_wordings() {
+    const ID: &str = "rare-monsters-have-additional-modifiers";
+    const WORDINGS: [&str; 2] = [
+        "#% increased Rare Monsters",
+        "#% increased number of Rare Monsters",
+    ];
+    let data = ModData::parse(EMBEDDED_DATA).unwrap();
+    let rare = data.position(ID).expect("the mod is in the shipped data");
+    // Per wording, every family's own lines as the game searches them.
+    let texts: Vec<Vec<String>> = WORDINGS
+        .iter()
+        .map(|wording| {
+            data.families
+                .iter()
+                .map(|f| {
+                    f.own_lines()
+                        .map(|l| if WORDINGS.contains(&l) { wording } else { l })
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                        .to_lowercase()
+                })
+                .collect()
+        })
+        .collect();
+    // Control: the shipped data holds the line, so the two texts differ.
+    assert_ne!(texts[0][rare], texts[1][rare]);
+
+    let builder = Builder::new(data.clone());
+    let n = data.families.len();
+    let mut built = 0;
+    for x in 0..n {
+        for y in x..n {
+            let set = [rare, x, y];
+            let ids: Vec<String> = set.iter().map(|&i| data.families[i].id.clone()).collect();
+            let Ok(alts) = builder.tokens().alternation(&ids) else {
+                continue;
+            };
+            built += 1;
+            for (wording, families) in WORDINGS.iter().zip(&texts) {
+                for (i, text) in families.iter().enumerate() {
+                    assert_eq!(
+                        alts.iter().any(|a| text.contains(a.as_str())),
+                        set.contains(&i),
+                        "{alts:?} for {ids:?} on {} with {wording:?}",
+                        data.families[i].id
+                    );
+                }
+            }
+        }
+    }
+    assert!(built > 1000, "only {built} selections could be built");
+}

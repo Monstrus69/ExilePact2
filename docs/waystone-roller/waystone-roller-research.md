@@ -137,9 +137,13 @@ measurement):
   with another family that build, 49 miss it; of the 1,226 threes that
   build, 1,179. Covers without it (3,447 random selections of 2 to 16)
   all still match exactly.
-- The other way round is the same: the new data's covers use `ed r` or
-  `d ra`, which the old text lacks (49 of 50 pairs). `nal m`, the family's
-  own token, is in both wordings.
+- The other way round is the same: covers picked from the new data alone use
+  `ed r` or `d ra`, which the old text lacks (49 of 50 pairs). `nal m`, the
+  family's own token, is in both wordings.
+- So 1.0.1 counts a piece of that line only when both wordings hold it
+  (`OTHER_WORDINGS`), and keeps it away from other mods when either does.
+  `the_rare_monsters_mod_is_found_under_both_wordings` checks every
+  selection of the mod with one or two others against both texts.
 
 ## Token design
 
