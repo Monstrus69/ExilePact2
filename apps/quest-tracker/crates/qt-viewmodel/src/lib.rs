@@ -945,15 +945,46 @@ pub fn build_view(engine: &Engine, settings: &Settings, ui: &UiState) -> View {
             let Some(quest) = data.quest(&r.id) else {
                 return;
             };
+            let state = states.iter().find(|s| s.quest_id == r.id);
+            let manual = state.is_some_and(|s| s.steps.iter().any(|step| step.ticked));
+            let selected = state
+                .and_then(|s| step_phases(quest, s).1)
+                .map(|i| &quest.steps[i]);
+            if !manual {
+                if let Some(area) = goal
+                    .visit_area
+                    .as_ref()
+                    .and_then(|code| data.areas.get(code))
+                {
+                    r.current_step =
+                        Some(format!("Посетите область: {}", lang.area_name(&area.name)));
+                    r.current_tip = None;
+                    return;
+                }
+                if r.id == "the-trail-of-corruption-act-2" && engine.risu_requests_release() {
+                    r.current_step = Some("Сбейте замок и освободите Рису".into());
+                    r.current_tip = Some("Подсказка из диалога с Рису".into());
+                    return;
+                }
+                if let Some((_, text)) = selected
+                    .filter(|s| Some(&s.id) == goal.step.as_ref().or(goal.last_step.as_ref()))
+                    .and_then(|s| lang.hud_instruction(quest, s))
+                    .filter(|(area, _)| Some(*area) == engine.current_area())
+                {
+                    r.current_step = Some(text.into());
+                    r.current_tip = goal
+                        .step
+                        .is_none()
+                        .then(|| "Последняя распознанная цель".into());
+                    return;
+                }
+            }
             let Some(step) = goal
                 .step
                 .as_ref()
                 .and_then(|id| quest.steps.iter().find(|s| &s.id == id))
             else {
-                if !states
-                    .iter()
-                    .any(|s| s.quest_id == r.id && s.steps.iter().any(|step| step.ticked))
-                {
+                if !manual {
                     let shared_title = goal
                         .title_step
                         .as_ref()
@@ -969,11 +1000,7 @@ pub fn build_view(engine: &Engine, settings: &Settings, ui: &UiState) -> View {
                 }
                 return;
             };
-            let selected = states
-                .iter()
-                .find(|s| s.quest_id == r.id)
-                .and_then(|state| step_phases(quest, state).1);
-            if selected.map(|i| &quest.steps[i].id) != Some(&step.id) {
+            if selected.map(|s| &s.id) != Some(&step.id) {
                 return;
             }
             if goal.supplies {
@@ -1027,6 +1054,20 @@ pub fn build_view(engine: &Engine, settings: &Settings, ui: &UiState) -> View {
                 game_goals = true;
             }
         }
+    }
+    if engine.login_act_conflict() {
+        if let Some(p) = &mut panel {
+            p.next_up.clear();
+            p.act_done = false;
+        }
+        derived.push(StatusLine::warn(match lang {
+            Language::English => {
+                "Act changed at login. Tracking paused. Select your character in Edit mode."
+            }
+            Language::Russian => {
+                "После входа изменился акт. Запись приостановлена. Выберите героя в режиме правки."
+            }
+        }));
     }
     if ui.log == LogState::Missing {
         derived.push(StatusLine::error(

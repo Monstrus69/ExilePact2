@@ -541,6 +541,10 @@ pub struct Engine {
     // Session memory, never persisted.
     excluded: HashSet<String>,
     journal_epoch: u64,
+    // The pinned journal's act at login. Only the first area can confirm
+    // it automatically. After a mismatch, require an identity or a choice.
+    login_act: Option<u32>,
+    risu_lock: Option<(u64, u32)>,
     area: Option<String>,
     held: Vec<Held>,
     pending: Option<Pending>,
@@ -615,8 +619,19 @@ impl Engine {
             .enumerate()
             .map(|(i, q)| (q.id.clone(), i))
             .collect();
+        let mut allow = data.allowlist();
+        if data
+            .quest("the-trail-of-corruption-act-2")
+            .is_some_and(|q| {
+                q.steps
+                    .iter()
+                    .any(|s| s.id == "step-10" && s.title == "Defeat Rudja, Dread Engineer")
+            })
+        {
+            allow.add_npcs([qt_logline::RISU]);
+        }
         Engine {
-            allow: data.allowlist(),
+            allow,
             data,
             compiled,
             index,
@@ -625,6 +640,8 @@ impl Engine {
             active: None,
             excluded: HashSet::new(),
             journal_epoch: 0,
+            login_act: None,
+            risu_lock: None,
             area: None,
             held: Vec::new(),
             pending: None,
@@ -665,13 +682,31 @@ impl Engine {
         // it a relog: the entry takes effect before the line is handled.
         self.close_expired_window(ev.time, &mut out);
         match &ev.kind {
-            EventKind::SessionStart => self.end_session_into(&mut out),
+            EventKind::SessionStart => {
+                self.end_session_into(&mut out);
+                self.login_act = self
+                    .pinned
+                    .as_ref()
+                    .and_then(|name| self.chars.get(name))
+                    .map(|ch| ch.journal.act)
+                    .filter(|&act| act > 0);
+            }
             EventKind::ClientVersion { tag } => self.client_version = Some(tag.clone()),
             EventKind::AreaEntered { code, level, seed } => {
                 // Any area entry decides the entry before it.
                 self.close_relog_window(&mut out);
                 self.suspend_journal();
+                let first = self.area.is_none();
                 self.area = Some(code.clone());
+                if let Some(expected) = self.login_act {
+                    if (code == NEW_CHARACTER_AREA && *level == 1)
+                        || (first && self.area_act(code).is_none_or(|act| act == expected))
+                    {
+                        self.login_act = None;
+                    } else {
+                        return out;
+                    }
+                }
                 if code == NEW_CHARACTER_AREA && *level == 1 && !self.new_open() {
                     match self.seed_owner(*seed) {
                         // The instance of exactly one stored character: its
@@ -689,17 +724,32 @@ impl Engine {
                 }
                 self.route(ev, live, &mut out);
             }
-            EventKind::CharacterNamed { name } => self.character_named(name, ev.time, &mut out),
+            EventKind::CharacterNamed { name } => {
+                if self.pinned.as_ref() == Some(name) {
+                    self.login_act = None;
+                }
+                self.character_named(name, ev.time, &mut out)
+            }
+            EventKind::LevelUp { name, class, level } => {
+                if self.login_act.is_some() && self.pinned.as_ref() != Some(name) {
+                    return out;
+                }
+                self.login_act = None;
+                self.close_relog_window(&mut out);
+                self.level_up(&ev.kind, name, class, *level, live, &mut out)
+            }
+            _ if self.login_act.is_some() => {}
+            EventKind::RisuLock { requested } => {
+                if live {
+                    self.risu_lock = self
+                        .journal_target()
+                        .filter(|_| *requested && self.rudja_objective());
+                }
+            }
             EventKind::AreaName { .. }
             | EventKind::NpcLine { .. }
             | EventKind::SystemLine { .. }
             | EventKind::Points { .. } => self.route(ev, live, &mut out),
-            EventKind::LevelUp { name, class, level } => {
-                // A level-up decides the entry, then names or levels as usual,
-                // and fires its `level_up` signals there.
-                self.close_relog_window(&mut out);
-                self.level_up(&ev.kind, name, class, *level, live, &mut out)
-            }
             // Rule 7: a death never changes the active character.
             EventKind::Slain { .. } => {}
             EventKind::Received { name, .. } | EventKind::Lost { name, .. } => {
@@ -721,6 +771,7 @@ impl Engine {
     }
 
     fn end_session_into(&mut self, out: &mut Vec<Transition>) {
+        self.login_act = None;
         self.close_relog_window(out);
         self.dropped += self.held.len() as u64;
         self.held.clear();
@@ -992,10 +1043,39 @@ impl Engine {
     /// Drop the transient selection on a new instance, pin or reader.
     /// Confirmed steps and completions remain part of the character.
     pub fn suspend_journal(&mut self) {
+        self.risu_lock = None;
         self.journal_epoch = self.journal_epoch.wrapping_add(1);
         for ch in self.chars.values_mut() {
             ch.journal.live = false;
         }
+    }
+
+    fn area_act(&self, code: &str) -> Option<u32> {
+        self.data
+            .areas
+            .get(code)
+            .map(|a| a.act)
+            .or_else(|| code.strip_prefix('G')?.split_once('_')?.0.parse().ok())
+    }
+
+    pub fn login_act_conflict(&self) -> bool {
+        self.login_act.is_some() && self.area.is_some()
+    }
+
+    fn rudja_objective(&self) -> bool {
+        let Some(ch) = self.current().and_then(|name| self.character(name)) else {
+            return false;
+        };
+        self.current_area() == Some("G2_10_2")
+            && ch.journal.in_area(self.current_area())
+            && ch.journal.active.iter().any(|g| {
+                g.id == "the-trail-of-corruption-act-2"
+                    && g.step.as_deref().or(g.last_step.as_deref()) == Some("step-10")
+            })
+    }
+
+    pub fn risu_requests_release(&self) -> bool {
+        self.risu_lock.is_some() && self.risu_lock == self.journal_target()
     }
 
     /// Give the reader a short-lived context without sending it a player
@@ -1010,13 +1090,7 @@ impl Engine {
             return None;
         }
         let area = self.area.as_deref()?;
-        let act = self.data.areas.get(area).map(|a| a.act).or_else(|| {
-            area.strip_prefix('G')?
-                .split_once('_')?
-                .0
-                .parse::<u32>()
-                .ok()
-        })?;
+        let act = self.area_act(area)?;
         let mut h = DefaultHasher::new();
         (name, area, ch.riverbank_seed, self.journal_epoch).hash(&mut h);
         Some((h.finish(), act))
@@ -1033,12 +1107,16 @@ impl Engine {
         let Some(ch) = self.chars.get_mut(&name) else {
             return false;
         };
-        ch.journal.merge(&self.data, frame, self.area.as_deref())
+        let changed = ch.journal.merge(&self.data, frame, self.area.as_deref());
+        if self.risu_lock.is_some() && !self.rudja_objective() {
+            self.risu_lock = None;
+        }
+        changed
     }
 
     /// Who an event routed now would go to; `None` when it would wait.
     fn screen_target(&self) -> Option<Target<'_>> {
-        if self.relog.is_some() {
+        if self.relog.is_some() || self.login_act.is_some() {
             None
         } else if let Some(name) = self.pinned.as_deref() {
             Some(Target::Named(name))
@@ -1140,6 +1218,11 @@ impl Engine {
     /// [`Engine::route`] for an event of either source; a screen event's
     /// outcome comes back (`Waiting` while it waits).
     fn route_held(&mut self, held: Held, out: &mut Vec<Transition>) -> Option<ScreenOutcome> {
+        if self.login_act.is_some() {
+            // No signal is open during a pin conflict. Do not queue a
+            // delayed screen event for whoever the user chooses later.
+            return held.is_screen().then_some(ScreenOutcome::NoOpenStep);
+        }
         let waiting = held.is_screen().then_some(ScreenOutcome::Waiting);
         if let Some(w) = self.relog.as_mut() {
             // Not given to anyone yet, so nothing is refused for anyone yet.
@@ -1673,8 +1756,11 @@ impl Engine {
     /// while a new character is open also cancels the pin its start released,
     /// so the character it names is not pinned.
     pub fn pin(&mut self, name: Option<&str>) -> Result<Vec<Transition>, EngineError> {
-        if self.pinned.as_deref() != name && name.is_none_or(|n| self.chars.contains_key(n)) {
-            self.suspend_journal();
+        if name.is_none_or(|n| self.chars.contains_key(n)) {
+            self.login_act = None;
+            if self.pinned.as_deref() != name {
+                self.suspend_journal();
+            }
         }
         let mut out = Vec::new();
         match name {
