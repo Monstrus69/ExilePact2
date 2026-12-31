@@ -377,6 +377,56 @@ class Extract(Poe2dbTestCase):
                          ("players-have-less-recovery-rate", "players-have-less-recovery-rate-2"))
         self.assertEqual(len(self.by_id), len(self.data["families"]))
 
+    def test_a_refresh_keeps_the_id_when_only_the_line_order_changed(self):
+        # Saved Want and Avoid choices are ids, and an id comes from the first line.
+        overrun = self.family("Area is overrun by the Lanternfolk")
+        page = poe2db.parse_page(self.html, "2026-12-31")
+        old = copy.deepcopy(page)
+        for family in old["families"]:
+            if family["id"] == overrun["id"]:
+                family["lines"].reverse()
+                family["bonus"].reverse()
+                family["id"] = "the-id-it-had"
+        new = poe2db.parse_page(self.html, "2026-12-31", poe2db.previous_ids(old))
+        by_lines = {tuple(f["lines"]): f["id"] for f in new["families"]}
+        self.assertEqual(by_lines[tuple(overrun["lines"])], "the-id-it-had")
+        self.assertEqual(poe2db.check_data(new), [])
+        # Baseline: without the earlier file, the id is the first line's slug.
+        self.assertEqual({tuple(f["lines"]): f["id"] for f in page["families"]}[tuple(overrun["lines"])],
+                         overrun["id"])
+
+    def test_a_kept_id_is_not_given_to_another_family(self):
+        page = poe2db.parse_page(self.html, "2026-12-31")
+        old = copy.deepcopy(page)
+        old["families"] = [f for f in old["families"] if f["id"] == "players-have-less-recovery-rate-2"]
+        old["families"][0]["id"] = "players-have-less-recovery-rate"
+        new = poe2db.parse_page(self.html, "2026-12-31", poe2db.previous_ids(old))
+        self.assertEqual(poe2db.check_data(new), [])
+        by_lines = {tuple(f["lines"]): f["id"] for f in new["families"]}
+        self.assertEqual(by_lines[tuple(old["families"][0]["lines"])], "players-have-less-recovery-rate")
+
+    def test_extract_reads_the_ids_of_the_file_it_replaces(self):
+        data = copy.deepcopy(self.data)
+        data["families"][0]["id"] = "kept-id"
+        data["families"][1]["lines"] = ["A line the page no longer has"]
+        data["families"][1]["bonus"] = [False]
+        data["families"][1]["id"] = "gone-id"
+        path = self.tmp / "again.json"
+        path.write_text(poe2db.dumps(data), encoding="utf-8")
+        code, out, err, _ = self.extract_page(self.html, "again.json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["families"][0]["id"], "kept-id")
+        self.assertIn("id gone: gone-id", out)
+        self.assertNotIn("id gone: kept-id", out)
+
+    def test_an_unreadable_file_to_replace_stops_the_extract(self):
+        path = self.tmp / "broken.json"
+        path.write_text("{", encoding="utf-8")
+        code, _, err, _ = self.extract_page(self.html, "broken.json")
+        self.assertEqual(code, 1)
+        self.assertIn("broken.json", err)
+        self.assertEqual(path.read_text(encoding="utf-8"), "{")
+
     def test_desecrated_group_kind_and_name(self):
         lanterned = self.family("Area is lit by # Hollow Lanterns")
         self.assertEqual((lanterned["group"], lanterned["kind"], lanterned["name"]),
@@ -492,6 +542,15 @@ class ShippedData(unittest.TestCase):
         self.assertEqual(self.data["sections"], ["WaystonesMods", "DesecratedWaystoneMods"])
         datetime.date.fromisoformat(self.data["fetched"])
         self.assertIn("CC BY-NC-SA 3.0", self.data["source_note"])
+
+    def test_every_released_id_is_still_there(self):
+        # The app drops a saved choice whose id is gone. If the modifier itself
+        # left the game, take its id out of the list on purpose.
+        ids = {f["id"] for f in self.data["families"]}
+        released = json.loads((FIXTURES.parent / "released-ids.json").read_text(encoding="utf-8"))
+        self.assertTrue(released["1.0.0"])
+        for version, wanted in released.items():
+            self.assertEqual([i for i in wanted if i not in ids], [], version)
 
     def test_lines_are_short_templates_only(self):
         lines = [line for f in self.data["families"] for line in f["lines"]]

@@ -30,7 +30,9 @@ start a new line, as the item shows them, and every number or range
 becomes `#`. Rows whose displayed lines are equal become one family, `tiers`
 counting the rows merged; a row with no displayed line is listed under
 `skipped` with its reason. Families are sorted and given ids the same way
-every run, so a refresh diffs cleanly. A missing tab, unexpected column
+every run, so a refresh diffs cleanly. The app saves a player's choices by id,
+so a family whose lines are the ones the file being replaced has, in any order,
+keeps that file's id; an id the refresh no longer has is printed. A missing tab, unexpected column
 headers, an unknown Pre/Suf value, an empty table or a row count that differs
 from the tab header's `/N` stops it with a non-zero exit naming the tab, and
 leaves the existing file alone.
@@ -352,8 +354,26 @@ def _slug(line: str) -> str:
     return "-".join(re.findall(r"[a-z]+", line.lower())) or "mod"
 
 
-def parse_page(html: str, fetched: str) -> dict:
-    """The data file for one Waystones page fetched on `fetched` (ISO date)."""
+def _identity(family: dict) -> tuple:
+    """What makes a family the same one across fetches: all but the order of its lines."""
+    return (family["group"], family["kind"], family["name"], tuple(sorted(family["lines"])))
+
+
+def previous_ids(data: dict) -> dict[tuple, str]:
+    """Each family's identity in an earlier data file, with the id it had there."""
+    seen: dict[tuple, list[str]] = {}
+    for family in data["families"]:
+        seen.setdefault(_identity(family), []).append(family["id"])
+    # Two families with the same lines in another order cannot be told apart this way.
+    return {key: ids[0] for key, ids in seen.items() if len(ids) == 1}
+
+
+def parse_page(html: str, fetched: str, keep: dict[tuple, str] | None = None) -> dict:
+    """The data file for one Waystones page fetched on `fetched` (ISO date).
+
+    `keep` holds the ids of an earlier file (`previous_ids`); a family found
+    there keeps its id, and every other one gets a slug no kept id uses.
+    """
     root = parse_html(html)
     families: dict[tuple, dict] = {}
     skipped: list[dict] = []
@@ -374,12 +394,19 @@ def parse_page(html: str, fetched: str) -> dict:
                                       kind, name or "mod"))
             else:
                 family["tiers"] += 1
+    found = sorted_families(list(families.values()))
+    identities = [_identity(family) for family in found]
+    kept = [(keep or {}).get(key) if identities.count(key) == 1 else None for key in identities]
+    taken = {ident for ident in kept if ident is not None}
     ordered: list[dict] = []
-    used: dict[str, int] = {}
-    for family in sorted_families(list(families.values())):
-        base = _slug(family["lines"][0])
-        used[base] = used.get(base, 0) + 1
-        ident = base if used[base] == 1 else "%s-%d" % (base, used[base])
+    for family, ident in zip(found, kept):
+        if ident is None:
+            base = ident = _slug(family["lines"][0])
+            number = 1
+            while ident in taken:
+                number += 1
+                ident = "%s-%d" % (base, number)
+            taken.add(ident)
         ordered.append({"id": ident, **family})
     return {"schema": SCHEMA, "source": PAGE_URL, "sections": list(SECTIONS), "fetched": fetched,
             "source_note": SOURCE_NOTE, "families": ordered, "skipped": skipped}
@@ -468,6 +495,21 @@ def dumps(data: dict) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+def _load_previous(path: Path) -> dict | None:
+    """The data file about to be replaced; None when there is none."""
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        problems = check_data(data) if isinstance(data, dict) else ["it is not a JSON object"]
+    except ValueError as err:
+        problems = [str(err)]
+    if problems:
+        raise ToolError("the file to replace, %s, is not a valid data file, so its ids cannot be kept (%s); "
+                        "restore it, or delete it to start afresh" % (path, problems[0]))
+    return data
+
+
 def extract(cache: Path, out_path: Path | None = None, out=None) -> dict:
     """Write the data file from the cached page. Returns the data written."""
     out = out or sys.stdout
@@ -478,11 +520,15 @@ def extract(cache: Path, out_path: Path | None = None, out=None) -> dict:
         raise ToolError("no cached %s page in %s; run `fetch` first" % (PAGE_SLUG, cache))
     with open(cache / record["file"], encoding="utf-8", errors="replace") as fh:
         html = fh.read()
+    out_path = Path(out_path) if out_path is not None else DEFAULT_OUT
+    # A page that cannot be read is reported before anything about the old file.
     data = parse_page(html, record["fetched"])
+    previous = _load_previous(out_path)
+    if previous:
+        data = parse_page(html, record["fetched"], previous_ids(previous))
     problems = check_data(data)
     if problems:
         raise ExtractError("the extracted data breaks the file's rules: " + "; ".join(problems[:5]))
-    out_path = Path(out_path) if out_path is not None else DEFAULT_OUT
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_name(out_path.name + ".tmp")
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
@@ -494,6 +540,10 @@ def extract(cache: Path, out_path: Path | None = None, out=None) -> dict:
     print("skipped rows: %d" % len(data["skipped"]), file=out)
     for entry in data["skipped"]:
         print("  %s row %d: %s" % (entry["section"], entry["row"], entry["reason"]), file=out)
+    ids = {f["id"] for f in data["families"]}
+    for family in previous["families"] if previous else []:
+        if family["id"] not in ids:
+            print("id gone: %s (a saved choice of it is dropped)" % family["id"], file=out)
     print("wrote %s (page fetched %s)" % (out_path, data["fetched"]), file=out)
     return data
 

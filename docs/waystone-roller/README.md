@@ -243,7 +243,11 @@ py -3 -m tools.waystone_roller.poe2db extract [--cache DIR] [--out FILE]
   `--out`) from the cached page and prints the family and skipped counts. A
   missing tab, unexpected column headers, an unknown Pre/Suf value, an empty
   table or a row count that differs from the tab's header stops it with a
-  non-zero exit naming the tab, and the existing file is left alone.
+  non-zero exit naming the tab, and the existing file is left alone. A
+  modifier whose lines are those of the file being replaced, in any order,
+  keeps its id, because saved Want and Avoid choices are ids; an id the new
+  data no longer has is printed as `id gone:`. A file to replace that is not
+  a valid data file stops it.
 
 ### npm scripts
 
@@ -305,7 +309,7 @@ refused whole).
 
 `apps/waystone-roller/data/waystone-mods.json`, built into the executable.
 Source: <https://poe2db.tw/us/Waystones>, the tabs `WaystonesMods` and
-`DesecratedWaystoneMods`, fetched 2026-10-28: 52 modifiers (35 waystone, 17
+`DesecratedWaystoneMods`, fetched 2026-12-31: 52 modifiers (35 waystone, 17
 desecrated) and 3 skipped rows (one with no description, two desecrated
 rows with only hidden stats). poe2db's wiki content is CC BY-NC-SA 3.0; the
 game text is Grinding Gear Games', quoted as short user-facing text under
@@ -434,7 +438,10 @@ py -3 -m unittest tests.test_app_updates_guard                                  
 
 **Refreshing the mod data**: run `fetch`, then `extract`, then the tests
 above. A new or renamed modifier changes the file; check its diff, and the
-shipped-data test says if a token no longer tells a mod apart.
+shipped-data test says if a token no longer tells a mod apart. An `id gone:`
+line means the app will drop saved choices of that modifier, and say so;
+`test_every_released_id_is_still_there` fails until the id is restored or
+taken out of `tests/fixtures/waystone_roller/released-ids.json` on purpose.
 
 **Changing the icon**: `src-tauri/icons/source.png` (the owner's own
 image) is the one source. Regenerate the icon files with
@@ -540,6 +547,16 @@ release already exists, only its assets are replaced.
   advanced form (affix headers and roll ranges, as `Ctrl+Alt+C` copies);
   that the box searches the roll ranges is measured, while which form plain
   `Ctrl+C` gives was not separated.
+- **The wording of "Rare Monsters have # additional Modifiers" is poe2db's,
+  not checked in the game.** Its second line read "#% increased number of
+  Rare Monsters" on 2026-10-28 and "#% increased Rare Monsters" on
+  2026-12-31. 1.0.1 follows the new wording, 1.0.0 the old one. Wanted
+  alone or under "want all", the mod is found by `nal m`, from its first
+  line, which both wordings have. In most "want any" and avoid lists
+  with another mod, the app uses a shorter piece of the second line: `ber`
+  in 1.0.0, mostly `ed r` in 1.0.1. A version whose wording is not the
+  game's misses this mod there: a wanted one is not highlighted, and an
+  avoided one is not excluded. A copied waystone with the mod settles it.
 - **One mod cannot be wanted alone**: "Area contains # additional Abysses"
   (How the search is built).
 - **No count of modifiers**, and no value thresholds: 0.1.0 has no control
@@ -604,6 +621,20 @@ release already exists, only its assets are replaced.
   built with the old key cannot install a release signed with the new one.
 
 ## Release notes
+
+### 1.0.1
+
+- Modifier data refreshed from poe2db.tw on 2026-12-31. The same 52
+  modifiers; one is worded differently: "Rare Monsters have # additional
+  Modifiers" now also reads "#% increased Rare Monsters", before "#%
+  increased number of Rare Monsters".
+- If the game shows the new wording, this fixes searches that combine that
+  modifier with others under *want any* or *avoid*: 1.0.0 looks for text the
+  new wording does not have, so it does not highlight a waystone wanted for
+  that modifier, or exclude one avoided for it. Wanted alone or under *want
+  all* it was not affected. The wording comes from poe2db and was not
+  checked in the game (Known limitations).
+- Saved Want and Avoid choices carry over.
 
 ### 1.0.0
 

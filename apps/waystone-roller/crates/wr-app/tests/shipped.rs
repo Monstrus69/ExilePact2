@@ -6,6 +6,7 @@
 mod common;
 
 use common::*;
+use serde_json::{json, Value};
 use wr_app::EMBEDDED_DATA;
 use wr_regex::model::Search;
 use wr_regex::{quote, Builder, ModData};
@@ -63,4 +64,39 @@ fn shipped_data_every_family_token_matches_only_its_own_item() {
         "only {tokened} of {} families have a token",
         data.families.len()
     );
+}
+
+/// Saved choices are ids: every id a release shipped still loads, so an
+/// update never drops one. The list is the Python data test's.
+#[test]
+fn choices_saved_by_an_earlier_release_are_kept() {
+    let released: Value = serde_json::from_str(include_str!(
+        "../../../../../tests/fixtures/waystone_roller/released-ids.json"
+    ))
+    .unwrap();
+    let ids = released["1.0.0"].as_array().expect("the 1.0.0 ids").clone();
+    assert!(ids.len() >= 40);
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("settings.json"),
+        json!({"schema": 1, "selection": {
+            "want": [], "want_mode": "any", "avoid": ids,
+            "tier_min": 1, "tier_max": 16,
+            "rarity": {"normal": true, "magic": true, "rare": true},
+            "corruption": "any",
+        }})
+        .to_string(),
+    )
+    .unwrap();
+    let data = ModData::parse(EMBEDDED_DATA).unwrap();
+    let shell = FakeShell::default();
+    let app = start_with(data, dir.path(), &shell);
+    let mut kept = app.get_view().selection.avoid;
+    let mut want: Vec<String> = ids
+        .iter()
+        .map(|i| i.as_str().unwrap().to_string())
+        .collect();
+    kept.sort();
+    want.sort();
+    assert_eq!(kept, want);
 }

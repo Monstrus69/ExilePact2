@@ -119,6 +119,28 @@ disallows only `/*/marked` and `/*/markdown_history`.
 - The tier pages (`Waystone_%28Tier_15%29`) give the base type `Waystone
   (Tier 15)` and the Map Device description above.
 
+**Read again on 2026-12-31**: the same tab sizes, 52 families and 3 skipped
+rows. Two families differ. `Rare Monsters have # additional Modifiers` has
+`#% increased Rare Monsters` where it had `#% increased number of Rare
+Monsters`, now after its reward line; `Area is overrun by the Abyssal` has
+the same three lines in another order. Whether the game's own text changed
+is not established: poe2db's wording is not the game's.
+
+What that does to 1.0.0's searches, computed with `wr-regex` built on the
+2026-10-28 data and matched against the 2026-12-31 lines (not a game
+measurement):
+
+- Every family's own token still matches its own family and no other, so a
+  mod wanted alone and "want all" are unaffected.
+- A cover that includes `rare-monsters-have-additional-modifiers` usually
+  takes `ber`, from "number", which the new text lacks. Of its 50 pairs
+  with another family that build, 49 miss it; of the 1,226 threes that
+  build, 1,179. Covers without it (3,447 random selections of 2 to 16)
+  all still match exactly.
+- The other way round is the same: the new data's covers use `ed r` or
+  `d ra`, which the old text lacks (49 of 50 pairs). `nal m`, the family's
+  own token, is in both wordings.
+
 ## Token design
 
 - **Text is lower-cased.** A candidate token is a piece of a run of letters
@@ -137,7 +159,7 @@ disallows only `/*/marked` and `/*/markdown_history`.
   no other mod holds, picked greedily by mods newly covered per character,
   used only when shorter than the chosen mods' own tokens joined, so never
   longer.
-- On the 2026-10-28 data, 51 of the 52 families have a token; `Area
+- On the 2026-10-28 and 2026-12-31 data, 51 of the 52 families have a token; `Area
   contains # additional Abysses` has none, since every piece of its text is
   also part of `Area is overrun by the Abyssal`.
 - **The tier term** matches the name line's `(Tier N)`: `r d\)` or
