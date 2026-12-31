@@ -1168,7 +1168,18 @@ pub fn build_view(engine: &Engine, settings: &Settings, ui: &UiState) -> View {
         frame,
         mode: ui.mode,
         view_kind: ui.view_kind,
-        status: ui.status.clone().or_else(|| derived.into_iter().next()),
+        // A resumed conflict needs a picker action even if the log is quiet.
+        // Do not hide that warning behind the initial waiting message.
+        status: ui
+            .status
+            .as_ref()
+            .filter(|s| {
+                !(engine.login_act_conflict()
+                    && ui.log == LogState::Waiting
+                    && s.kind == StatusKind::Info)
+            })
+            .cloned()
+            .or_else(|| derived.into_iter().next()),
         character,
         characters,
         acts,

@@ -601,6 +601,16 @@ impl State {
             self.position.as_ref()
         }
     }
+
+    /// The cursor can be past the login marker. Save its unresolved check
+    /// in the same write, including when the picker changes only the check.
+    fn position_json(&self) -> Option<Value> {
+        let mut value = serde_json::to_value(self.position_to_save()?).ok()?;
+        if let Some(check) = self.engine.login_check() {
+            value["login_check"] = json!(check);
+        }
+        Some(value)
+    }
 }
 
 /// What a command leaves to do once the lock is released.
@@ -902,7 +912,13 @@ impl App {
             }
             let _ = engine.take_character_notes();
             if let Some(v) = load(&mut store_note, "the log position", s.load_position()) {
+                let check = v
+                    .get("login_check")
+                    .and_then(|c| serde_json::from_value(c.clone()).ok());
                 position = serde_json::from_value::<Position>(v).ok();
+                if position.is_some() {
+                    engine.restore_login_check(check);
+                }
             }
         }
         if let Some(n) = store_note {
@@ -983,10 +999,7 @@ impl App {
                     state.saved_chars.insert(c.name, v);
                 }
             }
-            state.saved_position = state
-                .position
-                .as_ref()
-                .and_then(|p| serde_json::to_value(p).ok());
+            state.saved_position = state.position_json();
         }
         for (source, line) in statuses {
             state.set_status(source, Some(line));
@@ -2084,8 +2097,8 @@ impl App {
         })
     }
 
-    /// `select_character`: the picker's choice. The character is pinned (it
-    /// gets every event until unpinned) and the picker closes.
+    /// `select_character`: the picker's choice. The character is pinned,
+    /// any login check ends and the picker closes.
     pub fn select_character(&self, name: &str) -> Result<View, String> {
         self.command("select_character", |app, st| {
             app.pin(st, Some(name))?;
@@ -2705,7 +2718,15 @@ impl App {
     fn seed_from_log(&self, path: &std::path::Path, start: Option<qt_tailer::StartAt>) {
         // A new tailer: whether a session waits for an area is what this
         // log says, never what an earlier one did.
-        self.lock().awaiting_area = false;
+        {
+            let mut st = self.lock();
+            st.awaiting_area = false;
+            // A different or replaced log, or a replay from zero, cannot
+            // inherit a check belonging to the old cursor.
+            if start.is_none_or(|s| s.reason != Reason::Resumed) {
+                st.engine.restore_login_check(None);
+            }
+        }
         let start = match start {
             Some(start) if start.offset > 0 => start,
             Some(start) => {
@@ -2733,7 +2754,11 @@ impl App {
                 st.awaiting_area = found.awaiting_area;
                 self.diag(&diag::seeded_area(&found.area, start.offset));
                 let mid_log = matches!(start.reason, Reason::AtEnd | Reason::Resumed);
-                if mid_log && st.engine.new_character_open() {
+                if mid_log && st.engine.login_check().is_some() {
+                    // A history seed must not apply a level-up that was
+                    // discarded during the pause or identify a prior session.
+                    self.diag("character from log: not read (waiting for login confirmation)");
+                } else if mid_log && st.engine.new_character_open() {
                     // The panel shows the pinned, else the active, else the
                     // open new character: a seed would hide the new one the
                     // store reopened. (At a path change the old session's
@@ -2806,7 +2831,7 @@ impl App {
             // Inside a relog window, the start of its entry line: a relaunch
             // then reads the entry again and decides it (events are
             // idempotent, so re-reading changes nothing else).
-            if let Some(pos) = st.position_to_save().and_then(|p| serde_json::to_value(p).ok()) {
+            if let Some(pos) = st.position_json() {
                 if st.saved_position.as_ref() != Some(&pos) {
                     st.saved_position = Some(pos.clone());
                     writes.push((Write::Position, pos));

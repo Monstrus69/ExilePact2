@@ -528,6 +528,17 @@ impl Target<'_> {
     }
 }
 
+/// What the next line must establish about a pin after login. The app
+/// checkpoints this with the log offset, without storing a name or area.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoginCheck {
+    /// Only the first area after login may confirm the pinned journal's act.
+    AwaitingArea(u32),
+    /// Once the acts disagree, even travel back cannot identify the player.
+    Conflict,
+}
+
 /// The quest engine: the data, the characters and this session's memory.
 #[derive(Debug, Clone)]
 pub struct Engine {
@@ -538,12 +549,10 @@ pub struct Engine {
     chars: BTreeMap<String, CharacterState>,
     pinned: Option<String>,
     active: Option<String>,
+    login_check: Option<LoginCheck>,
     // Session memory, never persisted.
     excluded: HashSet<String>,
     journal_epoch: u64,
-    // The pinned journal's act at login. Only the first area can confirm
-    // it automatically. After a mismatch, require an identity or a choice.
-    login_act: Option<u32>,
     risu_lock: Option<(u64, u32)>,
     area: Option<String>,
     held: Vec<Held>,
@@ -640,7 +649,7 @@ impl Engine {
             active: None,
             excluded: HashSet::new(),
             journal_epoch: 0,
-            login_act: None,
+            login_check: None,
             risu_lock: None,
             area: None,
             held: Vec::new(),
@@ -684,26 +693,30 @@ impl Engine {
         match &ev.kind {
             EventKind::SessionStart => {
                 self.end_session_into(&mut out);
-                self.login_act = self
+                self.login_check = self
                     .pinned
                     .as_ref()
                     .and_then(|name| self.chars.get(name))
                     .map(|ch| ch.journal.act)
-                    .filter(|&act| act > 0);
+                    .filter(|&act| act > 0)
+                    .map(LoginCheck::AwaitingArea);
             }
             EventKind::ClientVersion { tag } => self.client_version = Some(tag.clone()),
             EventKind::AreaEntered { code, level, seed } => {
                 // Any area entry decides the entry before it.
                 self.close_relog_window(&mut out);
                 self.suspend_journal();
-                let first = self.area.is_none();
                 self.area = Some(code.clone());
-                if let Some(expected) = self.login_act {
-                    if (code == NEW_CHARACTER_AREA && *level == 1)
-                        || (first && self.area_act(code).is_none_or(|act| act == expected))
+                match self.login_check {
+                    None => {}
+                    Some(_) if code == NEW_CHARACTER_AREA && *level == 1 => self.login_check = None,
+                    Some(LoginCheck::AwaitingArea(expected))
+                        if self.area_act(code).is_none_or(|act| act == expected) =>
                     {
-                        self.login_act = None;
-                    } else {
+                        self.login_check = None;
+                    }
+                    Some(_) => {
+                        self.login_check = Some(LoginCheck::Conflict);
                         return out;
                     }
                 }
@@ -726,19 +739,19 @@ impl Engine {
             }
             EventKind::CharacterNamed { name } => {
                 if self.pinned.as_ref() == Some(name) {
-                    self.login_act = None;
+                    self.login_check = None;
                 }
                 self.character_named(name, ev.time, &mut out)
             }
             EventKind::LevelUp { name, class, level } => {
-                if self.login_act.is_some() && self.pinned.as_ref() != Some(name) {
+                if self.login_check.is_some() && self.pinned.as_ref() != Some(name) {
                     return out;
                 }
-                self.login_act = None;
+                self.login_check = None;
                 self.close_relog_window(&mut out);
                 self.level_up(&ev.kind, name, class, *level, live, &mut out)
             }
-            _ if self.login_act.is_some() => {}
+            _ if self.login_check.is_some() => {}
             EventKind::RisuLock { requested } => {
                 if live {
                     self.risu_lock = self
@@ -771,7 +784,7 @@ impl Engine {
     }
 
     fn end_session_into(&mut self, out: &mut Vec<Transition>) {
-        self.login_act = None;
+        self.login_check = None;
         self.close_relog_window(out);
         self.dropped += self.held.len() as u64;
         self.held.clear();
@@ -1058,8 +1071,17 @@ impl Engine {
             .or_else(|| code.strip_prefix('G')?.split_once('_')?.0.parse().ok())
     }
 
+    pub fn login_check(&self) -> Option<LoginCheck> {
+        self.login_check
+    }
+
+    /// Restore only after loading the roster, the pin and any open new character.
+    pub fn restore_login_check(&mut self, check: Option<LoginCheck>) {
+        self.login_check = check.filter(|_| self.pinned.is_some());
+    }
+
     pub fn login_act_conflict(&self) -> bool {
-        self.login_act.is_some() && self.area.is_some()
+        self.login_check == Some(LoginCheck::Conflict)
     }
 
     fn rudja_objective(&self) -> bool {
@@ -1116,7 +1138,7 @@ impl Engine {
 
     /// Who an event routed now would go to; `None` when it would wait.
     fn screen_target(&self) -> Option<Target<'_>> {
-        if self.relog.is_some() || self.login_act.is_some() {
+        if self.relog.is_some() || self.login_check.is_some() {
             None
         } else if let Some(name) = self.pinned.as_deref() {
             Some(Target::Named(name))
@@ -1218,7 +1240,7 @@ impl Engine {
     /// [`Engine::route`] for an event of either source; a screen event's
     /// outcome comes back (`Waiting` while it waits).
     fn route_held(&mut self, held: Held, out: &mut Vec<Transition>) -> Option<ScreenOutcome> {
-        if self.login_act.is_some() {
+        if self.login_check.is_some() {
             // No signal is open during a pin conflict. Do not queue a
             // delayed screen event for whoever the user chooses later.
             return held.is_screen().then_some(ScreenOutcome::NoOpenStep);
@@ -1747,8 +1769,8 @@ impl Engine {
 
     // -- user actions -------------------------------------------------------
 
-    /// Pins a known character (it gets every event until unpinned) or, with
-    /// `None`, unpins. Held events, and the progress of an open new
+    /// Pins a known character or, with `None`, unpins. Either choice clears
+    /// a login check. Held events, and the progress of an open new
     /// character from The Riverbank not yet named, go to the newly pinned
     /// character; a parked one stays parked. Pinning while a Riverbank entry
     /// is undecided decides it for the pinned character: no new character
@@ -1757,7 +1779,7 @@ impl Engine {
     /// so the character it names is not pinned.
     pub fn pin(&mut self, name: Option<&str>) -> Result<Vec<Transition>, EngineError> {
         if name.is_none_or(|n| self.chars.contains_key(n)) {
-            self.login_act = None;
+            self.login_check = None;
             if self.pinned.as_deref() != name {
                 self.suspend_journal();
             }

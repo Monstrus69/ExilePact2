@@ -3190,6 +3190,96 @@ fn resume_setup() -> Setup {
     }
 }
 
+const LOGIN: &str = "2026/03/10 19:01:00 4060000 7e2c0001 [INFO Client 7120] Async connecting to ams.login.pathofexile2.com:21263";
+const OTHER_ACT: &str = "2026/03/10 19:01:05 4065000 7e2c0002 [DEBUG Client 7120] Generating level 15 area \"G2_town\" with seed 402";
+
+fn paused_at_login(v: &View) -> bool {
+    v.status
+        .as_ref()
+        .is_some_and(|s| s.text.contains("Tracking paused"))
+}
+
+fn pinned_act_one() -> tempfile::TempDir {
+    let mut hero = stored_character(OWN, 9, json!({}));
+    hero["journal"] = json!({ "act": 1, "steps": { "fixture-beira": "visit" } });
+    store_with_characters(&[hero], Some(OWN))
+}
+
+#[test]
+fn login_conflict_survives_resume_until_the_picker_confirms_the_pin() {
+    for exit_before_area in [false, true] {
+        let mut lines = vec![LOGIN.to_string()];
+        if !exit_before_area {
+            lines.push(OTHER_ACT.to_string());
+            lines.push(history_session("19:02", "Other", 19).pop().unwrap());
+        }
+        let head = text(&lines);
+        let h = harness_in(pinned_act_one(), log_setup(head.clone(), true));
+        h.app.start();
+        h.wait_diag(&["catch-up:"]);
+        if !exit_before_area {
+            h.views.wait_for("pause on a different act", paused_at_login);
+        }
+        let log = h.root.join("Client.txt");
+        let h = h.rerun(resume_setup());
+        h.app.start();
+        h.wait_diag(&[
+            "log: following",
+            &format!("from offset {}", head.len()),
+            "resuming",
+        ]);
+        h.wait_diag(&["character from log: not read (waiting for login confirmation)"]);
+        if exit_before_area {
+            append(&log, &[OTHER_ACT.to_string()]);
+        }
+        let view = h.views.wait_for("pause after restart", paused_at_login);
+        assert!(view.next_up.is_empty() && !view.game_goals);
+        assert_eq!(view.characters.len(), 1, "no foreign level-up from history");
+
+        // Returning to the expected act cannot identify the player. Neither
+        // the NPC line nor the reward should be replayed on confirmation.
+        append(&log, &mid_zone_lines()[4..]);
+        append(&log, &cold_reward());
+        // A diagnostic after the reward is a barrier for the test clock.
+        append(&log, &[mid_zone_lines()[5].replace("level 2", "level 3")]);
+        h.wait_diag(&["area G1_2 (level 3)"]);
+        h.clock.fetch_add(2_500, Ordering::SeqCst);
+        let offset = fs::metadata(&log).unwrap().len();
+        wait_position(&h, offset);
+        assert!(paused_at_login(&h.app.get_view()));
+        assert!(!paused_at_login(&h.app.select_character(OWN).unwrap()));
+        assert_ne!(beira_status(&h), Status::Done);
+
+        // Selecting even the same pin clears the check at the same offset.
+        let h = h.rerun(resume_setup());
+        h.app.start();
+        h.wait_diag(&["log: following", &format!("from offset {offset}"), "resuming"]);
+        assert!(!paused_at_login(&h.app.get_view()));
+        assert!(stored_evidence(&h, OWN).as_object().unwrap().is_empty());
+        append(&log, &cold_reward());
+        h.wait_diag(&["quest fixture-beira:", "-> done", "(live)"]);
+        assert_eq!(beira_status(&h), Status::Done);
+        assert!(h.app.shutdown(Duration::from_secs(2)));
+    }
+}
+
+#[test]
+fn login_conflict_does_not_follow_a_replaced_log() {
+    let h = harness_in(pinned_act_one(), log_setup(format!("{LOGIN}\n{OTHER_ACT}\n"), true));
+    h.app.start();
+    h.views.wait_for("pause before replacement", paused_at_login);
+    // No session marker in the replacement to clear a stale check for us.
+    let mut replacement = mid_zone_lines().split_off(4);
+    replacement.extend(cold_reward());
+    let h = h.rerun(log_setup(text(&replacement), false));
+    h.app.start();
+    h.wait_diag(&["log: following", "saved position no longer matches"]);
+    h.wait_diag(&["quest fixture-beira:", "-> done", "(catch-up)"]);
+    assert!(!paused_at_login(&h.app.get_view()));
+    assert_eq!(beira_status(&h), Status::Done);
+    assert!(h.app.shutdown(Duration::from_secs(2)));
+}
+
 #[test]
 fn resumed_start_seeds_character_from_history_target() {
     // First run: the whole log, read from the start.
