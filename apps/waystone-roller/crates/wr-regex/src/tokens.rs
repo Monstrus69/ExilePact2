@@ -15,6 +15,29 @@ use crate::frame::frame_lines;
 /// The shortest token: two letters are likelier to hit a random rare name.
 pub const MIN_TOKEN_LEN: usize = 3;
 
+/// Mod lines poe2db has shown in two wordings, where the game's own is not
+/// checked. A piece of such a line finds its mod only if both wordings hold
+/// it, and is kept away from other mods if either does, so a search is right
+/// whichever the game shows. Drop a pair once a copied waystone settles it.
+pub const OTHER_WORDINGS: &[(&str, &str)] = &[(
+    // 2026-10-28, then 2026-12-31.
+    "#% increased number of Rare Monsters",
+    "#% increased Rare Monsters",
+)];
+
+/// Every wording of `line`, lower-cased, its own first.
+fn wordings(line: &str) -> Vec<String> {
+    let mut all = vec![line.to_lowercase()];
+    for (a, b) in OTHER_WORDINGS {
+        if line == *a {
+            all.push(b.to_lowercase());
+        } else if line == *b {
+            all.push(a.to_lowercase());
+        }
+    }
+    all
+}
+
 /// Every candidate token of one line, shortest first, then alphabetical,
 /// without repeats.
 pub fn candidates(line: &str) -> Vec<String> {
@@ -83,9 +106,11 @@ impl Bits {
 #[derive(Debug, Clone)]
 struct Candidate {
     text: String,
-    /// Families with any line (reward lines included) holding it.
+    /// Families with any line (reward lines included), in any wording,
+    /// holding it.
     anywhere: Bits,
-    /// Families whose own lines hold it: an item with the family has it.
+    /// Families with an own line holding it in every wording: an item with
+    /// the family has it.
     own: Bits,
     in_frame: bool,
 }
@@ -101,18 +126,24 @@ pub struct Tokens {
 impl Tokens {
     /// Picks each family's token: the shortest candidate (then the
     /// alphabetically first) of its first own line that no other family's
-    /// line and no frame line holds, else of its later own lines.
+    /// line and no frame line holds, else of its later own lines. A line in
+    /// [`OTHER_WORDINGS`] counts in both wordings.
     pub fn pick(data: &ModData) -> Tokens {
         let n = data.families.len();
         let all_lines: Vec<Vec<String>> = data
             .families
             .iter()
-            .map(|f| f.lines.iter().map(|l| l.to_lowercase()).collect())
+            .map(|f| f.lines.iter().flat_map(|l| wordings(l)).collect())
             .collect();
         let own_lines: Vec<Vec<String>> = data
             .families
             .iter()
             .map(|f| f.own_lines().map(|l| l.to_lowercase()).collect())
+            .collect();
+        let own_wordings: Vec<Vec<Vec<String>>> = data
+            .families
+            .iter()
+            .map(|f| f.own_lines().map(wordings).collect())
             .collect();
         let frame = frame_lines(data);
 
@@ -131,7 +162,10 @@ impl Tokens {
                 if all_lines[f].iter().any(|l| l.contains(text.as_str())) {
                     anywhere.set(f);
                 }
-                if own_lines[f].iter().any(|l| l.contains(text.as_str())) {
+                if own_wordings[f]
+                    .iter()
+                    .any(|line| line.iter().all(|w| w.contains(text.as_str())))
+                {
                     own.set(f);
                 }
             }
@@ -153,7 +187,7 @@ impl Tokens {
             let token = own_lines[fi].iter().find_map(|line| {
                 candidates(line).into_iter().find(|c| {
                     let cand = &pool[at[c]];
-                    !cand.in_frame && cand.anywhere.subset_of(&only_f)
+                    !cand.in_frame && cand.own.has(fi) && cand.anywhere.subset_of(&only_f)
                 })
             });
             let why_not = match &token {

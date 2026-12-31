@@ -5,7 +5,7 @@
     "WaystonesMods",
     "DesecratedWaystoneMods"
   ],
-  "fetched": "2026-10-28",
+  "fetched": "2026-12-31",
   "source_note": "Waystone modifier data from poe2db (poe2db.tw; its wiki content is CC BY-NC-SA 3.0); modifier lines and desecrated affix names are game text by Grinding Gear Games, quoted under the owner's 2026-10-24 decision. Values are replaced by #; hidden stats are left out.",
   "families": [
     {
@@ -605,13 +605,30 @@
       "name": null,
       "lines": [
         "Rare Monsters have # additional Modifiers",
-        "#% increased number of Rare Monsters",
-        "#% increased Waystones found in Area"
+        "#% increased Waystones found in Area",
+        "#% increased Rare Monsters"
+      ],
+      "bonus": [
+        false,
+        true,
+        false
+      ],
+      "tiers": 1
+    },
+    {
+      "id": "area-is-overrun-by-the-abyssal",
+      "group": "desecrated",
+      "kind": "prefix",
+      "name": "Abyssal",
+      "lines": [
+        "# additional Rare Monsters are spawned from Abysses",
+        "Area is overrun by the Abyssal",
+        "Area contains # additional Abysses"
       ],
       "bonus": [
         false,
         false,
-        true
+        false
       ],
       "tiers": 1
     },
@@ -743,23 +760,6 @@
         "Area has patches of Mana Siphoning Ground"
       ],
       "bonus": [
-        false
-      ],
-      "tiers": 1
-    },
-    {
-      "id": "area-is-overrun-by-the-abyssal",
-      "group": "desecrated",
-      "kind": "prefix",
-      "name": "Abyssal",
-      "lines": [
-        "Area is overrun by the Abyssal",
-        "# additional Rare Monsters are spawned from Abysses",
-        "Area contains # additional Abysses"
-      ],
-      "bonus": [
-        false,
-        false,
         false
       ],
       "tiers": 1
