@@ -3287,9 +3287,68 @@ fn login_without_log_opening_keeps_an_unpinned_name_until_identified() {
 }
 
 #[test]
+fn login_pinning_before_switch_does_not_copy_the_previous_characters_act() {
+    let other = "Other_Witch";
+    let mut next = stored_character(other, 7, json!({}));
+    next["last_area_act"] = json!(1);
+    let dir = store_with_characters(&[stored_character(OWN, 42, json!({})), next], Some(OWN));
+    let third = r#"2026/03/10 19:00:55 4055000 7e2c0002 [DEBUG Client 7120] Generating level 33 area "G3_1" with seed 403"#;
+    let h = harness_in(dir, log_setup(format!("{third}\n"), true));
+    h.app.start();
+    h.wait_diag(&["catch-up:", "area G3_1"]);
+    assert_eq!(shown(&h), Some((OWN.to_string(), 42)));
+
+    // Press Pin before leaving the first character's world.
+    h.app.pin_character(Some(other)).unwrap();
+    let log = h.root.join("Client.txt");
+    append(&log, &[LOGIN.to_string(), g1_2_entry()]);
+    h.wait_diag(&["area G1_2 (level 2)"]);
+    assert!(
+        !paused_at_login(&h.app.get_view()),
+        "the first character's Act III must not block Act I"
+    );
+    assert_eq!(shown(&h), Some((other.to_string(), 7)));
+    append(&log, &[cold_reward()[0].replace(OWN, other)]);
+    h.wait_diag(&["quest fixture-beira:", "-> done", "(live)"]);
+    assert_eq!(beira_status(&h), Status::Done);
+    assert!(h.app.shutdown(Duration::from_secs(2)));
+    assert!(stored_evidence(&h, OWN).get(BEIRA).is_none());
+    assert_eq!(
+        stored_evidence(&h, other)[BEIRA],
+        json!(["done/0", "unlock/0"])
+    );
+}
+
+#[test]
+fn login_picker_confirming_a_conflict_remembers_the_act_for_the_selected_character() {
+    let other = "Other_Witch";
+    let mut first = stored_character(OWN, 42, json!({}));
+    first["last_area_act"] = json!(3);
+    let mut next = stored_character(other, 7, json!({}));
+    next["last_area_act"] = json!(2);
+    let h = harness_in(
+        store_with_characters(&[first, next], Some(OWN)),
+        Setup::default(),
+    );
+    let login = [LOGIN.to_string(), g1_2_entry()];
+    h.app.handle_tail_events(events(&login, true));
+    assert!(paused_at_login(&h.app.get_view()));
+    assert!(!paused_at_login(&h.app.select_character(other).unwrap()));
+    let h = h.rerun(Setup::default());
+    assert_eq!(shown(&h), Some((other.to_string(), 7)));
+    h.app.handle_tail_events(events(&login, false));
+    assert!(!paused_at_login(&h.app.get_view()));
+    assert!(h.app.shutdown(Duration::from_secs(2)));
+    assert!(stored_evidence(&h, OWN).get(BEIRA).is_none());
+    assert_eq!(stored_evidence(&h, other)[BEIRA], json!(["unlock/0"]));
+}
+
+#[test]
 fn login_picker_assigns_the_pending_area_only_to_the_selected_character() {
     let other = "Other_Witch";
-    let dir = store_with_characters(&[stored_character(other, 7, json!({}))], None);
+    let mut next = stored_character(other, 7, json!({}));
+    next["last_area_act"] = json!(2);
+    let dir = store_with_characters(&[next], None);
     let h = harness_in(dir, Setup::default());
     h.app
         .handle_tail_events(events(&own_character_lines(), true));
@@ -3300,6 +3359,11 @@ fn login_picker_assigns_the_pending_area_only_to_the_selected_character() {
     assert!(view.character.unwrap().pinned);
     assert_eq!(shown(&h), Some((other.to_string(), 7)));
     assert_eq!(beira_status(&h), Status::Available);
+    // The picker actually routed the pending Act I entry. Do not fall
+    // back to this character's earlier Act II on its next login.
+    h.app
+        .handle_tail_events(events(&[LOGIN.to_string(), g1_2_entry()], false));
+    assert!(!paused_at_login(&h.app.get_view()));
     assert!(h.app.shutdown(Duration::from_secs(2)));
     assert!(stored_evidence(&h, OWN).get(BEIRA).is_none());
     assert_eq!(stored_evidence(&h, other)[BEIRA], json!(["unlock/0"]));

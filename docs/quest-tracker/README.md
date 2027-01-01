@@ -1242,8 +1242,10 @@ its own rules below.
 Press **Ctrl+Alt+Q** (default), click the name in the header and select
 the character you are playing, even if already pinned. **Unpin** returns
 to automatic detection. **Mine** only confirms ownership. A level-up or character
-build line naming the pinned character can also clear the check. Confirming
-the character in a known area records its act for the next login. A new
+build line naming the pinned character can also clear the check. Choosing
+a character during a pause or assigning a pending area entry in the picker
+records that area's act for the next login. Pinning a character before
+switching to it leaves its previous act unchanged. A new
 session starts a fresh check. Travelling back to the original act or
 restarting the tracker at the saved log position does not clear a
 conflict. The tracker discards quest signals and screen observations

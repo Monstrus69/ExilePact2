@@ -1832,6 +1832,7 @@ impl Engine {
     /// while a new character is open also cancels the pin its start released,
     /// so the character it names is not pinned.
     pub fn pin(&mut self, name: Option<&str>) -> Result<Vec<Transition>, EngineError> {
+        let confirms_conflict = self.login_act_conflict();
         if name.is_none_or(|n| self.chars.contains_key(n)) {
             self.login_check = None;
             self.login_candidate = None;
@@ -1859,7 +1860,18 @@ impl Engine {
                     released.extend(w.taken);
                 }
                 self.release_to(n, &released, &mut out);
-                self.remember_pinned_area();
+                // A player can pin the next character before leaving the
+                // previous one's area. Only attribute the area on a paused
+                // login or when the picker actually assigns its entry.
+                let assigns_entry = released.iter().rev().any(|held| {
+                    let Happening::Log(event) = &held.event else {
+                        return false;
+                    };
+                    matches!(event.kind, EventKind::AreaEntered { .. }) && held.area == self.area
+                });
+                if confirms_conflict || assigns_entry {
+                    self.remember_pinned_area();
+                }
             }
         }
         Ok(out)
