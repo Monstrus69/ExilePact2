@@ -3206,6 +3206,138 @@ fn pinned_act_one() -> tempfile::TempDir {
 }
 
 #[test]
+fn login_after_travel_without_ocr_keeps_the_pinned_characters_progress() {
+    // Last HUD read in Act I. Travel while the app is closed, then log in
+    // again in Act II. Only the town after login unlocks the caravan.
+    let h = harness_in(pinned_act_one(), log_setup(text(&[g1_2_entry()]), true));
+    h.app.start();
+    h.wait_diag(&["catch-up:"]);
+    let log = h.root.join("Client.txt");
+    assert!(h.app.shutdown(Duration::from_secs(2)));
+    append(
+        &log,
+        &[
+            OTHER_ACT
+                .replace("G2_town", "G2_1")
+                .replace("19:01:05", "19:05:00"),
+            LOGIN.replace("19:01:00", "19:06:00"),
+            OTHER_ACT.replace("19:01:05", "19:06:05"),
+        ],
+    );
+    let h = harness_in(h._dir, resume_setup());
+    h.app.start();
+    h.wait_diag(&["log: following", "resuming"]);
+    h.wait_diag(&["catch-up:", "area G2_town"]);
+    assert!(
+        !paused_at_login(&h.app.get_view()),
+        "Act I HUD must not override Act II travel"
+    );
+    assert_eq!(shown(&h), Some((OWN.to_string(), 9)));
+    assert!(h.app.shutdown(Duration::from_secs(2)));
+    assert_eq!(
+        stored_evidence(&h, OWN)["fixture-caravan"],
+        json!(["unlock/0"])
+    );
+
+    // The routed act must outlive the process, without rewriting the HUD.
+    let offset = fs::metadata(&log).unwrap().len();
+    let h = harness_in(h._dir, resume_setup());
+    h.app.start();
+    h.wait_diag(&[
+        "log: following",
+        &format!("from offset {offset}"),
+        "resuming",
+    ]);
+    append(
+        &log,
+        &[
+            LOGIN.replace("19:01:00", "19:07:00"),
+            OTHER_ACT.replace("19:01:05", "19:07:05"),
+        ],
+    );
+    h.wait_diag(&["area G2_town (level 15)"]);
+    assert!(!paused_at_login(&h.app.get_view()));
+    assert!(h.app.shutdown(Duration::from_secs(2)));
+}
+
+#[test]
+fn login_without_log_opening_keeps_an_unpinned_name_until_identified() {
+    let h = harness(Setup::default());
+    h.app
+        .handle_tail_events(events(&own_character_lines(), true));
+    assert_eq!(shown(&h), Some((OWN.to_string(), 9)));
+    assert!(!h.app.get_view().character.unwrap().pinned);
+    h.app
+        .handle_tail_events(events(&[LOGIN.to_string(), g1_2_entry()], false));
+    let view = h.app.get_view();
+    let candidate = view
+        .character
+        .expect("previous character shown while waiting for identity");
+    assert_eq!(candidate.name, OWN);
+    assert!(!candidate.active && !candidate.pinned);
+    assert!(view.status.unwrap().text.contains("Select your character"));
+    assert!(row_changes(&h).is_empty(), "the entry must stay held");
+    let level_up = history_session("19:05", OWN, 10).pop().unwrap();
+    h.app.handle_tail_events(events(&[level_up], false));
+    assert_eq!(shown(&h), Some((OWN.to_string(), 10)));
+    assert!(h.app.get_view().character.unwrap().active);
+    assert_eq!(beira_status(&h), Status::Available);
+    assert!(h.app.shutdown(Duration::from_secs(2)));
+    assert_eq!(stored_evidence(&h, OWN)[BEIRA], json!(["unlock/0"]));
+}
+
+#[test]
+fn login_picker_assigns_the_pending_area_only_to_the_selected_character() {
+    let other = "Other_Witch";
+    let dir = store_with_characters(&[stored_character(other, 7, json!({}))], None);
+    let h = harness_in(dir, Setup::default());
+    h.app
+        .handle_tail_events(events(&own_character_lines(), true));
+    h.app
+        .handle_tail_events(events(&[LOGIN.to_string(), g1_2_entry()], false));
+    assert_eq!(shown(&h), Some((OWN.to_string(), 9)));
+    let view = h.app.select_character(other).unwrap();
+    assert!(view.character.unwrap().pinned);
+    assert_eq!(shown(&h), Some((other.to_string(), 7)));
+    assert_eq!(beira_status(&h), Status::Available);
+    assert!(h.app.shutdown(Duration::from_secs(2)));
+    assert!(stored_evidence(&h, OWN).get(BEIRA).is_none());
+    assert_eq!(stored_evidence(&h, other)[BEIRA], json!(["unlock/0"]));
+}
+
+#[test]
+fn login_held_entry_survives_restart_and_goes_to_the_actual_character() {
+    let head = text(&own_character_lines());
+    // First run at EOF: the login is the first new line after history seeding.
+    let h = harness(log_setup(head.clone(), false));
+    h.app.start();
+    h.views.wait_for("first player", |v| {
+        v.character.as_ref().is_some_and(|c| c.active)
+    });
+    let log = h.root.join("Client.txt");
+    append(&log, &[LOGIN.to_string(), g1_2_entry()]);
+    h.wait_diag(&["area G1_2 (level 2)"]);
+    let h = h.rerun(resume_setup());
+    assert_eq!(h.stored("position.json").unwrap()["offset"], head.len());
+    h.app.start();
+    h.views.wait_for("waiting again after resuming", |v| {
+        v.character
+            .as_ref()
+            .is_some_and(|c| c.name == OWN && !c.active)
+    });
+    let other = "Other_Witch";
+    append(&log, &[cold_reward()[0].replace(OWN, other)]);
+    h.wait_diag(&["quest fixture-beira:", "-> done", "(live)"]);
+    assert_eq!(h.app.get_view().character.unwrap().name, other);
+    assert!(h.app.shutdown(Duration::from_secs(2)));
+    assert!(stored_evidence(&h, OWN).get(BEIRA).is_none());
+    assert_eq!(
+        stored_evidence(&h, other)[BEIRA],
+        json!(["done/0", "unlock/0"])
+    );
+}
+
+#[test]
 fn login_conflict_survives_resume_until_the_picker_confirms_the_pin() {
     for exit_before_area in [false, true] {
         let mut lines = vec![LOGIN.to_string()];

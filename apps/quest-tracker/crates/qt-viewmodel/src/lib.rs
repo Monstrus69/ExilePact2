@@ -1077,7 +1077,19 @@ pub fn build_view(engine: &Engine, settings: &Settings, ui: &UiState) -> View {
             },
         ));
     }
-    if let Some(c) = character.as_ref().filter(|c| !c.own) {
+    // A returning player's previous name belongs in the header only. No
+    // quests, OCR targets or ownership changes until the identity is known.
+    let candidate = engine
+        .login_candidate()
+        .and_then(|name| characters.iter().find(|c| c.name == name));
+    if candidate.is_some() {
+        derived.push(StatusLine::warn(match lang {
+            Language::English => {
+                "Character unconfirmed after login. Select your character in Edit mode."
+            }
+            Language::Russian => "Герой после входа не определён. Выберите героя в режиме правки.",
+        }));
+    } else if let Some(c) = character.as_ref().filter(|c| !c.own) {
         derived.push(StatusLine::warn(match lang {
             Language::English => format!(
                 "{} is not confirmed as your character: confirm it in the character picker.", c.name
@@ -1135,6 +1147,7 @@ pub fn build_view(engine: &Engine, settings: &Settings, ui: &UiState) -> View {
         }));
     }
 
+    let character = character.or_else(|| candidate.cloned());
     let frame = match ui.open_frame {
         Some(f @ (Frame::CharacterPicker | Frame::Settings)) => f,
         _ if ui.collapsed => Frame::Collapsed,

@@ -540,7 +540,8 @@ named, or `none`. The lines to look for when a quest did not advance:
   log.
 - `session start` on a live log opening or an INFO connection to the
   login server. A connection to an instance server during ordinary travel
-  does not start a session. Catch-up lines are summarised instead.
+  does not start a session. Catch-up lines are summarised instead. If you
+  return to login without a pin, see "Returning to login without a pin".
 - `character from log: not read (waiting for login confirmation)` on
   resuming a saved login check. The area can still be read back. If
   *Tracking paused* appears, select the character you are playing in
@@ -1049,6 +1050,9 @@ and only what its level makes available changes. A pinned character stays
 current and the read character becomes the active one behind it. On
 resuming an unresolved login check the tracker skips that character
 read, so an earlier identity cannot override the check.
+For an unconfirmed return to login without a pin, the saved position
+stays just before the login line. On resume the tracker can read the
+previous name from history and replay the login and pending log events.
 A start from offset 0 reads every line itself. When an unnamed new
 character reopened from its record is open at app start, nothing is read
 back: it stays current, as it would have before 1.0.3, since a read
@@ -1212,10 +1216,24 @@ character from The Riverbank starts first (below). A character you pin
 in the picker takes priority over the active one. Two exceptions are a
 login check and a new character from The Riverbank (below).
 
+**Returning to login without a pin.** If you return to the login screen
+without restarting the game, the header can show your previous character
+with a warning when you enter an area. The name is a suggestion. The
+tracker hides that character's quests, ignores late screen readings and
+holds new log events until a reward, a level-up or your choice in the
+picker identifies who should receive them. A character build line can
+also confirm the suggested name if it already belongs to you. Press
+**Ctrl+Alt+Q** (default) and click the name to select the right character.
+A fresh `LOG FILE OPENING` clears the suggestion. Unclaimed events expire
+at the next session boundary.
+
 **A pin after login.** Both `LOG FILE OPENING` and a client INFO line
 such as `Async connecting to ams.login.pathofexile2.com:21263` start a
-session. If the pinned character has a known journal act, tracking waits
-for the first area. An area in that act or one whose act is unknown
+session. The tracker remembers the last known act from areas it assigned
+to the pinned character, including travel read during catch-up with screen
+reading off. Until it has such an act it falls back to the saved journal
+act. With a known act, tracking waits for the first area after login.
+An area in that act or one whose act is unknown
 allows tracking to continue. A different known act clears *Next up* and
 shows *Act changed at login. Tracking paused.* Ordinary travel between
 acts does not trigger this check. A level-1 entry to The Riverbank follows
@@ -1224,7 +1242,8 @@ its own rules below.
 Press **Ctrl+Alt+Q** (default), click the name in the header and select
 the character you are playing, even if already pinned. **Unpin** returns
 to automatic detection. **Mine** only confirms ownership. A level-up or character
-build line naming the pinned character can also clear the check. A new
+build line naming the pinned character can also clear the check. Confirming
+the character in a known area records its act for the next login. A new
 session starts a fresh check. Travelling back to the original act or
 restarting the tracker at the saved log position does not clear a
 conflict. The tracker discards quest signals and screen observations
@@ -1289,7 +1308,8 @@ says so).
   relogged in The Riverbank, kept`, the only line written). A relog never
   shows "New character". An unknown name or a late line cannot decide
   the relog. Outside this window the same line can confirm an existing
-  pin during a login check, without switching to another character.
+  pin during a login check or confirm an already owned name suggested
+  after returning to login without a pin.
   The client wrote that line on some relogs and not on others, so a relog
   the seed does not decide and the line does not follow still starts a new
   character once the window closes (Known limitations).
@@ -1936,7 +1956,8 @@ What is stored, and where:
   offset, plus the expected act or a conflict flag during a login check);
   `characters.json` (your character names with class, level, own
   or unconfirmed, pinned); `characters/<name>.json` (one character's quest
-  evidence, overrides and ticks, and the seed of the Riverbank instance it
+  evidence, overrides and ticks, the last known act while pinned and
+  the seed of the Riverbank instance it
   was last in, a number the game generated); `new-character.json` (only while a new
   character from The Riverbank has no name yet: its progress, its event
   count, the pin it released, the seed of its Riverbank instance and
@@ -2690,9 +2711,9 @@ release already exists, only its assets are replaced.
 - **Character detection.** The log never says which character you logged
   in as. A switch to another character in the same act can go unnoticed
   even with a pin. Check the name in the picker after switching. Without
-  a pin, until your character earns a reward or levels up in a session,
-  events are held; if none does by the end of the session they are dropped
-  and counted in the status line. Switching characters within a session is
+  a pin, events wait for identification (see "Returning to login without
+  a pin"). At session end any still waiting are dropped and counted in
+  the status line. Switching characters within a session is
   noticed only at the new character's first reward or level-up. Pin the
   character in the picker when this matters. A brand-new character is the
   exception: its entry to The Riverbank (an area of level 1) starts it as

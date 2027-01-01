@@ -487,12 +487,12 @@ struct State {
     /// A session marker was read and no area line after it yet: no
     /// character is in an area this session ([`waiting_for_area`]).
     awaiting_area: bool,
-    /// While a relog window is open, the position at the start of the line
-    /// that opened it: what is saved instead of [`State::position`], so a
-    /// relaunch reads the entry again and decides it. `None` when that start
-    /// is not known (the first line of a tailer that began at the end of the
-    /// log, or of another file): nothing newer than the position on disk is
-    /// saved then.
+    /// The follower's starting offset, then the end of the previous line.
+    /// The very first line after a mid-log start can itself be a login.
+    next_line_start: Option<u64>,
+    /// While a Riverbank entry or an unpinned login awaits identification,
+    /// save the position before its line. A relaunch reconstructs the hold
+    /// from the log, without storing a name or events.
     relog_entry: Option<Position>,
     /// Which screen reader's events count: raised each time one is started
     /// or stopped, so what a stopped one queued is dropped.
@@ -592,10 +592,14 @@ impl State {
         }
     }
 
+    fn holding_entry(&self) -> bool {
+        self.engine.relog_window_open() || self.engine.login_candidate().is_some()
+    }
+
     /// The log position to save: the end of the last line handled, except
-    /// while a relog window is open (see [`State::relog_entry`]).
+    /// while an entry is undecided (see [`State::relog_entry`]).
     fn position_to_save(&self) -> Option<&Position> {
-        if self.engine.relog_window_open() {
+        if self.holding_entry() {
             self.relog_entry.as_ref()
         } else {
             self.position.as_ref()
@@ -977,6 +981,7 @@ impl App {
             pid_trust: PidTrust::Stale,
             visibility: Visibility::Shown,
             awaiting_area: false,
+            next_line_start: None,
             relog_entry: None,
             screen_gen: 0,
             screen_area_ms: None,
@@ -1450,12 +1455,14 @@ impl App {
                         }
                         st.game_pid = Some(pid);
                     }
-                    let window_was_open = st.engine.relog_window_open();
+                    let was_holding = st.holding_entry();
                     if let Some(ev) = parsed {
                         // Live or caught up alike: a marker starts the wait
                         // for a character in an area, an area line ends it.
                         match ev.kind {
-                            EventKind::SessionStart => st.awaiting_area = true,
+                            EventKind::SessionStart | EventKind::LoginServer => {
+                                st.awaiting_area = true
+                            }
                             EventKind::AreaEntered { .. } => st.awaiting_area = false,
                             _ => {}
                         }
@@ -1501,19 +1508,21 @@ impl App {
                         transitions.extend(ts);
                     }
                     let end = line.position(&path);
-                    if !window_was_open && st.engine.relog_window_open() {
-                        // This line opened a relog window: it starts where
-                        // the line before it, of the same file, ended.
-                        st.relog_entry = st.position.clone().filter(|p| {
-                            p.path == end.path
-                                && p.fingerprint == end.fingerprint
-                                && p.offset < end.offset
-                        });
+                    let start = st.next_line_start.replace(end.offset);
+                    if !was_holding && st.holding_entry() {
+                        st.relog_entry =
+                            start
+                                .filter(|&offset| offset < end.offset)
+                                .map(|offset| Position {
+                                    offset,
+                                    ..end.clone()
+                                });
                     }
                     st.position = Some(end);
                     st.dirty = true;
                 }
                 TailEvent::Following { offset, reason } => {
+                    st.next_line_start = Some(offset);
                     if st.ui.log == LogState::Missing {
                         st.ui.log = LogState::Waiting;
                         st.set_status(
@@ -2828,7 +2837,7 @@ impl App {
                 st.saved_settings = Some(settings.clone());
                 writes.push((Write::Settings, settings));
             }
-            // Inside a relog window, the start of its entry line: a relaunch
+            // Inside a hold, the start of its entry line: a relaunch
             // then reads the entry again and decides it (events are
             // idempotent, so re-reading changes nothing else).
             if let Some(pos) = st.position_json() {

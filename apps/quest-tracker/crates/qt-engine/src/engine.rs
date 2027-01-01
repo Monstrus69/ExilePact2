@@ -142,6 +142,10 @@ pub struct CharacterState {
     /// Separate from both log evidence and the player's manual decisions.
     #[serde(default, skip_serializing_if = "crate::journal::Journal::empty")]
     pub journal: crate::journal::Journal,
+    /// Last known act routed to this pin, independent of the HUD language
+    /// and screen reader. Older saves have only the journal as a fallback.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_area_act: Option<u32>,
     /// The seed of the Riverbank (`G1_1`) instance this character was last
     /// decided to be in: a level-1 entry with this seed, of no other stored
     /// character and no parked new character, is its relog. Set by decisions
@@ -162,6 +166,7 @@ impl CharacterState {
             evidence: BTreeMap::new(),
             overrides: BTreeMap::new(),
             journal: Default::default(),
+            last_area_act: None,
             riverbank_seed: None,
         }
     }
@@ -533,7 +538,7 @@ impl Target<'_> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LoginCheck {
-    /// Only the first area after login may confirm the pinned journal's act.
+    /// Only the first area after login may confirm the pinned character's act.
     AwaitingArea(u32),
     /// Once the acts disagree, even travel back cannot identify the player.
     Conflict,
@@ -551,6 +556,8 @@ pub struct Engine {
     active: Option<String>,
     login_check: Option<LoginCheck>,
     // Session memory, never persisted.
+    // A suggestion for the picker only. Events still wait for an identity.
+    login_candidate: Option<String>,
     excluded: HashSet<String>,
     journal_epoch: u64,
     risu_lock: Option<(u64, u32)>,
@@ -650,6 +657,7 @@ impl Engine {
             excluded: HashSet::new(),
             journal_epoch: 0,
             login_check: None,
+            login_candidate: None,
             risu_lock: None,
             area: None,
             held: Vec::new(),
@@ -691,13 +699,22 @@ impl Engine {
         // it a relog: the entry takes effect before the line is handled.
         self.close_expired_window(ev.time, &mut out);
         match &ev.kind {
-            EventKind::SessionStart => {
+            EventKind::SessionStart | EventKind::LoginServer => {
+                let previous = if matches!(ev.kind, EventKind::LoginServer)
+                    && self.pinned.is_none()
+                    && self.relog.is_none()
+                {
+                    self.active.take().or_else(|| self.login_candidate.take())
+                } else {
+                    None
+                };
                 self.end_session_into(&mut out);
+                self.login_candidate = previous;
                 self.login_check = self
                     .pinned
                     .as_ref()
                     .and_then(|name| self.chars.get(name))
-                    .map(|ch| ch.journal.act)
+                    .map(|ch| ch.last_area_act.unwrap_or(ch.journal.act))
                     .filter(|&act| act > 0)
                     .map(LoginCheck::AwaitingArea);
             }
@@ -721,6 +738,7 @@ impl Engine {
                     }
                 }
                 if code == NEW_CHARACTER_AREA && *level == 1 && !self.new_open() {
+                    self.login_candidate = None;
                     match self.seed_owner(*seed) {
                         // The instance of exactly one stored character: its
                         // relog, decided at once with no window; the entry
@@ -736,10 +754,20 @@ impl Engine {
                     }
                 }
                 self.route(ev, live, &mut out);
+                if self.relog.is_none() {
+                    self.remember_pinned_area();
+                }
             }
             EventKind::CharacterNamed { name } => {
-                if self.pinned.as_ref() == Some(name) {
-                    self.login_check = None;
+                if self.pinned.as_ref() == Some(name) && self.login_check.take().is_some() {
+                    self.remember_pinned_area();
+                } else if self.login_candidate.as_ref() == Some(name)
+                    && self
+                        .chars
+                        .get(name)
+                        .is_some_and(|c| c.ownership == Ownership::Own)
+                {
+                    self.activate(name, &mut out);
                 }
                 self.character_named(name, ev.time, &mut out)
             }
@@ -747,7 +775,9 @@ impl Engine {
                 if self.login_check.is_some() && self.pinned.as_ref() != Some(name) {
                     return out;
                 }
-                self.login_check = None;
+                if self.login_check.take().is_some() {
+                    self.remember_pinned_area();
+                }
                 self.close_relog_window(&mut out);
                 self.level_up(&ev.kind, name, class, *level, live, &mut out)
             }
@@ -785,6 +815,7 @@ impl Engine {
 
     fn end_session_into(&mut self, out: &mut Vec<Transition>) {
         self.login_check = None;
+        self.login_candidate = None;
         self.close_relog_window(out);
         self.dropped += self.held.len() as u64;
         self.held.clear();
@@ -1071,6 +1102,24 @@ impl Engine {
             .or_else(|| code.strip_prefix('G')?.split_once('_')?.0.parse().ok())
     }
 
+    // A rejected area entry never reaches this point. A picker selection
+    // or a matching identity can confirm the current area after a conflict.
+    fn remember_pinned_area(&mut self) {
+        let Some(name) = self.pinned.as_ref() else {
+            return;
+        };
+        let act = self.current_area().and_then(|code| self.area_act(code));
+        if let (Some(act), Some(ch)) = (act.filter(|&a| a > 0), self.chars.get_mut(name)) {
+            ch.last_area_act = Some(act);
+        }
+    }
+
+    /// The previous name to display after returning to login. It is never
+    /// a quest target until the log or the player identifies the character.
+    pub fn login_candidate(&self) -> Option<&str> {
+        self.login_candidate.as_deref()
+    }
+
     pub fn login_check(&self) -> Option<LoginCheck> {
         self.login_check
     }
@@ -1240,9 +1289,9 @@ impl Engine {
     /// [`Engine::route`] for an event of either source; a screen event's
     /// outcome comes back (`Waiting` while it waits).
     fn route_held(&mut self, held: Held, out: &mut Vec<Transition>) -> Option<ScreenOutcome> {
-        if self.login_check.is_some() {
-            // No signal is open during a pin conflict. Do not queue a
-            // delayed screen event for whoever the user chooses later.
+        if self.login_check.is_some() || (self.login_candidate.is_some() && held.is_screen()) {
+            // A pin conflict blocks all signals. For an unpinned login only
+            // new log lines may wait, never a delayed screen observation.
             return held.is_screen().then_some(ScreenOutcome::NoOpenStep);
         }
         let waiting = held.is_screen().then_some(ScreenOutcome::Waiting);
@@ -1423,6 +1472,7 @@ impl Engine {
             self.fire_level_up(ev, name, live, out);
         } else {
             // Rule 4: active as unconfirmed, revocable by a join/leave line.
+            self.login_candidate = None;
             self.pending = None;
             let before = self.chars.get(name).cloned();
             self.change(name, live, out, |e| {
@@ -1692,6 +1742,7 @@ impl Engine {
 
     /// Makes an own character active and gives it the held events.
     fn activate(&mut self, name: &str, out: &mut Vec<Transition>) {
+        self.login_candidate = None;
         if self.active.as_deref() == Some(name) {
             return;
         }
@@ -1738,6 +1789,9 @@ impl Engine {
 
     /// Rule 2, and the second half of rule 4.
     fn party(&mut self, name: &str, out: &mut Vec<Transition>) {
+        if self.login_candidate.as_deref() == Some(name) {
+            self.login_candidate = None;
+        }
         self.excluded.insert(name.to_string());
         if self.pinned.is_some() || self.active.as_deref() != Some(name) {
             return;
@@ -1780,6 +1834,7 @@ impl Engine {
     pub fn pin(&mut self, name: Option<&str>) -> Result<Vec<Transition>, EngineError> {
         if name.is_none_or(|n| self.chars.contains_key(n)) {
             self.login_check = None;
+            self.login_candidate = None;
             if self.pinned.as_deref() != name {
                 self.suspend_journal();
             }
@@ -1804,6 +1859,7 @@ impl Engine {
                     released.extend(w.taken);
                 }
                 self.release_to(n, &released, &mut out);
+                self.remember_pinned_area();
             }
         }
         Ok(out)

@@ -175,8 +175,10 @@ pub enum PartyChange {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum EventKind {
-    /// A log opening or a new connection to the login server.
+    /// The client opened a log.
     SessionStart,
+    /// A login connection can happen without the client restarting.
+    LoginServer,
     /// The client's build tag, from the HTTP user agent line.
     ClientVersion { tag: String },
     /// `Generating level <level> area "<code>" with seed <seed>`: one per
@@ -345,7 +347,7 @@ pub fn parse_line(line: &str, allow: &Allowlist) -> Option<Event> {
     if &caps[1] == "INFO" && patterns().login.is_match(message) {
         return Some(Event {
             time,
-            kind: EventKind::SessionStart,
+            kind: EventKind::LoginServer,
         });
     }
     if &caps[1] == "WARN" {
